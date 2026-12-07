@@ -1457,3 +1457,74 @@ test('a start without a connection opens what the page holds for its address, sa
   assert.match(read('locales/de.js'), /'panel\.connecting': 'Stand \{time\} · Verbinde …',\s*'panel\.connectingStale': 'Stand \{time\} · Verbinde … · Verspätungen veraltet',/);
   assert.match(read('locales/en.js'), /'panel\.connecting': 'As of \{time\} · connecting …',[^]*'panel\.connectingStale': 'As of \{time\} · connecting … · delays not current',/);
 });
+
+test('the vehicle of an open trip stays in sight: a tap glides it into the middle, steps follow it, a glide brings it back from the edge, until the map is dragged by hand (#411)', () => {
+  const app = withoutComments(read('app.js'));
+  // kept in sight from when its trip opens: one tapped on the map is there and glides at once, with the ring closing in
+  // on it; one opened elsewhere only once it comes
+  assert.match(app, /select\('trip', hit\.vehicle\.id, \{[^\n]*\}\);\s*keepInSight\(state\.selection, true\);\s*return true;/);
+  assert.match(app, /state\.selection = \{ type, id, data: null, \.\.\.more, back \};\s*keepInSight\(state\.selection\);/);
+  assert.match(app, /state\.selection = back\.selection;\s*keepInSight\(state\.selection\);/);
+  assert.match(app, /sight = selection\?\.type === 'trip' \? \{ selection, seen, now: seen, rests: 0, spot: null, stepped: 0, gripped: seen \? performance\.now\(\) : 0 \} : null;\s*if \(seen\) sightSeen\(\);/);
+  assert.match(app, /const gap = RING_GAP \+ sightGrip\(\);/);
+  assert.match(app, /if \(left <= 0 \|\| calmMotion\(\)\) return 0;\s*askDraw\(\);\s*return SIGHT_GRIP_PX \* left \* left;/);
+  assert.match(app, /if \(!sight\.seen\) \{\s*if \(!chosenIn\(place, \[0, 0\]\)\) return;\s*sightSeen\(\);\s*sight\.spot \?\?= \[place\.at\.x, place\.at\.y\];\s*sight\.stepped = performance\.now\(\);\s*\}/);
+  // (a tap on the open trip's own vehicle keeps it in sight again, without loading its details anew)
+  assert.match(app, /if \(open\?\.type === 'trip' && open\.id === hit\.vehicle\.id && open\.loaded && !open\.failing && !panel\.hidden\) \{\s*keepInSight\(open, true\);\s*return true;\s*\}/);
+  // looked at with every frame, last, and left alone while the map moves, in the rest after a glide, while the sheet or
+  // the card is pulled, a pointer is down on the map (a move of the map would cancel its gesture) or a board is up
+  assert.match(app, /nextFrame\(\);\s*glideToChosen\(\);\s*\}/);
+  assert.match(app, /if \(!sight \|\| map\.isMoving\(\) \|\| performance\.now\(\) < sight\.rests\) return;/);
+  assert.match(app, /if \(panel\.classList\.contains\('dragging'\) \|\| \$\('controls'\)\.classList\.contains\('dragging'\) \|\| sightHeld\.size\) return;/);
+  assert.match(app, /for \(const type of \['pointerup', 'pointercancel'\]\) window\.addEventListener\(type, \(event\) => sightHeld\.delete\(event\.pointerId\), true\);/);
+  assert.match(app, /if \(!sight \|\| sight\.selection !== state\.selection \|\| state\.board !== null\) return null;/);
+  assert.match(app, /const \{ padding, fits \} = freeMap\(\);\s*if \(!fits\) return null;/);
+  // a step once it is 24 px on and the last glide began 5 s ago, sooner where it would go further than a third of the
+  // free map's shorter side, 2 s at the least; under reduced motion none, only the tap and the band
+  assert.match(app, /const SIGHT_STEP_PX = 24;/);
+  assert.match(app, /const SIGHT_BEAT_MS = \[2000, 5000\];/);
+  assert.match(app, /const SIGHT_STRIDE = 1 \/ 3;/);
+  assert.match(app, /const stride = SIGHT_STRIDE \* Math\.min\(place\.room\.right - place\.room\.left, place\.room\.bottom - place\.room\.top\);\s*const beat = Math\.max\(SIGHT_BEAT_MS\[0\], Math\.min\(SIGHT_BEAT_MS\[1\], 1000 \* stride \/ speed\)\);/);
+  assert.match(app, /const step = sight\.spot && !sight\.now && !calmMotion\(\) && performance\.now\(\) >= sight\.stepped \+ beat\s*&& Math\.hypot\(place\.at\.x - sight\.spot\[0\], place\.at\.y - sight\.spot\[1\]\) >= SIGHT_STEP_PX;/);
+  assert.match(app, /const quick = sight\.now \|\| sightDue\(place\);\s*if \(!quick && !step\) return;\s*sight\.now = false;/);
+  // the tap and the band glide quickly (1.5 ms a pixel, 300 to 800 ms); a step slowly (6 ms a pixel, 300 to 1000 ms),
+  // easing in and out; each puts the vehicle where it is to be as it ends; the next step counted from where it begins,
+  // the rest from where it ends
+  assert.match(app, /const \[least, most, perPx\] = quick \? \[\.\.\.SIGHT_GLIDE_MS, 1\.5\] : \[\.\.\.SIGHT_STEP_MS, 6\];/);
+  assert.match(app, /const SIGHT_STEP_MS = \[300, 1000\];/);
+  assert.match(app, /const easing = quick \? undefined : \(t\) => \(t < 0\.5 \? 2 \* t \* t : 1 - 2 \* \(1 - t\) \* \(1 - t\)\);/);
+  assert.match(app, /const \[ax, ay\] = duration \? sightAhead\(place, duration \/ 1000, time\) : \[0, 0\];/);
+  assert.match(app, /kept\.stepped = performance\.now\(\);\s*kept\.rests = performance\.now\(\) \+ duration \+ SIGHT_REST_MS;\s*map\.once\('moveend', \(\) => \{\s*kept\.rests = Math\.min\(kept\.rests, performance\.now\(\) \+ SIGHT_REST_MS\);\s*\}\);/);
+  // the band: 44 px at least, a quarter of a side at most; a side too short for room inside it has none, and puts the
+  // vehicle back with its mark inside
+  assert.match(app, /const SIGHT_BAND_PX = 44;/);
+  assert.match(app, /const band = Math\.min\(wide, 0\.25 \* size\);\s*return size - 2 \* band >= SIGHT_REST_PX \? \[band, band\] : \[0, Math\.min\(SIGHT_MARK_PX, 0\.25 \* size\)\];/);
+  // only where it is off the free map or heads into the band: not at the edge it comes from
+  assert.match(app, /if \(chosenIn\(place, band\)\) return false;\s*if \(!chosenIn\(place, \[0, 0\]\)\) return true;\s*const \[dx, dy\] = sightAhead\(place, SIGHT_STEP_S\);/);
+  // its way over the next minute in the middle, as much of it from now on as fits, cut where it meets the band; the map
+  // moves by as much, the centre said for a jump where motion is reduced (which keeps no offset)
+  assert.match(app, /for \(let s = SIGHT_STEP_S; s <= SIGHT_LEAD_S; s \+= SIGHT_STEP_S\) way\.push\(sightAhead\(place, s, time\)\);/);
+  assert.match(app, /const most = Math\.max\(0, to - from - 2 \* inset\[axis\] - 2\);/);
+  assert.match(app, /if \(Math\.max\(high, d\) - Math\.min\(low, d\) > most\) \{\s*if \(d > high\) high = low \+ most;\s*else low = high - most;\s*break;/);
+  assert.match(app, /map\.easeTo\(\{ center: map\.unproject\(\[centre\.x \+ at\.x \+ ax - x, centre\.y \+ at\.y \+ ay - y\]\), duration, \.\.\.\(easing && \{ easing \}\) \}\);/);
+  assert.match(app, /const duration = far > Math\.hypot\(viewSize\.x, viewSize\.y\) \? 0 : /);
+  // a move by hand (a finger, the mouse, an arrow key) that drags the map ends it, but not a slip of 8 px with the
+  // mouse or 12 with a finger, and so does one after which the map would glide for it at once; a zoom goes on from
+  // where it left the vehicle, also while its kind is off; a zoom around it with the map's buttons goes on also where it
+  // leaves it in the band heading out; closing and the own position end it. (The map as the first finger came down: a
+  // drag has moved it a little before it says so.)
+  assert.match(app, /const SIGHT_SLIP_PX = \{ mouse: 8, other: 12 \};/);
+  assert.match(app, /map\.getCanvasContainer\(\)\.addEventListener\('pointerdown', \(event\) => \{\s*if \(!sightHeld\.size\) held = \{ zoom: map\.getZoom\(\), centre: map\.getCenter\(\), slip: SIGHT_SLIP_PX\[event\.pointerType === 'mouse' \? 'mouse' : 'other'\] \};\s*sightHeld\.add\(event\.pointerId\);\s*\}, true\);/);
+  assert.match(app, /grabbed = sight\?\.seen \? \(sightHeld\.size \? held : \{ zoom: map\.getZoom\(\), centre: map\.getCenter\(\), slip: 0 \}\) : null;/);
+  assert.match(app, /const zoomed = from !== null && Math\.abs\(map\.getZoom\(\) - from\.zoom\) >= 0\.01;\s*const \[was, is\] = from \? \[map\.project\(from\.centre\), map\.project\(map\.getCenter\(\)\)\] : \[\];\s*const slipped = from !== null && !zoomed && Math\.hypot\(was\.x - is\.x, was\.y - is\.y\) <= from\.slip;\s*if \(slipped\) return;\s*if \(!place \|\| \(!event\.aroundChosen && \(!zoomed \|\| sightDue\(place\)\)\)\) \{\s*sight = null;\s*return;\s*\}\s*sight\.spot = \[place\.at\.x, place\.at\.y\];\s*sight\.stepped = performance\.now\(\);/);
+  assert.match(app, /map\.panBy\(\[next\.x - at\.x, next\.y - at\.y\], \{ duration: 150 \}, \{ originalEvent: event \}\);/);
+  assert.match(app, /state\.selection = null;\s*sight = null;/);
+  assert.match(app, /function toggleLocating\(\) \{\s*sight = null;/);
+  // (following the visitor ends once the vehicle has been on the free map, not before)
+  assert.match(app, /function sightSeen\(\) \{\s*sight\.seen = true;\s*if \(!state\.follow\) return;\s*state\.follow = false;\s*showLocating\(\);\s*\}/);
+  // the map's + and − zoom around it while it is followed on the free map, as a pinch on it does
+  assert.match(app, /const button = event\.target\.closest\?\.\('\.maplibregl-ctrl-zoom-in, \.maplibregl-ctrl-zoom-out'\);\s*const place = button && sight\?\.seen && sightPlace\(\);\s*if \(!place \|\| !chosenIn\(place, \[0, 0\]\)\) return;/);
+  assert.match(app, /if \(button\.classList\.contains\('maplibregl-ctrl-zoom-in'\)\) map\.zoomIn\(\{ around \}, \{ originalEvent: event, aroundChosen: true \}\);\s*else map\.zoomOut\(\{ around \}, \{ originalEvent: event, aroundChosen: true \}\);\s*\}, true\);/);
+  // the sheet at rest does not move the map for it a second way
+  assert.match(app, /if \(state\.chosenAt && state\.selection && sight\?\.selection !== state\.selection\) clearOfSheet\(state\.chosenAt\.y\);/);
+});
