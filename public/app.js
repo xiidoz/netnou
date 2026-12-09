@@ -3124,8 +3124,8 @@ function pointerTarget() {
   if (selection.type === 'trip') {
     // (followed, the map brings it back by itself, unless a hand holds the map)
     if (sight?.selection === selection && sight.seen && !sightHeld.size) return null;
-    // (not before its details have come, with which the map may go to it, fitTrip)
-    if (!selection.loaded) return null;
+    // (not while its details are coming, with which the map may go to it, fitTrip; but where they fail to come, as offline)
+    if (!selection.loaded && !selection.failing) return null;
     const v = state.vehicles.get(selection.id);
     if (!v || v.lat === null || !state.enabled.has(v.mode)) return null;
     const said = lineSaid(v.line, v.mode);
@@ -3155,9 +3155,20 @@ function pointerTarget() {
   // puts it: what lies beside it is seen as well, as on a wide screen below
   // the header card. A card comes once its mark is wholly out of sight, and
   // goes once it is well in sight again.
-  const seen = Math.min(at.x, viewSize.x - at.x, at.y, viewSize.y - at.y, outsideOf($('controls').getBoundingClientRect(), at), outsideOf(panel.getBoundingClientRect(), at));
+  const seen = Math.min(at.x, viewSize.x - at.x, at.y, viewSize.y - at.y, outsideOf(coverOf($('controls')), at), outsideOf(coverOf(panel), at));
   if (pointer.hidden ? seen > -target.reach : seen > POINTER_BACK_PX) return null;
   return { ...target, at, room };
+}
+
+/**
+ * The box of a card over the map, as far as it hides it: a side of it at the
+ * edge of the screen goes on past it, as the sheet of the details does across
+ * a phone, so that what is under it at the side of the screen is as deep under
+ * it as its top says.
+ */
+function coverOf(node) {
+  const { left, top, right, bottom } = node.getBoundingClientRect();
+  return { left: left <= 0 ? -Infinity : left, top: top <= 0 ? -Infinity : top, right: right >= viewSize.x ? Infinity : right, bottom: bottom >= viewSize.y ? Infinity : bottom };
 }
 
 /** How far a point is outside a box, less than nothing inside it: as far as it is from its nearest edge. */

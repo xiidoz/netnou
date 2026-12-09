@@ -1544,9 +1544,10 @@ test('a card at the edge of the free map points to the open trip\'s vehicle or t
   assert.match(app, /const \{ padding, fits \} = freeMap\(\);\s*if \(!fits\) return null;/);
   // only once it is wholly out of sight, its mark and all: off the screen, under the header card or the details (not
   // merely off the free map); and gone again only once it is 16 px into sight; a trip's not before its details came
-  assert.match(app, /const seen = Math\.min\(at\.x, viewSize\.x - at\.x, at\.y, viewSize\.y - at\.y, outsideOf\(\$\('controls'\)\.getBoundingClientRect\(\), at\), outsideOf\(panel\.getBoundingClientRect\(\), at\)\);\s*if \(pointer\.hidden \? seen > -target\.reach : seen > POINTER_BACK_PX\) return null;/);
+  assert.match(app, /const seen = Math\.min\(at\.x, viewSize\.x - at\.x, at\.y, viewSize\.y - at\.y, outsideOf\(coverOf\(\$\('controls'\)\), at\), outsideOf\(coverOf\(panel\), at\)\);\s*if \(pointer\.hidden \? seen > -target\.reach : seen > POINTER_BACK_PX\) return null;/);
   assert.match(app, /const POINTER_BACK_PX = 16;/);
-  assert.match(app, /if \(!selection\.loaded\) return null;/);
+  assert.match(app, /if \(!selection\.loaded && !selection\.failing\) return null;/);
+  assert.match(app, /return \{ left: left <= 0 \? -Infinity : left, top: top <= 0 \? -Infinity : top, right: right >= viewSize\.x \? Infinity : right, bottom: bottom >= viewSize\.y \? Infinity : bottom \};/);
   // the line in its badge as a rider says it ("Bus 84"), or the stop's mark and name; heard and shown as "Jump to …"
   assert.match(app, /shown: \(\) => \[toDom\(badgeOf\(`\$\{said\.charAt\(0\)\.toUpperCase\(\)\}\$\{said\.slice\(1\)\}`, v\.mode\)\)\]/);
   assert.match(app, /toDom\(stopSign\(modes, modes\[0\], loved\)\)\] : \[\]\), el\('span', \{ class: 'name', text: data\.name \}\)\]/);
