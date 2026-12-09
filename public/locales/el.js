@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'Σμίκρυνση',
   'map.credits': 'Εμφάνιση ή απόκρυψη των πηγών',
   'map.locate': 'Εμφάνιση της τοποθεσίας μου',
+  'map.pointer': 'Μετάβαση σε {name}',
   'map.fullscreen': 'Πλήρης οθόνη',
   'map.fullscreenExit': 'Έξοδος από πλήρη οθόνη',
   'update.available': 'Η έκδοση {version} είναι διαθέσιμη: σημειώσεις έκδοσης',

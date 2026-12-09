@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'Zooma ut',
   'map.credits': 'Visa eller dölj källhänvisningar',
   'map.locate': 'Visa min position',
+  'map.pointer': 'Gå till {name}',
   'map.fullscreen': 'Helskärm',
   'map.fullscreenExit': 'Avsluta helskärm',
   'update.available': 'Version {version} finns: vad är nytt',

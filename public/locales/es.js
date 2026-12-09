@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'Alejar',
   'map.credits': 'Mostrar u ocultar los créditos',
   'map.locate': 'Mostrar mi ubicación',
+  'map.pointer': 'Ir a {name}',
   'map.fullscreen': 'Pantalla completa',
   'map.fullscreenExit': 'Salir de pantalla completa',
   'update.available': 'La versión {version} está disponible: notas de la versión',

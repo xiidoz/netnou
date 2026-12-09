@@ -57,6 +57,10 @@ export default {
   'map.credits': 'Show or hide the credits',
   // the button above the zoom buttons: it shows where the visitor is, and has the map follow them
   'map.locate': 'Show my location',
+  // the card at the edge of the map that points to the vehicle of the open trip, or to the open stop, while it is out of view,
+  // and brings the map back to it: what a screen reader hears and a mouse shows. {name}: the line as a rider says it
+  // ("bus 84", "U1"), or the name of the stop; the card shows the same words.
+  'map.pointer': 'Jump to {name}',
   'map.fullscreen': 'Full screen',
   'map.fullscreenExit': 'Leave full screen',
   // on the marker next to the version in the credits; it leads to the release notes

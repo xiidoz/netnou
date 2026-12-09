@@ -1528,3 +1528,39 @@ test('the vehicle of an open trip stays in sight: a tap glides it into the middl
   // the sheet at rest does not move the map for it a second way
   assert.match(app, /if \(state\.chosenAt && state\.selection && sight\?\.selection !== state\.selection\) clearOfSheet\(state\.chosenAt\.y\);/);
 });
+
+test('a card at the edge of the free map points to the open trip\'s vehicle or the open stop while it is off it, in the words of its details, and brings the map back to it (#411)', () => {
+  const app = withoutComments(read('app.js'));
+  const css = read('style.css');
+  // a button after the map and before its buttons, put up, moved and taken away with every frame
+  assert.match(app, /const pointer = el\('button', \{ type: 'button', class: 'pointer' \}, \[el\('span', \{ class: 'what', dir: 'auto' \}\), icon\(mdiArrowRight\)\]\);/);
+  assert.match(app, /map\.getCanvasContainer\(\)\.after\(pointer\);/);
+  assert.match(app, /placePointer\(\);\s*nextFrame\(\);/);
+  // what it points to: the vehicle of an open trip whose kind is shown, unless the map follows it by itself (a hand may
+  // hold the map), or an open stop; not on a board, a wall or a fixed map, nor where the free map is given up
+  assert.match(app, /if \(!selection \|\| FIXED \|\| state\.display \|\| state\.board !== null \|\| panel\.hidden\) return null;/);
+  assert.match(app, /if \(sight\?\.selection === selection && sight\.seen && !sightHeld\.size\) return null;/);
+  assert.match(app, /if \(!v \|\| v\.lat === null \|\| !state\.enabled\.has\(v\.mode\)\) return null;/);
+  assert.match(app, /const \{ padding, fits \} = freeMap\(\);\s*if \(!fits\) return null;/);
+  // only once it is wholly off the free map, its mark and all
+  assert.match(app, /if \(at\.x >= room\.left - out && at\.x <= room\.right \+ out && at\.y >= room\.top - out && at\.y <= room\.bottom \+ out\) return null;/);
+  // the line in its badge as a rider says it ("Bus 84"), or the stop's mark and name; heard and shown as "Jump to …"
+  assert.match(app, /shown: \(\) => \[toDom\(badgeOf\(`\$\{said\.charAt\(0\)\.toUpperCase\(\)\}\$\{said\.slice\(1\)\}`, v\.mode\)\)\]/);
+  assert.match(app, /toDom\(stopSign\(modes, modes\[0\], loved\)\)\] : \[\]\), el\('span', \{ class: 'name', text: data\.name \}\)\]/);
+  assert.match(app, /const name = t\('map\.pointer', \{ name: target\.said \}\);\s*pointer\.setAttribute\('aria-label', name\);\s*pointer\.title = name;/);
+  // where the way from the middle leaves the free map, 85 % of its width at most at its top or foot, 75 % at a side,
+  // 8 px clear of the map's buttons and notes, and not put up in the middle of a glide or a flight
+  assert.match(app, /const POINTER_WIDE = \{ across: 0\.85, side: 0\.75 \};/);
+  assert.match(app, /const POINTER_CLEAR_PX = 8;/);
+  assert.match(app, /\.\.\.map\.getContainer\(\)\.querySelectorAll\('\.maplibregl-ctrl'\), \.\.\.document\.querySelectorAll\('\.tip:not\(\[hidden\]\)'\)/);
+  assert.match(app, /if \(pointer\.hidden && map\.isMoving\(\) && !movedByHand\) return;/);
+  // the arrow at the end that faces it, turned towards it
+  assert.match(app, /pointer\.classList\.toggle\('leftward', !right\);/);
+  assert.match(app, /pointer\.lastChild\.style\.transform = `rotate\(\$\{Math\.atan2\(at\.y - arrow\.y, at\.x - arrow\.x\)\.toFixed\(3\)\}rad\)`;/);
+  // pressed: a vehicle followed again from a quick glide, a stop glided into the middle; the keyboard goes on to the map
+  assert.match(app, /map\.stop\(\);\s*if \(state\.selection\.type === 'trip'\) \{\s*keepInSight\(state\.selection, true\);/);
+  assert.match(app, /const keys = document\.activeElement === pointer && pointer\.matches\(':focus-visible'\);\s*pointer\.hidden = true;\s*if \(keys\) map\.getCanvas\(\)\.focus\(\);/);
+  // as high as a finger needs, in the colours of the cards
+  assert.match(css, /\.pointer \{[^}]*height: 44px;[^}]*background: var\(--bg\);[^}]*box-shadow: var\(--shadow\);/);
+  assert.match(css, /\.pointer\.leftward \{ flex-direction: row-reverse; \}/);
+});

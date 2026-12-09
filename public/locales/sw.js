@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'Punguza',
   'map.credits': 'Onyesha au ficha vyanzo',
   'map.locate': 'Onyesha mahali nilipo',
+  'map.pointer': 'Nenda kwenye {name}',
   'map.fullscreen': 'Skrini nzima',
   'map.fullscreenExit': 'Ondoka kwenye skrini nzima',
   'update.available': 'Toleo {version} linapatikana: maelezo ya toleo',

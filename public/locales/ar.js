@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'تصغير',
   'map.credits': 'إظهار المصادر أو إخفاؤها',
   'map.locate': 'عرض موقعي',
+  'map.pointer': 'الانتقال إلى {name}',
   'map.fullscreen': 'ملء الشاشة',
   'map.fullscreenExit': 'إنهاء ملء الشاشة',
   'update.available': 'الإصدار {version} متاح: ملاحظات الإصدار',

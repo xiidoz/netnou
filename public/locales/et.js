@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'Suumi välja',
   'map.credits': 'Näita või peida allikaviiteid',
   'map.locate': 'Näita minu asukohta',
+  'map.pointer': 'Mine: {name}',
   'map.fullscreen': 'Täisekraan',
   'map.fullscreenExit': 'Välju täisekraanist',
   'update.available': 'Versioon {version} on saadaval: mis on uut',

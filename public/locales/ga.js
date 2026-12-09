@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'Zúmáil amach',
   'map.credits': 'Taispeáin nó folaigh na creidiúintí',
   'map.locate': 'Taispeáin mo shuíomh',
+  'map.pointer': 'Téigh chuig {name}',
   'map.fullscreen': 'Lánscáileán',
   'map.fullscreenExit': 'Fág an lánscáileán',
   'update.available': 'Tá leagan {version} ar fáil: nótaí eisiúna',

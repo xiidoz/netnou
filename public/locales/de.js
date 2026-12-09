@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'Herauszoomen',
   'map.credits': 'Quellenangaben ein- oder ausblenden',
   'map.locate': 'Eigenen Standort anzeigen',
+  'map.pointer': 'Zu {name} springen',
   'map.fullscreen': 'Vollbild',
   'map.fullscreenExit': 'Vollbild beenden',
   'update.available': 'Version {version} ist verfügbar: Versionshinweise',

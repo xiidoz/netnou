@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'Uzaklaştır',
   'map.credits': 'Kaynakları göster veya gizle',
   'map.locate': 'Konumumu göster',
+  'map.pointer': 'Git: {name}',
   'map.fullscreen': 'Tam ekran',
   'map.fullscreenExit': 'Tam ekrandan çık',
   'update.available': '{version} sürümü çıktı: yenilikler',

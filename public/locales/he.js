@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'הקטנה',
   'map.credits': 'הצגה או הסתרה של הקרדיטים',
   'map.locate': 'הצגת המיקום שלי',
+  'map.pointer': 'מעבר אל {name}',
   'map.fullscreen': 'מסך מלא',
   'map.fullscreenExit': 'יציאה ממסך מלא',
   'update.available': 'גרסה {version} זמינה: הערות גרסה',

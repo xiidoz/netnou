@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'Аддаліць',
   'map.credits': 'Паказаць або схаваць крыніцы',
   'map.locate': 'Паказаць маё месцазнаходжанне',
+  'map.pointer': 'Перайсці да {name}',
   'map.fullscreen': 'На ўвесь экран',
   'map.fullscreenExit': 'Выйсці з поўнаэкраннага рэжыму',
   'update.available': 'Даступная версія {version}: спіс змяненняў',

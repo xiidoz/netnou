@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': '缩小',
   'map.credits': '显示或隐藏版权信息',
   'map.locate': '显示我的位置',
+  'map.pointer': '跳转到{name}',
   'map.fullscreen': '全屏',
   'map.fullscreenExit': '退出全屏',
   'update.available': '版本{version}已发布：更新说明',

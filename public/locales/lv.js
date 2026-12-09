@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'Tālināt',
   'map.credits': 'Rādīt vai slēpt datu avotus',
   'map.locate': 'Rādīt manu atrašanās vietu',
+  'map.pointer': 'Pāriet: {name}',
   'map.fullscreen': 'Pilnekrāna režīms',
   'map.fullscreenExit': 'Iziet no pilnekrāna režīma',
   'update.available': 'Pieejama versija {version}: kas jauns',

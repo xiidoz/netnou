@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'Umanji',
   'map.credits': 'Prikaži ili sakrij izvore',
   'map.locate': 'Prikaži moju lokaciju',
+  'map.pointer': 'Idi na {name}',
   'map.fullscreen': 'Cijeli ekran',
   'map.fullscreenExit': 'Izađi iz cijelog ekrana',
   'update.available': 'Dostupna je verzija {version}: napomene o izdanju',

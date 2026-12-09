@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'Uitzoomen',
   'map.credits': 'Bronvermelding tonen of verbergen',
   'map.locate': 'Mijn locatie tonen',
+  'map.pointer': 'Spring naar {name}',
   'map.fullscreen': 'Volledig scherm',
   'map.fullscreenExit': 'Volledig scherm sluiten',
   'update.available': 'Versie {version} is beschikbaar: wat is er nieuw',

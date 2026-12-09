@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'জুম আউট করুন',
   'map.credits': 'সূত্র দেখান বা লুকান',
   'map.locate': 'আমার অবস্থান দেখান',
+  'map.pointer': '{name}-এ যান',
   'map.fullscreen': 'ফুল স্ক্রিন',
   'map.fullscreenExit': 'ফুল স্ক্রিন বন্ধ করুন',
   'update.available': 'সংস্করণ {version} পাওয়া যাচ্ছে: নতুন কী আছে',

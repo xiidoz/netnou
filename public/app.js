@@ -17,7 +17,7 @@ import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choic
 import { HELD, heldArea, heldDetails, heldLast, heldPaths, holdArea, holdDetails, holdLast } from './held.js';
 import { DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
 import { BOARD_MAX, BOARD_SHARE, BOARD_STOPS, boardBlocks, boardQuery, boardShare, displayQuery, ledBy, readBoard, readDisplay, readStops } from './display.js';
-import { mdiArrowCollapse, mdiArrowExpand, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiCityVariantOutline, mdiFullscreen, mdiFullscreenExit, mdiHeart, mdiHeartOutline, mdiMinusCircleOutline, mdiPlus } from './vendor/material-design-icons/icons.js';
+import { mdiArrowCollapse, mdiArrowExpand, mdiArrowRight, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiCityVariantOutline, mdiFullscreen, mdiFullscreenExit, mdiHeart, mdiHeartOutline, mdiMinusCircleOutline, mdiPlus } from './vendor/material-design-icons/icons.js';
 import { AttributionControl, MapLibreMap, NavigationControl } from './vendor/maplibre-gl/maplibre-gl.mjs';
 
 // The modes, each with a chip where the timetable has it. Same ids as MODES in
@@ -1774,6 +1774,8 @@ function draw() {
     const box = map.getContainer();
     if (cross.view.x === viewSize.x && cross.view.y === viewSize.y && box.clientWidth === viewSize.x && box.clientHeight === viewSize.y) aimCross();
   } else if (cross.aim) dropAim();
+  // (the card that points to what is open, where it is off the free map)
+  placePointer();
   nextFrame();
   // (last: a glide that jumps, where motion is reduced, draws the next frame at once)
   glideToChosen();
@@ -3076,6 +3078,167 @@ map.getContainer().addEventListener('click', (event) => {
   if (button.classList.contains('maplibregl-ctrl-zoom-in')) map.zoomIn({ around }, { originalEvent: event, aroundChosen: true });
   else map.zoomOut({ around }, { originalEvent: event, aroundChosen: true });
 }, true);
+
+// ---------- the pointer to what is open ----------
+
+// Where the vehicle of an open trip, or an open stop, is wholly off the free
+// map (freeMap), as after the map was dragged away from it, or for a trip
+// opened while its vehicle is far off, a card at the edge of the free map
+// says what it is, in the words of its details: the line in its badge, "Bus
+// 84", or the stop's mark and its name (#411). An arrow at its end turns
+// towards it. A tap, a click or the keyboard on the card glides the map back
+// to it, and the vehicle is followed again (keepInSight). The card sits where
+// the way from the middle of the free map to what it points to leaves the
+// free map, and gives way to the map's buttons and notes, sliding along them.
+// Not while the map follows the vehicle, which brings it back by itself.
+const POINTER_CLEAR_PX = 8; // kept free around the map's buttons and notes
+const POINTER_WIDE = { across: 0.85, side: 0.75 }; // the most of the free map's width it takes at its top or foot, and at a side (where most
+// names of stops still fit on a phone, which begin with their town: "Nürnberg Celtisplatz")
+const POINTER_REACH_PX = 12; // how far the mark of a stop reaches from its middle (a vehicle's: SIGHT_MARK_PX)
+const POINTER_ARROW_PX = 20; // from the end of the card to the middle of its arrow (style.css, .pointer)
+const pointer = el('button', { type: 'button', class: 'pointer' }, [el('span', { class: 'what', dir: 'auto' }), icon(mdiArrowRight)]);
+pointer.hidden = true;
+pointer.addEventListener('click', pointBack);
+// (after the map in the order of the keyboard, before its buttons)
+map.getCanvasContainer().after(pointer);
+let pointed = null; // what the card shows: { key, wide, size }
+let movedByHand = false; // whether a hand moves the map now: the card is not put up in the middle of a glide or a flight
+map.on('movestart', (event) => {
+  movedByHand = Boolean(event.originalEvent);
+});
+map.on('moveend', () => {
+  movedByHand = false;
+});
+
+/**
+ * What the card points to, where it is wholly off the free map: where it is
+ * on the screen, the free map, what tells it from another (key), what a
+ * screen reader hears (said) and what the card shows (shown); else null.
+ */
+function pointerTarget() {
+  const selection = state.selection;
+  if (!selection || FIXED || state.display || state.board !== null || panel.hidden) return null;
+  let target = null;
+  if (selection.type === 'trip') {
+    // (followed, the map brings it back by itself, unless a hand holds the map)
+    if (sight?.selection === selection && sight.seen && !sightHeld.size) return null;
+    const v = state.vehicles.get(selection.id);
+    if (!v || v.lat === null || !state.enabled.has(v.mode)) return null;
+    const said = lineSaid(v.line, v.mode);
+    target = {
+      lon: v.lon, lat: v.lat, reach: SIGHT_MARK_PX, key: `trip ${v.line} ${v.mode} ${language}`, said,
+      shown: () => [toDom(badgeOf(`${said.charAt(0).toUpperCase()}${said.slice(1)}`, v.mode))],
+    };
+  } else if (selection.type === 'station' && selection.data?.lat !== undefined) {
+    const { data } = selection;
+    const loved = favouriteStop(data);
+    target = {
+      lon: data.lon, lat: data.lat, reach: POINTER_REACH_PX, key: `station ${data.id} ${loved} ${language}`, said: data.name,
+      shown: () => {
+        const { modes } = openStop(data);
+        return [...(modes.length ? [toDom(stopSign(modes, modes[0], loved))] : []), el('span', { class: 'name', text: data.name })];
+      },
+    };
+  }
+  if (!target) return null;
+  const { padding, fits } = freeMap();
+  if (!fits) return null;
+  const room = { left: padding.left, top: padding.top, right: viewSize.x - padding.right, bottom: viewSize.y - padding.bottom };
+  const at = map.project([target.lon, target.lat]);
+  const out = target.reach;
+  if (at.x >= room.left - out && at.x <= room.right + out && at.y >= room.top - out && at.y <= room.bottom + out) return null;
+  return { ...target, at, room };
+}
+
+/** With each frame: the card put where it points from, or taken away. */
+function placePointer() {
+  const target = pointerTarget();
+  // (not while the sheet or the card is pulled: where it comes to rest says how much map is free)
+  if (!target || panel.classList.contains('dragging') || $('controls').classList.contains('dragging')) {
+    hidePointer();
+    return;
+  }
+  // (not put up in the middle of a glide or a flight, which may be bringing it)
+  if (pointer.hidden && map.isMoving() && !movedByHand) return;
+  const { at, room } = target;
+  // Where the way from the middle of the free map to it leaves the free
+  // map, at its top or foot (across) or at a side.
+  const middle = { x: (room.left + room.right) / 2, y: (room.top + room.bottom) / 2 };
+  const [dx, dy] = [at.x - middle.x, at.y - middle.y];
+  const toSide = dx ? ((dx > 0 ? room.right : room.left) - middle.x) / dx : Infinity;
+  const toEnd = dy ? ((dy > 0 ? room.bottom : room.top) - middle.y) / dy : Infinity;
+  const share = Math.min(toSide, toEnd);
+  const leaves = { x: middle.x + share * dx, y: middle.y + share * dy };
+  const wide = Math.floor((toEnd <= toSide ? POINTER_WIDE.across : POINTER_WIDE.side) * (room.right - room.left));
+  if (pointed?.key !== target.key) {
+    pointer.firstChild.replaceChildren(...target.shown());
+    const name = t('map.pointer', { name: target.said });
+    pointer.setAttribute('aria-label', name);
+    pointer.title = name;
+    pointed = { key: target.key, wide: null, size: null };
+  }
+  if (pointed.wide !== wide) {
+    pointer.style.maxWidth = `${wide}px`;
+    pointed.wide = wide;
+    pointed.size = null;
+  }
+  // (what it gives way to, read before anything is written)
+  const box = map.getContainer().getBoundingClientRect();
+  const clear = [...map.getContainer().querySelectorAll('.maplibregl-ctrl'), ...document.querySelectorAll('.tip:not([hidden])')]
+    .map((node) => node.getBoundingClientRect())
+    .filter((r) => r.width && r.height)
+    .map((r) => ({ left: r.left - box.left - POINTER_CLEAR_PX, top: r.top - box.top - POINTER_CLEAR_PX, right: r.right - box.left + POINTER_CLEAR_PX, bottom: r.bottom - box.top + POINTER_CLEAR_PX }));
+  pointer.hidden = false;
+  pointed.size ??= [pointer.offsetWidth, pointer.offsetHeight];
+  const [w, h] = pointed.size;
+  // On the free map, its outer side on the edge where the way leaves it;
+  // where that is on a button or a note, the nearest place beside it, along
+  // the edge where that is on the free map.
+  const within = (value, low, high) => Math.min(Math.max(value, low), Math.max(low, high));
+  let x = within(leaves.x - w / 2, room.left, room.right - w);
+  let y = within(leaves.y - h / 2, room.top, room.bottom - h);
+  for (let pass = 0; pass < 3; pass++) {
+    const hit = clear.find((r) => x < r.right && x + w > r.left && y < r.bottom && y + h > r.top);
+    if (!hit) break;
+    const ways = [[hit.left - w, y], [hit.right, y], [x, hit.top - h], [x, hit.bottom]];
+    const free = ways.filter(([px, py]) => px >= room.left && px + w <= room.right && py >= room.top && py + h <= room.bottom);
+    [x, y] = (free.length ? free : ways).reduce((best, way) => (Math.hypot(way[0] - x, way[1] - y) < Math.hypot(best[0] - x, best[1] - y) ? way : best));
+  }
+  // The arrow at the end that faces it, turned towards it.
+  const right = at.x >= x + w / 2;
+  pointer.classList.toggle('leftward', !right);
+  const arrow = { x: right ? x + w - POINTER_ARROW_PX : x + POINTER_ARROW_PX, y: y + h / 2 };
+  pointer.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+  pointer.lastChild.style.transform = `rotate(${Math.atan2(at.y - arrow.y, at.x - arrow.x).toFixed(3)}rad)`;
+}
+
+/** Takes the card away; the keyboard on it goes on to the map, where what it pointed to now is, under the crosshair. */
+function hidePointer() {
+  if (pointer.hidden) return;
+  const keys = document.activeElement === pointer && pointer.matches(':focus-visible');
+  pointer.hidden = true;
+  if (keys) map.getCanvas().focus();
+}
+
+/** The card pressed: the map glides back to what it points to, into the middle of the free map; a vehicle is followed again. */
+function pointBack() {
+  const target = pointerTarget();
+  if (!target) return;
+  // (the glide of a drag let go ends: the map is not to go on away from it meanwhile)
+  map.stop();
+  if (state.selection.type === 'trip') {
+    keepInSight(state.selection, true);
+    askDraw();
+    return;
+  }
+  const { at, room } = target;
+  const [x, y] = [(room.left + room.right) / 2, (room.top + room.bottom) / 2];
+  const far = Math.hypot(at.x - x, at.y - y);
+  // (as a glide to a vehicle, glideToChosen: quick, in one jump where motion is reduced or it is further than across the screen)
+  const duration = calmMotion() || far > Math.hypot(viewSize.x, viewSize.y) ? 0 : Math.round(Math.min(SIGHT_GLIDE_MS[1], Math.max(SIGHT_GLIDE_MS[0], 1.5 * far)));
+  const centre = map.project(map.getCenter());
+  map.easeTo({ center: map.unproject([centre.x + at.x - x, centre.y + at.y - y]), duration });
+}
 
 // ---------- search ----------
 

@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': '축소',
   'map.credits': '출처 표시/숨기기',
   'map.locate': '내 위치 보기',
+  'map.pointer': '이동: {name}',
   'map.fullscreen': '전체 화면',
   'map.fullscreenExit': '전체 화면 종료',
   'update.available': '버전 {version} 사용 가능: 릴리스 노트',

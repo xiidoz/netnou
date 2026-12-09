@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'Zoem uit',
   'map.credits': 'Wys of versteek die bronvermelding',
   'map.locate': 'Wys my ligging',
+  'map.pointer': 'Spring na {name}',
   'map.fullscreen': 'Volskerm',
   'map.fullscreenExit': 'Verlaat volskerm',
   'update.available': 'Weergawe {version} is beskikbaar: vrystellingsnotas',
