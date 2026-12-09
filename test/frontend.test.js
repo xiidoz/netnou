@@ -1529,7 +1529,7 @@ test('the vehicle of an open trip stays in sight: a tap glides it into the middl
   assert.match(app, /if \(state\.chosenAt && state\.selection && sight\?\.selection !== state\.selection\) clearOfSheet\(state\.chosenAt\.y\);/);
 });
 
-test('a card at the edge of the free map points to the open trip\'s vehicle or the open stop while it is off it, in the words of its details, and brings the map back to it (#411)', () => {
+test('a card at the edge of the free map points to the open trip\'s vehicle or the open stop while it is out of sight, in the words of its details, and brings the map back to it (#411)', () => {
   const app = withoutComments(read('app.js'));
   const css = read('style.css');
   // a button after the map and before its buttons, put up, moved and taken away with every frame
@@ -1542,8 +1542,11 @@ test('a card at the edge of the free map points to the open trip\'s vehicle or t
   assert.match(app, /if \(sight\?\.selection === selection && sight\.seen && !sightHeld\.size\) return null;/);
   assert.match(app, /if \(!v \|\| v\.lat === null \|\| !state\.enabled\.has\(v\.mode\)\) return null;/);
   assert.match(app, /const \{ padding, fits \} = freeMap\(\);\s*if \(!fits\) return null;/);
-  // only once it is wholly off the free map, its mark and all
-  assert.match(app, /if \(at\.x >= room\.left - out && at\.x <= room\.right \+ out && at\.y >= room\.top - out && at\.y <= room\.bottom \+ out\) return null;/);
+  // only once it is wholly out of sight, its mark and all: off the screen, under the header card or the details (not
+  // merely off the free map); and gone again only once it is 16 px into sight; a trip's not before its details came
+  assert.match(app, /const seen = Math\.min\(at\.x, viewSize\.x - at\.x, at\.y, viewSize\.y - at\.y, outsideOf\(\$\('controls'\)\.getBoundingClientRect\(\), at\), outsideOf\(panel\.getBoundingClientRect\(\), at\)\);\s*if \(pointer\.hidden \? seen > -target\.reach : seen > POINTER_BACK_PX\) return null;/);
+  assert.match(app, /const POINTER_BACK_PX = 16;/);
+  assert.match(app, /if \(!selection\.loaded\) return null;/);
   // the line in its badge as a rider says it ("Bus 84"), or the stop's mark and name; heard and shown as "Jump to …"
   assert.match(app, /shown: \(\) => \[toDom\(badgeOf\(`\$\{said\.charAt\(0\)\.toUpperCase\(\)\}\$\{said\.slice\(1\)\}`, v\.mode\)\)\]/);
   assert.match(app, /toDom\(stopSign\(modes, modes\[0\], loved\)\)\] : \[\]\), el\('span', \{ class: 'name', text: data\.name \}\)\]/);
@@ -1553,10 +1556,11 @@ test('a card at the edge of the free map points to the open trip\'s vehicle or t
   assert.match(app, /const POINTER_WIDE = \{ across: 0\.85, side: 0\.75 \};/);
   assert.match(app, /const POINTER_CLEAR_PX = 8;/);
   assert.match(app, /\.\.\.map\.getContainer\(\)\.querySelectorAll\('\.maplibregl-ctrl'\), \.\.\.document\.querySelectorAll\('\.tip:not\(\[hidden\]\)'\)/);
-  assert.match(app, /if \(pointer\.hidden && map\.isMoving\(\) && !movedByHand\) return;/);
-  // the arrow at the end that faces it, turned towards it
-  assert.match(app, /pointer\.classList\.toggle\('leftward', !right\);/);
-  assert.match(app, /pointer\.lastChild\.style\.transform = `rotate\(\$\{Math\.atan2\(at\.y - arrow\.y, at\.x - arrow\.x\)\.toFixed\(3\)\}rad\)`;/);
+  assert.match(app, /const fresh = pointer\.hidden;\s*if \(fresh && map\.isMoving\(\) && !movedByHand\) return;/);
+  // the arrow at the end that faces it, which changes only a quarter of the card past its middle, turned as the way
+  // from the card's middle to it goes
+  assert.match(app, /const lean = fresh \? 0 : w \/ 4;\s*const right = pointer\.classList\.contains\('leftward'\) \? at\.x > middleX \+ lean : at\.x >= middleX - lean;\s*pointer\.classList\.toggle\('leftward', !right\);/);
+  assert.match(app, /pointer\.lastChild\.style\.transform = `rotate\(\$\{Math\.atan2\(at\.y - \(y \+ h \/ 2\), at\.x - middleX\)\.toFixed\(3\)\}rad\)`;/);
   // pressed: a vehicle followed again from a quick glide, a stop glided into the middle; the keyboard goes on to the map
   assert.match(app, /map\.stop\(\);\s*if \(state\.selection\.type === 'trip'\) \{\s*keepInSight\(state\.selection, true\);/);
   assert.match(app, /const keys = document\.activeElement === pointer && pointer\.matches\(':focus-visible'\);\s*pointer\.hidden = true;\s*if \(keys\) map\.getCanvas\(\)\.focus\(\);/);

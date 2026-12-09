@@ -3081,21 +3081,23 @@ map.getContainer().addEventListener('click', (event) => {
 
 // ---------- the pointer to what is open ----------
 
-// Where the vehicle of an open trip, or an open stop, is wholly off the free
-// map (freeMap), as after the map was dragged away from it, or for a trip
-// opened while its vehicle is far off, a card at the edge of the free map
-// says what it is, in the words of its details: the line in its badge, "Bus
-// 84", or the stop's mark and its name (#411). An arrow at its end turns
-// towards it. A tap, a click or the keyboard on the card glides the map back
-// to it, and the vehicle is followed again (keepInSight). The card sits where
-// the way from the middle of the free map to what it points to leaves the
-// free map, and gives way to the map's buttons and notes, sliding along them.
-// Not while the map follows the vehicle, which brings it back by itself.
+// Where the vehicle of an open trip, or an open stop, is wholly out of sight
+// (off the screen, under the header card or the details), as after the map
+// was dragged away from it, or for a trip opened while its vehicle is far
+// off, a card at the edge of the free map (freeMap) says what it is, in the
+// words of its details: the line in its badge, "Bus 84", or the stop's mark
+// and its name (#411). An arrow at its end turns towards it. A tap, a click
+// or the keyboard on the card glides the map back to it, into the middle of
+// the free map, and the vehicle is followed again (keepInSight). The card
+// sits where the way from the middle of the free map to what it points to
+// leaves the free map, and gives way to the map's buttons and notes, sliding
+// along them. Not while the map follows the vehicle, which brings it back by
+// itself.
 const POINTER_CLEAR_PX = 8; // kept free around the map's buttons and notes
 const POINTER_WIDE = { across: 0.85, side: 0.75 }; // the most of the free map's width it takes at its top or foot, and at a side (where most
 // names of stops still fit on a phone, which begin with their town: "Nürnberg Celtisplatz")
 const POINTER_REACH_PX = 12; // how far the mark of a stop reaches from its middle (a vehicle's: SIGHT_MARK_PX)
-const POINTER_ARROW_PX = 20; // from the end of the card to the middle of its arrow (style.css, .pointer)
+const POINTER_BACK_PX = 16; // how far into sight it is to come before the card goes: not one that blinks at the edge
 const pointer = el('button', { type: 'button', class: 'pointer' }, [el('span', { class: 'what', dir: 'auto' }), icon(mdiArrowRight)]);
 pointer.hidden = true;
 pointer.addEventListener('click', pointBack);
@@ -3111,9 +3113,9 @@ map.on('moveend', () => {
 });
 
 /**
- * What the card points to, where it is wholly off the free map: where it is
- * on the screen, the free map, what tells it from another (key), what a
- * screen reader hears (said) and what the card shows (shown); else null.
+ * What the card points to, where it is out of sight: where it is on the
+ * screen, the free map, what tells it from another (key), what a screen
+ * reader hears (said) and what the card shows (shown); else null.
  */
 function pointerTarget() {
   const selection = state.selection;
@@ -3122,6 +3124,8 @@ function pointerTarget() {
   if (selection.type === 'trip') {
     // (followed, the map brings it back by itself, unless a hand holds the map)
     if (sight?.selection === selection && sight.seen && !sightHeld.size) return null;
+    // (not before its details have come, with which the map may go to it, fitTrip)
+    if (!selection.loaded) return null;
     const v = state.vehicles.get(selection.id);
     if (!v || v.lat === null || !state.enabled.has(v.mode)) return null;
     const said = lineSaid(v.line, v.mode);
@@ -3145,9 +3149,21 @@ function pointerTarget() {
   if (!fits) return null;
   const room = { left: padding.left, top: padding.top, right: viewSize.x - padding.right, bottom: viewSize.y - padding.bottom };
   const at = map.project([target.lon, target.lat]);
-  const out = target.reach;
-  if (at.x >= room.left - out && at.x <= room.right + out && at.y >= room.top - out && at.y <= room.bottom + out) return null;
+  // How far into sight its middle is, less than nothing out of it: on the
+  // screen, and clear of the header card and of the details over the map.
+  // Not the free map, which only says where the card goes and where a press
+  // puts it: what lies beside it is seen as well, as on a wide screen below
+  // the header card. A card comes once its mark is wholly out of sight, and
+  // goes once it is well in sight again.
+  const seen = Math.min(at.x, viewSize.x - at.x, at.y, viewSize.y - at.y, outsideOf($('controls').getBoundingClientRect(), at), outsideOf(panel.getBoundingClientRect(), at));
+  if (pointer.hidden ? seen > -target.reach : seen > POINTER_BACK_PX) return null;
   return { ...target, at, room };
+}
+
+/** How far a point is outside a box, less than nothing inside it: as far as it is from its nearest edge. */
+function outsideOf(box, { x, y }) {
+  const [dx, dy] = [Math.max(box.left - x, 0, x - box.right), Math.max(box.top - y, 0, y - box.bottom)];
+  return dx || dy ? Math.hypot(dx, dy) : -Math.min(x - box.left, box.right - x, y - box.top, box.bottom - y);
 }
 
 /** With each frame: the card put where it points from, or taken away. */
@@ -3159,7 +3175,8 @@ function placePointer() {
     return;
   }
   // (not put up in the middle of a glide or a flight, which may be bringing it)
-  if (pointer.hidden && map.isMoving() && !movedByHand) return;
+  const fresh = pointer.hidden;
+  if (fresh && map.isMoving() && !movedByHand) return;
   const { at, room } = target;
   // Where the way from the middle of the free map to it leaves the free
   // map, at its top or foot (across) or at a side.
@@ -3204,12 +3221,17 @@ function placePointer() {
     const free = ways.filter(([px, py]) => px >= room.left && px + w <= room.right && py >= room.top && py + h <= room.bottom);
     [x, y] = (free.length ? free : ways).reduce((best, way) => (Math.hypot(way[0] - x, way[1] - y) < Math.hypot(best[0] - x, best[1] - y) ? way : best));
   }
-  // The arrow at the end that faces it, turned towards it.
-  const right = at.x >= x + w / 2;
+  // The arrow at the end that faces it, turned as the way from the middle
+  // of the card to it goes: straight up where it is straight above. It goes
+  // to the other end only once what it points to is a quarter of the card
+  // past its middle, so that the card does not turn over and back as that
+  // goes by above or below it.
+  const middleX = x + w / 2;
+  const lean = fresh ? 0 : w / 4;
+  const right = pointer.classList.contains('leftward') ? at.x > middleX + lean : at.x >= middleX - lean;
   pointer.classList.toggle('leftward', !right);
-  const arrow = { x: right ? x + w - POINTER_ARROW_PX : x + POINTER_ARROW_PX, y: y + h / 2 };
   pointer.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
-  pointer.lastChild.style.transform = `rotate(${Math.atan2(at.y - arrow.y, at.x - arrow.x).toFixed(3)}rad)`;
+  pointer.lastChild.style.transform = `rotate(${Math.atan2(at.y - (y + h / 2), at.x - middleX).toFixed(3)}rad)`;
 }
 
 /** Takes the card away; the keyboard on it goes on to the map, where what it pointed to now is, under the crosshair. */
