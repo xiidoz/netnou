@@ -1311,7 +1311,7 @@ test('the map with the keyboard has its crosshair in the middle of its free part
   // the last input used has the tooltip: a mouse moving over the map, until a key
   assert.match(app, /map\.getCanvas\(\)\.addEventListener\('keydown', \(event\) => \{\s*const shown = !tooltip\.hidden;\s*cross\.mouse = false;/);
   // Enter opens it as a tap does, the keyboard going into its details; on nothing it says so and nothing changes
-  assert.match(app, /if \(hit\) openHit\(hit\);\s*else closePanel\(\);/);
+  assert.match(app, /if \(hit\) openHit\(hit\);\s*else if \(panel\.hidden\) closePanel\(\);/);
   assert.match(app, /if \(event\.key !== 'Enter' \|\| event\.repeat/);
   // (a stop of a board is open already: the keyboard onto the board)
   assert.match(app, /const opening = openHit\(hit\);\s*if \(!opening\) \{\s*panel\.focus\(\{ preventScroll: true \}\);\s*return;\s*\}\s*cross\.opened = /);
@@ -1333,6 +1333,30 @@ test('the map with the keyboard has its crosshair in the middle of its free part
   assert.match(app, /if \(!openedByCross\(state\.selection\)\) cross\.opened = null;/);
   assert.match(app, /if \(!opened \|\| !keysOnMap\(\) \|\| !panel\.hidden\) return;/);
   assert.match(app, /cross\.opened = null;\s*setSheetHeight\(null\);/);
+});
+
+// A double tap on the map zooms in and leaves what is open as it is (#414):
+// each tap first came as a click on nothing, which closed the details.
+test('a tap on the map where nothing is closes what is open only once no second tap can come close by', () => {
+  const app = read('app.js');
+  // (a second press within 0.3 s of a tap, as phones give a second tap, 0.5 s of a click, as computers give the second
+  // click of a double click, and within MapLibre's 30 px for one double tap)
+  assert.match(app, /const DOUBLE_TAP_MS = 300;\s*const DOUBLE_CLICK_MS = 500;\s*const DOUBLE_TAP_PX = 30;/);
+  // the close waits, where something is open; with nothing open it is as it was
+  assert.match(app, /if \(secondTap\) return;\s*const hit = hitTest\(event\.point, \{ finger: fingerOnMap \}\);\s*settleTap\(false\);\s*if \(hit\) openHit\(hit\);\s*else if \(panel\.hidden\) closePanel\(\);\s*else tapClose = \{ at: event\.point, moves: state\.moves, timer: setTimeout\(settleTap, fingerOnMap \? DOUBLE_TAP_MS : DOUBLE_CLICK_MS, true\) \};/);
+  // a press close by is the second of a double tap (or a tap and a drag): the close is dropped, its click left to the
+  // map's zoom; a press further off leaves it to come (the header card would unfold under that finger), and a tap on
+  // something drops it, also on what is open
+  assert.match(app, /secondTap = Boolean\(tapClose\) && Math\.hypot\(event\.clientX - box\.left - tapClose\.at\.x, event\.clientY - box\.top - tapClose\.at\.y\) < DOUBLE_TAP_PX;\s*if \(secondTap\) settleTap\(false\);/);
+  // a press on the details, the header card or the card pointing to what is open drops it: they are about what is open
+  assert.match(app, /if \(tapClose && \(!\$\('map'\)\.contains\(event\.target\) \|\| event\.target\.closest\('\.pointer'\)\)\) settleTap\(false\);/);
+  // (and the details' sheet dragged as they close writes no height on them: they open next time as high as they are)
+  assert.match(app, /if \(!drag \|\| event\.pointerId !== drag\.id \|\| panel\.hidden\) return;\s*const by = drag\.y - event\.clientY;/);
+  assert.match(app, /if \(panel\.hidden\) \{\s*setSheetHeight\(null\);\s*return;\s*\}\s*const \[\[t0, y0\]\] = last;/);
+  // (not where something else was opened or closed meanwhile: each of those is a move)
+  assert.match(app, /if \(close && waiting && state\.moves === waiting\.moves\) closePanel\(\);/);
+  // a vehicle kept in sight goes on being followed after a double tap, as after any zoom (#413)
+  assert.match(app, /a pinch on the vehicle, \+ and −, which\s*\/\/ zoom around it, the wheel, a double tap\./);
 });
 
 test('long without an answer, the details show their delays grey for as long as it lasts and say how old they are; Back without a connection goes to what the page holds', () => {
