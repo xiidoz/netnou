@@ -735,11 +735,12 @@ function drawDisc(x, y, r, v, labeled, c = ctx) {
  * @param w the width of a marker for several, 0 for a round one
  */
 function drawRing(x, y, r, w, color) {
-  // (the outline of the marker, moved out by RING_GAP)
-  if (w) roundedBox(x - w / 2 - RING_GAP, y - r - RING_GAP, w + 2 * RING_GAP, 2 * (r + RING_GAP), r + RING_GAP);
+  // (the outline of the marker, moved out by RING_GAP; further as it closes in after the tap, sightGrip)
+  const gap = RING_GAP + sightGrip();
+  if (w) roundedBox(x - w / 2 - gap, y - r - gap, w + 2 * gap, 2 * (r + gap), r + gap);
   else {
     ctx.beginPath();
-    ctx.arc(x, y, r + RING_GAP, 0, 2 * Math.PI);
+    ctx.arc(x, y, r + gap, 0, 2 * Math.PI);
   }
   ctx.strokeStyle = '#fff';
   ctx.lineWidth = RING_WIDTH + 2 * RING_EDGE;
@@ -1774,6 +1775,8 @@ function draw() {
     if (cross.view.x === viewSize.x && cross.view.y === viewSize.y && box.clientWidth === viewSize.x && box.clientHeight === viewSize.y) aimCross();
   } else if (cross.aim) dropAim();
   nextFrame();
+  // (last: a glide that jumps, where motion is reduced, draws the next frame at once)
+  glideToChosen();
 }
 
 // A frame draws every vehicle in view: thousands on a map of the whole
@@ -1994,17 +1997,26 @@ map.on('click', (event) => {
 
 /** Opens what a tap or Enter at the crosshair hits (hitTest): the trip of a vehicle, the departures of a stop. */
 function openHit(hit) {
-  if (hit.vehicle) select('trip', hit.vehicle.id, { hint: { line: hit.vehicle.line, mode: hit.vehicle.mode, to: hit.vehicle.to } });
-  else {
-    // (the stops of a board are open already, the one it is of and its further stops)
-    if (onBoard(hit.station)) return false;
-    if (!hit.station.id) {
-      // (a favourite whose stop is not loaded: by its address, which takes a moment)
-      clearOfSheet(hit.y);
-      return openFavouriteStop(hit.station);
+  if (hit.vehicle) {
+    // (the vehicle of the trip open already, loaded: kept in sight again, its details as they are, scrolled where they are)
+    const open = state.selection;
+    if (open?.type === 'trip' && open.id === hit.vehicle.id && open.loaded && !open.failing && !panel.hidden) {
+      keepInSight(open, true);
+      return true;
     }
-    select('station', hit.station.id, { hint: { name: hit.station.name } });
+    select('trip', hit.vehicle.id, { hint: { line: hit.vehicle.line, mode: hit.vehicle.mode, to: hit.vehicle.to } });
+    // (it is on the map, and kept in sight there from now: the details that open push it back from under them, glideToChosen)
+    keepInSight(state.selection, true);
+    return true;
   }
+  // (the stops of a board are open already, the one it is of and its further stops)
+  if (onBoard(hit.station)) return false;
+  if (!hit.station.id) {
+    // (a favourite whose stop is not loaded: by its address, which takes a moment)
+    clearOfSheet(hit.y);
+    return openFavouriteStop(hit.station);
+  }
+  select('station', hit.station.id, { hint: { name: hit.station.name } });
   // (what was tapped is not to end up under its own details)
   clearOfSheet(hit.y);
   return true;
@@ -2779,6 +2791,8 @@ function onPositionError(error) {
 // next one switches it off – unless the visitor has moved the map away
 // meanwhile: then it brings the map back first.
 function toggleLocating() {
+  // (the map is to be on the visitor, not on a chosen vehicle: see "the chosen vehicle in sight")
+  sight = null;
   if (watch !== null && state.follow) {
     stopLocating();
     return;
@@ -2804,6 +2818,264 @@ map.on('moveend', (event) => {
   // (the position may have become a better one during the flight)
   if (state.follow && state.position) centreOnPosition();
 });
+
+// ---------- the chosen vehicle in sight ----------
+
+// The vehicle of an open trip stays in sight as it moves on (#411). A tap
+// on it glides the map at once, so that it lies in the middle of the free map
+// (what the card and the details leave of it, freeMap) with room for its way
+// over the next SIGHT_LEAD_S; from then on the map takes a step after it
+// every few seconds, a faster one more often, so that no step is long. Where
+// it comes within the band at the edge of the free map all the same, as one
+// whose trip was opened before it came into sight, one glide brings it back.
+// Dragging the map by hand (a finger, the mouse, a key) ends this, as it ends
+// following the visitor's own position; a zoom does not, unless it leaves the
+// vehicle heading out of the free map. A tap on the vehicle opens its trip
+// again, and with it this.
+const SIGHT_BAND_PX = 44; // at least; 15 % of the free map's shorter side where that is more, a quarter of a side at most
+const SIGHT_REST_PX = 60; // the least room a side leaves inside the band; one that leaves less has none (see sightPlace)
+const SIGHT_MARK_PX = 22; // how far a vehicle's mark reaches from its middle, with the ring of the chosen one
+const SIGHT_LEAD_S = 60;
+const SIGHT_STEP_S = 5; // its way over that, as where it is every so many seconds
+const SIGHT_GLIDE_MS = [300, 800]; // a glide's length, by how far it goes (1.5 ms a pixel) within these
+const SIGHT_REST_MS = 1000; // after a glide, before the next one
+const SIGHT_STEP_PX = 24; // a step: once it is this far from where the last glide put it,
+const SIGHT_BEAT_MS = [2000, 5000]; // and that glide began this long ago: 5 s, less where a step would go further than
+const SIGHT_STRIDE = 1 / 3; // this much of the free map's shorter side, but 2 s at the least
+const SIGHT_STEP_MS = [300, 1000]; // a step's length, by how far it goes (6 ms a pixel) within these
+const SIGHT_GRIP_MS = 320; // the ring closing in on the vehicle as it is tapped
+const SIGHT_GRIP_PX = 12;
+const calmMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// The trip whose vehicle is kept in sight (its selection), and whether that
+// vehicle has been on the free map since: one tapped there has, one whose
+// trip opened while it was still far off, at the stop it sets out from, has
+// not, and the map does not fly there when it sets off. Whether it is to
+// glide at once (as it is tapped), until when the last glide rests, where it
+// put the vehicle and when it ended, and when the vehicle was tapped.
+let sight = null; // { selection, seen, now, rests, spot, stepped, gripped }
+
+/** Keeps the vehicle of what is opened in sight, where it is a trip; one in sight already, as one tapped on the map, is seen. */
+function keepInSight(selection, seen = false) {
+  sight = selection?.type === 'trip' ? { selection, seen, now: seen, rests: 0, spot: null, stepped: 0, gripped: seen ? performance.now() : 0 } : null;
+  if (seen) sightSeen();
+}
+
+/** How much further out the ring of the chosen vehicle is drawn, as it closes in on it after the tap. */
+function sightGrip() {
+  const left = sight?.gripped ? 1 - (performance.now() - sight.gripped) / SIGHT_GRIP_MS : 0;
+  if (left <= 0 || calmMotion()) return 0;
+  askDraw();
+  return SIGHT_GRIP_PX * left * left;
+}
+
+/**
+ * The vehicle kept in sight has been on the free map: following the visitor
+ * would take the map away from it, so that ends (the last one asked for wins,
+ * as the other way round). Not before: a trip opened while its vehicle is
+ * far off leaves the map with the visitor until the vehicle comes.
+ */
+function sightSeen() {
+  sight.seen = true;
+  if (!state.follow) return;
+  state.follow = false;
+  showLocating();
+}
+
+/**
+ * The vehicle kept in sight, where it is on the screen, the free map, and
+ * across and up and down the band at its edge and how far inside it the
+ * vehicle is put: null where there is none to keep in sight now. `hidden`:
+ * also where its kind is switched off.
+ */
+function sightPlace(hidden = false) {
+  if (!sight || sight.selection !== state.selection || state.board !== null) return null;
+  const v = state.vehicles.get(sight.selection.id);
+  if (!v || v.lat === null || !(hidden || state.enabled.has(v.mode))) return null;
+  // (a sheet raised to the top leaves no map to keep it in: it is brought back once the sheet comes down)
+  const { padding, fits } = freeMap();
+  if (!fits) return null;
+  const room = { left: padding.left, top: padding.top, right: viewSize.x - padding.right, bottom: viewSize.y - padding.bottom };
+  const [width, height] = [room.right - room.left, room.bottom - room.top];
+  const wide = Math.max(SIGHT_BAND_PX, 0.15 * Math.min(width, height));
+  // (a side too short for the band and room inside it, as the strip a phone on its side leaves below the card, has none:
+  // it glides once the vehicle is off it, and puts it back with its mark and ring on the free map)
+  const sides = [width, height].map((size) => {
+    const band = Math.min(wide, 0.25 * size);
+    return size - 2 * band >= SIGHT_REST_PX ? [band, band] : [0, Math.min(SIGHT_MARK_PX, 0.25 * size)];
+  });
+  return { v, at: map.project([v.lon, v.lat]), room, band: sides.map(([band]) => band), inset: sides.map(([, inset]) => inset) };
+}
+
+/** Whether the vehicle kept in sight is on the free map, so far inside the edge across and up and down. */
+function chosenIn({ at, room }, [x, y]) {
+  return at.x >= room.left + x && at.x <= room.right - x && at.y >= room.top + y && at.y <= room.bottom - y;
+}
+
+/** Where the vehicle kept in sight will be in so many seconds, from where it is drawn now, in pixels. */
+function sightAhead({ v, at }, seconds, time = now()) {
+  const there = positionAt(v.knots, time + seconds);
+  const point = map.project([there.lon, there.lat]);
+  return [point.x - at.x, point.y - at.y];
+}
+
+/**
+ * Whether the map is to glide for the vehicle kept in sight: where it is off
+ * the free map, or heads into the band at its edge. Not where it is in the
+ * band and heads away from it, as at the edge it was put back at, where it
+ * comes from, or where a delay that has grown sets it back a little.
+ */
+function sightDue(place) {
+  const { at, room, band } = place;
+  if (chosenIn(place, band)) return false;
+  if (!chosenIn(place, [0, 0])) return true;
+  const [dx, dy] = sightAhead(place, SIGHT_STEP_S);
+  return (dx < 0 && at.x < room.left + band[0]) || (dx > 0 && at.x > room.right - band[0])
+    || (dy < 0 && at.y < room.top + band[1]) || (dy > 0 && at.y > room.bottom - band[1]);
+}
+
+/** With each frame: the glide or step after the chosen vehicle that is due, if one is. */
+function glideToChosen() {
+  // (one glide at a time, with a rest after it: never one with every frame, where the map could not go as far as asked)
+  if (!sight || map.isMoving() || performance.now() < sight.rests) return;
+  // (not while the sheet or the card is pulled: where it comes to rest says how much map is free; nor under a finger
+  // or a mouse button on the map: a move of the map resets the gesture they begin)
+  if (panel.classList.contains('dragging') || $('controls').classList.contains('dragging') || sightHeld.size) return;
+  const place = sightPlace();
+  if (!place) return;
+  if (!sight.seen) {
+    if (!chosenIn(place, [0, 0])) return;
+    sightSeen();
+    // (where it comes into sight is where it is followed from)
+    sight.spot ??= [place.at.x, place.at.y];
+    sight.stepped = performance.now();
+  }
+  // A step each time it has gone on far enough since the last glide: every
+  // 5 s, or as often as keeps a step to a third of the free map's shorter
+  // side (a fast train close up); where motion is reduced, none, only the
+  // glides (then jumps) at the tap and at the band.
+  const speed = Math.hypot(...sightAhead(place, SIGHT_STEP_S)) / SIGHT_STEP_S;
+  const stride = SIGHT_STRIDE * Math.min(place.room.right - place.room.left, place.room.bottom - place.room.top);
+  const beat = Math.max(SIGHT_BEAT_MS[0], Math.min(SIGHT_BEAT_MS[1], 1000 * stride / speed));
+  const step = sight.spot && !sight.now && !calmMotion() && performance.now() >= sight.stepped + beat
+    && Math.hypot(place.at.x - sight.spot[0], place.at.y - sight.spot[1]) >= SIGHT_STEP_PX;
+  const quick = sight.now || sightDue(place);
+  if (!quick && !step) return;
+  sight.now = false;
+  // Its way over the next while lies in the middle, across and up and down
+  // each on its own: where all of it does not fit within the band, as much
+  // of it from now on as does. So it is put behind the middle on a straight
+  // way, where its way turns back it is not put where it goes first, and
+  // where even its next seconds do not fit, as for a fast train close up, it
+  // is put at the edge it comes from.
+  const { at, room, inset } = place;
+  const time = now();
+  const way = [[0, 0]];
+  for (let s = SIGHT_STEP_S; s <= SIGHT_LEAD_S; s += SIGHT_STEP_S) way.push(sightAhead(place, s, time));
+  const middle = (axis, from, to) => {
+    // (a pixel inside: where it is put is within the band, whatever the rounding)
+    const most = Math.max(0, to - from - 2 * inset[axis] - 2);
+    let [low, high] = [0, 0];
+    for (const step of way) {
+      const d = step[axis];
+      if (Math.max(high, d) - Math.min(low, d) > most) {
+        if (d > high) high = low + most;
+        else low = high - most;
+        break;
+      }
+      [low, high] = [Math.min(low, d), Math.max(high, d)];
+    }
+    return (from + to) / 2 - (low + high) / 2;
+  };
+  const x = middle(0, room.left, room.right);
+  const y = middle(1, room.top, room.bottom);
+  // The map moves by as much as the vehicle is to go: gliding, or in one
+  // jump where motion is reduced (MapLibre then keeps the centre of an
+  // easeTo, and nothing else of it, so the centre is said and not an offset).
+  // A glide at the tap or at the band is quick, to be seen as its answer; a
+  // step, which comes of itself, takes longer the further it goes, easing in
+  // and out. It puts the vehicle where it is to be as it ends, not where it
+  // was as it began: a fast one is not left a long way on, to be pulled
+  // back. The next step is counted from where this one begins, the rest
+  // from where it ends, or would.
+  // (one further than across the screen, as after the sheet was at the top for minutes, jumps: a sweep that fast shows nothing)
+  const far = Math.hypot(at.x - x, at.y - y);
+  const [least, most, perPx] = quick ? [...SIGHT_GLIDE_MS, 1.5] : [...SIGHT_STEP_MS, 6];
+  const duration = far > Math.hypot(viewSize.x, viewSize.y) ? 0 : Math.round(Math.min(most, Math.max(least, perPx * far)));
+  const [ax, ay] = duration ? sightAhead(place, duration / 1000, time) : [0, 0];
+  const kept = sight;
+  kept.spot = [x, y];
+  kept.stepped = performance.now();
+  kept.rests = performance.now() + duration + SIGHT_REST_MS;
+  map.once('moveend', () => {
+    kept.rests = Math.min(kept.rests, performance.now() + SIGHT_REST_MS);
+  });
+  const centre = map.project(map.getCenter());
+  const easing = quick ? undefined : (t) => (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t));
+  map.easeTo({ center: map.unproject([centre.x + at.x + ax - x, centre.y + at.y + ay - y]), duration, ...(easing && { easing }) });
+}
+
+// The pointers (fingers, a mouse button) down on the map now, see glideToChosen,
+// and the map as the first came down (a drag has moved it a little by the
+// time it says it has begun): its zoom, its middle, and how far a hand may
+// slip without meaning to move it, a finger further than a mouse.
+const SIGHT_SLIP_PX = { mouse: 8, other: 12 };
+const sightHeld = new Set();
+let held = null;
+map.getCanvasContainer().addEventListener('pointerdown', (event) => {
+  if (!sightHeld.size) held = { zoom: map.getZoom(), centre: map.getCenter(), slip: SIGHT_SLIP_PX[event.pointerType === 'mouse' ? 'mouse' : 'other'] };
+  sightHeld.add(event.pointerId);
+}, true);
+for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, (event) => sightHeld.delete(event.pointerId), true);
+
+// A move by hand (a finger, the mouse, a key) ends it, as it comes to rest,
+// where it dragged the map: what the visitor moved into sight is not taken
+// back, as the map no longer follows their own position once they move it.
+// A slip of a few pixels is not a drag.
+// A zoom goes on, unless it leaves the vehicle where the map would have to
+// glide for it at once (sightDue): a pinch on the vehicle, + and −, which
+// zoom around it, the wheel, a double tap. All this also while the vehicle's
+// kind is switched off, so that switching it on again does not bring the map
+// back. Not the glides, nor what moves the map for the details; nor before
+// the vehicle has been on the free map, as the map is moved to look for it.
+let grabbed = null; // the map as a move by hand began, as held is
+map.on('movestart', (event) => {
+  if (!event.originalEvent) return;
+  grabbed = sight?.seen ? (sightHeld.size ? held : { zoom: map.getZoom(), centre: map.getCenter(), slip: 0 }) : null;
+});
+map.on('moveend', (event) => {
+  if (!event.originalEvent) return;
+  const from = grabbed;
+  grabbed = null;
+  if (!sight?.seen || sight.selection !== state.selection || !freeMap().fits) return;
+  const place = sightPlace(true);
+  const zoomed = from !== null && Math.abs(map.getZoom() - from.zoom) >= 0.01;
+  const [was, is] = from ? [map.project(from.centre), map.project(map.getCenter())] : [];
+  const slipped = from !== null && !zoomed && Math.hypot(was.x - is.x, was.y - is.y) <= from.slip;
+  if (slipped) return;
+  // (a zoom around it with the map's buttons leaves it where it was: it stays in sight, also in the band)
+  if (!place || (!event.aroundChosen && (!zoomed || sightDue(place)))) {
+    sight = null;
+    return;
+  }
+  // (followed on from where the zoom left it, the next step after a beat)
+  sight.spot = [place.at.x, place.at.y];
+  sight.stepped = performance.now();
+});
+
+// While the vehicle is kept in sight on the free map, the map's + and −
+// zoom around it, not around the middle of the screen, which on a phone is
+// the top of the details: it stays where it is, and goes on being followed,
+// as with a pinch on it.
+map.getContainer().addEventListener('click', (event) => {
+  const button = event.target.closest?.('.maplibregl-ctrl-zoom-in, .maplibregl-ctrl-zoom-out');
+  const place = button && sight?.seen && sightPlace();
+  if (!place || !chosenIn(place, [0, 0])) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const around = [place.v.lon, place.v.lat];
+  if (button.classList.contains('maplibregl-ctrl-zoom-in')) map.zoomIn({ around }, { originalEvent: event, aroundChosen: true });
+  else map.zoomOut({ around }, { originalEvent: event, aroundChosen: true });
+}, true);
 
 // ---------- search ----------
 
@@ -4253,6 +4525,7 @@ function closePanel() {
   if (state.board !== null) setBoard(null, false);
   const picked = pickedQuery();
   state.selection = null;
+  sight = null;
   state.extra = [];
   state.lines = [];
   if (choiceDialog.open) choiceDialog.close();
@@ -4750,6 +5023,7 @@ function select(type, id, more = {}) {
   if (panel.hidden) panelOpener = document.activeElement === document.body ? null : document.activeElement;
   const picked = pickedQuery();
   state.selection = { type, id, data: null, ...more, back };
+  keepInSight(state.selection);
   delete state.selection.stops;
   delete state.selection.answer;
   // (the lines of a stop to show: as the address asks, else as its favourite keeps them, see loadSelection)
@@ -5688,6 +5962,7 @@ function restore(back, path = here(), lostNow = false, connecting = false) {
   // (the keyboard in the details, as when details open: see select)
   if (panelBody.contains(document.activeElement) || panelHead.contains(document.activeElement)) panel.focus({ preventScroll: true });
   state.selection = back.selection;
+  keepInSight(state.selection);
   state.selection.failing = lost;
   state.view = back.view;
   state.lines = back.lines;
@@ -6833,7 +7108,7 @@ function restSheet(height) {
   setSheetHeight(height);
   // (once it has got there: the way up is a transition of the style sheet)
   setTimeout(() => {
-    if (state.chosenAt && state.selection) clearOfSheet(state.chosenAt.y);
+    if (state.chosenAt && state.selection && sight?.selection !== state.selection) clearOfSheet(state.chosenAt.y);
   }, 220);
 }
 

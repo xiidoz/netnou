@@ -1099,6 +1099,10 @@ test('a zoomed-out map of a large instance is thinned out', async () => {
     assert.equal(ofLine(line.vehicles, '2'), 10);
     const hidden = [...at9].find((id) => id.startsWith('BUS') && !at5.has(id));
     assert.ok((await ids(`zoom=5&vehicle=${hidden}`)).has(hidden));
+    // (the vehicle also where it has gone out of the map section, alone of all there)
+    const far = (await get(`/api/vehicles?bbox=0,0,0.001,0.001&detail=lite&zoom=15&vehicle=${hidden}`)).json.vehicles;
+    assert.deepEqual(far.map((v) => v.id), [hidden]);
+    assert.equal((await get('/api/vehicles?bbox=0,0,0.001,0.001&detail=lite&zoom=15&vehicle=nothing')).json.vehicles.length, 0);
     assert.equal((await ids('zoom=5&vehicle=nothing&line=nothing')).size, at5.size);
 
     // The kinds a map shows: no others are in the answer, and they take no
