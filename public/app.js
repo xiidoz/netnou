@@ -3089,12 +3089,13 @@ map.getContainer().addEventListener('click', (event) => {
 // (#411). An arrow at its end turns towards it. A tap, a click or the
 // keyboard on the card glides the map back to it, into the middle of the
 // free map (freeMap), and the vehicle is followed again (keepInSight). The
-// card sits where the way from the middle of the free map to what it points
-// to leaves the map that is seen: at the edge of the screen, and around the
-// header card and the details only where they are, as below the header card
-// on a wide screen. It gives way to the map's buttons and notes, sliding
-// along them. Not while the map follows the vehicle, which brings it back by
-// itself.
+// card sits where the way from the middle of the free map (below short
+// details, from below their foot) to what it points to leaves the map
+// that is seen: at the edge of the screen, and around the header card and
+// the details only where they are, as below the header card or below short
+// details on a wide screen. It gives way to the map's buttons and notes,
+// sliding along them. Not while the map follows the vehicle, which brings
+// it back by itself.
 const POINTER_CLEAR_PX = 8; // kept free around the map's buttons and notes (around the cards and at the screen's edges: the margin of freeMap)
 const POINTER_WIDE = { across: 0.85, side: 0.75 }; // the most of the seen map's width there it takes at a top or foot, and at a side (where most
 // names of stops still fit on a phone, which begin with their town: "Nürnberg Celtisplatz")
@@ -3198,21 +3199,51 @@ function placePointer() {
   const box = map.getContainer().getBoundingClientRect();
   const inMap = (r, more) => ({ left: r.left - box.left - more, top: r.top - box.top - more, right: r.right - box.left + more, bottom: r.bottom - box.top + more });
   const cardsOver = [$('controls'), panel].map((node) => node.getBoundingClientRect()).filter((r) => r.width && r.height).map((r) => inMap(r, margin));
-  const middle = { x: (room.left + room.right) / 2, y: (room.top + room.bottom) / 2 };
-  const way = { x: at.x - middle.x, y: at.y - middle.y };
   // The map that is seen: the screen but for the margin at its edges, and
-  // but for the header card and the details with the margin around them.
-  // Each card goes on to the edge of the screen past those of its sides
-  // that do not face the middle of the free map: the header card on a wide
-  // screen past its top and its start, the details past their top, foot and
-  // end. So all that is left is seen from that middle, and the way from it
-  // to what is pointed to leaves it once: at a top or a foot (across) or at
-  // a side, of the screen or of a card (the card it goes into).
+  // but for the header card and the details with the margin around them,
+  // each going on past the screen's edge where it reaches it: on a wide
+  // screen the header card past its top and its start, the details past
+  // their top and end, and past their foot only where they reach down to
+  // it; short details leave the map below them to the screen's edge.
   const edge = { left: margin, top: margin, right: viewSize.x - margin, bottom: viewSize.y - margin };
-  const cards = cardsOver
-    .filter((r) => !(middle.x > r.left && middle.x < r.right && middle.y > r.top && middle.y < r.bottom))
-    .map((r) => ({ left: middle.x < r.left ? r.left : -Infinity, top: middle.y < r.top ? r.top : -Infinity, right: middle.x > r.right ? r.right : Infinity, bottom: middle.y > r.bottom ? r.bottom : Infinity }));
-  // (how far along the way it is from the middle to a line across it, at x or y: Infinity where the way goes along it)
+  const cards = cardsOver.map((r) => ({ left: r.left <= edge.left ? -Infinity : r.left, top: r.top <= edge.top ? -Infinity : r.top, right: r.right >= edge.right ? Infinity : r.right, bottom: r.bottom >= edge.bottom ? Infinity : r.bottom }));
+  // The way starts from where all of that is seen at once: past each side
+  // of a card that is not at the screen's edge, and from there nearest to
+  // the middle of the free map, which it mostly is; below short details,
+  // from below their foot. So the way from there to what is pointed to
+  // leaves the seen map once, and as it goes round, the card slides along
+  // the edge without a jump. (Where that place is too narrow for the card,
+  // four margins across, as it is wide, or two up and down, as it is low,
+  // the cards that narrow it go on to the screen's edge there, the
+  // narrower way first: details that leave too little map below them, a
+  // header card above a map too narrow beside it, as on a phone held
+  // sideways.)
+  const sides = (key) => cards.map((card) => card[key]).filter(Number.isFinite);
+  const span = () => ({ x: [Math.max(edge.left, ...sides('right')), Math.min(edge.right, ...sides('left'))], y: [Math.max(edge.top, ...sides('bottom')), Math.min(edge.bottom, ...sides('top'))] });
+  const narrow = { x: 4 * margin, y: 2 * margin };
+  const asFound = span();
+  for (const axis of ['x', 'y'].sort((a, b) => asFound[a][1] - asFound[a][0] - (asFound[b][1] - asFound[b][0]))) {
+    const [low, high] = span()[axis];
+    if (high - low >= narrow[axis]) continue;
+    const [start, end, ...across] = axis === 'x' ? ['left', 'right', 'top', 'bottom'] : ['top', 'bottom', 'left', 'right'];
+    for (const card of cards.filter((c) => across.some((key) => Number.isFinite(c[key])))) {
+      if (card[end] > high - narrow[axis]) card[end] = Infinity;
+      if (card[start] < low + narrow[axis]) card[start] = -Infinity;
+    }
+  }
+  const seenFrom = span();
+  // (well inside that, twice the margin where there is room: not on the line of a card's side, from where that side
+  // would be seen edge on, and the card would run all along it at once)
+  const nearest = (value, [low, high]) => {
+    if (low > high) return value;
+    const inset = Math.min(2 * margin, (high - low) / 2);
+    return Math.min(Math.max(value, low + inset), high - inset);
+  };
+  const middle = { x: nearest((room.left + room.right) / 2, seenFrom.x), y: nearest((room.top + room.bottom) / 2, seenFrom.y) };
+  const way = { x: at.x - middle.x, y: at.y - middle.y };
+  // Where the way leaves the seen map: at a top or a foot (across) or at a
+  // side, of the screen or of a card (the card it goes into).
+  // (how far along the way it is from where it starts to a line across it, at x or y: Infinity where the way goes along it)
   const along = (axis, line) => (way[axis] ? (line - middle[axis]) / way[axis] : middle[axis] < line ? -Infinity : Infinity);
   const outX = along('x', way.x > 0 ? edge.right : edge.left);
   const outY = along('y', way.y > 0 ? edge.bottom : edge.top);

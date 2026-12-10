@@ -1555,14 +1555,25 @@ test('a card at the edge of the map points to the open trip\'s vehicle or the op
   assert.match(app, /toDom\(stopSign\(modes, modes\[0\], loved\)\)\] : \[\]\), el\('span', \{ class: 'name', text: data\.name \}\)\]/);
   assert.match(app, /const name = t\('map\.pointer', \{ name: target\.said \}\);\s*pointer\.setAttribute\('aria-label', name\);\s*pointer\.title = name;/);
   // where the way from the middle of the free map leaves the map that is seen: the screen but for the free map's margin,
-  // around the header card and the details only where they are (each going on to the screen's edge past the sides
-  // that do not face that middle), as below the header card on a wide screen; its outer side on that edge and its
+  // around the header card and the details only where they are (each going on past the screen's edge where it reaches
+  // it), as below the header card or below short details on a wide screen; the way starts from the nearest place to
+  // that middle from which all of it is seen (past every side of a card not at the screen's edge: below short details),
+  // so that it leaves it once and the card does not jump; its outer side on that edge and its
   // middle on the way, but round a card's corner its corner slides onto that corner, without a jump; at most 85 % of
   // the seen map's width there at a top or foot, 75 % at a side; 8 px clear of the map's buttons and notes; not put up
   // in the middle of a glide or a flight
   assert.match(app, /const cardsOver = \[\$\('controls'\), panel\]\.map\(\(node\) => node\.getBoundingClientRect\(\)\)\.filter\(\(r\) => r\.width && r\.height\)\.map\(\(r\) => inMap\(r, margin\)\);/);
   assert.match(app, /const edge = \{ left: margin, top: margin, right: viewSize\.x - margin, bottom: viewSize\.y - margin \};/);
-  assert.match(app, /const cards = cardsOver\s*\.filter\(\(r\) => !\(middle\.x > r\.left && middle\.x < r\.right && middle\.y > r\.top && middle\.y < r\.bottom\)\)\s*\.map\(\(r\) => \(\{ left: middle\.x < r\.left \? r\.left : -Infinity, top: middle\.y < r\.top \? r\.top : -Infinity, right: middle\.x > r\.right \? r\.right : Infinity, bottom: middle\.y > r\.bottom \? r\.bottom : Infinity \}\)\);/);
+  assert.match(app, /const cards = cardsOver\.map\(\(r\) => \(\{ left: r\.left <= edge\.left \? -Infinity : r\.left, top: r\.top <= edge\.top \? -Infinity : r\.top, right: r\.right >= edge\.right \? Infinity : r\.right, bottom: r\.bottom >= edge\.bottom \? Infinity : r\.bottom \}\)\);/);
+  assert.match(app, /const span = \(\) => \(\{ x: \[Math\.max\(edge\.left, \.\.\.sides\('right'\)\), Math\.min\(edge\.right, \.\.\.sides\('left'\)\)\], y: \[Math\.max\(edge\.top, \.\.\.sides\('bottom'\)\), Math\.min\(edge\.bottom, \.\.\.sides\('top'\)\)\] \}\);/);
+  // (where that place is too narrow for the card, four margins across, two up and down, the cards that narrow it go on
+  // to the screen's edge there, the narrower way first: a header card on a phone held sideways becomes a band at the top)
+  assert.match(app, /const narrow = \{ x: 4 \* margin, y: 2 \* margin \};/);
+  assert.match(app, /for \(const axis of \['x', 'y'\]\.sort\(\(a, b\) => asFound\[a\]\[1\] - asFound\[a\]\[0\] - \(asFound\[b\]\[1\] - asFound\[b\]\[0\]\)\)\) \{\s*const \[low, high\] = span\(\)\[axis\];\s*if \(high - low >= narrow\[axis\]\) continue;/);
+  assert.match(app, /if \(card\[end\] > high - narrow\[axis\]\) card\[end\] = Infinity;\s*if \(card\[start\] < low \+ narrow\[axis\]\) card\[start\] = -Infinity;/);
+  assert.match(app, /const middle = \{ x: nearest\(\(room\.left \+ room\.right\) \/ 2, seenFrom\.x\), y: nearest\(\(room\.top \+ room\.bottom\) \/ 2, seenFrom\.y\) \};/);
+  // (twice the margin inside that, where there is room: a card's side is not seen edge on, which the card would run along at once)
+  assert.match(app, /const inset = Math\.min\(2 \* margin, \(high - low\) \/ 2\);\s*return Math\.min\(Math\.max\(value, low \+ inset\), high - inset\);/);
   assert.match(app, /if \(first > 0 && first < share && first <= Math\.min\(Math\.max\(x1, x2\), Math\.max\(y1, y2\)\)\) \[share, across, into\] = \[first, inY > inX, card\];/);
   assert.match(app, /const wide = Math\.floor\(\(across \? POINTER_WIDE\.across : POINTER_WIDE\.side\) \* \(to - from\)\);/);
   assert.match(app, /const clear = \[\s*\.\.\.cards,/);
