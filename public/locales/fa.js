@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'کوچک‌نمایی',
   'map.credits': 'نمایش یا پنهان کردن منابع',
   'map.locate': 'نمایش موقعیت من',
+  'map.pointer': 'رفتن به {name}',
   'map.fullscreen': 'تمام‌صفحه',
   'map.fullscreenExit': 'خروج از تمام‌صفحه',
   'update.available': 'نسخهٔ {version} در دسترس است: تغییرات این نسخه',

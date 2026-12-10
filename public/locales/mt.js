@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'Ċekken',
   'map.credits': 'Uri jew aħbi l-krediti',
   'map.locate': 'Uri fejn jien',
+  'map.pointer': 'Mur għal {name}',
   'map.fullscreen': 'Skrin sħiħ',
   'map.fullscreenExit': 'Oħroġ mill-iskrin sħiħ',
   'update.available': 'Il-verżjoni {version} hija disponibbli: x’hemm ġdid',

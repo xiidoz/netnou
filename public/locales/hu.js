@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'Kicsinyítés',
   'map.credits': 'Források megjelenítése vagy elrejtése',
   'map.locate': 'Saját helyzet megjelenítése',
+  'map.pointer': 'Ugrás: {name}',
   'map.fullscreen': 'Teljes képernyő',
   'map.fullscreenExit': 'Kilépés a teljes képernyőből',
   'update.available': '{version} verzió elérhető: kiadási megjegyzések',

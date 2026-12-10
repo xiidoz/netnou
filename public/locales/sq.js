@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'Zvogëlo',
   'map.credits': 'Shfaq ose fshih burimet',
   'map.locate': 'Shfaq vendndodhjen time',
+  'map.pointer': 'Shko te {name}',
   'map.fullscreen': 'Ekran i plotë',
   'map.fullscreenExit': 'Dil nga ekrani i plotë',
   'update.available': 'Versioni {version} është i disponueshëm: çfarë ka të re',

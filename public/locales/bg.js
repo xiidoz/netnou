@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'Намали',
   'map.credits': 'Покажи или скрий източниците',
   'map.locate': 'Покажи моето местоположение',
+  'map.pointer': 'Премини към {name}',
   'map.fullscreen': 'Цял екран',
   'map.fullscreenExit': 'Изход от цял екран',
   'update.available': 'Налична е версия {version}: бележки по изданието',

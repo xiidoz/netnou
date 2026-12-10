@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'Thu nhỏ',
   'map.credits': 'Hiện hoặc ẩn thông tin nguồn',
   'map.locate': 'Hiển thị vị trí của tôi',
+  'map.pointer': 'Đi tới {name}',
   'map.fullscreen': 'Toàn màn hình',
   'map.fullscreenExit': 'Thoát toàn màn hình',
   'update.available': 'Đã có phiên bản {version}: ghi chú phát hành',

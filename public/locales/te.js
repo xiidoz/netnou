@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'జూమ్ అవుట్ చేయి',
   'map.credits': 'ఆధారాల వివరాలు చూపించు లేదా దాచు',
   'map.locate': 'నా లొకేషన్ చూపించు',
+  'map.pointer': 'వెళ్ళు: {name}',
   'map.fullscreen': 'పూర్తి స్క్రీన్',
   'map.fullscreenExit': 'పూర్తి స్క్రీన్ నుంచి నిష్క్రమించు',
   'update.available': 'వెర్షన్ {version} అందుబాటులో ఉంది: విడుదల వివరాలు',

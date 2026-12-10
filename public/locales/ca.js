@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'Redueix',
   'map.credits': 'Mostra o amaga els crèdits',
   'map.locate': 'Mostra la meva ubicació',
+  'map.pointer': 'Ves a {name}',
   'map.fullscreen': 'Pantalla completa',
   'map.fullscreenExit': 'Surt de la pantalla completa',
   'update.available': 'Ja hi ha la versió {version}: notes de la versió',

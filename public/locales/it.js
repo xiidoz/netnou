@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'Riduci',
   'map.credits': 'Mostra o nascondi i crediti',
   'map.locate': 'Mostra la mia posizione',
+  'map.pointer': 'Vai a {name}',
   'map.fullscreen': 'Schermo intero',
   'map.fullscreenExit': 'Esci da schermo intero',
   'update.available': 'È disponibile la versione {version}: note di rilascio',

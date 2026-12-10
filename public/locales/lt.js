@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'Atitolinti',
   'map.credits': 'Rodyti arba slėpti šaltinius',
   'map.locate': 'Rodyti mano vietą',
+  'map.pointer': 'Pereiti: {name}',
   'map.fullscreen': 'Visas ekranas',
   'map.fullscreenExit': 'Išeiti iš viso ekrano',
   'update.available': 'Yra {version} versija: kas naujo',

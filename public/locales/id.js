@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'Perkecil',
   'map.credits': 'Tampilkan atau sembunyikan kredit',
   'map.locate': 'Tampilkan lokasi saya',
+  'map.pointer': 'Lompat ke {name}',
   'map.fullscreen': 'Layar penuh',
   'map.fullscreenExit': 'Keluar dari layar penuh',
   'update.available': 'Versi {version} tersedia: catatan rilis',

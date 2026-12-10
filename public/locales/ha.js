@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'Zuƙo waje',
   'map.credits': 'Nuna ko ɓoye tushen bayanai',
   'map.locate': 'Nuna inda nake',
+  'map.pointer': 'Je zuwa {name}',
   'map.fullscreen': 'Cikakken allo',
   'map.fullscreenExit': 'Fita daga cikakken allo',
   'update.available': 'Akwai sigar {version}: bayanan sabuntawa',

@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'Þysja út',
   'map.credits': 'Sýna eða fela heimildir',
   'map.locate': 'Sýna staðsetningu mína',
+  'map.pointer': 'Fara til: {name}',
   'map.fullscreen': 'Fylla skjáinn',
   'map.fullscreenExit': 'Hætta að fylla skjáinn',
   'update.available': 'Útgáfa {version} er komin: hvað er nýtt',

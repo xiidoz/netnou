@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'Mag-zoom out',
   'map.credits': 'Ipakita o itago ang mga credit',
   'map.locate': 'Ipakita ang lokasyon ko',
+  'map.pointer': 'Pumunta sa {name}',
   'map.fullscreen': 'Buong screen',
   'map.fullscreenExit': 'Umalis sa buong screen',
   'update.available': 'Available na ang bersyon {version}: mga tala ng release',

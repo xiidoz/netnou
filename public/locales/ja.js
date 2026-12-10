@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': '縮小',
   'map.credits': '出典の表示・非表示',
   'map.locate': '現在地を表示',
+  'map.pointer': '{name}へ移動',
   'map.fullscreen': '全画面表示',
   'map.fullscreenExit': '全画面表示を終了',
   'update.available': 'バージョン{version}が利用可能です：リリースノート',

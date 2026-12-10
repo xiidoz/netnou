@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'Одзумирај',
   'map.credits': 'Прикажи или скриј ги изворите',
   'map.locate': 'Прикажи ја мојата локација',
+  'map.pointer': 'Оди до {name}',
   'map.fullscreen': 'Цел екран',
   'map.fullscreenExit': 'Излези од цел екран',
   'update.available': 'Достапна е верзијата {version}: белешки за изданието',

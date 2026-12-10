@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'Loitonna',
   'map.credits': 'Näytä tai piilota lähdetiedot',
   'map.locate': 'Näytä sijaintini',
+  'map.pointer': 'Siirry: {name}',
   'map.fullscreen': 'Koko näyttö',
   'map.fullscreenExit': 'Poistu koko näytöstä',
   'update.available': 'Versio {version} on saatavilla: mitä uutta',

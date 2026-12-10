@@ -1320,7 +1320,9 @@ otherwise a server would load a file written by older code:
   mark to mark, + and − zoom there, Enter opens what lies under it; while it
   has the keyboard, these keys show at its foot. It comes last in the order
   of the page, after the details and the card; "Zur Karte", the first stop
-  of the Tab key and seen only then, leads there at once.
+  of the Tab key and seen only then, leads there at once. Right after it
+  comes the card at the edge of the map that names the open vehicle or stop
+  while it is out of view ("Bus 84"), and leads back to it.
   On a narrow screen the filters are one row that scrolls sideways; arrows at
   its ends show that it goes on and move it. On a wide screen they wrap onto
   as many rows as they need. The arrows are left out of the tab order and

@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'Zoom ut',
   'map.credits': 'Vis eller skjul kildehenvisninger',
   'map.locate': 'Vis posisjonen min',
+  'map.pointer': 'Gå til {name}',
   'map.fullscreen': 'Fullskjerm',
   'map.fullscreenExit': 'Avslutt fullskjerm',
   'update.available': 'Versjon {version} er tilgjengelig: hva er nytt',

@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'Dûr bike',
   'map.credits': 'Çavkaniyan nîşan bide an veşêre',
   'map.locate': 'Cihê min nîşan bide',
+  'map.pointer': 'Here {name}',
   'map.fullscreen': 'Ekrana tijî',
   'map.fullscreenExit': 'Ji ekrana tijî derkeve',
   'update.available': 'Guhertoya {version} heye: notên weşanê',

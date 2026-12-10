@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'زوم آؤٹ',
   'map.credits': 'حوالہ جات دکھائیں یا چھپائیں',
   'map.locate': 'میرا مقام دکھائیں',
+  'map.pointer': '{name} پر جائیں',
   'map.fullscreen': 'پوری اسکرین',
   'map.fullscreenExit': 'پوری اسکرین سے باہر نکلیں',
   'update.available': 'ورژن {version} دستیاب ہے: ریلیز نوٹس',

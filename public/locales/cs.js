@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'Oddálit',
   'map.credits': 'Zobrazit nebo skrýt zdroje',
   'map.locate': 'Zobrazit moji polohu',
+  'map.pointer': 'Přejít na {name}',
   'map.fullscreen': 'Celá obrazovka',
   'map.fullscreenExit': 'Ukončit celou obrazovku',
   'update.available': 'Je k dispozici verze {version}: poznámky k vydání',

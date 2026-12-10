@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'சிறிதாக்கு',
   'map.credits': 'மூலக் குறிப்புகளைக் காட்டு அல்லது மறை',
   'map.locate': 'என் இருப்பிடத்தைக் காட்டு',
+  'map.pointer': 'செல்: {name}',
   'map.fullscreen': 'முழுத்திரை',
   'map.fullscreenExit': 'முழுத்திரையிலிருந்து வெளியேறு',
   'update.available': 'பதிப்பு {version} கிடைக்கிறது: வெளியீட்டுக் குறிப்புகள்',

@@ -140,6 +140,40 @@ button { font: inherit; color: inherit; }
 :root[data-theme="dark"] .maplibregl-ctrl-icon,
 :root[data-theme="dark"] .maplibregl-ctrl-attrib-button { filter: invert(1) hue-rotate(180deg); }
 
+/* The card that points to the vehicle of an open trip or an open stop while it is out of sight (app.js, "the pointer
+   to what is open"): as high as a finger needs, in the colours of the cards, with the line's badge or the stop's mark
+   and its name, and an arrow at the end that faces it, which the script turns towards it. The map is left to right
+   whatever the language: .leftward puts the arrow at the left end. The script gives it its place and its widest; a
+   name longer than that ends in "…". */
+.pointer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pointer.leftward { flex-direction: row-reverse; }
+.pointer .what { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pointer .name { overflow: hidden; text-overflow: ellipsis; font-size: 15px; font-weight: 600; }
+.pointer .badge, .pointer .stop-sign { flex: none; }
+.pointer .icon { width: 16px; height: 16px; }
+@media (hover: hover) {
+  .pointer:hover { background: var(--bg-subtle); }
+}
+
 /* ---------- cards ---------- */
 
 .card {

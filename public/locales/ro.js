@@ -35,6 +35,7 @@ export default {
   'map.zoomOut': 'Micșorează',
   'map.credits': 'Afișează sau ascunde sursele',
   'map.locate': 'Arată locația mea',
+  'map.pointer': 'Mergi la {name}',
   'map.fullscreen': 'Ecran complet',
   'map.fullscreenExit': 'Ieși din ecranul complet',
   'update.available': 'Versiunea {version} este disponibilă: note de versiune',

@@ -17,7 +17,7 @@ import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choic
 import { HELD, heldArea, heldDetails, heldLast, heldPaths, holdArea, holdDetails, holdLast } from './held.js';
 import { DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
 import { BOARD_MAX, BOARD_SHARE, BOARD_STOPS, boardBlocks, boardQuery, boardShare, displayQuery, ledBy, readBoard, readDisplay, readStops } from './display.js';
-import { mdiArrowCollapse, mdiArrowExpand, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiCityVariantOutline, mdiFullscreen, mdiFullscreenExit, mdiHeart, mdiHeartOutline, mdiMinusCircleOutline, mdiPlus } from './vendor/material-design-icons/icons.js';
+import { mdiArrowCollapse, mdiArrowExpand, mdiArrowRight, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiCityVariantOutline, mdiFullscreen, mdiFullscreenExit, mdiHeart, mdiHeartOutline, mdiMinusCircleOutline, mdiPlus } from './vendor/material-design-icons/icons.js';
 import { AttributionControl, MapLibreMap, NavigationControl } from './vendor/maplibre-gl/maplibre-gl.mjs';
 
 // The modes, each with a chip where the timetable has it. Same ids as MODES in
@@ -1774,6 +1774,8 @@ function draw() {
     const box = map.getContainer();
     if (cross.view.x === viewSize.x && cross.view.y === viewSize.y && box.clientWidth === viewSize.x && box.clientHeight === viewSize.y) aimCross();
   } else if (cross.aim) dropAim();
+  // (the card that points to what is open, where it is off the free map)
+  placePointer();
   nextFrame();
   // (last: a glide that jumps, where motion is reduced, draws the next frame at once)
   glideToChosen();
@@ -3076,6 +3078,336 @@ map.getContainer().addEventListener('click', (event) => {
   if (button.classList.contains('maplibregl-ctrl-zoom-in')) map.zoomIn({ around }, { originalEvent: event, aroundChosen: true });
   else map.zoomOut({ around }, { originalEvent: event, aroundChosen: true });
 }, true);
+
+// ---------- the pointer to what is open ----------
+
+// Where the vehicle of an open trip, or an open stop, is wholly out of sight
+// (off the screen, under the header card or the details), as after the map
+// was dragged away from it, or for a trip opened while its vehicle is far
+// off, a card at the edge of the map says what it is, in the words of its
+// details: the line in its badge, "Bus 84", or the stop's mark and its name
+// (#411). An arrow at its end turns towards it. A tap, a click or the
+// keyboard on the card glides the map back to it, into the middle of the
+// free map (freeMap), and the vehicle is followed again (keepInSight). The
+// card sits where the way from the middle of the free map to what it
+// points to reaches the edge of the screen, and where a card covers that,
+// round that card: it follows the edge of the screen up to the header card
+// or the details and goes round them only where they are, as below the
+// header card or below short details on a wide screen. It gives way to
+// the map's buttons and notes, sliding along them. Not while the map
+// follows the vehicle, which brings it back by itself.
+const POINTER_CLEAR_PX = 8; // kept free around the map's buttons and notes (around the cards and at the screen's edges: the margin of freeMap)
+const POINTER_WIDE = { across: 0.85, side: 0.75 }; // the most of the seen map's width there it takes at a top or foot, and at a side (where most
+// names of stops still fit on a phone, which begin with their town: "Nürnberg Celtisplatz")
+const POINTER_REACH_PX = 12; // how far the mark of a stop reaches from its middle (a vehicle's: SIGHT_MARK_PX)
+const POINTER_BACK_PX = 16; // how far into sight it is to come before the card goes: not one that blinks at the edge
+const POINTER_ARROW_PX = 21; // from the card's end to the middle of its arrow: border, padding and half the arrow (style.css)
+const POINTER_TALL_PX = 44; // its height (style.css): less map than that below short details, and they count as reaching the foot
+const POINTER_GLIDE_MS = 250; // a jump of more than its height glides this long
+const pointer = el('button', { type: 'button', class: 'pointer' }, [el('span', { class: 'what', dir: 'auto' }), icon(mdiArrowRight)]);
+pointer.hidden = true;
+pointer.addEventListener('click', pointBack);
+// (after the map in the order of the keyboard, before its buttons)
+map.getCanvasContainer().after(pointer);
+let pointed = null; // what the card shows: { key, wide, size }, and where it went and what it pointed to there: { goal, at }
+let movedByHand = false; // whether a hand moves the map now: the card is not put up in the middle of a glide or a flight
+map.on('movestart', (event) => {
+  movedByHand = Boolean(event.originalEvent);
+});
+map.on('moveend', () => {
+  movedByHand = false;
+});
+
+/**
+ * What the card points to, where it is out of sight: where it is on the
+ * screen, the free map, what tells it from another (key), what a screen
+ * reader hears (said) and what the card shows (shown); else null.
+ */
+function pointerTarget() {
+  const selection = state.selection;
+  if (!selection || FIXED || state.display || state.board !== null || panel.hidden) return null;
+  // (nor while what the search found or the settings hang over the map: what is looked at there comes first)
+  if ($('search').classList.contains('open') || !$('settings').hidden) return null;
+  let target = null;
+  if (selection.type === 'trip') {
+    // (followed, the map brings it back by itself, unless a hand holds the map)
+    if (sight?.selection === selection && sight.seen && !sightHeld.size) return null;
+    // (not while its details are coming, with which the map may go to it, fitTrip; but where they fail to come, as offline)
+    if (!selection.loaded && !selection.failing) return null;
+    const v = state.vehicles.get(selection.id);
+    if (!v || v.lat === null || !state.enabled.has(v.mode)) return null;
+    const said = lineSaid(v.line, v.mode);
+    target = {
+      lon: v.lon, lat: v.lat, reach: SIGHT_MARK_PX, key: `trip ${v.line} ${v.mode} ${language}`, said,
+      shown: () => [toDom(badgeOf(`${said.charAt(0).toUpperCase()}${said.slice(1)}`, v.mode))],
+    };
+  } else if (selection.type === 'station' && selection.data?.lat !== undefined) {
+    const { data } = selection;
+    const loved = favouriteStop(data);
+    target = {
+      lon: data.lon, lat: data.lat, reach: POINTER_REACH_PX, key: `station ${data.id} ${loved} ${language}`, said: data.name,
+      shown: () => {
+        const { modes } = openStop(data);
+        return [...(modes.length ? [toDom(stopSign(modes, modes[0], loved))] : []), el('span', { class: 'name', text: data.name })];
+      },
+    };
+  }
+  if (!target) return null;
+  const { padding, fits, margin } = freeMap();
+  if (!fits) return null;
+  const room = { left: padding.left, top: padding.top, right: viewSize.x - padding.right, bottom: viewSize.y - padding.bottom };
+  const at = map.project([target.lon, target.lat]);
+  // How far into sight its middle is, less than nothing out of it: on the
+  // screen, and clear of the header card and of the details over the map.
+  // Not the free map, which only says where the card goes and where a press
+  // puts it: what lies beside it is seen as well, as on a wide screen below
+  // the header card. A card comes once its mark is wholly out of sight, and
+  // goes once it is well in sight again.
+  const seen = Math.min(at.x, viewSize.x - at.x, at.y, viewSize.y - at.y, outsideOf(coverOf($('controls')), at), outsideOf(coverOf(panel), at));
+  if (pointer.hidden ? seen > -target.reach : seen > POINTER_BACK_PX) return null;
+  return { ...target, at, room, margin };
+}
+
+/**
+ * The box of a card over the map, as far as it hides it: a side of it at the
+ * edge of the screen goes on past it, as the sheet of the details does across
+ * a phone, so that what is under it at the side of the screen is as deep under
+ * it as its top says.
+ */
+function coverOf(node) {
+  const { left, top, right, bottom } = node.getBoundingClientRect();
+  return { left: left <= 0 ? -Infinity : left, top: top <= 0 ? -Infinity : top, right: right >= viewSize.x ? Infinity : right, bottom: bottom >= viewSize.y ? Infinity : bottom };
+}
+
+/** How far a point is outside a box, less than nothing inside it: as far as it is from its nearest edge. */
+function outsideOf(box, { x, y }) {
+  const [dx, dy] = [Math.max(box.left - x, 0, x - box.right), Math.max(box.top - y, 0, y - box.bottom)];
+  return dx || dy ? Math.hypot(dx, dy) : -Math.min(x - box.left, box.right - x, y - box.top, box.bottom - y);
+}
+
+/** With each frame: the card put where it points from, or taken away. */
+function placePointer() {
+  const target = pointerTarget();
+  // (not while the sheet or the card is pulled: where it comes to rest says how much map is free)
+  if (!target || panel.classList.contains('dragging') || $('controls').classList.contains('dragging')) {
+    hidePointer();
+    return;
+  }
+  // (not put up in the middle of a glide or a flight, which may be bringing it)
+  const fresh = pointer.hidden;
+  if (fresh && map.isMoving() && !movedByHand) return;
+  const { at, room, margin } = target;
+  // (what it keeps clear of, read before anything is written)
+  const box = map.getContainer().getBoundingClientRect();
+  const inMap = (r, more) => ({ left: r.left - box.left - more, top: r.top - box.top - more, right: r.right - box.left + more, bottom: r.bottom - box.top + more });
+  const cardsOver = [$('controls'), panel].map((node) => node.getBoundingClientRect()).filter((r) => r.width && r.height).map((r) => inMap(r, margin));
+  // The map that is seen: the screen but for the margin at its edges, and
+  // but for the header card and the details with the margin around them,
+  // each going on past the screen's edge where it reaches it: on a wide
+  // screen the header card past its top and its start, the details past
+  // their top and end, and past their foot only where they reach down to
+  // it. Where that leaves too little map for the card between two cards,
+  // less than four margins across as it is wide, the shallower of them
+  // goes on across the screen: the header card above the map beside it on
+  // a phone held sideways or a tablet. Where it leaves less than the
+  // card's height below or above one, that card goes on to the screen's
+  // edge there.
+  const edge = { left: margin, top: margin, right: viewSize.x - margin, bottom: viewSize.y - margin };
+  const cards = cardsOver.map((r) => ({ left: r.left <= edge.left ? -Infinity : r.left, top: r.top <= edge.top ? -Infinity : r.top, right: r.right >= edge.right ? Infinity : r.right, bottom: r.bottom >= edge.bottom ? Infinity : r.bottom }));
+  const shallower = (a, b) => (a.top === -Infinity && b.top === -Infinity ? (a.bottom < b.bottom ? a : b) : a.bottom === Infinity && b.bottom === Infinity ? (a.top > b.top ? a : b) : null);
+  for (const a of cards) {
+    for (const b of cards) {
+      if (!(a.left < b.left && b.left - a.right < 4 * margin && a.top < b.bottom && b.top < a.bottom)) continue;
+      const band = shallower(a, b);
+      if (band) Object.assign(band, { left: -Infinity, right: Infinity, widened: true });
+    }
+  }
+  for (const card of cards.filter((c) => Number.isFinite(c.left) || Number.isFinite(c.right))) {
+    if (edge.bottom - card.bottom < POINTER_TALL_PX) card.bottom = Infinity;
+    if (card.top - edge.top < POINTER_TALL_PX) card.top = -Infinity;
+  }
+  // Where the way from the middle of the free map to what it points to
+  // reaches the edge of the screen (what is on the screen under a card:
+  // where it is). Where that is under a card, the card goes round it
+  // instead, step for step, to the card's inner side: round the header card
+  // or short details as seen from beyond their outer corner, so that the
+  // stretch of the screen's edge they cover is laid along their inner
+  // sides, each part to the nearer one; from a card across the screen or
+  // down all of a side, straight out. So the card follows the edge of the
+  // screen up to a card, and from there goes round that card, without a
+  // jump. The side it is on, as the way it faces into the seen map:
+  // '-x' at the screen's right edge or a card's left side, '+x' at the
+  // left edge or a card's right side, '-y' at the foot of the screen or a
+  // card's top, '+y' at the top of the screen or a card's foot.
+  const middle = { x: (room.left + room.right) / 2, y: (room.top + room.bottom) / 2 };
+  const way = { x: at.x - middle.x, y: at.y - middle.y };
+  const reach = (axis, low, high) => (way[axis] > 0 ? (high - middle[axis]) / way[axis] : way[axis] < 0 ? (low - middle[axis]) / way[axis] : Infinity);
+  const [byX, byY] = [reach('x', edge.left, edge.right), reach('y', edge.top, edge.bottom)];
+  const share = Math.max(0, Math.min(1, byX, byY));
+  let spot = { x: middle.x + share * way.x, y: middle.y + share * way.y, side: share < 1 ? (byX < byY ? (way.x > 0 ? '-x' : '+x') : way.y > 0 ? '-y' : '+y') : null };
+  const round = (card, { x, y }) => {
+    const sides = [['left', '-x'], ['right', '+x'], ['top', '-y'], ['bottom', '+y']].filter(([key]) => Number.isFinite(card[key]));
+    const upright = sides.filter(([key]) => key === 'left' || key === 'right');
+    const level = sides.filter(([key]) => key === 'top' || key === 'bottom');
+    if (upright.length === 1 && level.length === 1) {
+      const [[keyX, sideX], [keyY, sideY]] = [upright[0], level[0]];
+      const corner = { x: card[keyX], y: card[keyY] };
+      // (seen from its outer corner moved on beyond the screen's edge across
+      // its shorter way, twice its length that way: the stretch of the
+      // screen's edge along its long side goes mostly straight across to
+      // its inner side there, the last third round its inner corner to its
+      // other one; the stretch along its short side to the end of that inner
+      // side. Tall details: beside them at about the height of the point; the
+      // header card: below it. A card about as tall as it is wide, from
+      // between, so that details growing or shrinking move the card little)
+      const out = { x: keyX === 'left' ? 1 : -1, y: keyY === 'top' ? 1 : -1 };
+      const size = { x: out.x > 0 ? edge.right - corner.x : corner.x - edge.left, y: out.y > 0 ? edge.bottom - corner.y : corner.y - edge.top };
+      const tall = Math.min(Math.max((size.y / size.x - 0.75) / 0.5, 0), 1);
+      const from = { x: corner.x + out.x * size.x * (1 + 2 * tall), y: corner.y + out.y * size.y * (3 - 2 * tall) };
+      const [dx, dy] = [x - from.x, y - from.y];
+      const atUpright = dx ? from.y + ((corner.x - from.x) / dx) * dy : NaN;
+      if ((atUpright - corner.y) * out.y >= 0) return { x: corner.x, y: atUpright, side: sideX };
+      return { x: dy ? from.x + ((corner.y - from.y) / dy) * dx : x, y: corner.y, side: sideY };
+    }
+    const ways = sides.map(([key, side]) => (key === 'left' || key === 'right' ? { x: card[key], y, side, off: Math.abs(x - card[key]) } : { x, y: card[key], side, off: Math.abs(y - card[key]) }));
+    return ways.length ? ways.reduce((best, next) => (next.off < best.off ? next : best)) : { x, y, side: null };
+  };
+  // (round a card as it is before one widened across the screen, which only
+  // closes a gap: else details beside it would be passed round from that)
+  let into = null;
+  for (let pass = 0; pass <= cards.length; pass++) {
+    const under = cards.filter((c) => c.left < spot.x && spot.x < c.right && c.top < spot.y && spot.y < c.bottom);
+    const card = under.find((c) => !c.widened) ?? under[0];
+    if (!card) break;
+    [spot, into] = [round(card, spot), card];
+  }
+  // (on the screen and under nothing: the nearest edge)
+  spot.side ??= [['-x', edge.right - spot.x], ['+x', spot.x - edge.left], ['-y', edge.bottom - spot.y], ['+y', spot.y - edge.top]].reduce((best, next) => (next[1] < best[1] ? next : best))[0];
+  const across = spot.side === '-y' || spot.side === '+y';
+  // Its width at most a share of the seen map's across where it is: beside
+  // the header card on a wide screen what is between it and the details,
+  // below it what is between the screen's edge and the details.
+  let [from, to] = [edge.left, edge.right];
+  for (const card of cards) {
+    if (!(card.top < spot.y && spot.y < card.bottom)) continue;
+    if (card.right <= spot.x + 0.5) from = Math.max(from, card.right);
+    else if (card.left >= spot.x - 0.5) to = Math.min(to, card.left);
+  }
+  const wide = Math.floor((across ? POINTER_WIDE.across : POINTER_WIDE.side) * (to - from));
+  if (pointed?.key !== target.key) {
+    pointer.firstChild.replaceChildren(...target.shown());
+    const name = t('map.pointer', { name: target.said });
+    pointer.setAttribute('aria-label', name);
+    pointer.title = name;
+    pointed = { key: target.key, wide: null, size: null, goal: null, at: null };
+  }
+  if (pointed.wide !== wide) {
+    pointer.style.maxWidth = `${wide}px`;
+    pointed.wide = wide;
+    pointed.size = null;
+  }
+  const clear = [
+    ...cards,
+    ...[...map.getContainer().querySelectorAll('.maplibregl-ctrl'), ...document.querySelectorAll('.tip:not([hidden])')]
+      .map((node) => node.getBoundingClientRect())
+      .filter((r) => r.width && r.height)
+      .map((r) => inMap(r, POINTER_CLEAR_PX)),
+  ];
+  pointer.hidden = false;
+  pointed.size ??= [pointer.offsetWidth, pointer.offsetHeight];
+  const [w, h] = pointed.size;
+  // Its outer side on that edge, its middle there. Near the inner corner of
+  // a card that it goes round, at the card's side close to its foot or at
+  // its foot close to its side, the card's corner slides onto that corner,
+  // so that it rounds it without a jump: below the header card, from its
+  // middle there to its start at the corner, over the last of its width;
+  // beside it, from its middle to its top, over the last of its height.
+  // Where that is on a button or a note, the nearest place beside it, along
+  // the edge where that is on the screen.
+  const within = (value, low, high) => Math.min(Math.max(value, low), Math.max(low, high));
+  let x = spot.side === '-x' ? spot.x - w : spot.side === '+x' ? spot.x : spot.x - w / 2;
+  let y = spot.side === '-y' ? spot.y - h : spot.side === '+y' ? spot.y : spot.y - h / 2;
+  const corner = into && { x: [into.left, into.right].find(Number.isFinite), y: [into.top, into.bottom].find(Number.isFinite) };
+  if (corner?.x !== undefined && corner.y !== undefined) {
+    if (across) x += Math.max(0, 1 - Math.abs(corner.x - spot.x) / w) * ((corner.x === into.right ? corner.x : corner.x - w) - x);
+    else y += Math.max(0, 1 - Math.abs(corner.y - spot.y) / h) * ((corner.y === into.bottom ? corner.y : corner.y - h) - y);
+  }
+  x = within(x, edge.left, edge.right - w);
+  y = within(y, edge.top, edge.bottom - h);
+  // (of the ways off it, one on the screen and clear of everything else where
+  // there is one: not from one button onto the next and back. A way onto
+  // something else counts with its own next step, so that just below the
+  // details it steps aside from the buttons there rather than going round
+  // the details' far side)
+  const meets = (px, py, r) => px < r.right && px + w > r.left && py < r.bottom && py + h > r.top;
+  const hitAt = ([px, py]) => clear.find((r) => meets(px, py, r));
+  const waysOff = ([px, py], hit) => [[hit.left - w, py], [hit.right, py], [px, hit.top - h], [px, hit.bottom]].filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b));
+  const onScreen = ([px, py]) => px >= edge.left && px + w <= edge.right && py >= edge.top && py + h <= edge.bottom;
+  for (let pass = 0; pass < 4; pass++) {
+    const hit = hitAt([x, y]);
+    if (!hit) break;
+    const ways = waysOff([x, y], hit);
+    const free = ways.filter(onScreen);
+    const open = free.flatMap((way) => (hitAt(way) ? waysOff(way, hitAt(way)).filter(onScreen) : [way])).filter((way) => !hitAt(way));
+    if (!ways.length) break;
+    [x, y] = (open.length ? open : free.length ? free : ways).reduce((best, next) => (Math.hypot(next[0] - x, next[1] - y) < Math.hypot(best[0] - x, best[1] - y) ? next : best));
+  }
+  // A jump of where it goes, as where the details grow or shrink under it:
+  // it glides there from where it was, the rest of the way left as an
+  // offset that comes down to nothing (by itself, frame by frame), so that
+  // the glide ends on where it goes even as that moves on meanwhile. Not
+  // where what it points to moved about as far, as in a quick pan: there it
+  // goes along with the map. Not with reduced motion.
+  const goal = [Math.round(x), Math.round(y)];
+  const moved = pointed.at ? Math.hypot(at.x - pointed.at[0], at.y - pointed.at[1]) : 0;
+  if (fresh) for (const glide of pointer.getAnimations()) glide.cancel();
+  else if (pointed.goal && !calmMotion() && Math.hypot(goal[0] - pointed.goal[0], goal[1] - pointed.goal[1]) - moved > POINTER_TALL_PX) {
+    const [offX = 0, offY = 0] = getComputedStyle(pointer).translate.split(' ').map((part) => parseFloat(part) || 0);
+    const rest = [pointed.goal[0] + offX - goal[0], pointed.goal[1] + offY - goal[1]].map((px) => `${px}px`).join(' ');
+    pointer.animate([{ translate: rest }, { translate: '0px 0px' }], { duration: POINTER_GLIDE_MS, easing: 'ease-out' });
+  }
+  [pointed.goal, pointed.at] = [goal, [at.x, at.y]];
+  // The arrow at the end that faces it, turned as the way from the arrow to
+  // it goes: straight up where it is straight above. It goes to the other
+  // end only once what it points to is a quarter of the card past its
+  // middle, so that the card does not turn over and back as that goes by
+  // above or below it.
+  const middleX = x + w / 2;
+  const lean = fresh ? 0 : w / 4;
+  const right = pointer.classList.contains('leftward') ? at.x > middleX + lean : at.x >= middleX - lean;
+  pointer.classList.toggle('leftward', !right);
+  pointer.style.transform = `translate(${goal[0]}px, ${goal[1]}px)`;
+  const arrow = { x: right ? x + w - POINTER_ARROW_PX : x + POINTER_ARROW_PX, y: y + h / 2 };
+  pointer.lastChild.style.transform = `rotate(${Math.atan2(at.y - arrow.y, at.x - arrow.x).toFixed(3)}rad)`;
+}
+
+/** Takes the card away; the keyboard on it goes on to the map, where what it pointed to now is, under the crosshair. */
+function hidePointer() {
+  if (pointer.hidden) return;
+  const keys = document.activeElement === pointer && pointer.matches(':focus-visible');
+  pointer.hidden = true;
+  if (keys) map.getCanvas().focus();
+}
+
+/** The card pressed: the map glides back to what it points to, into the middle of the free map; a vehicle is followed again. */
+function pointBack() {
+  const target = pointerTarget();
+  if (!target) return;
+  // (the glide of a drag let go ends: the map is not to go on away from it meanwhile)
+  map.stop();
+  if (state.selection.type === 'trip') {
+    keepInSight(state.selection, true);
+    askDraw();
+    return;
+  }
+  const { at, room } = target;
+  const [x, y] = [(room.left + room.right) / 2, (room.top + room.bottom) / 2];
+  const far = Math.hypot(at.x - x, at.y - y);
+  // (as a glide to a vehicle, glideToChosen: quick, in one jump where motion is reduced or it is further than across the screen)
+  const duration = calmMotion() || far > Math.hypot(viewSize.x, viewSize.y) ? 0 : Math.round(Math.min(SIGHT_GLIDE_MS[1], Math.max(SIGHT_GLIDE_MS[0], 1.5 * far)));
+  const centre = map.project(map.getCenter());
+  map.easeTo({ center: map.unproject([centre.x + at.x - x, centre.y + at.y - y]), duration });
+}
 
 // ---------- search ----------
 
@@ -6590,8 +6922,9 @@ function clearOfCards() {
 
 /**
  * The padding of clearOfCards, and whether the map it leaves is free of the
- * cards (fits) or it had to give up on that; with a height, for a sheet as
- * high as that (roomForCross).
+ * cards (fits) or it had to give up on that, with the margin it keeps from
+ * them and from the edges of the screen; with a height, for a sheet as high
+ * as that (roomForCross).
  */
 function freeMap(sheetHeight) {
   // (on a phone between the card and the sheet there is room for little more than a vehicle's label as margin)
@@ -6615,12 +6948,12 @@ function freeMap(sheetHeight) {
   const padding = narrowScreen.matches
     ? { top: card.bottom + margin, bottom: viewSize.y - sheetTop + margin, left: margin, right: margin }
     : { top: margin, bottom: margin, left: mirrored ? beside : pastCard, right: mirrored ? pastCard : beside };
-  if (fits(padding)) return { padding, fits: true };
+  if (fits(padding)) return { padding, fits: true, margin };
   // (a map too narrow beside the card, such as beside a board: below the card then)
   const below = { top: card.bottom + margin, bottom: margin, left: mirrored ? beside : margin, right: mirrored ? margin : beside };
-  if (!narrowScreen.matches && fits(below)) return { padding: below, fits: true };
+  if (!narrowScreen.matches && fits(below)) return { padding: below, fits: true, margin };
   // (in a window too small for that, better covered in part than not shown)
-  return { padding: { top: margin, bottom: margin, left: margin, right: margin }, fits: false };
+  return { padding: { top: margin, bottom: margin, left: margin, right: margin }, fits: false, margin };
 }
 
 /**
