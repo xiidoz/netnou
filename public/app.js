@@ -3109,7 +3109,7 @@ pointer.hidden = true;
 pointer.addEventListener('click', pointBack);
 // (after the map in the order of the keyboard, before its buttons)
 map.getCanvasContainer().after(pointer);
-let pointed = null; // what the card shows: { key, wide, size }, and where it goes: { goal }
+let pointed = null; // what the card shows: { key, wide, size }, and where it went and what it pointed to there: { goal, at }
 let movedByHand = false; // whether a hand moves the map now: the card is not put up in the middle of a glide or a flight
 map.on('movestart', (event) => {
   movedByHand = Boolean(event.originalEvent);
@@ -3299,7 +3299,7 @@ function placePointer() {
     const name = t('map.pointer', { name: target.said });
     pointer.setAttribute('aria-label', name);
     pointer.title = name;
-    pointed = { key: target.key, wide: null, size: null, goal: null };
+    pointed = { key: target.key, wide: null, size: null, goal: null, at: null };
   }
   if (pointed.wide !== wide) {
     pointer.style.maxWidth = `${wide}px`;
@@ -3356,15 +3356,17 @@ function placePointer() {
   // it glides there from where it was, the rest of the way left as an
   // offset that comes down to nothing (by itself, frame by frame), so that
   // the glide ends on where it goes even as that moves on meanwhile. Not
-  // with reduced motion.
+  // where what it points to moved about as far, as in a quick pan: there it
+  // goes along with the map. Not with reduced motion.
   const goal = [Math.round(x), Math.round(y)];
+  const moved = pointed.at ? Math.hypot(at.x - pointed.at[0], at.y - pointed.at[1]) : 0;
   if (fresh) for (const glide of pointer.getAnimations()) glide.cancel();
-  else if (pointed.goal && !calmMotion() && Math.hypot(goal[0] - pointed.goal[0], goal[1] - pointed.goal[1]) > POINTER_TALL_PX) {
-    const [offX = 0, offY = 0] = (getComputedStyle(pointer).translate.match(/-?[\d.]+/g) ?? []).map(Number);
+  else if (pointed.goal && !calmMotion() && Math.hypot(goal[0] - pointed.goal[0], goal[1] - pointed.goal[1]) - moved > POINTER_TALL_PX) {
+    const [offX = 0, offY = 0] = getComputedStyle(pointer).translate.split(' ').map((part) => parseFloat(part) || 0);
     const rest = [pointed.goal[0] + offX - goal[0], pointed.goal[1] + offY - goal[1]].map((px) => `${px}px`).join(' ');
     pointer.animate([{ translate: rest }, { translate: '0px 0px' }], { duration: POINTER_GLIDE_MS, easing: 'ease-out' });
   }
-  pointed.goal = goal;
+  [pointed.goal, pointed.at] = [goal, [at.x, at.y]];
   // The arrow at the end that faces it, turned as the way from the arrow to
   // it goes: straight up where it is straight above. It goes to the other
   // end only once what it points to is a quarter of the card past its

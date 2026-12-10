@@ -1587,8 +1587,12 @@ test('a card at the edge of the map points to the open trip\'s vehicle or the op
   assert.match(app, /const open = free\.flatMap\(\(way\) => \(hitAt\(way\) \? waysOff\(way, hitAt\(way\)\)\.filter\(onScreen\) : \[way\]\)\)\.filter\(\(way\) => !hitAt\(way\)\);/);
   assert.match(app, /\[x, y\] = \(open\.length \? open : free\.length \? free : ways\)\.reduce\(/);
   // (a jump of where it goes glides there from where it was: the rest of the way an offset that comes down to nothing,
-  // so the glide ends on where it goes even as that moves on; not with reduced motion)
-  assert.match(app, /else if \(pointed\.goal && !calmMotion\(\) && Math\.hypot\(goal\[0\] - pointed\.goal\[0\], goal\[1\] - pointed\.goal\[1\]\) > POINTER_TALL_PX\) \{/);
+  // so the glide ends on where it goes even as that moves on; not where what it points to moved about as far, as in a
+  // quick pan; not with reduced motion)
+  assert.match(app, /const moved = pointed\.at \? Math\.hypot\(at\.x - pointed\.at\[0\], at\.y - pointed\.at\[1\]\) : 0;/);
+  assert.match(app, /else if \(pointed\.goal && !calmMotion\(\) && Math\.hypot\(goal\[0\] - pointed\.goal\[0\], goal\[1\] - pointed\.goal\[1\]\) - moved > POINTER_TALL_PX\) \{/);
+  assert.match(app, /const \[offX = 0, offY = 0\] = getComputedStyle\(pointer\)\.translate\.split\(' '\)\.map\(\(part\) => parseFloat\(part\) \|\| 0\);/);
+  assert.match(app, /\[pointed\.goal, pointed\.at\] = \[goal, \[at\.x, at\.y\]\];/);
   assert.match(app, /pointer\.animate\(\[\{ translate: rest \}, \{ translate: '0px 0px' \}\], \{ duration: POINTER_GLIDE_MS, easing: 'ease-out' \}\);/);
   assert.match(app, /if \(fresh\) for \(const glide of pointer\.getAnimations\(\)\) glide\.cancel\(\);/);
   assert.match(app, /const POINTER_GLIDE_MS = 250;/);
