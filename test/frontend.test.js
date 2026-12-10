@@ -1554,18 +1554,20 @@ test('a card at the edge of the map points to the open trip\'s vehicle or the op
   assert.match(app, /shown: \(\) => \[toDom\(badgeOf\(`\$\{said\.charAt\(0\)\.toUpperCase\(\)\}\$\{said\.slice\(1\)\}`, v\.mode\)\)\]/);
   assert.match(app, /toDom\(stopSign\(modes, modes\[0\], loved\)\)\] : \[\]\), el\('span', \{ class: 'name', text: data\.name \}\)\]/);
   assert.match(app, /const name = t\('map\.pointer', \{ name: target\.said \}\);\s*pointer\.setAttribute\('aria-label', name\);\s*pointer\.title = name;/);
-  // its middle where the way from the middle of the free map leaves the map that is seen, brought in by half the card:
-  // the screen but for the free map's margin, around the header card and the details only where they are (each going
-  // on to the screen's edge past the sides that do not face that middle), as below the header card on a wide screen,
-  // so that it slides round a card's corner without a jump; at most 85 % of the seen map's width there at a top or
-  // foot, 75 % at a side; 8 px clear of the map's buttons and notes; not put up in the middle of a glide or a flight
+  // where the way from the middle of the free map leaves the map that is seen: the screen but for the free map's margin,
+  // around the header card and the details only where they are (each going on to the screen's edge past the sides
+  // that do not face that middle), as below the header card on a wide screen; its outer side on that edge and its
+  // middle on the way, but round a card's corner its corner slides onto that corner, without a jump; at most 85 % of
+  // the seen map's width there at a top or foot, 75 % at a side; 8 px clear of the map's buttons and notes; not put up
+  // in the middle of a glide or a flight
   assert.match(app, /const cardsOver = \[\$\('controls'\), panel\]\.map\(\(node\) => node\.getBoundingClientRect\(\)\)\.filter\(\(r\) => r\.width && r\.height\)\.map\(\(r\) => inMap\(r, margin\)\);/);
-  assert.match(app, /const edge = \{ left: margin \+ half\.x, top: margin \+ half\.y, right: viewSize\.x - margin - half\.x, bottom: viewSize\.y - margin - half\.y \};/);
-  assert.match(app, /\.map\(\(r\) => \(\{ left: r\.left - half\.x, top: r\.top - half\.y, right: r\.right \+ half\.x, bottom: r\.bottom \+ half\.y \}\)\)\s*\.filter\(\(r\) => !\(middle\.x > r\.left && middle\.x < r\.right && middle\.y > r\.top && middle\.y < r\.bottom\)\)\s*\.map\(\(r\) => \(\{ left: middle\.x < r\.left \? r\.left : -Infinity, top: middle\.y < r\.top \? r\.top : -Infinity, right: middle\.x > r\.right \? r\.right : Infinity, bottom: middle\.y > r\.bottom \? r\.bottom : Infinity \}\)\);/);
-  assert.match(app, /if \(into > 0 && into < share && into <= Math\.min\(Math\.max\(x1, x2\), Math\.max\(y1, y2\)\)\) \[share, across\] = \[into, inY > inX\];/);
-  assert.match(app, /const wide = Math\.floor\(\(seen\.across \? POINTER_WIDE\.across : POINTER_WIDE\.side\) \* \(to - from\)\);/);
-  assert.match(app, /const clear = \[\s*\.\.\.seen\.cards,/);
-  assert.match(app, /const spot = seenMap\(\{ x: w \/ 2, y: h \/ 2 \}\);\s*let \[x, y\] = \[spot\.x - w \/ 2, spot\.y - h \/ 2\];/);
+  assert.match(app, /const edge = \{ left: margin, top: margin, right: viewSize\.x - margin, bottom: viewSize\.y - margin \};/);
+  assert.match(app, /const cards = cardsOver\s*\.filter\(\(r\) => !\(middle\.x > r\.left && middle\.x < r\.right && middle\.y > r\.top && middle\.y < r\.bottom\)\)\s*\.map\(\(r\) => \(\{ left: middle\.x < r\.left \? r\.left : -Infinity, top: middle\.y < r\.top \? r\.top : -Infinity, right: middle\.x > r\.right \? r\.right : Infinity, bottom: middle\.y > r\.bottom \? r\.bottom : Infinity \}\)\);/);
+  assert.match(app, /if \(first > 0 && first < share && first <= Math\.min\(Math\.max\(x1, x2\), Math\.max\(y1, y2\)\)\) \[share, across, into\] = \[first, inY > inX, card\];/);
+  assert.match(app, /const wide = Math\.floor\(\(across \? POINTER_WIDE\.across : POINTER_WIDE\.side\) \* \(to - from\)\);/);
+  assert.match(app, /const clear = \[\s*\.\.\.cards,/);
+  assert.match(app, /let x = across \? leaves\.x - w \/ 2 : way\.x > 0 \? leaves\.x - w : leaves\.x;\s*let y = across \? \(way\.y > 0 \? leaves\.y - h : leaves\.y\) : leaves\.y - h \/ 2;/);
+  assert.match(app, /if \(across\) x \+= Math\.max\(0, 1 - Math\.abs\(corner\.x - leaves\.x\) \/ w\) \* \(\(corner\.x === into\.right \? corner\.x : corner\.x - w\) - x\);\s*else y \+= Math\.max\(0, 1 - Math\.abs\(corner\.y - leaves\.y\) \/ h\) \* \(\(corner\.y === into\.bottom \? corner\.y : corner\.y - h\) - y\);/);
   assert.match(app, /const POINTER_WIDE = \{ across: 0\.85, side: 0\.75 \};/);
   assert.match(app, /const POINTER_CLEAR_PX = 8;/);
   assert.match(app, /\.\.\.map\.getContainer\(\)\.querySelectorAll\('\.maplibregl-ctrl'\), \.\.\.document\.querySelectorAll\('\.tip:not\(\[hidden\]\)'\)/);

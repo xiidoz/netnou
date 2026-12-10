@@ -3201,47 +3201,42 @@ function placePointer() {
   const middle = { x: (room.left + room.right) / 2, y: (room.top + room.bottom) / 2 };
   const way = { x: at.x - middle.x, y: at.y - middle.y };
   // The map that is seen: the screen but for the margin at its edges, and
-  // but for the header card and the details with the margin around them;
-  // for the middle of the card, all of that brought in by half the card
-  // (half). Each card goes on to the edge of the screen past those of its
-  // sides that do not face the middle of the free map: the header card on a
-  // wide screen past its top and its start, the details past their top, foot
-  // and end. So all that is left is seen from that middle, and the way from
-  // it to what is pointed to leaves it once: at a top or a foot (across) or
-  // at a side, of the screen or of a card. As that way goes round, the card
-  // slides along the edge and round a card's corner, without a jump.
-  const seenMap = (half) => {
-    const edge = { left: margin + half.x, top: margin + half.y, right: viewSize.x - margin - half.x, bottom: viewSize.y - margin - half.y };
-    const cards = cardsOver
-      .map((r) => ({ left: r.left - half.x, top: r.top - half.y, right: r.right + half.x, bottom: r.bottom + half.y }))
-      .filter((r) => !(middle.x > r.left && middle.x < r.right && middle.y > r.top && middle.y < r.bottom))
-      .map((r) => ({ left: middle.x < r.left ? r.left : -Infinity, top: middle.y < r.top ? r.top : -Infinity, right: middle.x > r.right ? r.right : Infinity, bottom: middle.y > r.bottom ? r.bottom : Infinity }));
-    // (how far along the way it is from the middle to a line across it, at x or y: Infinity where the way goes along it)
-    const along = (axis, line) => (way[axis] ? (line - middle[axis]) / way[axis] : middle[axis] < line ? -Infinity : Infinity);
-    const outX = along('x', way.x > 0 ? edge.right : edge.left);
-    const outY = along('y', way.y > 0 ? edge.bottom : edge.top);
-    let share = Math.min(outX, outY);
-    let across = outY < outX;
-    for (const card of cards) {
-      const [x1, x2, y1, y2] = [along('x', card.left), along('x', card.right), along('y', card.top), along('y', card.bottom)];
-      const [inX, inY] = [Math.min(x1, x2), Math.min(y1, y2)];
-      const into = Math.max(inX, inY);
-      if (into > 0 && into < share && into <= Math.min(Math.max(x1, x2), Math.max(y1, y2))) [share, across] = [into, inY > inX];
-    }
-    share = Number.isFinite(share) ? Math.max(share, 0) : 0;
-    return { edge, cards, across, x: middle.x + share * way.x, y: middle.y + share * way.y };
-  };
+  // but for the header card and the details with the margin around them.
+  // Each card goes on to the edge of the screen past those of its sides
+  // that do not face the middle of the free map: the header card on a wide
+  // screen past its top and its start, the details past their top, foot and
+  // end. So all that is left is seen from that middle, and the way from it
+  // to what is pointed to leaves it once: at a top or a foot (across) or at
+  // a side, of the screen or of a card (the card it goes into).
+  const edge = { left: margin, top: margin, right: viewSize.x - margin, bottom: viewSize.y - margin };
+  const cards = cardsOver
+    .filter((r) => !(middle.x > r.left && middle.x < r.right && middle.y > r.top && middle.y < r.bottom))
+    .map((r) => ({ left: middle.x < r.left ? r.left : -Infinity, top: middle.y < r.top ? r.top : -Infinity, right: middle.x > r.right ? r.right : Infinity, bottom: middle.y > r.bottom ? r.bottom : Infinity }));
+  // (how far along the way it is from the middle to a line across it, at x or y: Infinity where the way goes along it)
+  const along = (axis, line) => (way[axis] ? (line - middle[axis]) / way[axis] : middle[axis] < line ? -Infinity : Infinity);
+  const outX = along('x', way.x > 0 ? edge.right : edge.left);
+  const outY = along('y', way.y > 0 ? edge.bottom : edge.top);
+  let share = Math.min(outX, outY);
+  let across = outY < outX;
+  let into = null;
+  for (const card of cards) {
+    const [x1, x2, y1, y2] = [along('x', card.left), along('x', card.right), along('y', card.top), along('y', card.bottom)];
+    const [inX, inY] = [Math.min(x1, x2), Math.min(y1, y2)];
+    const first = Math.max(inX, inY);
+    if (first > 0 && first < share && first <= Math.min(Math.max(x1, x2), Math.max(y1, y2))) [share, across, into] = [first, inY > inX, card];
+  }
+  share = Number.isFinite(share) ? Math.max(share, 0) : 0;
+  const leaves = { x: middle.x + share * way.x, y: middle.y + share * way.y };
   // Its width at most a share of the seen map's across where the way leaves
   // it: beside the header card on a wide screen what is between it and the
   // details, below it what is between the screen's edge and the details.
-  const seen = seenMap({ x: 0, y: 0 });
-  let [from, to] = [seen.edge.left, seen.edge.right];
-  for (const card of seen.cards) {
-    if (!(card.top < seen.y && seen.y < card.bottom)) continue;
-    if (card.right <= seen.x + 0.5) from = Math.max(from, card.right);
-    else if (card.left >= seen.x - 0.5) to = Math.min(to, card.left);
+  let [from, to] = [edge.left, edge.right];
+  for (const card of cards) {
+    if (!(card.top < leaves.y && leaves.y < card.bottom)) continue;
+    if (card.right <= leaves.x + 0.5) from = Math.max(from, card.right);
+    else if (card.left >= leaves.x - 0.5) to = Math.min(to, card.left);
   }
-  const wide = Math.floor((seen.across ? POINTER_WIDE.across : POINTER_WIDE.side) * (to - from));
+  const wide = Math.floor((across ? POINTER_WIDE.across : POINTER_WIDE.side) * (to - from));
   if (pointed?.key !== target.key) {
     pointer.firstChild.replaceChildren(...target.shown());
     const name = t('map.pointer', { name: target.said });
@@ -3255,7 +3250,7 @@ function placePointer() {
     pointed.size = null;
   }
   const clear = [
-    ...seen.cards,
+    ...cards,
     ...[...map.getContainer().querySelectorAll('.maplibregl-ctrl'), ...document.querySelectorAll('.tip:not([hidden])')]
       .map((node) => node.getBoundingClientRect())
       .filter((r) => r.width && r.height)
@@ -3264,16 +3259,29 @@ function placePointer() {
   pointer.hidden = false;
   pointed.size ??= [pointer.offsetWidth, pointer.offsetHeight];
   const [w, h] = pointed.size;
-  // Its middle where the way leaves the seen map brought in by half of it;
-  // where that is on a button or a note, the nearest place beside it, along
-  // the edge where that is on the screen.
-  const spot = seenMap({ x: w / 2, y: h / 2 });
-  let [x, y] = [spot.x - w / 2, spot.y - h / 2];
+  // Its outer side on the edge where the way leaves, its middle on the way.
+  // Near the corner of a card that the way goes round, at the card's side
+  // close to its foot or at its foot close to its side, the card's corner
+  // slides onto that corner, so that it rounds it without a jump: below the
+  // header card, from its middle on the way to its start at the corner, over
+  // the last of its width; beside it, from its middle to its top, over the
+  // last of its height. Where that is on a button or a note, the nearest
+  // place beside it, along the edge where that is on the screen.
+  const within = (value, low, high) => Math.min(Math.max(value, low), Math.max(low, high));
+  let x = across ? leaves.x - w / 2 : way.x > 0 ? leaves.x - w : leaves.x;
+  let y = across ? (way.y > 0 ? leaves.y - h : leaves.y) : leaves.y - h / 2;
+  const corner = into && { x: [into.left, into.right].find(Number.isFinite), y: [into.top, into.bottom].find(Number.isFinite) };
+  if (corner?.x !== undefined && corner.y !== undefined) {
+    if (across) x += Math.max(0, 1 - Math.abs(corner.x - leaves.x) / w) * ((corner.x === into.right ? corner.x : corner.x - w) - x);
+    else y += Math.max(0, 1 - Math.abs(corner.y - leaves.y) / h) * ((corner.y === into.bottom ? corner.y : corner.y - h) - y);
+  }
+  x = within(x, edge.left, edge.right - w);
+  y = within(y, edge.top, edge.bottom - h);
   for (let pass = 0; pass < 4; pass++) {
     const hit = clear.find((r) => x < r.right && x + w > r.left && y < r.bottom && y + h > r.top);
     if (!hit) break;
     const ways = [[hit.left - w, y], [hit.right, y], [x, hit.top - h], [x, hit.bottom]].filter(([px, py]) => Number.isFinite(px) && Number.isFinite(py));
-    const free = ways.filter(([px, py]) => px >= seen.edge.left && px + w <= seen.edge.right && py >= seen.edge.top && py + h <= seen.edge.bottom);
+    const free = ways.filter(([px, py]) => px >= edge.left && px + w <= edge.right && py >= edge.top && py + h <= edge.bottom);
     if (!ways.length) break;
     [x, y] = (free.length ? free : ways).reduce((best, next) => (Math.hypot(next[0] - x, next[1] - y) < Math.hypot(best[0] - x, best[1] - y) ? next : best));
   }
