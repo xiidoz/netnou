@@ -1529,7 +1529,7 @@ test('the vehicle of an open trip stays in sight: a tap glides it into the middl
   assert.match(app, /if \(state\.chosenAt && state\.selection && sight\?\.selection !== state\.selection\) clearOfSheet\(state\.chosenAt\.y\);/);
 });
 
-test('a card at the edge of the free map points to the open trip\'s vehicle or the open stop while it is out of sight, in the words of its details, and brings the map back to it (#411)', () => {
+test('a card at the edge of the map points to the open trip\'s vehicle or the open stop while it is out of sight, in the words of its details, and brings the map back to it (#411)', () => {
   const app = withoutComments(read('app.js'));
   const css = read('style.css');
   // a button after the map and before its buttons, put up, moved and taken away with every frame
@@ -1541,7 +1541,7 @@ test('a card at the edge of the free map points to the open trip\'s vehicle or t
   assert.match(app, /if \(!selection \|\| FIXED \|\| state\.display \|\| state\.board !== null \|\| panel\.hidden\) return null;/);
   assert.match(app, /if \(sight\?\.selection === selection && sight\.seen && !sightHeld\.size\) return null;/);
   assert.match(app, /if \(!v \|\| v\.lat === null \|\| !state\.enabled\.has\(v\.mode\)\) return null;/);
-  assert.match(app, /const \{ padding, fits \} = freeMap\(\);\s*if \(!fits\) return null;/);
+  assert.match(app, /const \{ padding, fits, margin \} = freeMap\(\);\s*if \(!fits\) return null;/);
   // only once it is wholly out of sight, its mark and all: off the screen, under the header card or the details (not
   // merely off the free map); and gone again only once it is 16 px into sight; a trip's not before its details came
   assert.match(app, /const seen = Math\.min\(at\.x, viewSize\.x - at\.x, at\.y, viewSize\.y - at\.y, outsideOf\(coverOf\(\$\('controls'\)\), at\), outsideOf\(coverOf\(panel\), at\)\);\s*if \(pointer\.hidden \? seen > -target\.reach : seen > POINTER_BACK_PX\) return null;/);
@@ -1552,8 +1552,16 @@ test('a card at the edge of the free map points to the open trip\'s vehicle or t
   assert.match(app, /shown: \(\) => \[toDom\(badgeOf\(`\$\{said\.charAt\(0\)\.toUpperCase\(\)\}\$\{said\.slice\(1\)\}`, v\.mode\)\)\]/);
   assert.match(app, /toDom\(stopSign\(modes, modes\[0\], loved\)\)\] : \[\]\), el\('span', \{ class: 'name', text: data\.name \}\)\]/);
   assert.match(app, /const name = t\('map\.pointer', \{ name: target\.said \}\);\s*pointer\.setAttribute\('aria-label', name\);\s*pointer\.title = name;/);
-  // where the way from the middle leaves the free map, 85 % of its width at most at its top or foot, 75 % at a side,
-  // 8 px clear of the map's buttons and notes, and not put up in the middle of a glide or a flight
+  // where the way from the middle of the free map leaves the map that is seen: the screen but for the free map's
+  // margin, around the header card and the details only where they are (each going on to the screen's edge past the
+  // sides that do not face that middle, so that the card does not jump at a corner), as below the header card on a
+  // wide screen; 85 % of the free map's width at most at a top or foot, 75 % at a side, 8 px clear of the map's buttons
+  // and notes, and not put up in the middle of a glide or a flight
+  assert.match(app, /const edge = \{ left: margin, top: margin, right: viewSize\.x - margin, bottom: viewSize\.y - margin \};/);
+  assert.match(app, /const cards = \[\$\('controls'\), panel\][\s\S]*?\.map\(\(r\) => inMap\(r, margin\)\)[\s\S]*?\.map\(\(r\) => \(\{ left: middle\.x < r\.left \? r\.left : -Infinity, top: middle\.y < r\.top \? r\.top : -Infinity, right: middle\.x > r\.right \? r\.right : Infinity, bottom: middle\.y > r\.bottom \? r\.bottom : Infinity \}\)\);/);
+  assert.match(app, /if \(into > 0 && into < share && into <= Math\.min\(Math\.max\(x1, x2\), Math\.max\(y1, y2\)\)\) \[share, across\] = \[into, inY > inX\];/);
+  assert.match(app, /const clear = \[\s*\.\.\.cards,/);
+  assert.match(app, /let x = within\(across \? leaves\.x - w \/ 2 : way\.x > 0 \? leaves\.x - w : leaves\.x, edge\.left, edge\.right - w\);/);
   assert.match(app, /const POINTER_WIDE = \{ across: 0\.85, side: 0\.75 \};/);
   assert.match(app, /const POINTER_CLEAR_PX = 8;/);
   assert.match(app, /\.\.\.map\.getContainer\(\)\.querySelectorAll\('\.maplibregl-ctrl'\), \.\.\.document\.querySelectorAll\('\.tip:not\(\[hidden\]\)'\)/);
