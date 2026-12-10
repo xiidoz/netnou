@@ -159,6 +159,12 @@ const STOP_HIT_PX = 14;
 const VEHICLE_RING_PX = 22;
 // (and a finger's tap this far past either end of a stop's name, which is taken as 44 px high: hitTest)
 const NAME_REACH_PX = 6;
+// A press this soon after a tap on the map, from the tap's end, and this near it makes the two a double tap (or a tap
+// and a drag) that zooms the map and leaves what is open as it is (#414): the time as phones give a second tap, and
+// as computers give the second click of a double click; the reach as MapLibre's own for the two taps of one double tap.
+const DOUBLE_TAP_MS = 300;
+const DOUBLE_CLICK_MS = 500;
+const DOUBLE_TAP_PX = 30;
 // Delay classes in seconds (DELAY_*_S in panel.js); the legend is made from them. A delay belongs to
 // the class of the whole minutes it is shown as: what reads "+2" is "from 2 min".
 // Vehicles count as being at one place when their markers are at most
@@ -1986,15 +1992,45 @@ map.on('movestart', () => { hideTooltip(); peekAt(null); });
 
 // (whether the last press on the map was a finger's: its tap reaches a little past what is drawn, VEHICLE_RING_PX)
 let fingerOnMap = false;
-$('map').addEventListener('pointerdown', (event) => { fingerOnMap = event.pointerType === 'touch'; }, true);
+// A tap on the map where nothing is closes what is open, but only once no
+// second tap can come close by: a double tap zooms the map in, as + does,
+// and what is open stays open, a vehicle kept in sight as it was (#414).
+// So does a tap and then a drag, which zooms as well. Not either where
+// something else was opened or closed meanwhile, nor after a tap on what
+// is open, nor after a press on the details, the header card or the card
+// that points to what is open: those are about what is open, and the
+// details' grip would close under a finger that drags it. A press further
+// off on the map leaves the close to come, so that the card does not
+// change under that finger (on a phone the header card unfolds as the
+// details close), and a drag goes on as the details close.
+let tapClose = null; // { timer, at, moves } while the close of a tap waits
+let secondTap = false; // (the last press on the map is the second of a double tap: its click is the map's to zoom)
+function settleTap(close) {
+  const waiting = tapClose;
+  clearTimeout(waiting?.timer);
+  tapClose = null;
+  if (close && waiting && state.moves === waiting.moves) closePanel();
+}
+$('map').addEventListener('pointerdown', (event) => {
+  fingerOnMap = event.pointerType === 'touch';
+  const box = map.getContainer().getBoundingClientRect();
+  secondTap = Boolean(tapClose) && Math.hypot(event.clientX - box.left - tapClose.at.x, event.clientY - box.top - tapClose.at.y) < DOUBLE_TAP_PX;
+  if (secondTap) settleTap(false);
+}, true);
+document.addEventListener('pointerdown', (event) => {
+  if (tapClose && (!$('map').contains(event.target) || event.target.closest('.pointer'))) settleTap(false);
+}, true);
 map.on('click', (event) => {
   // (the tap that folds the unfolded card does only that: see "the card while details are open"; one that shuts the
   // search with a screen's keyboard up never comes here, see fitSearchDrop)
   if (FIXED || performance.now() - cardFoldedAt < 700) return;
   hideTooltip();
+  if (secondTap) return;
   const hit = hitTest(event.point, { finger: fingerOnMap });
+  settleTap(false);
   if (hit) openHit(hit);
-  else closePanel();
+  else if (panel.hidden) closePanel();
+  else tapClose = { at: event.point, moves: state.moves, timer: setTimeout(settleTap, fingerOnMap ? DOUBLE_TAP_MS : DOUBLE_CLICK_MS, true) };
 });
 
 /** Opens what a tap or Enter at the crosshair hits (hitTest): the trip of a vehicle, the departures of a stop. */
@@ -7486,7 +7522,8 @@ sheetHandle.addEventListener('click', () => {
     if (event.currentTarget === sheetHandle || !event.target.closest('button')) event.currentTarget.setPointerCapture(drag.id);
   };
   const move = (event) => {
-    if (!drag || event.pointerId !== drag.id) return;
+    // (not on details that closed under the finger: see end)
+    if (!drag || event.pointerId !== drag.id || panel.hidden) return;
     const by = drag.y - event.clientY;
     if (!drag.moved) {
       if (Math.abs(by) < SHEET_DRAG_PX) return;
@@ -7514,6 +7551,11 @@ sheetHandle.addEventListener('click', () => {
     };
     panel.addEventListener('click', swallow, { capture: true, once: true });
     setTimeout(() => panel.removeEventListener('click', swallow, { capture: true }), 300);
+    // (the details closed while it was dragged, as by Escape: they open next time as high as they are by themselves)
+    if (panel.hidden) {
+      setSheetHeight(null);
+      return;
+    }
     const [[t0, y0]] = last;
     const [t1, y1] = last.at(-1);
     const speed = t1 > t0 ? (y0 - y1) / (t1 - t0) : 0; // px per ms, upwards
