@@ -832,7 +832,8 @@ function handleApi(req, res, url) {
     // has no others, and where it is thinned out they take no room.
     // A line (?line=, &mode=, &agency= as /api/line takes them) and a vehicle
     // (?vehicle=<id>) are in the answer whatever is left out: what a visitor
-    // has picked stays on the map.
+    // has picked stays on the map. The vehicle also where it has gone out of
+    // the map section: the page keeps it in sight (#411).
     case '/api/vehicles': {
       realtime.touch();
       const { now: at, realtime: feedTime, counts, all } = vehicles();
@@ -850,9 +851,10 @@ function handleApi(req, res, url) {
       const list = [];
       for (let i = 0; i < all.length; i++) {
         const v = all[i];
-        if (box && !inBox(box, v.lat, v.lon)) continue;
+        const chosen = pickedTrip !== undefined && v.is(pickedTrip, picked[2]);
+        if (box && !chosen && !inBox(box, v.lat, v.lon)) continue;
         const left = !wanted.has(v.mode) || (thin && !thin.shown[i]);
-        if (left && v.lineIndex !== line && !(pickedTrip !== undefined && v.is(pickedTrip, picked[2]))) continue;
+        if (left && v.lineIndex !== line && !chosen) continue;
         list.push(v);
       }
       // (kinds: those the timetable has, for which the page shows chips)
