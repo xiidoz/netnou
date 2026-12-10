@@ -8,6 +8,19 @@ This file is written by
 messages when a release is made. Do not edit it by hand; see
 [Releases](CONTRIBUTING.md#releases).
 
+## [0.33.0](https://github.com/xiidoz/netnou/compare/v0.32.0...v0.33.0) (2026-12-10)
+
+
+### Features
+
+* **map:** a card at the map's edge points to the open trip's vehicle or stop out of view ([#415](https://github.com/xiidoz/netnou/issues/415)) ([51005a6](https://github.com/xiidoz/netnou/commit/51005a6aa8d4464fe886efc63a7858a0e817ad67))
+
+
+### Bug Fixes
+
+* **map:** a double tap on the map zooms in and leaves what is open as it is ([#417](https://github.com/xiidoz/netnou/issues/417)) ([3d154fe](https://github.com/xiidoz/netnou/commit/3d154fecc1cb2db98992debd1fecb252d6958f46))
+* **map:** the map follows a tapped vehicle as it drives on, until it is dragged ([#413](https://github.com/xiidoz/netnou/issues/413)) ([3eb3502](https://github.com/xiidoz/netnou/commit/3eb3502c6e5aa3cd3d0706e5acd531f7dd44e130))
+
 ## [0.32.0](https://github.com/xiidoz/netnou/compare/v0.31.0...v0.32.0) – The Touch Release
 
 On every touch screen, riders now reach vehicles, stop names, chips and search results with a finger. On a phone, the details make way for the unfolded card instead of lying under it, so their buttons stay within reach. While all is well, the start card stays silent, and the count of vehicles under way heads the caveat.
