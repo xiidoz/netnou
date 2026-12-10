@@ -1554,31 +1554,36 @@ test('a card at the edge of the map points to the open trip\'s vehicle or the op
   assert.match(app, /shown: \(\) => \[toDom\(badgeOf\(`\$\{said\.charAt\(0\)\.toUpperCase\(\)\}\$\{said\.slice\(1\)\}`, v\.mode\)\)\]/);
   assert.match(app, /toDom\(stopSign\(modes, modes\[0\], loved\)\)\] : \[\]\), el\('span', \{ class: 'name', text: data\.name \}\)\]/);
   assert.match(app, /const name = t\('map\.pointer', \{ name: target\.said \}\);\s*pointer\.setAttribute\('aria-label', name\);\s*pointer\.title = name;/);
-  // where the way from the middle of the free map leaves the map that is seen: the screen but for the free map's margin,
-  // around the header card and the details only where they are (each going on past the screen's edge where it reaches
-  // it), as below the header card or below short details on a wide screen; the way starts from the nearest place to
-  // that middle from which all of it is seen (past every side of a card not at the screen's edge: below short details),
-  // so that it leaves it once and the card does not jump; its outer side on that edge and its
-  // middle on the way, but round a card's corner its corner slides onto that corner, without a jump; at most 85 % of
-  // the seen map's width there at a top or foot, 75 % at a side; 8 px clear of the map's buttons and notes; not put up
-  // in the middle of a glide or a flight
+  // the map that is seen: the screen but for the free map's margin and the header card and the details only where they
+  // are (each going on past the screen's edge where it reaches it), as below the header card or below short details on
+  // a wide screen; a gap of less than four margins between two cards, and the shallower goes on across (the header card
+  // on a phone held sideways or a tablet); less map than the card's height below or above one, and it goes on to that edge
   assert.match(app, /const cardsOver = \[\$\('controls'\), panel\]\.map\(\(node\) => node\.getBoundingClientRect\(\)\)\.filter\(\(r\) => r\.width && r\.height\)\.map\(\(r\) => inMap\(r, margin\)\);/);
   assert.match(app, /const edge = \{ left: margin, top: margin, right: viewSize\.x - margin, bottom: viewSize\.y - margin \};/);
   assert.match(app, /const cards = cardsOver\.map\(\(r\) => \(\{ left: r\.left <= edge\.left \? -Infinity : r\.left, top: r\.top <= edge\.top \? -Infinity : r\.top, right: r\.right >= edge\.right \? Infinity : r\.right, bottom: r\.bottom >= edge\.bottom \? Infinity : r\.bottom \}\)\);/);
-  assert.match(app, /const span = \(\) => \(\{ x: \[Math\.max\(edge\.left, \.\.\.sides\('right'\)\), Math\.min\(edge\.right, \.\.\.sides\('left'\)\)\], y: \[Math\.max\(edge\.top, \.\.\.sides\('bottom'\)\), Math\.min\(edge\.bottom, \.\.\.sides\('top'\)\)\] \}\);/);
-  // (where that place is too narrow for the card, four margins across, two up and down, the cards that narrow it go on
-  // to the screen's edge there, the narrower way first: a header card on a phone held sideways becomes a band at the top)
-  assert.match(app, /const narrow = \{ x: 4 \* margin, y: 2 \* margin \};/);
-  assert.match(app, /for \(const axis of \['x', 'y'\]\.sort\(\(a, b\) => asFound\[a\]\[1\] - asFound\[a\]\[0\] - \(asFound\[b\]\[1\] - asFound\[b\]\[0\]\)\)\) \{\s*const \[low, high\] = span\(\)\[axis\];\s*if \(high - low >= narrow\[axis\]\) continue;/);
-  assert.match(app, /if \(card\[end\] > high - narrow\[axis\]\) card\[end\] = Infinity;\s*if \(card\[start\] < low \+ narrow\[axis\]\) card\[start\] = -Infinity;/);
-  assert.match(app, /const middle = \{ x: nearest\(\(room\.left \+ room\.right\) \/ 2, seenFrom\.x\), y: nearest\(\(room\.top \+ room\.bottom\) \/ 2, seenFrom\.y\) \};/);
-  // (twice the margin inside that, where there is room: a card's side is not seen edge on, which the card would run along at once)
-  assert.match(app, /const inset = Math\.min\(2 \* margin, \(high - low\) \/ 2\);\s*return Math\.min\(Math\.max\(value, low \+ inset\), high - inset\);/);
-  assert.match(app, /if \(first > 0 && first < share && first <= Math\.min\(Math\.max\(x1, x2\), Math\.max\(y1, y2\)\)\) \[share, across, into\] = \[first, inY > inX, card\];/);
+  assert.match(app, /if \(!\(a\.left < b\.left && b\.left - a\.right < 4 \* margin && a\.top < b\.bottom && b\.top < a\.bottom\)\) continue;\s*const band = shallower\(a, b\);\s*if \(band\) \[band\.left, band\.right\] = \[-Infinity, Infinity\];/);
+  assert.match(app, /if \(edge\.bottom - card\.bottom < POINTER_TALL_PX\) card\.bottom = Infinity;\s*if \(card\.top - edge\.top < POINTER_TALL_PX\) card\.top = -Infinity;/);
+  assert.match(app, /const POINTER_TALL_PX = 44;/);
+  // where the way from the middle of the free map reaches the screen's edge, and where a card covers that, round that
+  // card to its inner side, step for step: round a corner card as seen from beyond its outer corner, across its shorter
+  // way (tall details: beside them at about that height, the last third round their corner; the header card: below
+  // it; one about as tall as wide from between), from a card across the screen or down a whole side straight out; so
+  // no jump
+  assert.match(app, /const middle = \{ x: \(room\.left \+ room\.right\) \/ 2, y: \(room\.top \+ room\.bottom\) \/ 2 \};/);
+  assert.match(app, /const share = Math\.max\(0, Math\.min\(1, byX, byY\)\);/);
+  assert.match(app, /const tall = Math\.min\(Math\.max\(\(size\.y \/ size\.x - 0\.75\) \/ 0\.5, 0\), 1\);\s*const from = \{ x: corner\.x \+ out\.x \* size\.x \* \(1 \+ 2 \* tall\), y: corner\.y \+ out\.y \* size\.y \* \(3 - 2 \* tall\) \};/);
+  assert.match(app, /if \(\(atUpright - corner\.y\) \* out\.y >= 0\) return \{ x: corner\.x, y: atUpright, side: sideX \};\s*return \{ x: dy \? from\.x \+ \(\(corner\.y - from\.y\) \/ dy\) \* dx : x, y: corner\.y, side: sideY \};/);
+  assert.match(app, /const card = cards\.find\(\(c\) => c\.left < spot\.x && spot\.x < c\.right && c\.top < spot\.y && spot\.y < c\.bottom\);\s*if \(!card\) break;\s*\[spot, into\] = \[round\(card, spot\), card\];/);
+  // its outer side on that edge, its middle there, but round a card's inner corner its corner slides onto that corner;
+  // at most 85 % of the seen map's width there at a top or foot, 75 % at a side; 8 px clear of the map's buttons and
+  // notes; not put up in the middle of a glide or a flight; a jump of more than its height glides (not with reduced motion)
   assert.match(app, /const wide = Math\.floor\(\(across \? POINTER_WIDE\.across : POINTER_WIDE\.side\) \* \(to - from\)\);/);
   assert.match(app, /const clear = \[\s*\.\.\.cards,/);
-  assert.match(app, /let x = across \? leaves\.x - w \/ 2 : way\.x > 0 \? leaves\.x - w : leaves\.x;\s*let y = across \? \(way\.y > 0 \? leaves\.y - h : leaves\.y\) : leaves\.y - h \/ 2;/);
-  assert.match(app, /if \(across\) x \+= Math\.max\(0, 1 - Math\.abs\(corner\.x - leaves\.x\) \/ w\) \* \(\(corner\.x === into\.right \? corner\.x : corner\.x - w\) - x\);\s*else y \+= Math\.max\(0, 1 - Math\.abs\(corner\.y - leaves\.y\) \/ h\) \* \(\(corner\.y === into\.bottom \? corner\.y : corner\.y - h\) - y\);/);
+  assert.match(app, /let x = spot\.side === '-x' \? spot\.x - w : spot\.side === '\+x' \? spot\.x : spot\.x - w \/ 2;\s*let y = spot\.side === '-y' \? spot\.y - h : spot\.side === '\+y' \? spot\.y : spot\.y - h \/ 2;/);
+  assert.match(app, /if \(across\) x \+= Math\.max\(0, 1 - Math\.abs\(corner\.x - spot\.x\) \/ w\) \* \(\(corner\.x === into\.right \? corner\.x : corner\.x - w\) - x\);\s*else y \+= Math\.max\(0, 1 - Math\.abs\(corner\.y - spot\.y\) \/ h\) \* \(\(corner\.y === into\.bottom \? corner\.y : corner\.y - h\) - y\);/);
+  assert.match(app, /if \(!fresh && pointed\.place && Math\.hypot\(place\[0\] - pointed\.place\[0\], place\[1\] - pointed\.place\[1\]\) > POINTER_TALL_PX\) pointed\.glide = now \+ POINTER_GLIDE_MS;\s*pointer\.classList\.toggle\('gliding', now < pointed\.glide\);/);
+  assert.match(app, /const POINTER_GLIDE_MS = 250;/);
+  assert.match(css, /@media \(prefers-reduced-motion: no-preference\) \{[^}]*\.pointer\.gliding \{ transition: transform 0\.25s ease-out; \}/);
   assert.match(app, /const POINTER_WIDE = \{ across: 0\.85, side: 0\.75 \};/);
   assert.match(app, /const POINTER_CLEAR_PX = 8;/);
   assert.match(app, /\.\.\.map\.getContainer\(\)\.querySelectorAll\('\.maplibregl-ctrl'\), \.\.\.document\.querySelectorAll\('\.tip:not\(\[hidden\]\)'\)/);

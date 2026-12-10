@@ -166,6 +166,10 @@ button { font: inherit; color: inherit; }
   cursor: pointer;
 }
 .pointer.leftward { flex-direction: row-reverse; }
+@media (prefers-reduced-motion: no-preference) {
+  /* (a jump, as where the details grow or shrink under it: POINTER_GLIDE_MS) */
+  .pointer.gliding { transition: transform 0.25s ease-out; }
+}
 .pointer .what { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .pointer .name { overflow: hidden; text-overflow: ellipsis; font-size: 15px; font-weight: 600; }
 .pointer .badge, .pointer .stop-sign { flex: none; }

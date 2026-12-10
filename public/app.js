@@ -3089,25 +3089,27 @@ map.getContainer().addEventListener('click', (event) => {
 // (#411). An arrow at its end turns towards it. A tap, a click or the
 // keyboard on the card glides the map back to it, into the middle of the
 // free map (freeMap), and the vehicle is followed again (keepInSight). The
-// card sits where the way from the middle of the free map (below short
-// details, from below their foot) to what it points to leaves the map
-// that is seen: at the edge of the screen, and around the header card and
-// the details only where they are, as below the header card or below short
-// details on a wide screen. It gives way to the map's buttons and notes,
-// sliding along them. Not while the map follows the vehicle, which brings
-// it back by itself.
+// card sits where the way from the middle of the free map to what it
+// points to reaches the edge of the screen, and where a card covers that,
+// round that card: it follows the edge of the screen up to the header card
+// or the details and goes round them only where they are, as below the
+// header card or below short details on a wide screen. It gives way to
+// the map's buttons and notes, sliding along them. Not while the map
+// follows the vehicle, which brings it back by itself.
 const POINTER_CLEAR_PX = 8; // kept free around the map's buttons and notes (around the cards and at the screen's edges: the margin of freeMap)
 const POINTER_WIDE = { across: 0.85, side: 0.75 }; // the most of the seen map's width there it takes at a top or foot, and at a side (where most
 // names of stops still fit on a phone, which begin with their town: "Nürnberg Celtisplatz")
 const POINTER_REACH_PX = 12; // how far the mark of a stop reaches from its middle (a vehicle's: SIGHT_MARK_PX)
 const POINTER_BACK_PX = 16; // how far into sight it is to come before the card goes: not one that blinks at the edge
 const POINTER_ARROW_PX = 21; // from the card's end to the middle of its arrow: border, padding and half the arrow (style.css)
+const POINTER_TALL_PX = 44; // its height (style.css): less map than that below short details, and they count as reaching the foot
+const POINTER_GLIDE_MS = 250; // a jump of more than its height glides this long (style.css)
 const pointer = el('button', { type: 'button', class: 'pointer' }, [el('span', { class: 'what', dir: 'auto' }), icon(mdiArrowRight)]);
 pointer.hidden = true;
 pointer.addEventListener('click', pointBack);
 // (after the map in the order of the keyboard, before its buttons)
 map.getCanvasContainer().after(pointer);
-let pointed = null; // what the card shows: { key, wide, size }
+let pointed = null; // what the card shows: { key, wide, size, place, glide }
 let movedByHand = false; // whether a hand moves the map now: the card is not put up in the middle of a glide or a flight
 map.on('movestart', (event) => {
   movedByHand = Boolean(event.originalEvent);
@@ -3204,68 +3206,89 @@ function placePointer() {
   // each going on past the screen's edge where it reaches it: on a wide
   // screen the header card past its top and its start, the details past
   // their top and end, and past their foot only where they reach down to
-  // it; short details leave the map below them to the screen's edge.
+  // it. Where that leaves too little map for the card between two cards,
+  // less than four margins across as it is wide, the shallower of them
+  // goes on across the screen: the header card above the map beside it on
+  // a phone held sideways or a tablet. Where it leaves less than the
+  // card's height below or above one, that card goes on to the screen's
+  // edge there.
   const edge = { left: margin, top: margin, right: viewSize.x - margin, bottom: viewSize.y - margin };
   const cards = cardsOver.map((r) => ({ left: r.left <= edge.left ? -Infinity : r.left, top: r.top <= edge.top ? -Infinity : r.top, right: r.right >= edge.right ? Infinity : r.right, bottom: r.bottom >= edge.bottom ? Infinity : r.bottom }));
-  // The way starts from where all of that is seen at once: past each side
-  // of a card that is not at the screen's edge, and from there nearest to
-  // the middle of the free map, which it mostly is; below short details,
-  // from below their foot. So the way from there to what is pointed to
-  // leaves the seen map once, and as it goes round, the card slides along
-  // the edge without a jump. (Where that place is too narrow for the card,
-  // four margins across, as it is wide, or two up and down, as it is low,
-  // the cards that narrow it go on to the screen's edge there, the
-  // narrower way first: details that leave too little map below them, a
-  // header card above a map too narrow beside it, as on a phone held
-  // sideways.)
-  const sides = (key) => cards.map((card) => card[key]).filter(Number.isFinite);
-  const span = () => ({ x: [Math.max(edge.left, ...sides('right')), Math.min(edge.right, ...sides('left'))], y: [Math.max(edge.top, ...sides('bottom')), Math.min(edge.bottom, ...sides('top'))] });
-  const narrow = { x: 4 * margin, y: 2 * margin };
-  const asFound = span();
-  for (const axis of ['x', 'y'].sort((a, b) => asFound[a][1] - asFound[a][0] - (asFound[b][1] - asFound[b][0]))) {
-    const [low, high] = span()[axis];
-    if (high - low >= narrow[axis]) continue;
-    const [start, end, ...across] = axis === 'x' ? ['left', 'right', 'top', 'bottom'] : ['top', 'bottom', 'left', 'right'];
-    for (const card of cards.filter((c) => across.some((key) => Number.isFinite(c[key])))) {
-      if (card[end] > high - narrow[axis]) card[end] = Infinity;
-      if (card[start] < low + narrow[axis]) card[start] = -Infinity;
+  const shallower = (a, b) => (a.top === -Infinity && b.top === -Infinity ? (a.bottom < b.bottom ? a : b) : a.bottom === Infinity && b.bottom === Infinity ? (a.top > b.top ? a : b) : null);
+  for (const a of cards) {
+    for (const b of cards) {
+      if (!(a.left < b.left && b.left - a.right < 4 * margin && a.top < b.bottom && b.top < a.bottom)) continue;
+      const band = shallower(a, b);
+      if (band) [band.left, band.right] = [-Infinity, Infinity];
     }
   }
-  const seenFrom = span();
-  // (well inside that, twice the margin where there is room: not on the line of a card's side, from where that side
-  // would be seen edge on, and the card would run all along it at once)
-  const nearest = (value, [low, high]) => {
-    if (low > high) return value;
-    const inset = Math.min(2 * margin, (high - low) / 2);
-    return Math.min(Math.max(value, low + inset), high - inset);
-  };
-  const middle = { x: nearest((room.left + room.right) / 2, seenFrom.x), y: nearest((room.top + room.bottom) / 2, seenFrom.y) };
-  const way = { x: at.x - middle.x, y: at.y - middle.y };
-  // Where the way leaves the seen map: at a top or a foot (across) or at a
-  // side, of the screen or of a card (the card it goes into).
-  // (how far along the way it is from where it starts to a line across it, at x or y: Infinity where the way goes along it)
-  const along = (axis, line) => (way[axis] ? (line - middle[axis]) / way[axis] : middle[axis] < line ? -Infinity : Infinity);
-  const outX = along('x', way.x > 0 ? edge.right : edge.left);
-  const outY = along('y', way.y > 0 ? edge.bottom : edge.top);
-  let share = Math.min(outX, outY);
-  let across = outY < outX;
-  let into = null;
-  for (const card of cards) {
-    const [x1, x2, y1, y2] = [along('x', card.left), along('x', card.right), along('y', card.top), along('y', card.bottom)];
-    const [inX, inY] = [Math.min(x1, x2), Math.min(y1, y2)];
-    const first = Math.max(inX, inY);
-    if (first > 0 && first < share && first <= Math.min(Math.max(x1, x2), Math.max(y1, y2))) [share, across, into] = [first, inY > inX, card];
+  for (const card of cards.filter((c) => Number.isFinite(c.left) || Number.isFinite(c.right))) {
+    if (edge.bottom - card.bottom < POINTER_TALL_PX) card.bottom = Infinity;
+    if (card.top - edge.top < POINTER_TALL_PX) card.top = -Infinity;
   }
-  share = Number.isFinite(share) ? Math.max(share, 0) : 0;
-  const leaves = { x: middle.x + share * way.x, y: middle.y + share * way.y };
-  // Its width at most a share of the seen map's across where the way leaves
-  // it: beside the header card on a wide screen what is between it and the
-  // details, below it what is between the screen's edge and the details.
+  // Where the way from the middle of the free map to what it points to
+  // reaches the edge of the screen (what is on the screen under a card:
+  // where it is). Where that is under a card, the card goes round it
+  // instead, step for step, to the card's inner side: round the header card
+  // or short details as seen from beyond their outer corner, so that the
+  // stretch of the screen's edge they cover is laid along their inner
+  // sides, each part to the nearer one; from a card across the screen or
+  // down all of a side, straight out. So the card follows the edge of the
+  // screen up to a card, and from there goes round that card, without a
+  // jump. The side it is on, as the way it faces into the seen map:
+  // '-x' at the screen's right edge or a card's left side, '+x' at the
+  // left edge or a card's right side, '-y' at the foot of the screen or a
+  // card's top, '+y' at the top of the screen or a card's foot.
+  const middle = { x: (room.left + room.right) / 2, y: (room.top + room.bottom) / 2 };
+  const way = { x: at.x - middle.x, y: at.y - middle.y };
+  const reach = (axis, low, high) => (way[axis] > 0 ? (high - middle[axis]) / way[axis] : way[axis] < 0 ? (low - middle[axis]) / way[axis] : Infinity);
+  const [byX, byY] = [reach('x', edge.left, edge.right), reach('y', edge.top, edge.bottom)];
+  const share = Math.max(0, Math.min(1, byX, byY));
+  let spot = { x: middle.x + share * way.x, y: middle.y + share * way.y, side: share < 1 ? (byX < byY ? (way.x > 0 ? '-x' : '+x') : way.y > 0 ? '-y' : '+y') : null };
+  const round = (card, { x, y }) => {
+    const sides = [['left', '-x'], ['right', '+x'], ['top', '-y'], ['bottom', '+y']].filter(([key]) => Number.isFinite(card[key]));
+    const upright = sides.filter(([key]) => key === 'left' || key === 'right');
+    const level = sides.filter(([key]) => key === 'top' || key === 'bottom');
+    if (upright.length === 1 && level.length === 1) {
+      const [[keyX, sideX], [keyY, sideY]] = [upright[0], level[0]];
+      const corner = { x: card[keyX], y: card[keyY] };
+      // (seen from its outer corner moved on beyond the screen's edge across
+      // its shorter way, twice its length that way: the stretch of the
+      // screen's edge along its long side goes mostly straight across to
+      // its inner side there, the last third round its inner corner to its
+      // other one; the stretch along its short side to the end of that inner
+      // side. Tall details: beside them at about the height of the point; the
+      // header card: below it. A card about as tall as it is wide, from
+      // between, so that details growing or shrinking move the card little)
+      const out = { x: keyX === 'left' ? 1 : -1, y: keyY === 'top' ? 1 : -1 };
+      const size = { x: out.x > 0 ? edge.right - corner.x : corner.x - edge.left, y: out.y > 0 ? edge.bottom - corner.y : corner.y - edge.top };
+      const tall = Math.min(Math.max((size.y / size.x - 0.75) / 0.5, 0), 1);
+      const from = { x: corner.x + out.x * size.x * (1 + 2 * tall), y: corner.y + out.y * size.y * (3 - 2 * tall) };
+      const [dx, dy] = [x - from.x, y - from.y];
+      const atUpright = dx ? from.y + ((corner.x - from.x) / dx) * dy : NaN;
+      if ((atUpright - corner.y) * out.y >= 0) return { x: corner.x, y: atUpright, side: sideX };
+      return { x: dy ? from.x + ((corner.y - from.y) / dy) * dx : x, y: corner.y, side: sideY };
+    }
+    const ways = sides.map(([key, side]) => (key === 'left' || key === 'right' ? { x: card[key], y, side, off: Math.abs(x - card[key]) } : { x, y: card[key], side, off: Math.abs(y - card[key]) }));
+    return ways.length ? ways.reduce((best, next) => (next.off < best.off ? next : best)) : { x, y, side: null };
+  };
+  let into = null;
+  for (let pass = 0; pass <= cards.length; pass++) {
+    const card = cards.find((c) => c.left < spot.x && spot.x < c.right && c.top < spot.y && spot.y < c.bottom);
+    if (!card) break;
+    [spot, into] = [round(card, spot), card];
+  }
+  // (on the screen and under nothing: the nearest edge)
+  spot.side ??= [['-x', edge.right - spot.x], ['+x', spot.x - edge.left], ['-y', edge.bottom - spot.y], ['+y', spot.y - edge.top]].reduce((best, next) => (next[1] < best[1] ? next : best))[0];
+  const across = spot.side === '-y' || spot.side === '+y';
+  // Its width at most a share of the seen map's across where it is: beside
+  // the header card on a wide screen what is between it and the details,
+  // below it what is between the screen's edge and the details.
   let [from, to] = [edge.left, edge.right];
   for (const card of cards) {
-    if (!(card.top < leaves.y && leaves.y < card.bottom)) continue;
-    if (card.right <= leaves.x + 0.5) from = Math.max(from, card.right);
-    else if (card.left >= leaves.x - 0.5) to = Math.min(to, card.left);
+    if (!(card.top < spot.y && spot.y < card.bottom)) continue;
+    if (card.right <= spot.x + 0.5) from = Math.max(from, card.right);
+    else if (card.left >= spot.x - 0.5) to = Math.min(to, card.left);
   }
   const wide = Math.floor((across ? POINTER_WIDE.across : POINTER_WIDE.side) * (to - from));
   if (pointed?.key !== target.key) {
@@ -3273,7 +3296,7 @@ function placePointer() {
     const name = t('map.pointer', { name: target.said });
     pointer.setAttribute('aria-label', name);
     pointer.title = name;
-    pointed = { key: target.key, wide: null, size: null };
+    pointed = { key: target.key, wide: null, size: null, place: null, glide: 0 };
   }
   if (pointed.wide !== wide) {
     pointer.style.maxWidth = `${wide}px`;
@@ -3290,21 +3313,21 @@ function placePointer() {
   pointer.hidden = false;
   pointed.size ??= [pointer.offsetWidth, pointer.offsetHeight];
   const [w, h] = pointed.size;
-  // Its outer side on the edge where the way leaves, its middle on the way.
-  // Near the corner of a card that the way goes round, at the card's side
-  // close to its foot or at its foot close to its side, the card's corner
-  // slides onto that corner, so that it rounds it without a jump: below the
-  // header card, from its middle on the way to its start at the corner, over
-  // the last of its width; beside it, from its middle to its top, over the
-  // last of its height. Where that is on a button or a note, the nearest
-  // place beside it, along the edge where that is on the screen.
+  // Its outer side on that edge, its middle there. Near the inner corner of
+  // a card that it goes round, at the card's side close to its foot or at
+  // its foot close to its side, the card's corner slides onto that corner,
+  // so that it rounds it without a jump: below the header card, from its
+  // middle there to its start at the corner, over the last of its width;
+  // beside it, from its middle to its top, over the last of its height.
+  // Where that is on a button or a note, the nearest place beside it, along
+  // the edge where that is on the screen.
   const within = (value, low, high) => Math.min(Math.max(value, low), Math.max(low, high));
-  let x = across ? leaves.x - w / 2 : way.x > 0 ? leaves.x - w : leaves.x;
-  let y = across ? (way.y > 0 ? leaves.y - h : leaves.y) : leaves.y - h / 2;
+  let x = spot.side === '-x' ? spot.x - w : spot.side === '+x' ? spot.x : spot.x - w / 2;
+  let y = spot.side === '-y' ? spot.y - h : spot.side === '+y' ? spot.y : spot.y - h / 2;
   const corner = into && { x: [into.left, into.right].find(Number.isFinite), y: [into.top, into.bottom].find(Number.isFinite) };
   if (corner?.x !== undefined && corner.y !== undefined) {
-    if (across) x += Math.max(0, 1 - Math.abs(corner.x - leaves.x) / w) * ((corner.x === into.right ? corner.x : corner.x - w) - x);
-    else y += Math.max(0, 1 - Math.abs(corner.y - leaves.y) / h) * ((corner.y === into.bottom ? corner.y : corner.y - h) - y);
+    if (across) x += Math.max(0, 1 - Math.abs(corner.x - spot.x) / w) * ((corner.x === into.right ? corner.x : corner.x - w) - x);
+    else y += Math.max(0, 1 - Math.abs(corner.y - spot.y) / h) * ((corner.y === into.bottom ? corner.y : corner.y - h) - y);
   }
   x = within(x, edge.left, edge.right - w);
   y = within(y, edge.top, edge.bottom - h);
@@ -3325,7 +3348,14 @@ function placePointer() {
   const lean = fresh ? 0 : w / 4;
   const right = pointer.classList.contains('leftward') ? at.x > middleX + lean : at.x >= middleX - lean;
   pointer.classList.toggle('leftward', !right);
-  pointer.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+  // (a jump, as where the details grow or shrink under it, a glide: only the card, not its arrow, which would turn
+  // the long way round)
+  const place = [Math.round(x), Math.round(y)];
+  const now = performance.now();
+  if (!fresh && pointed.place && Math.hypot(place[0] - pointed.place[0], place[1] - pointed.place[1]) > POINTER_TALL_PX) pointed.glide = now + POINTER_GLIDE_MS;
+  pointer.classList.toggle('gliding', now < pointed.glide);
+  pointed.place = place;
+  pointer.style.transform = `translate(${place[0]}px, ${place[1]}px)`;
   const arrow = { x: right ? x + w - POINTER_ARROW_PX : x + POINTER_ARROW_PX, y: y + h / 2 };
   pointer.lastChild.style.transform = `rotate(${Math.atan2(at.y - arrow.y, at.x - arrow.x).toFixed(3)}rad)`;
 }
