@@ -1561,7 +1561,7 @@ test('a card at the edge of the map points to the open trip\'s vehicle or the op
   assert.match(app, /const cardsOver = \[\$\('controls'\), panel\]\.map\(\(node\) => node\.getBoundingClientRect\(\)\)\.filter\(\(r\) => r\.width && r\.height\)\.map\(\(r\) => inMap\(r, margin\)\);/);
   assert.match(app, /const edge = \{ left: margin, top: margin, right: viewSize\.x - margin, bottom: viewSize\.y - margin \};/);
   assert.match(app, /const cards = cardsOver\.map\(\(r\) => \(\{ left: r\.left <= edge\.left \? -Infinity : r\.left, top: r\.top <= edge\.top \? -Infinity : r\.top, right: r\.right >= edge\.right \? Infinity : r\.right, bottom: r\.bottom >= edge\.bottom \? Infinity : r\.bottom \}\)\);/);
-  assert.match(app, /if \(!\(a\.left < b\.left && b\.left - a\.right < 4 \* margin && a\.top < b\.bottom && b\.top < a\.bottom\)\) continue;\s*const band = shallower\(a, b\);\s*if \(band\) \[band\.left, band\.right\] = \[-Infinity, Infinity\];/);
+  assert.match(app, /if \(!\(a\.left < b\.left && b\.left - a\.right < 4 \* margin && a\.top < b\.bottom && b\.top < a\.bottom\)\) continue;\s*const band = shallower\(a, b\);\s*if \(band\) Object\.assign\(band, \{ left: -Infinity, right: Infinity, widened: true \}\);/);
   assert.match(app, /if \(edge\.bottom - card\.bottom < POINTER_TALL_PX\) card\.bottom = Infinity;\s*if \(card\.top - edge\.top < POINTER_TALL_PX\) card\.top = -Infinity;/);
   assert.match(app, /const POINTER_TALL_PX = 44;/);
   // where the way from the middle of the free map reaches the screen's edge, and where a card covers that, round that
@@ -1573,7 +1573,8 @@ test('a card at the edge of the map points to the open trip\'s vehicle or the op
   assert.match(app, /const share = Math\.max\(0, Math\.min\(1, byX, byY\)\);/);
   assert.match(app, /const tall = Math\.min\(Math\.max\(\(size\.y \/ size\.x - 0\.75\) \/ 0\.5, 0\), 1\);\s*const from = \{ x: corner\.x \+ out\.x \* size\.x \* \(1 \+ 2 \* tall\), y: corner\.y \+ out\.y \* size\.y \* \(3 - 2 \* tall\) \};/);
   assert.match(app, /if \(\(atUpright - corner\.y\) \* out\.y >= 0\) return \{ x: corner\.x, y: atUpright, side: sideX \};\s*return \{ x: dy \? from\.x \+ \(\(corner\.y - from\.y\) \/ dy\) \* dx : x, y: corner\.y, side: sideY \};/);
-  assert.match(app, /const card = cards\.find\(\(c\) => c\.left < spot\.x && spot\.x < c\.right && c\.top < spot\.y && spot\.y < c\.bottom\);\s*if \(!card\) break;\s*\[spot, into\] = \[round\(card, spot\), card\];/);
+  // (round a card as it is before one widened across the screen: details beside the header card on a tablet)
+  assert.match(app, /const under = cards\.filter\(\(c\) => c\.left < spot\.x && spot\.x < c\.right && c\.top < spot\.y && spot\.y < c\.bottom\);\s*const card = under\.find\(\(c\) => !c\.widened\) \?\? under\[0\];\s*if \(!card\) break;\s*\[spot, into\] = \[round\(card, spot\), card\];/);
   // its outer side on that edge, its middle there, but round a card's inner corner its corner slides onto that corner;
   // at most 85 % of the seen map's width there at a top or foot, 75 % at a side; 8 px clear of the map's buttons and
   // notes; not put up in the middle of a glide or a flight; a jump of more than its height glides (not with reduced motion)
@@ -1581,9 +1582,16 @@ test('a card at the edge of the map points to the open trip\'s vehicle or the op
   assert.match(app, /const clear = \[\s*\.\.\.cards,/);
   assert.match(app, /let x = spot\.side === '-x' \? spot\.x - w : spot\.side === '\+x' \? spot\.x : spot\.x - w \/ 2;\s*let y = spot\.side === '-y' \? spot\.y - h : spot\.side === '\+y' \? spot\.y : spot\.y - h \/ 2;/);
   assert.match(app, /if \(across\) x \+= Math\.max\(0, 1 - Math\.abs\(corner\.x - spot\.x\) \/ w\) \* \(\(corner\.x === into\.right \? corner\.x : corner\.x - w\) - x\);\s*else y \+= Math\.max\(0, 1 - Math\.abs\(corner\.y - spot\.y\) \/ h\) \* \(\(corner\.y === into\.bottom \? corner\.y : corner\.y - h\) - y\);/);
-  assert.match(app, /if \(!fresh && pointed\.place && Math\.hypot\(place\[0\] - pointed\.place\[0\], place\[1\] - pointed\.place\[1\]\) > POINTER_TALL_PX\) pointed\.glide = now \+ POINTER_GLIDE_MS;\s*pointer\.classList\.toggle\('gliding', now < pointed\.glide\);/);
+  // (off a button or note: a way clear of everything where there is one, not from one button onto the next and back;
+  // a way onto something else counts with its own next step)
+  assert.match(app, /const open = free\.flatMap\(\(way\) => \(hitAt\(way\) \? waysOff\(way, hitAt\(way\)\)\.filter\(onScreen\) : \[way\]\)\)\.filter\(\(way\) => !hitAt\(way\)\);/);
+  assert.match(app, /\[x, y\] = \(open\.length \? open : free\.length \? free : ways\)\.reduce\(/);
+  // (a jump of where it goes glides there from where it was: the rest of the way an offset that comes down to nothing,
+  // so the glide ends on where it goes even as that moves on; not with reduced motion)
+  assert.match(app, /else if \(pointed\.goal && !calmMotion\(\) && Math\.hypot\(goal\[0\] - pointed\.goal\[0\], goal\[1\] - pointed\.goal\[1\]\) > POINTER_TALL_PX\) \{/);
+  assert.match(app, /pointer\.animate\(\[\{ translate: rest \}, \{ translate: '0px 0px' \}\], \{ duration: POINTER_GLIDE_MS, easing: 'ease-out' \}\);/);
+  assert.match(app, /if \(fresh\) for \(const glide of pointer\.getAnimations\(\)\) glide\.cancel\(\);/);
   assert.match(app, /const POINTER_GLIDE_MS = 250;/);
-  assert.match(css, /@media \(prefers-reduced-motion: no-preference\) \{[^}]*\.pointer\.gliding \{ transition: transform 0\.25s ease-out; \}/);
   assert.match(app, /const POINTER_WIDE = \{ across: 0\.85, side: 0\.75 \};/);
   assert.match(app, /const POINTER_CLEAR_PX = 8;/);
   assert.match(app, /\.\.\.map\.getContainer\(\)\.querySelectorAll\('\.maplibregl-ctrl'\), \.\.\.document\.querySelectorAll\('\.tip:not\(\[hidden\]\)'\)/);

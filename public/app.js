@@ -3103,13 +3103,13 @@ const POINTER_REACH_PX = 12; // how far the mark of a stop reaches from its midd
 const POINTER_BACK_PX = 16; // how far into sight it is to come before the card goes: not one that blinks at the edge
 const POINTER_ARROW_PX = 21; // from the card's end to the middle of its arrow: border, padding and half the arrow (style.css)
 const POINTER_TALL_PX = 44; // its height (style.css): less map than that below short details, and they count as reaching the foot
-const POINTER_GLIDE_MS = 250; // a jump of more than its height glides this long (style.css)
+const POINTER_GLIDE_MS = 250; // a jump of more than its height glides this long
 const pointer = el('button', { type: 'button', class: 'pointer' }, [el('span', { class: 'what', dir: 'auto' }), icon(mdiArrowRight)]);
 pointer.hidden = true;
 pointer.addEventListener('click', pointBack);
 // (after the map in the order of the keyboard, before its buttons)
 map.getCanvasContainer().after(pointer);
-let pointed = null; // what the card shows: { key, wide, size, place, glide }
+let pointed = null; // what the card shows: { key, wide, size }, and where it goes: { goal }
 let movedByHand = false; // whether a hand moves the map now: the card is not put up in the middle of a glide or a flight
 map.on('movestart', (event) => {
   movedByHand = Boolean(event.originalEvent);
@@ -3219,7 +3219,7 @@ function placePointer() {
     for (const b of cards) {
       if (!(a.left < b.left && b.left - a.right < 4 * margin && a.top < b.bottom && b.top < a.bottom)) continue;
       const band = shallower(a, b);
-      if (band) [band.left, band.right] = [-Infinity, Infinity];
+      if (band) Object.assign(band, { left: -Infinity, right: Infinity, widened: true });
     }
   }
   for (const card of cards.filter((c) => Number.isFinite(c.left) || Number.isFinite(c.right))) {
@@ -3272,9 +3272,12 @@ function placePointer() {
     const ways = sides.map(([key, side]) => (key === 'left' || key === 'right' ? { x: card[key], y, side, off: Math.abs(x - card[key]) } : { x, y: card[key], side, off: Math.abs(y - card[key]) }));
     return ways.length ? ways.reduce((best, next) => (next.off < best.off ? next : best)) : { x, y, side: null };
   };
+  // (round a card as it is before one widened across the screen, which only
+  // closes a gap: else details beside it would be passed round from that)
   let into = null;
   for (let pass = 0; pass <= cards.length; pass++) {
-    const card = cards.find((c) => c.left < spot.x && spot.x < c.right && c.top < spot.y && spot.y < c.bottom);
+    const under = cards.filter((c) => c.left < spot.x && spot.x < c.right && c.top < spot.y && spot.y < c.bottom);
+    const card = under.find((c) => !c.widened) ?? under[0];
     if (!card) break;
     [spot, into] = [round(card, spot), card];
   }
@@ -3296,7 +3299,7 @@ function placePointer() {
     const name = t('map.pointer', { name: target.said });
     pointer.setAttribute('aria-label', name);
     pointer.title = name;
-    pointed = { key: target.key, wide: null, size: null, place: null, glide: 0 };
+    pointed = { key: target.key, wide: null, size: null, goal: null };
   }
   if (pointed.wide !== wide) {
     pointer.style.maxWidth = `${wide}px`;
@@ -3331,14 +3334,37 @@ function placePointer() {
   }
   x = within(x, edge.left, edge.right - w);
   y = within(y, edge.top, edge.bottom - h);
+  // (of the ways off it, one on the screen and clear of everything else where
+  // there is one: not from one button onto the next and back. A way onto
+  // something else counts with its own next step, so that just below the
+  // details it steps aside from the buttons there rather than going round
+  // the details' far side)
+  const meets = (px, py, r) => px < r.right && px + w > r.left && py < r.bottom && py + h > r.top;
+  const hitAt = ([px, py]) => clear.find((r) => meets(px, py, r));
+  const waysOff = ([px, py], hit) => [[hit.left - w, py], [hit.right, py], [px, hit.top - h], [px, hit.bottom]].filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b));
+  const onScreen = ([px, py]) => px >= edge.left && px + w <= edge.right && py >= edge.top && py + h <= edge.bottom;
   for (let pass = 0; pass < 4; pass++) {
-    const hit = clear.find((r) => x < r.right && x + w > r.left && y < r.bottom && y + h > r.top);
+    const hit = hitAt([x, y]);
     if (!hit) break;
-    const ways = [[hit.left - w, y], [hit.right, y], [x, hit.top - h], [x, hit.bottom]].filter(([px, py]) => Number.isFinite(px) && Number.isFinite(py));
-    const free = ways.filter(([px, py]) => px >= edge.left && px + w <= edge.right && py >= edge.top && py + h <= edge.bottom);
+    const ways = waysOff([x, y], hit);
+    const free = ways.filter(onScreen);
+    const open = free.flatMap((way) => (hitAt(way) ? waysOff(way, hitAt(way)).filter(onScreen) : [way])).filter((way) => !hitAt(way));
     if (!ways.length) break;
-    [x, y] = (free.length ? free : ways).reduce((best, next) => (Math.hypot(next[0] - x, next[1] - y) < Math.hypot(best[0] - x, best[1] - y) ? next : best));
+    [x, y] = (open.length ? open : free.length ? free : ways).reduce((best, next) => (Math.hypot(next[0] - x, next[1] - y) < Math.hypot(best[0] - x, best[1] - y) ? next : best));
   }
+  // A jump of where it goes, as where the details grow or shrink under it:
+  // it glides there from where it was, the rest of the way left as an
+  // offset that comes down to nothing (by itself, frame by frame), so that
+  // the glide ends on where it goes even as that moves on meanwhile. Not
+  // with reduced motion.
+  const goal = [Math.round(x), Math.round(y)];
+  if (fresh) for (const glide of pointer.getAnimations()) glide.cancel();
+  else if (pointed.goal && !calmMotion() && Math.hypot(goal[0] - pointed.goal[0], goal[1] - pointed.goal[1]) > POINTER_TALL_PX) {
+    const [offX = 0, offY = 0] = (getComputedStyle(pointer).translate.match(/-?[\d.]+/g) ?? []).map(Number);
+    const rest = [pointed.goal[0] + offX - goal[0], pointed.goal[1] + offY - goal[1]].map((px) => `${px}px`).join(' ');
+    pointer.animate([{ translate: rest }, { translate: '0px 0px' }], { duration: POINTER_GLIDE_MS, easing: 'ease-out' });
+  }
+  pointed.goal = goal;
   // The arrow at the end that faces it, turned as the way from the arrow to
   // it goes: straight up where it is straight above. It goes to the other
   // end only once what it points to is a quarter of the card past its
@@ -3348,14 +3374,7 @@ function placePointer() {
   const lean = fresh ? 0 : w / 4;
   const right = pointer.classList.contains('leftward') ? at.x > middleX + lean : at.x >= middleX - lean;
   pointer.classList.toggle('leftward', !right);
-  // (a jump, as where the details grow or shrink under it, a glide: only the card, not its arrow, which would turn
-  // the long way round)
-  const place = [Math.round(x), Math.round(y)];
-  const now = performance.now();
-  if (!fresh && pointed.place && Math.hypot(place[0] - pointed.place[0], place[1] - pointed.place[1]) > POINTER_TALL_PX) pointed.glide = now + POINTER_GLIDE_MS;
-  pointer.classList.toggle('gliding', now < pointed.glide);
-  pointed.place = place;
-  pointer.style.transform = `translate(${place[0]}px, ${place[1]}px)`;
+  pointer.style.transform = `translate(${goal[0]}px, ${goal[1]}px)`;
   const arrow = { x: right ? x + w - POINTER_ARROW_PX : x + POINTER_ARROW_PX, y: y + h / 2 };
   pointer.lastChild.style.transform = `rotate(${Math.atan2(at.y - arrow.y, at.x - arrow.x).toFixed(3)}rad)`;
 }
