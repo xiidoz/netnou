@@ -8,7 +8,9 @@ This file is written by
 messages when a release is made. Do not edit it by hand; see
 [Releases](CONTRIBUTING.md#releases).
 
-## [0.33.0](https://github.com/xiidoz/netnou/compare/v0.32.0...v0.33.0) (2026-12-10)
+## [0.33.0](https://github.com/xiidoz/netnou/compare/v0.32.0...v0.33.0) – The Follow Release
+
+The map now follows a vehicle a rider taps, gliding after it in small steps as it drives on. When the open trip's vehicle or stop is out of view, a card at the map's edge names it and, pressed, brings the map back to it. A double tap on the map now zooms in without closing what is open.
 
 
 ### Features
