@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'গাড়িগুলোর বর্তমান অবস্থানসহ ম্যাপ',
   'map.keys': 'তীর কী ম্যাপ সরায়, + ও − জুম করে, Enter নিশানার নিচে যা আছে তা খোলে।',
+  'map.keysShift': 'Shift-এর সঙ্গে বাম বা ডান তীর কী এটি ঘোরায়।',
   'map.skip': 'ম্যাপে যান',
   'map.keysMove': 'ম্যাপ সরান',
+  'map.keysTurn': 'ঘোরান',
   'map.keysZoom': 'জুম',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'খুলুন',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'জুম আউট করুন',
   'map.credits': 'সূত্র দেখান বা লুকান',
   'map.locate': 'আমার অবস্থান দেখান',
+  'map.north': 'ম্যাপ উত্তর দিকে ঘোরান',
   'map.pointer': '{name}-এ যান',
   'map.fullscreen': 'ফুল স্ক্রিন',
   'map.fullscreenExit': 'ফুল স্ক্রিন বন্ধ করুন',

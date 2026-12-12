@@ -24,8 +24,10 @@ export default {
 
   'map.label': '車両の現在位置を示す地図',
   'map.keys': '矢印キーで地図を移動、+と−でズーム、Enterで十字線の下にあるものを開きます。',
+  'map.keysShift': 'Shiftと左右の矢印キーで地図を回転します。',
   'map.skip': '地図へ移動',
   'map.keysMove': '地図を移動',
+  'map.keysTurn': '回転',
   'map.keysZoom': 'ズーム',
   'map.keyEnter': 'Enter',
   'map.keysOpen': '開く',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': '縮小',
   'map.credits': '出典の表示・非表示',
   'map.locate': '現在地を表示',
+  'map.north': '地図を北向きに戻す',
   'map.pointer': '{name}へ移動',
   'map.fullscreen': '全画面表示',
   'map.fullscreenExit': '全画面表示を終了',

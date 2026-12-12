@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'Nexşe bi cihên niha yên wesayîtan',
   'map.keys': 'Bişkokên tîrê nexşeyê dilivînin, + û − zoom dikin, Enter tiştê di bin nîşangehê de vedike.',
+  'map.keysShift': 'Shift bi tîra çepê an rastê re wê dizivirîne.',
   'map.skip': 'Here nexşeyê',
   'map.keysMove': 'nexşeyê bilivîne',
+  'map.keysTurn': 'bizivirîne',
   'map.keysZoom': 'zoom bike',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'veke',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'Dûr bike',
   'map.credits': 'Çavkaniyan nîşan bide an veşêre',
   'map.locate': 'Cihê min nîşan bide',
+  'map.north': 'Nexşeyê ber bi bakur ve bizivirîne',
   'map.pointer': 'Here {name}',
   'map.fullscreen': 'Ekrana tijî',
   'map.fullscreenExit': 'Ji ekrana tijî derkeve',

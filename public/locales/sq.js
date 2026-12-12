@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'Harta me pozicionet aktuale të mjeteve',
   'map.keys': 'Tastet me shigjeta lëvizin hartën, + dhe − zmadhojnë e zvogëlojnë, Enter hap atë që është nën shënjestër.',
+  'map.keysShift': 'Shift me shigjetën majtas ose djathtas e rrotullon.',
   'map.skip': 'Te harta',
   'map.keysMove': 'lëviz hartën',
+  'map.keysTurn': 'rrotullo',
   'map.keysZoom': 'zmadho/zvogëlo',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'hap',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'Zvogëlo',
   'map.credits': 'Shfaq ose fshih burimet',
   'map.locate': 'Shfaq vendndodhjen time',
+  'map.north': 'Ktheje hartën nga veriu',
   'map.pointer': 'Shko te {name}',
   'map.fullscreen': 'Ekran i plotë',
   'map.fullscreenExit': 'Dil nga ekrani i plotë',

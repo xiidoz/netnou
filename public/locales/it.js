@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'Mappa con la posizione attuale dei veicoli',
   'map.keys': 'Le frecce spostano la mappa, + e − ingrandiscono e riducono, Invio apre ciò che si trova sotto il mirino.',
+  'map.keysShift': 'Maiusc con la freccia sinistra o destra la ruota.',
   'map.skip': 'Vai alla mappa',
   'map.keysMove': 'sposta la mappa',
+  'map.keysTurn': 'ruota',
   'map.keysZoom': 'zoom',
   'map.keyEnter': 'Invio',
   'map.keysOpen': 'apri',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'Riduci',
   'map.credits': 'Mostra o nascondi i crediti',
   'map.locate': 'Mostra la mia posizione',
+  'map.north': 'Ruota la mappa verso nord',
   'map.pointer': 'Vai a {name}',
   'map.fullscreen': 'Schermo intero',
   'map.fullscreenExit': 'Esci da schermo intero',

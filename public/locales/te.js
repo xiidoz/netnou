@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'వాహనాల ప్రస్తుత స్థానాలతో మ్యాప్',
   'map.keys': 'బాణం కీలు మ్యాప్‌ను జరుపుతాయి, + మరియు − జూమ్ చేస్తాయి, Enter గురి గుర్తు కింద ఉన్నదాన్ని తెరుస్తుంది.',
+  'map.keysShift': 'Shift తో ఎడమ లేదా కుడి బాణం కీ దాన్ని తిప్పుతుంది.',
   'map.skip': 'మ్యాప్‌కు వెళ్లు',
   'map.keysMove': 'మ్యాప్ జరపడం',
+  'map.keysTurn': 'తిప్పడం',
   'map.keysZoom': 'జూమ్ చేయడం',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'తెరవడం',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'జూమ్ అవుట్ చేయి',
   'map.credits': 'ఆధారాల వివరాలు చూపించు లేదా దాచు',
   'map.locate': 'నా లొకేషన్ చూపించు',
+  'map.north': 'మ్యాప్‌ను ఉత్తరం వైపు తిప్పు',
   'map.pointer': 'వెళ్ళు: {name}',
   'map.fullscreen': 'పూర్తి స్క్రీన్',
   'map.fullscreenExit': 'పూర్తి స్క్రీన్ నుంచి నిష్క్రమించు',

@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'Mapa s aktuální polohou vozidel',
   'map.keys': 'Šipky posouvají mapu, + a − přibližují a oddalují, Enter otevře to, co je pod křížkem.',
+  'map.keysShift': 'Shift se šipkou doleva nebo doprava ji otáčí.',
   'map.skip': 'Přejít na mapu',
   'map.keysMove': 'posunout mapu',
+  'map.keysTurn': 'otočit',
   'map.keysZoom': 'přiblížit/oddálit',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'otevřít',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'Oddálit',
   'map.credits': 'Zobrazit nebo skrýt zdroje',
   'map.locate': 'Zobrazit moji polohu',
+  'map.north': 'Otočit mapu na sever',
   'map.pointer': 'Přejít na {name}',
   'map.fullscreen': 'Celá obrazovka',
   'map.fullscreenExit': 'Ukončit celou obrazovku',

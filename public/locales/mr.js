@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'वाहनांच्या सध्याच्या जागा दाखवणारा नकाशा',
   'map.keys': 'बाणाच्या कळा नकाशा सरकवतात, + आणि − झूम करतात, Enter निशाणाखाली जे आहे ते उघडते.',
+  'map.keysShift': 'Shift सोबत डावी किंवा उजवी बाणाची कळ तो फिरवते.',
   'map.skip': 'नकाशाकडे जा',
   'map.keysMove': 'नकाशा सरकवा',
+  'map.keysTurn': 'फिरवा',
   'map.keysZoom': 'झूम',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'उघडा',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'झूम आउट करा',
   'map.credits': 'स्रोत दाखवा किंवा लपवा',
   'map.locate': 'माझे स्थान दाखवा',
+  'map.north': 'नकाशा उत्तरेकडे फिरवा',
   'map.pointer': '{name} कडे जा',
   'map.fullscreen': 'पूर्ण स्क्रीन',
   'map.fullscreenExit': 'पूर्ण स्क्रीनमधून बाहेर पडा',

@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'Mapa con la posición actual de los vehículos',
   'map.keys': 'Las flechas mueven el mapa, + y − acercan y alejan, Intro abre lo que hay bajo la cruz.',
+  'map.keysShift': 'Mayús con la flecha izquierda o derecha lo gira.',
   'map.skip': 'Ir al mapa',
   'map.keysMove': 'mover el mapa',
+  'map.keysTurn': 'girar',
   'map.keysZoom': 'zoom',
   'map.keyEnter': 'Intro',
   'map.keysOpen': 'abrir',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'Alejar',
   'map.credits': 'Mostrar u ocultar los créditos',
   'map.locate': 'Mostrar mi ubicación',
+  'map.north': 'Girar el mapa hacia el norte',
   'map.pointer': 'Ir a {name}',
   'map.fullscreen': 'Pantalla completa',
   'map.fullscreenExit': 'Salir de pantalla completa',
