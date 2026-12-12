@@ -1107,7 +1107,7 @@ test('what gets the keyboard focus in the details is in sight: clear of the time
   assert.match(read('style.css'), /\.timetable-head\.loose \{ position: static; \}/);
   // the credits are out of the keyboard's way where the details lie over their middle, with the map's buttons moved
   assert.match(app, /credits\.inert = !panel\.hidden && box\.width > 0 && panel\.contains\(document\.elementFromPoint\(/);
-  assert.match(app, /group\.style\.visibility = out \? 'hidden' : '';\s*\}\s*coverCredits\(\);/);
+  assert.match(app, /group\.style\.visibility = squeezed && !fits\(group\) \? 'hidden' : '';\s*\}[\s\S]{0,700}?\s+coverCredits\(\);/);
 });
 
 test('on a phone the details never lie under the header card: they move with its foot, and its grip keeps a finger\'s room above them', () => {
@@ -1275,7 +1275,7 @@ test('the map with the keyboard has its crosshair in the middle of its free part
   assert.match(app, /tooltip\.style\.maxWidth = `\$\{Math\.max\(0, Math\.min\(320, right - left\)\)\}px`;/);
   // (said soon after a step's glide)
   assert.match(app, /const STEP_SAID_MS = 450;/);
-  assert.match(app, /if \(zoomKey\(event\) \|\| stepKey\(event\)\) return;/);
+  assert.match(app, /if \(zoomKey\(event\) \|\| turnKey\(event\) \|\| stepKey\(event\)\) return;/);
   // (the settings close as the keyboard comes onto the map)
   assert.match(app, /if \(!settings\.hidden\) showSettings\(false\);\s*\}\s*placeCross\(true\);/);
   // (a notice of the last Enter goes as the map moves or the crosshair comes onto something)
@@ -1298,7 +1298,7 @@ test('the map with the keyboard has its crosshair in the middle of its free part
   assert.match(app, /const wanted = map\.getZoom\(\) \+ by \* \(event\.shiftKey \? 2 : 1\);/);
   assert.match(app, /map\.easeTo\(\{ zoom, around: map\.unproject\(\[cross\.point\.x, cross\.point\.y\]\), duration: 300, easing: \(t\) => t \* \(2 - t\)/);
   // (the first key after a click places and aims it before it acts)
-  assert.match(app, /if \(keysOnMap\(\) && !cross\.placed && event\.key !== 'Tab'\) \{\s*placeCross\(!\['Shift', 'Control', 'Alt', 'Meta', 'Escape'\]\.includes\(event\.key\)\);\s*aimCross\(\);\s*if \(event\.key === 'Enter'\) \{\s*event\.preventDefault\(\);\s*return;\s*\}\s*\}\s*if \(zoomKey\(event\) \|\| stepKey\(event\)\) return;/);
+  assert.match(app, /if \(keysOnMap\(\) && !cross\.placed && event\.key !== 'Tab'\) \{\s*placeCross\(!\['Shift', 'Control', 'Alt', 'Meta', 'Escape'\]\.includes\(event\.key\)\);\s*aimCross\(\);\s*if \(event\.key === 'Enter'\) \{\s*event\.preventDefault\(\);\s*return;\s*\}\s*\}\s*if \(zoomKey\(event\) \|\| turnKey\(event\) \|\| stepKey\(event\)\) return;/);
   // the camera's middle is the map's own, as without the keyboard: the page's own moves of the map are not shifted
   assert.doesNotMatch(app, /padding \}\);|setPadding/);
   // what it aims at is what a tap there opens, held while it is inside, shown as for a mouse, and said in a line's words
@@ -1538,9 +1538,9 @@ test('the vehicle of an open trip stays in sight: a tap glides it into the middl
   // leaves it in the band heading out; closing and the own position end it. (The map as the first finger came down: a
   // drag has moved it a little before it says so.)
   assert.match(app, /const SIGHT_SLIP_PX = \{ mouse: 8, other: 12 \};/);
-  assert.match(app, /map\.getCanvasContainer\(\)\.addEventListener\('pointerdown', \(event\) => \{\s*if \(!sightHeld\.size\) held = \{ zoom: map\.getZoom\(\), centre: map\.getCenter\(\), slip: SIGHT_SLIP_PX\[event\.pointerType === 'mouse' \? 'mouse' : 'other'\] \};\s*sightHeld\.add\(event\.pointerId\);\s*\}, true\);/);
-  assert.match(app, /grabbed = sight\?\.seen \? \(sightHeld\.size \? held : \{ zoom: map\.getZoom\(\), centre: map\.getCenter\(\), slip: 0 \}\) : null;/);
-  assert.match(app, /const zoomed = from !== null && Math\.abs\(map\.getZoom\(\) - from\.zoom\) >= 0\.01;\s*const \[was, is\] = from \? \[map\.project\(from\.centre\), map\.project\(map\.getCenter\(\)\)\] : \[\];\s*const slipped = from !== null && !zoomed && Math\.hypot\(was\.x - is\.x, was\.y - is\.y\) <= from\.slip;\s*if \(slipped\) return;\s*if \(!place \|\| \(!event\.aroundChosen && \(!zoomed \|\| sightDue\(place\)\)\)\) \{\s*sight = null;\s*return;\s*\}\s*sight\.spot = \[place\.at\.x, place\.at\.y\];\s*sight\.stepped = performance\.now\(\);/);
+  assert.match(app, /map\.getCanvasContainer\(\)\.addEventListener\('pointerdown', \(event\) => \{\s*if \(!sightHeld\.size\) held = \{ zoom: map\.getZoom\(\), bearing: map\.getBearing\(\), centre: map\.getCenter\(\), slip: SIGHT_SLIP_PX\[event\.pointerType === 'mouse' \? 'mouse' : 'other'\] \};\s*sightHeld\.add\(event\.pointerId\);\s*\}, true\);/);
+  assert.match(app, /grabbed = sight\?\.seen \? \(sightHeld\.size \? held : \{ zoom: map\.getZoom\(\), bearing: map\.getBearing\(\), centre: map\.getCenter\(\), slip: 0 \}\) : null;/);
+  assert.match(app, /const zoomed = from !== null && zoomedOrTurned\(from\);\s*const \[was, is\] = from \? \[map\.project\(from\.centre\), map\.project\(map\.getCenter\(\)\)\] : \[\];\s*const slipped = from !== null && !zoomed && Math\.hypot\(was\.x - is\.x, was\.y - is\.y\) <= from\.slip;\s*if \(slipped\) return;\s*if \(!place \|\| \(!event\.aroundChosen && \(!zoomed \|\| sightDue\(place\)\)\)\) \{\s*sight = null;\s*return;\s*\}\s*sight\.spot = \[place\.at\.x, place\.at\.y\];\s*sight\.stepped = performance\.now\(\);/);
   assert.match(app, /map\.panBy\(\[next\.x - at\.x, next\.y - at\.y\], \{ duration: 150 \}, \{ originalEvent: event \}\);/);
   assert.match(app, /state\.selection = null;\s*sight = null;/);
   assert.match(app, /function toggleLocating\(\) \{\s*sight = null;/);
@@ -1638,4 +1638,163 @@ test('a card at the edge of the map points to the open trip\'s vehicle or the op
   // as high as a finger needs, in the colours of the cards
   assert.match(css, /\.pointer \{[^}]*height: 44px;[^}]*background: var\(--bg\);[^}]*box-shadow: var\(--shadow\);/);
   assert.match(css, /\.pointer\.leftward \{ flex-direction: row-reverse; \}/);
+});
+
+// #418: the map can be turned, and what was made for a map with north up goes on
+test('the map can be turned by hand, and a button turns it back to north', () => {
+  const app = withoutComments(read('app.js'));
+  const css = read('style.css');
+  // it stays flat, goes to north by itself close to it, and turns only with a map whose names are not part of pictures
+  // and where somebody operates it
+  assert.match(app, /dragRotate: false,\s*pitchWithRotate: false,\s*bearingSnap: 0,\s*touchPitch: false,\s*maxPitch: 0,/);
+  assert.match(app, /setMapStyle\(area\);\s*mayTurn\(Boolean\(area\.styleUrl\)\);/);
+  assert.match(app, /turnable = drawnMap && styleThere && !FIXED;\s*if \(turnable\) \{\s*map\.dragRotate\.enable\(\);\s*map\.touchZoomRotate\.enableRotation\(\);\s*\} else \{\s*map\.dragRotate\.disable\(\);\s*map\.touchZoomRotate\.disableRotation\(\);\s*if \(map\.getBearing\(\)\) map\.setBearing\(0\);/);
+  // the button: on top of the map's others, there only while the map is turned; the keyboard on it goes on to the map
+  assert.match(app, /map\.addControl\(fullscreenControl, 'bottom-right'\);\s*map\.addControl\(northControl, 'bottom-right'\);/);
+  assert.match(app, /const keys = hidden && document\.activeElement === northButton && northButton\.matches\(':focus-visible'\);\s*northGroup\.hidden = hidden;\s*if \(keys\) map\.getCanvas\(\)\.focus\(\);/);
+  assert.match(app, /\.maplibregl-ctrl-bottom-right > \.maplibregl-ctrl-group:not\(\[hidden\]\)'\)\];\s*if \(!groups\.length\) return;/);
+  // … and where the header card leaves room for the others alone, it stands beside them
+  assert.match(app, /const fits = \(group\) => boxes\.get\(group\)\.top \+ moved\.y >= belowCard\(\);/);
+  assert.match(app, /if \(beside\) move\(northGroup, \{ x: beside\.left - gap - north\.right, y: beside\.top - north\.top \+ moved\.y \}\);\s*northGroup\.style\.visibility = beside \? '' : 'hidden';/);
+  // … its half to the north told from the other by more than its colour
+  assert.match(css, /\.needle \.north \{ fill: var\(--north\); \}/);
+  assert.match(css, /\.needle \.south \{ fill: none; stroke: currentColor;/);
+  // MapLibre by itself turns the map back to north to fit a section: only fitMap and the first view ask it to
+  assert.match(app, /const fitMap = \(bounds, options\) => map\.fitBounds\(bounds, \{ bearing: map\.getBearing\(\), \.\.\.options \}\);/);
+  assert.equal(app.match(/map\.fitBounds\(/g).length, 2);
+  // turning it by hand does not end the following of the visitor's own position, as zooming does not
+  assert.match(app, /if \(!state\.follow \|\| !state\.position \|\| !event\.originalEvent \|\| map\.isZooming\(\) \|\| map\.isRotating\(\)\) return;/);
+  // … nor where the two fingers dragged it a little first; a position that comes meanwhile waits until they are off, and
+  // until the map has turned
+  assert.match(app, /if \(heldBack && !sightHeld\.size\) \{\s*heldBack = false;\s*if \(state\.follow && state\.position\) centreOnPosition\(\);/);
+  assert.match(app, /if \(event\.originalEvent\.touches\?\.length > 1\) \{\s*twoFingers = \{ zoom: map\.getZoom\(\), bearing: map\.getBearing\(\) \};\s*return;/);
+  assert.match(app, /if \(from && state\.follow && !zoomedOrTurned\(from\)\) \{\s*state\.follow = false;\s*showLocating\(\);/);
+  assert.match(app, /if \(sightHeld\.size \|\| map\.isRotating\(\)\) heldBack = true;\s*else centreOnPosition\(\);/);
+  assert.match(app, /const zoomedOrTurned = \(from\) => Math\.abs\(map\.getZoom\(\) - from\.zoom\) >= 0\.01 \|\| Math\.abs\(map\.getBearing\(\) - from\.bearing\) >= 0\.5;/);
+  // Shift and the arrow keys turn it, and the page says so where they do
+  assert.match(app, /el\('span', \{ text: t\('map\.keysTurn'\) \}\)/);
+  assert.match(app, /mapKeys\.querySelector\('\.turn'\)\.hidden = !turnable;/);
+  assert.match(app, /\$\('map-keys'\)\.textContent = \[t\('map\.keys'\), turnable && t\('map\.keysShift'\)\]/);
+  assert.match(app, /if \(!by \|\| !event\.shiftKey \|\| event\.altKey \|\| event\.ctrlKey \|\| event\.metaKey \|\| !turnable \|\| !keysOnMap\(\)\) return false;/);
+  // which way it is turned is neither kept nor in an address
+  assert.match(app, /saveSetting\('view', \{ lat: center\.lat, lon: center\.lng, zoom: map\.getZoom\(\) \}\);/);
+});
+
+/**
+ * Runs the part of app.js that turns the map, with a map that notes what it
+ * is told and stands where it is put: its places are its pixels.
+ */
+function turnedMap({ state = {}, styleUrl = true, fixed = false } = {}) {
+  const app = read('app.js');
+  const part = (from, to) => {
+    const start = app.indexOf(from);
+    assert.ok(start >= 0 && app.indexOf(to, start) > start, from);
+    return app.slice(start, app.indexOf(to, start));
+  };
+  const heard = {}, timers = [];
+  const page = { bearing: 0, zooming: false, now: 0, eased: [], held: new Set() };
+  const on = (type, listener) => { (heard[type] ??= []).push(listener); };
+  const handler = { enable() {}, disable() {}, enableRotation() {}, disableRotation() {} };
+  const map = {
+    on, once: on, dragRotate: handler, touchZoomRotate: handler, isZooming: () => page.zooming, getBearing: () => page.bearing, setBearing: (to) => page.turn(to),
+    easeTo: (options) => page.eased.push(options), project: ([x, y]) => ({ x, y }), unproject: ([x, y]) => [x, y], getCanvas: () => ({ focus() {} }), getCanvasContainer: () => ({}),
+  };
+  const context = {
+    map, FIXED: fixed, document: { activeElement: null }, window: { addEventListener() {} }, performance: { now: () => page.now }, t: (key) => key, $: () => ({}),
+    state: { board: null, selection: null, follow: false, position: null, vehicles: new Map(), ...state }, viewSize: { x: 400, y: 800 }, sightHeld: page.held,
+    freeMap: () => ({ padding: { left: 0, top: 100, right: 0, bottom: 400 } }), chosenIn: ({ at, room }) => at.x >= room.left && at.x <= room.right && at.y >= room.top && at.y <= room.bottom,
+    el: (tag, props) => ({ ...props, style: {} }), toDom: () => ({ style: {} }), setTimeout: (run) => timers.push(run), clearTimeout: (id) => { if (id) timers[id - 1] = () => {}; },
+    keysOnMap: () => true, cross: { point: { x: 200, y: 300 }, step: null },
+  };
+  const source = [
+    ...['NORTH_SNAP_DEG', 'NORTH_STAYS_MS', 'TURN_KEY_DEG', 'TURN_MS'].map((name) => part('const ' + name + ' = ', ' //')),
+    part('function turnKey(event) {', '\nmap.getCanvas()'), part('// ---------- which way is up ----------', '// ---------- the pointer to what is open'),
+    '({ mayTurn, needle, northGroup, northButton, turnKey })',
+  ].join('\n');
+  const parts = vm.runInNewContext(source, context);
+  const tell = (type, event = {}) => (heard[type] ?? []).forEach((listener) => listener(event));
+  Object.assign(page, parts, {
+    turn(to) { page.bearing = to; tell('rotate'); },
+    // a hand lets go of the map
+    letGo: () => tell('moveend', { originalEvent: {} }),
+    tell,
+    wait: () => timers.splice(0).forEach((run) => run()),
+    key: (key, props = {}) => page.turnKey({ key, shiftKey: true, preventDefault() {}, stopPropagation() {}, ...props }),
+  });
+  page.mayTurn(styleUrl);
+  tell('style.load');
+  return page;
+}
+
+test('the needle points to the north while the map is turned, and a press on it turns the map back around what is looked at', () => {
+  const page = turnedMap();
+  assert.equal(page.northGroup.hidden, true);
+  page.turn(40);
+  assert.equal(page.northGroup.hidden, false);
+  assert.equal(page.needle.style.transform, 'rotate(-40deg)');
+  page.northButton.onclick();
+  // around the middle of the map the cards leave free
+  assert.deepEqual({ bearing: page.eased[0].bearing, around: [...page.eased[0].around] }, { bearing: 0, around: [200, 250] });
+  // the button is still there for the second press of a double tap, which turns nothing
+  page.turn(0);
+  assert.equal(page.northGroup.hidden, false);
+  page.northButton.onclick();
+  assert.equal(page.eased.length, 1);
+  page.wait();
+  assert.equal(page.northGroup.hidden, true);
+  // around an open stop or the vehicle of an open trip on the free map, not under the details
+  const pivot = (state) => {
+    const one = turnedMap({ state });
+    one.turn(-90);
+    one.northButton.onclick();
+    return [...(one.eased[0].around ?? one.eased[0].center)];
+  };
+  assert.deepEqual(pivot({ selection: { type: 'station', data: { lon: 50, lat: 300 } } }), [50, 300]);
+  assert.deepEqual(pivot({ selection: { type: 'station', data: { lon: 50, lat: 500 } } }), [200, 250]);
+  assert.deepEqual(pivot({ selection: { type: 'trip', id: 'a' }, vehicles: new Map([['a', { lon: 70, lat: 200 }]]) }), [70, 200]);
+  // … or the visitor's own position, which the map follows
+  assert.deepEqual(pivot({ follow: true, position: { lon: 60, lat: 260 }, selection: { type: 'station', data: { lon: 50, lat: 300 } } }), [60, 260]);
+  // pressed on a flight, it waits until the map is there
+  const flying = turnedMap();
+  flying.turn(90);
+  flying.zooming = true;
+  flying.northButton.onclick();
+  assert.equal(flying.eased.length, 0);
+  flying.tell('moveend');
+  assert.equal(flying.eased[0].bearing, 0);
+  // … and leaves the map to a hand that takes it on the way
+  const taken = turnedMap();
+  taken.turn(90);
+  taken.zooming = true;
+  taken.northButton.onclick();
+  taken.held.add(1);
+  taken.tell('moveend');
+  assert.equal(taken.eased.length, 0);
+});
+
+test('let go close to north the map goes there, and Shift with an arrow key turns it around the crosshair', () => {
+  const page = turnedMap();
+  for (const [bearing, goes] of [[9, true], [-9, true], [11, false], [-11, false], [0, false]]) {
+    page.eased.length = 0;
+    page.turn(bearing);
+    page.letGo();
+    assert.equal(page.eased.length === 1 && page.eased[0].bearing === 0, goes, String(bearing));
+  }
+  // from one multiple of 15 to the next; quick presses add up, a key held down does not run ahead of the map
+  page.turn(0);
+  const goals = () => page.eased.map(({ bearing }) => bearing);
+  assert.equal(page.key('ArrowRight'), true);
+  page.key('ArrowRight');
+  page.key('ArrowRight', { repeat: true });
+  assert.deepEqual(goals(), [15, 30]);
+  assert.deepEqual([...page.eased[0].around], [200, 300]);
+  page.now = 1000;
+  page.turn(38);
+  page.key('ArrowLeft');
+  assert.deepEqual(goals(), [15, 30, 30]);
+  assert.equal(page.key('ArrowUp'), false);
+  assert.equal(page.key('ArrowLeft', { shiftKey: false }), false);
+  // a map of picture tiles and a screen on a wall stay as they are
+  assert.equal(turnedMap({ styleUrl: false }).key('ArrowLeft'), false);
+  assert.equal(turnedMap({ fixed: true }).key('ArrowLeft'), false);
 });

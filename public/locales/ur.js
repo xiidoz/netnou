@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'گاڑیوں کی موجودہ جگہ دکھانے والا نقشہ',
   'map.keys': 'ایرو کیز نقشہ سرکاتی ہیں، + اور − زوم کرتے ہیں، Enter کراس ہیئر کے نیچے والی چیز کھولتا ہے۔',
+  'map.keysShift': 'Shift کے ساتھ بائیں یا دائیں ایرو کی اسے گھماتی ہے۔',
   'map.skip': 'نقشے پر جائیں',
   'map.keysMove': 'نقشہ سرکائیں',
+  'map.keysTurn': 'گھمائیں',
   'map.keysZoom': 'زوم',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'کھولیں',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'زوم آؤٹ',
   'map.credits': 'حوالہ جات دکھائیں یا چھپائیں',
   'map.locate': 'میرا مقام دکھائیں',
+  'map.north': 'نقشہ شمال کی طرف گھمائیں',
   'map.pointer': '{name} پر جائیں',
   'map.fullscreen': 'پوری اسکرین',
   'map.fullscreenExit': 'پوری اسکرین سے باہر نکلیں',

@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'Mappa bil-pożizzjonijiet attwali tal-vetturi',
   'map.keys': 'It-tasti tal-vleġeġ iċaqilqu l-mappa, + u − jagħmlu żum, u Enter jiftaħ dak li hemm taħt il-mira.',
+  'map.keysShift': 'Shift mal-vleġġa tax-xellug jew tal-lemin idawwarha.',
   'map.skip': 'Għall-mappa',
   'map.keysMove': 'ċaqlaq il-mappa',
+  'map.keysTurn': 'dawwar',
   'map.keysZoom': 'żum',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'iftaħ',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'Ċekken',
   'map.credits': 'Uri jew aħbi l-krediti',
   'map.locate': 'Uri fejn jien',
+  'map.north': 'Dawwar il-mappa lejn it-tramuntana',
   'map.pointer': 'Mur għal {name}',
   'map.fullscreen': 'Skrin sħiħ',
   'map.fullscreenExit': 'Oħroġ mill-iskrin sħiħ',

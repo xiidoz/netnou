@@ -24,8 +24,10 @@ export default {
 
   'map.label': '显示车辆当前位置的地图',
   'map.keys': '方向键移动地图，+和−缩放，Enter打开十字线下的内容。',
+  'map.keysShift': 'Shift加左右方向键可旋转地图。',
   'map.skip': '跳到地图',
   'map.keysMove': '移动地图',
+  'map.keysTurn': '旋转',
   'map.keysZoom': '缩放',
   'map.keyEnter': 'Enter',
   'map.keysOpen': '打开',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': '缩小',
   'map.credits': '显示或隐藏版权信息',
   'map.locate': '显示我的位置',
+  'map.north': '将地图转回正北',
   'map.pointer': '跳转到{name}',
   'map.fullscreen': '全屏',
   'map.fullscreenExit': '退出全屏',

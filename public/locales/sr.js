@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'Мапа са тренутним положајима возила',
   'map.keys': 'Стрелице померају мапу, + и − зумирају, Enter отвара оно што је под нишаном.',
+  'map.keysShift': 'Shift са стрелицом лево или десно је окреће.',
   'map.skip': 'На мапу',
   'map.keysMove': 'померање мапе',
+  'map.keysTurn': 'окретање',
   'map.keysZoom': 'зумирање',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'отварање',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'Умањи',
   'map.credits': 'Прикажи или сакриј изворе',
   'map.locate': 'Прикажи моју локацију',
+  'map.north': 'Окрени мапу ка северу',
   'map.pointer': 'Иди на {name}',
   'map.fullscreen': 'Цео екран',
   'map.fullscreenExit': 'Изађи из целог екрана',

@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'Mapa na may kasalukuyang posisyon ng mga sasakyan',
   'map.keys': 'Igalaw ang mapa gamit ang mga arrow key, mag-zoom gamit ang + at −, at buksan gamit ang Enter ang nasa ilalim ng crosshair.',
+  'map.keysShift': 'Iikot ito gamit ang Shift at ang kaliwa o kanang arrow key.',
   'map.skip': 'Pumunta sa mapa',
   'map.keysMove': 'igalaw ang mapa',
+  'map.keysTurn': 'iikot',
   'map.keysZoom': 'mag-zoom',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'buksan',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'Mag-zoom out',
   'map.credits': 'Ipakita o itago ang mga credit',
   'map.locate': 'Ipakita ang lokasyon ko',
+  'map.north': 'Iharap ang mapa sa hilaga',
   'map.pointer': 'Pumunta sa {name}',
   'map.fullscreen': 'Buong screen',
   'map.fullscreenExit': 'Umalis sa buong screen',

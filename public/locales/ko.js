@@ -24,8 +24,10 @@ export default {
 
   'map.label': '차량의 현재 위치를 보여 주는 지도',
   'map.keys': '화살표 키로 지도 이동, +와 −로 확대/축소, Enter로 십자선 아래 항목 열기.',
+  'map.keysShift': 'Shift와 왼쪽 또는 오른쪽 화살표 키로 회전.',
   'map.skip': '지도로 이동',
   'map.keysMove': '지도 이동',
+  'map.keysTurn': '회전',
   'map.keysZoom': '확대/축소',
   'map.keyEnter': 'Enter',
   'map.keysOpen': '열기',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': '축소',
   'map.credits': '출처 표시/숨기기',
   'map.locate': '내 위치 보기',
+  'map.north': '지도를 북쪽으로 돌리기',
   'map.pointer': '이동: {name}',
   'map.fullscreen': '전체 화면',
   'map.fullscreenExit': '전체 화면 종료',

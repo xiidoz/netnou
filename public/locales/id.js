@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'Peta dengan posisi kendaraan saat ini',
   'map.keys': 'Tombol panah menggeser peta, + dan − untuk zoom, Enter membuka apa yang ada di bawah tanda bidik.',
+  'map.keysShift': 'Shift dengan panah kiri atau kanan memutarnya.',
   'map.skip': 'Ke peta',
   'map.keysMove': 'geser peta',
+  'map.keysTurn': 'putar',
   'map.keysZoom': 'zoom',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'buka',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'Perkecil',
   'map.credits': 'Tampilkan atau sembunyikan kredit',
   'map.locate': 'Tampilkan lokasi saya',
+  'map.north': 'Putar peta ke utara',
   'map.pointer': 'Lompat ke {name}',
   'map.fullscreen': 'Layar penuh',
   'map.fullscreenExit': 'Keluar dari layar penuh',

@@ -42,8 +42,11 @@ export default {
   'map.label': 'Map with the current positions of the vehicles',
   // read with the map when it has the keyboard focus (its description): what its keys do
   'map.keys': 'Arrow keys move the map, + and − zoom, Enter opens what is under the crosshair.',
+  // and then, where the map can be turned ("it" is the map)
+  'map.keysShift': 'Shift with the left or right arrow key turns it.',
   'map.skip': 'To the map',
   'map.keysMove': 'move map',
+  'map.keysTurn': 'turn',
   'map.keysZoom': 'zoom',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'open',
@@ -57,6 +60,8 @@ export default {
   'map.credits': 'Show or hide the credits',
   // the button above the zoom buttons: it shows where the visitor is, and has the map follow them
   'map.locate': 'Show my location',
+  // the button with the compass needle, there only while the map is turned: it turns it back, so that north is up
+  'map.north': 'Turn the map north',
   // the card at the edge of the map that points to the vehicle of the open trip, or to the open stop, while it is out of view,
   // and brings the map back to it: what a screen reader hears and a mouse shows. {name}: the line as a rider says it
   // ("bus 84", "U1"), or the name of the stop; the card shows the same words.

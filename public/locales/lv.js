@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'Karte ar transportlīdzekļu pašreizējām atrašanās vietām',
   'map.keys': 'Bultiņu taustiņi pārvieto karti, + un − tuvina un tālina, Enter atver to, kas ir zem tēmekļa.',
+  'map.keysShift': 'Shift ar kreiso vai labo bultiņu to pagriež.',
   'map.skip': 'Uz karti',
   'map.keysMove': 'pārvietot karti',
+  'map.keysTurn': 'pagriezt',
   'map.keysZoom': 'tuvināt, tālināt',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'atvērt',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'Tālināt',
   'map.credits': 'Rādīt vai slēpt datu avotus',
   'map.locate': 'Rādīt manu atrašanās vietu',
+  'map.north': 'Pagriezt karti uz ziemeļiem',
   'map.pointer': 'Pāriet: {name}',
   'map.fullscreen': 'Pilnekrāna režīms',
   'map.fullscreenExit': 'Iziet no pilnekrāna režīma',

@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'Kaart met de actuele posities van de voertuigen',
   'map.keys': 'Pijltjestoetsen verschuiven de kaart, + en − zoomen, Enter opent wat onder het dradenkruis ligt.',
+  'map.keysShift': 'Shift met de linker- of rechterpijltoets draait de kaart.',
   'map.skip': 'Naar de kaart',
   'map.keysMove': 'kaart verschuiven',
+  'map.keysTurn': 'draaien',
   'map.keysZoom': 'zoomen',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'openen',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'Uitzoomen',
   'map.credits': 'Bronvermelding tonen of verbergen',
   'map.locate': 'Mijn locatie tonen',
+  'map.north': 'Kaart naar het noorden draaien',
   'map.pointer': 'Spring naar {name}',
   'map.fullscreen': 'Volledig scherm',
   'map.fullscreenExit': 'Volledig scherm sluiten',

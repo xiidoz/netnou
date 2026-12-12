@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'Karta med fordonens aktuella positioner',
   'map.keys': 'Piltangenterna flyttar kartan, + och − zoomar, Enter öppnar det som ligger under hårkorset.',
+  'map.keysShift': 'Skift med vänster- eller högerpilen vrider den.',
   'map.skip': 'Till kartan',
   'map.keysMove': 'flytta kartan',
+  'map.keysTurn': 'vrid',
   'map.keysZoom': 'zooma',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'öppna',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'Zooma ut',
   'map.credits': 'Visa eller dölj källhänvisningar',
   'map.locate': 'Visa min position',
+  'map.north': 'Vrid kartan mot norr',
   'map.pointer': 'Gå till {name}',
   'map.fullscreen': 'Helskärm',
   'map.fullscreenExit': 'Avsluta helskärm',

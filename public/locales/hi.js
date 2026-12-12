@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'वाहनों की मौजूदा जगह का मैप',
   'map.keys': 'तीर वाली कुंजियाँ मैप को खिसकाती हैं, + और − ज़ूम करते हैं, Enter निशाने के नीचे जो है उसे खोलता है।',
+  'map.keysShift': 'Shift के साथ बाईं या दाईं तीर वाली कुंजी उसे घुमाती है।',
   'map.skip': 'मैप पर जाएँ',
   'map.keysMove': 'मैप खिसकाएँ',
+  'map.keysTurn': 'घुमाएँ',
   'map.keysZoom': 'ज़ूम',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'खोलें',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'ज़ूम आउट करें',
   'map.credits': 'स्रोत दिखाएँ या छिपाएँ',
   'map.locate': 'मेरी जगह दिखाएँ',
+  'map.north': 'मैप को उत्तर की ओर घुमाएँ',
   'map.pointer': '{name} पर जाएँ',
   'map.fullscreen': 'फ़ुल स्क्रीन',
   'map.fullscreenExit': 'फ़ुल स्क्रीन से बाहर निकलें',
