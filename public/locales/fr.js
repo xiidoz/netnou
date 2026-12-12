@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'Carte avec la position actuelle des véhicules',
   'map.keys': 'Les flèches déplacent la carte, + et − zooment, Entrée ouvre ce qui se trouve sous le réticule.',
+  'map.keysShift': 'Maj avec la flèche gauche ou droite la fait tourner.',
   'map.skip': 'Aller à la carte',
   'map.keysMove': 'déplacer la carte',
+  'map.keysTurn': 'tourner',
   'map.keysZoom': 'zoomer',
   'map.keyEnter': 'Entrée',
   'map.keysOpen': 'ouvrir',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'Zoom arrière',
   'map.credits': 'Afficher ou masquer les crédits',
   'map.locate': 'Afficher ma position',
+  'map.north': 'Tourner la carte vers le nord',
   'map.pointer': 'Aller à {name}',
   'map.fullscreen': 'Plein écran',
   'map.fullscreenExit': 'Quitter le plein écran',

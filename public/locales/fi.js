@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'Kartta, jossa näkyvät ajoneuvojen nykyiset sijainnit',
   'map.keys': 'Nuolinäppäimet siirtävät karttaa, + ja − lähentävät ja loitontavat, Enter avaa sen, mikä on tähtäimen alla.',
+  'map.keysShift': 'Vaihto ja vasen tai oikea nuolinäppäin kääntävät sitä.',
   'map.skip': 'Siirry karttaan',
   'map.keysMove': 'siirrä karttaa',
+  'map.keysTurn': 'käännä',
   'map.keysZoom': 'zoomaa',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'avaa',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'Loitonna',
   'map.credits': 'Näytä tai piilota lähdetiedot',
   'map.locate': 'Näytä sijaintini',
+  'map.north': 'Käännä kartta pohjoiseen',
   'map.pointer': 'Siirry: {name}',
   'map.fullscreen': 'Koko näyttö',
   'map.fullscreenExit': 'Poistu koko näytöstä',

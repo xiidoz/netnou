@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'Kaart sõidukite praeguste asukohtadega',
   'map.keys': 'Nooleklahvid liigutavad kaarti, + ja − suumivad, Enter avab selle, mis on sihiku all.',
+  'map.keysShift': 'Shift koos vasaku või parema nooleklahviga pöörab seda.',
   'map.skip': 'Kaardile',
   'map.keysMove': 'liiguta kaarti',
+  'map.keysTurn': 'pööra',
   'map.keysZoom': 'suumi',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'ava',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'Suumi välja',
   'map.credits': 'Näita või peida allikaviiteid',
   'map.locate': 'Näita minu asukohta',
+  'map.north': 'Pööra kaart põhja poole',
   'map.pointer': 'Mine: {name}',
   'map.fullscreen': 'Täisekraan',
   'map.fullscreenExit': 'Välju täisekraanist',

@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'Карта с текущото местоположение на превозните средства',
   'map.keys': 'Стрелките местят картата, + и − променят мащаба, Enter отваря това, което е под мерника.',
+  'map.keysShift': 'Shift със стрелката наляво или надясно я завърта.',
   'map.skip': 'Към картата',
   'map.keysMove': 'местене на картата',
+  'map.keysTurn': 'завъртане',
   'map.keysZoom': 'мащабиране',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'отваряне',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'Намали',
   'map.credits': 'Покажи или скрий източниците',
   'map.locate': 'Покажи моето местоположение',
+  'map.north': 'Завърти картата на север',
   'map.pointer': 'Премини към {name}',
   'map.fullscreen': 'Цял екран',
   'map.fullscreenExit': 'Изход от цял екран',

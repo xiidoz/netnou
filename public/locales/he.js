@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'מפה עם המיקום הנוכחי של כלי הרכב',
   'map.keys': 'מקשי החצים מזיזים את המפה, המקשים + ו− מגדילים ומקטינים, Enter פותח את מה שמתחת לכוונת.',
+  'map.keysShift': 'Shift עם חץ שמאלה או ימינה מסובב אותה.',
   'map.skip': 'אל המפה',
   'map.keysMove': 'הזזת המפה',
+  'map.keysTurn': 'סיבוב',
   'map.keysZoom': 'זום',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'פתיחה',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'הקטנה',
   'map.credits': 'הצגה או הסתרה של הקרדיטים',
   'map.locate': 'הצגת המיקום שלי',
+  'map.north': 'סיבוב המפה לצפון',
   'map.pointer': 'מעבר אל {name}',
   'map.fullscreen': 'מסך מלא',
   'map.fullscreenExit': 'יציאה ממסך מלא',

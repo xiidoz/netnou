@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'Mapa z aktualnymi pozycjami pojazdów',
   'map.keys': 'Strzałki przesuwają mapę, + i − przybliżają i oddalają, Enter otwiera to, co jest pod celownikiem.',
+  'map.keysShift': 'Shift ze strzałką w lewo lub w prawo ją obraca.',
   'map.skip': 'Przejdź do mapy',
   'map.keysMove': 'przesuń mapę',
+  'map.keysTurn': 'obróć',
   'map.keysZoom': 'przybliż/oddal',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'otwórz',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'Oddal',
   'map.credits': 'Pokaż lub ukryj źródła',
   'map.locate': 'Pokaż moją lokalizację',
+  'map.north': 'Obróć mapę na północ',
   'map.pointer': 'Przejdź do {name}',
   'map.fullscreen': 'Pełny ekran',
   'map.fullscreenExit': 'Wyjdź z pełnego ekranu',

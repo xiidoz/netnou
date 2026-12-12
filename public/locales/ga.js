@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'Léarscáil le suíomhanna reatha na bhfeithiclí',
   'map.keys': 'Bogann na heochracha saighde an léarscáil, zúmálann + agus −, agus osclaíonn Enter a bhfuil faoin gcros.',
+  'map.keysShift': 'Casann Shift agus an eochair saighde chlé nó dheas í.',
   'map.skip': 'Chuig an léarscáil',
   'map.keysMove': 'bog an léarscáil',
+  'map.keysTurn': 'cas',
   'map.keysZoom': 'zúmáil',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'oscail',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'Zúmáil amach',
   'map.credits': 'Taispeáin nó folaigh na creidiúintí',
   'map.locate': 'Taispeáin mo shuíomh',
+  'map.north': 'Cas an léarscáil ó thuaidh',
   'map.pointer': 'Téigh chuig {name}',
   'map.fullscreen': 'Lánscáileán',
   'map.fullscreenExit': 'Fág an lánscáileán',

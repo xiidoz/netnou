@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'Karta s trenutnim položajima vozila',
   'map.keys': 'Strelice pomiču kartu, + i − zumiraju, Enter otvara ono što je pod nišanom.',
+  'map.keysShift': 'Shift sa strelicom lijevo ili desno je okreće.',
   'map.skip': 'Na kartu',
   'map.keysMove': 'pomicanje karte',
+  'map.keysTurn': 'okretanje',
   'map.keysZoom': 'zumiranje',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'otvaranje',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'Smanji',
   'map.credits': 'Prikaži ili sakrij izvore',
   'map.locate': 'Prikaži moju lokaciju',
+  'map.north': 'Okreni kartu prema sjeveru',
   'map.pointer': 'Idi na {name}',
   'map.fullscreen': 'Cijeli zaslon',
   'map.fullscreenExit': 'Izađi iz cijelog zaslona',

@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'Karte mit den aktuellen Positionen der Fahrzeuge',
   'map.keys': 'Pfeiltasten verschieben die Karte, + und − zoomen, Enter öffnet, was unter dem Fadenkreuz ist.',
+  'map.keysShift': 'Umschalt mit der linken oder rechten Pfeiltaste dreht sie.',
   'map.skip': 'Zur Karte',
   'map.keysMove': 'Karte bewegen',
+  'map.keysTurn': 'drehen',
   'map.keysZoom': 'zoomen',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'öffnen',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'Herauszoomen',
   'map.credits': 'Quellenangaben ein- oder ausblenden',
   'map.locate': 'Eigenen Standort anzeigen',
+  'map.north': 'Karte nach Norden drehen',
   'map.pointer': 'Zu {name} springen',
   'map.fullscreen': 'Vollbild',
   'map.fullscreenExit': 'Vollbild beenden',

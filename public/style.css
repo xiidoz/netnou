@@ -47,6 +47,9 @@
   /* the visitor's own position; lighter than the blue of the U-Bahn, which may be right under it */
   --location: #1a8ef0;
 
+  /* the half of the compass needle that points to the north */
+  --north: #d32f2f;
+
   /* laid over the map outside the area, and the line along its edge */
   --veil: rgb(226 229 233 / 0.66);
   --veil-line: rgb(11 92 173 / 0.55);
@@ -79,6 +82,7 @@
   --shadow: 0 2px 14px rgb(0 0 0 / 0.55);
   /* (lighter for the dark map, as far as the white letters allow) */
   --mode-regional: #6a7785;
+  --north: #ee5b50;
   --veil: rgb(10 11 14 / 0.6);
   --veil-line: rgb(111 177 242 / 0.6);
   --delay-early-text: #1ca1be;
@@ -125,6 +129,11 @@ button { font: inherit; color: inherit; }
 
 /* (a button with one of the page's own icons, not a picture of MapLibre's) */
 .maplibregl-ctrl-group.own-icon button { display: grid; place-items: center; color: var(--text); }
+/* (the compass needle: its red half points to the north, the script turns it, #418) */
+.needle { width: 24px; height: 24px; color: var(--text-muted); }
+.needle .north { fill: var(--north); }
+/* (an outline: which half points to the north shows without telling the colours apart) */
+.needle .south { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
 /* the controls of MapLibre in the colours of the cards */
 .maplibregl-ctrl-group,
 .maplibregl-ctrl.maplibregl-ctrl-attrib {
@@ -1296,6 +1305,9 @@ li:last-child > .row.stop .rail::before { bottom: 50%; }
 /* (the arrows a little larger, ← and → raised to the middle of their caps, as their glyphs sit low) */
 .map-keys kbd.arrow { padding: 0 3px 1px; font-size: 15px; }
 .map-keys kbd.side { padding-bottom: 4px; }
+/* (Shift by its sign, as not every font has a letter for it) */
+.map-keys kbd:has(> .icon) { padding: 0 3px; }
+.map-keys kbd .icon { width: 15px; height: 15px; }
 /* (where it would leave the crosshair no room, it gives way, and the other notes show) */
 .map-keys.gave-way { visibility: hidden; }
 /* (the other notes wait while the map shows its keys, and while the settings are open: on a short phone they would

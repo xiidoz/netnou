@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'Мапа з бягучым месцазнаходжаннем транспарту',
   'map.keys': 'Стрэлкі рухаюць мапу, + і − мяняюць маштаб, Enter адкрывае тое, што пад прыцэлам.',
+  'map.keysShift': 'Shift са стрэлкай улева або ўправа паварочвае яе.',
   'map.skip': 'Да мапы',
   'map.keysMove': 'рухаць мапу',
+  'map.keysTurn': 'паварочваць',
   'map.keysZoom': 'маштаб',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'адкрыць',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'Аддаліць',
   'map.credits': 'Паказаць або схаваць крыніцы',
   'map.locate': 'Паказаць маё месцазнаходжанне',
+  'map.north': 'Павярнуць мапу на поўнач',
   'map.pointer': 'Перайсці да {name}',
   'map.fullscreen': 'На ўвесь экран',
   'map.fullscreenExit': 'Выйсці з поўнаэкраннага рэжыму',

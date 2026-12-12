@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'Žemėlapis su dabartinėmis transporto priemonių vietomis',
   'map.keys': 'Rodyklių klavišai stumdo žemėlapį, + ir − keičia mastelį, Enter atidaro tai, kas yra po taikikliu.',
+  'map.keysShift': 'Shift su kairiąja arba dešiniąja rodykle jį pasuka.',
   'map.skip': 'Į žemėlapį',
   'map.keysMove': 'stumdyti žemėlapį',
+  'map.keysTurn': 'pasukti',
   'map.keysZoom': 'keisti mastelį',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'atidaryti',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'Atitolinti',
   'map.credits': 'Rodyti arba slėpti šaltinius',
   'map.locate': 'Rodyti mano vietą',
+  'map.north': 'Pasukti žemėlapį į šiaurę',
   'map.pointer': 'Pereiti: {name}',
   'map.fullscreen': 'Visas ekranas',
   'map.fullscreenExit': 'Išeiti iš viso ekrano',

@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'Kart med kjøretøyenes aktuelle posisjoner',
   'map.keys': 'Piltastene flytter kartet, + og − zoomer, Enter åpner det som er under trådkorset.',
+  'map.keysShift': 'Shift med venstre eller høyre piltast dreier det.',
   'map.skip': 'Til kartet',
   'map.keysMove': 'flytt kartet',
+  'map.keysTurn': 'drei',
   'map.keysZoom': 'zoom',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'åpne',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'Zoom ut',
   'map.credits': 'Vis eller skjul kildehenvisninger',
   'map.locate': 'Vis posisjonen min',
+  'map.north': 'Drei kartet mot nord',
   'map.pointer': 'Gå til {name}',
   'map.fullscreen': 'Fullskjerm',
   'map.fullscreenExit': 'Avslutt fullskjerm',

@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'Mapa amb la posició actual dels vehicles',
   'map.keys': 'Les fletxes mouen el mapa, + i − fan zoom i Intro obre el que hi ha sota el punt de mira.',
+  'map.keysShift': 'Maj amb la fletxa esquerra o dreta el gira.',
   'map.skip': 'Ves al mapa',
   'map.keysMove': 'moure el mapa',
+  'map.keysTurn': 'girar',
   'map.keysZoom': 'zoom',
   'map.keyEnter': 'Intro',
   'map.keysOpen': 'obrir',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'Redueix',
   'map.credits': 'Mostra o amaga els crèdits',
   'map.locate': 'Mostra la meva ubicació',
+  'map.north': 'Gira el mapa cap al nord',
   'map.pointer': 'Ves a {name}',
   'map.fullscreen': 'Pantalla completa',
   'map.fullscreenExit': 'Surt de la pantalla completa',

@@ -665,7 +665,15 @@ otherwise a server would load a file written by older code:
   its own would stand beside the mark or cover it. Where the map has no
   mark of a station, as zoomed out, a dot shows where the route stops; a
   station it passes keeps its mark as it is.
-  The map is never rotated or tilted.
+  Two fingers turn the map, or the right mouse button
+  ([#418](https://github.com/xiidoz/netnou/issues/418)); it is never
+  tilted. While it is turned, a button with a compass needle on top of its
+  others turns it back to north, around the open stop or vehicle; let go
+  within 10° of north, it goes there by itself. The names of stops and the
+  marks of the vehicles stay upright, as the canvas places them by where
+  the map has their points (`map.project`). Which way it is turned is not
+  kept and in no address. A map of picture tiles (`NETNOU_TILE_URL`) cannot
+  be turned: the names are part of its pictures.
 - **Polling.** Every 10 seconds the page asks for the vehicles in the visible
   section plus a margin, in full detail from zoom level 12 and in a reduced
   form below: with where each vehicle goes where a pointer can rest on it
@@ -1318,7 +1326,8 @@ otherwise a server would load a file written by older code:
   search is the way to a station without a pointer. The map takes the
   keyboard too: a crosshair in its free middle, the arrow keys move it from
   mark to mark, + and − zoom there, Enter opens what lies under it; while it
-  has the keyboard, these keys show at its foot. It comes last in the order
+  has the keyboard, these keys show at its foot. Shift and the arrow keys to
+  the left and right turn it around the crosshair. It comes last in the order
   of the page, after the details and the card; "Zur Karte", the first stop
   of the Tab key and seen only then, leads there at once. Right after it
   comes the card at the edge of the map that names the open vehicle or stop

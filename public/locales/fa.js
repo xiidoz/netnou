@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'نقشه با موقعیت فعلی وسایل نقلیه',
   'map.keys': 'کلیدهای جهت نقشه را جابه‌جا می‌کنند، + و − آن را بزرگ و کوچک می‌کنند، Enter آنچه را زیر نشانگر است باز می‌کند.',
+  'map.keysShift': 'Shift همراه با کلید جهت چپ یا راست آن را می‌چرخاند.',
   'map.skip': 'رفتن به نقشه',
   'map.keysMove': 'جابه‌جایی نقشه',
+  'map.keysTurn': 'چرخاندن',
   'map.keysZoom': 'بزرگ‌نمایی',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'باز کردن',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'کوچک‌نمایی',
   'map.credits': 'نمایش یا پنهان کردن منابع',
   'map.locate': 'نمایش موقعیت من',
+  'map.north': 'چرخاندن نقشه به سمت شمال',
   'map.pointer': 'رفتن به {name}',
   'map.fullscreen': 'تمام‌صفحه',
   'map.fullscreenExit': 'خروج از تمام‌صفحه',

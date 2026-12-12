@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'Térkép a járművek aktuális helyzetével',
   'map.keys': 'A nyílbillentyűk mozgatják a térképet, a + és a − nagyít és kicsinyít, az Enter megnyitja, ami a célkereszt alatt van.',
+  'map.keysShift': 'A Shift a bal vagy a jobb nyílbillentyűvel elforgatja.',
   'map.skip': 'Ugrás a térképre',
   'map.keysMove': 'térkép mozgatása',
+  'map.keysTurn': 'forgatás',
   'map.keysZoom': 'nagyítás/kicsinyítés',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'megnyitás',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'Kicsinyítés',
   'map.credits': 'Források megjelenítése vagy elrejtése',
   'map.locate': 'Saját helyzet megjelenítése',
+  'map.north': 'Térkép északra forgatása',
   'map.pointer': 'Ugrás: {name}',
   'map.fullscreen': 'Teljes képernyő',
   'map.fullscreenExit': 'Kilépés a teljes képernyőből',

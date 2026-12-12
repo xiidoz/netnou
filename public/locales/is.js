@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'Kort með núverandi staðsetningu farartækjanna',
   'map.keys': 'Örvalyklarnir færa kortið, + og − þysja inn og út, Enter opnar það sem er undir krossinum.',
+  'map.keysShift': 'Shift með vinstri eða hægri örvalykli snýr því.',
   'map.skip': 'Fara á kortið',
   'map.keysMove': 'færa kortið',
+  'map.keysTurn': 'snúa',
   'map.keysZoom': 'þysja',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'opna',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'Þysja út',
   'map.credits': 'Sýna eða fela heimildir',
   'map.locate': 'Sýna staðsetningu mína',
+  'map.north': 'Snúa kortinu í norður',
   'map.pointer': 'Fara til: {name}',
   'map.fullscreen': 'Fylla skjáinn',
   'map.fullscreenExit': 'Hætta að fylla skjáinn',

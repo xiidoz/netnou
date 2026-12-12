@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'Ramani inayoonyesha mahali magari yalipo sasa',
   'map.keys': 'Vitufe vya mishale husogeza ramani, + na − hukuza na kupunguza, Enter hufungua kilicho chini ya alama ya kulenga.',
+  'map.keysShift': 'Shift pamoja na mshale wa kushoto au kulia huigeuza.',
   'map.skip': 'Nenda kwenye ramani',
   'map.keysMove': 'sogeza ramani',
+  'map.keysTurn': 'geuza',
   'map.keysZoom': 'kuza',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'fungua',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'Punguza',
   'map.credits': 'Onyesha au ficha vyanzo',
   'map.locate': 'Onyesha mahali nilipo',
+  'map.north': 'Geuza ramani ielekee kaskazini',
   'map.pointer': 'Nenda kwenye {name}',
   'map.fullscreen': 'Skrini nzima',
   'map.fullscreenExit': 'Ondoka kwenye skrini nzima',

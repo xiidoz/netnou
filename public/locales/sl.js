@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'Zemljevid s trenutnimi položaji vozil',
   'map.keys': 'Puščične tipke premikajo zemljevid, + in − povečata in pomanjšata, Enter odpre, kar je pod križcem.',
+  'map.keysShift': 'Shift s puščico levo ali desno ga obrne.',
   'map.skip': 'Na zemljevid',
   'map.keysMove': 'premakni zemljevid',
+  'map.keysTurn': 'obrni',
   'map.keysZoom': 'povečaj/pomanjšaj',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'odpri',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'Pomanjšaj',
   'map.credits': 'Prikaži ali skrij vire',
   'map.locate': 'Prikaži mojo lokacijo',
+  'map.north': 'Obrni zemljevid proti severu',
   'map.pointer': 'Pojdi na {name}',
   'map.fullscreen': 'Celozaslonski način',
   'map.fullscreenExit': 'Zapri celozaslonski način',

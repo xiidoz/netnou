@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'Taswira da ke nuna inda ababen hawa suke a yanzu',
   'map.keys': 'Maɓallan kibiya suna motsa taswira, + da − suna zuƙowa, Enter yana buɗe abin da ke ƙarƙashin alamar nuni.',
+  'map.keysShift': 'Shift tare da kibiya ta hagu ko ta dama yana juya ta.',
   'map.skip': 'Zuwa taswira',
   'map.keysMove': 'motsa taswira',
+  'map.keysTurn': 'juya',
   'map.keysZoom': 'zuƙowa',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'buɗe',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'Zuƙo waje',
   'map.credits': 'Nuna ko ɓoye tushen bayanai',
   'map.locate': 'Nuna inda nake',
+  'map.north': 'Juya taswira zuwa arewa',
   'map.pointer': 'Je zuwa {name}',
   'map.fullscreen': 'Cikakken allo',
   'map.fullscreenExit': 'Fita daga cikakken allo',

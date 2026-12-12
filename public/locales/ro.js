@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'Hartă cu pozițiile actuale ale vehiculelor',
   'map.keys': 'Săgețile mută harta, + și − măresc și micșorează, Enter deschide ce se află sub cruce.',
+  'map.keysShift': 'Shift cu săgeata la stânga sau la dreapta o rotește.',
   'map.skip': 'Salt la hartă',
   'map.keysMove': 'mută harta',
+  'map.keysTurn': 'rotește',
   'map.keysZoom': 'zoom',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'deschide',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'Micșorează',
   'map.credits': 'Afișează sau ascunde sursele',
   'map.locate': 'Arată locația mea',
+  'map.north': 'Rotește harta spre nord',
   'map.pointer': 'Mergi la {name}',
   'map.fullscreen': 'Ecran complet',
   'map.fullscreenExit': 'Ieși din ecranul complet',

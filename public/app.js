@@ -17,7 +17,7 @@ import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choic
 import { HELD, heldArea, heldDetails, heldLast, heldPaths, holdArea, holdDetails, holdLast } from './held.js';
 import { DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
 import { BOARD_MAX, BOARD_SHARE, BOARD_STOPS, boardBlocks, boardQuery, boardShare, displayQuery, ledBy, readBoard, readDisplay, readStops } from './display.js';
-import { mdiArrowCollapse, mdiArrowExpand, mdiArrowRight, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiCityVariantOutline, mdiFullscreen, mdiFullscreenExit, mdiHeart, mdiHeartOutline, mdiMinusCircleOutline, mdiPlus } from './vendor/material-design-icons/icons.js';
+import { mdiAppleKeyboardShift, mdiArrowCollapse, mdiArrowExpand, mdiArrowRight, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiCityVariantOutline, mdiFullscreen, mdiFullscreenExit, mdiHeart, mdiHeartOutline, mdiMinusCircleOutline, mdiPlus } from './vendor/material-design-icons/icons.js';
 import { AttributionControl, MapLibreMap, NavigationControl } from './vendor/maplibre-gl/maplibre-gl.mjs';
 
 // The modes, each with a chip where the timetable has it. Same ids as MODES in
@@ -223,6 +223,11 @@ const SEARCH_LIMIT = 8;
 const SEARCH_ZOOM = 16;
 const LINE_ZOOM = 15;
 const TOWN_ZOOM = 14;
+const NORTH_SNAP_DEG = 10; // this close to north, the map turned by hand goes there as it is let go
+const NORTH_ROOM_PX = 50; // how much higher the map's buttons stand with the one that turns it back to north on top of them
+const NORTH_STAYS_MS = 1200; // how long the button that turns it back to north is there after a press on it
+const TURN_KEY_DEG = 15; // how far a press of Shift and an arrow key turns it
+const TURN_MS = 300; // and how long that takes
 const EQUATOR_M = 40_075_017; // its length; what a pixel of the map stands for follows from it
 
 const $ = (id) => document.getElementById(id);
@@ -496,8 +501,11 @@ try {
     maxZoom: MAX_ZOOM,
     // (a display on a wall is looked at, not moved)
     interactive: !FIXED,
-    // North stays up and the view flat.
+    // North is up until it is turned (#418, "which way is up"), and the view
+    // stays flat. (Close to north it goes there by itself, see "moveend" there.)
     dragRotate: false,
+    pitchWithRotate: false,
+    bearingSnap: 0,
     touchPitch: false,
     maxPitch: 0,
     // (added in loadArea, with the credits for the data)
@@ -515,6 +523,7 @@ try {
   showBanner(t('map.unsupported'));
   throw err;
 }
+// (by two fingers once its style has come, see mayTurn; by the keys around the crosshair, see turnKey)
 map.touchZoomRotate.disableRotation();
 map.keyboard.disableRotation();
 // Whether a part of the map's setup failed, its style, a list of tiles or its
@@ -529,6 +538,9 @@ map.on('error', (event) => {
 });
 // (what its keys do, for a screen reader: the frame and the cross that show it has them are in style.css)
 map.getCanvas().setAttribute('aria-describedby', 'map-keys');
+
+/** Brings a section of the map into view, with the map turned as it is (MapLibre by itself turns it back to north). */
+const fitMap = (bounds, options) => map.fitBounds(bounds, { bearing: map.getBearing(), ...options });
 
 // The area is far larger than a screen at street level, so only what is in
 // view (plus a margin, so that small pans need no reload) is requested.
@@ -1198,7 +1210,7 @@ function draw() {
   };
   // How far a degree is in pixels here, for how far a marker is from where it
   // belongs: along the parallel, and along the meridian at the middle of the
-  // view (near enough; the map is flat and north is up).
+  // view (near enough; the map is flat, and however it is turned, as far).
   const centreLat = map.getCenter().lat;
   const pxPerLon = (512 * 2 ** zoom) / 360;
   const pxPerLat = pxPerLon / Math.cos((centreLat * Math.PI) / 180);
@@ -2275,15 +2287,17 @@ function showMapKeys(shown) {
   }
   if (!mapKeys.firstChild) {
     const caps = (keys, props = {}) => keys.map((key) => el('kbd', { ...props, text: key }));
-    // (a line breaks after the arrows only: zooming and opening go together)
+    // (a line breaks after the arrows, and those that turn the map, only: zooming and opening go together)
     mapKeys.append(
       el('span', { class: 'keys' }, [...caps(['←'], { class: 'arrow side' }), ...caps(['↑', '↓'], { class: 'arrow' }), ...caps(['→'], { class: 'arrow side' }), el('span', { text: t('map.keysMove') })]),
+      el('span', { class: 'keys turn' }, [el('kbd', {}, [icon(mdiAppleKeyboardShift)]), ...caps(['←', '→'], { class: 'arrow side' }), el('span', { text: t('map.keysTurn') })]),
       el('span', { class: 'rest' }, [
         el('span', { class: 'keys' }, [...caps(['+', '−']), el('span', { text: t('map.keysZoom') })]),
         el('span', { class: 'keys' }, [...caps([t('map.keyEnter')]), el('span', { text: t('map.keysOpen') })]),
       ]),
     );
   }
+  mapKeys.querySelector('.turn').hidden = !turnable;
   mapKeys.hidden = false;
   mapKeys.classList.remove('gave-way');
   if (state.board === null) placeBubble(mapKeys, { settled: true });
@@ -2495,6 +2509,27 @@ function zoomKey(event) {
   return true;
 }
 
+/**
+ * Shift and the arrow keys to the left and right turn the map around the
+ * crosshair (#418), from one multiple of TURN_KEY_DEG to the next, so that as
+ * many presses back have north up again.
+ */
+function turnKey(event) {
+  const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+  if (!by || !event.shiftKey || event.altKey || event.ctrlKey || event.metaKey || !turnable || !keysOnMap()) return false;
+  event.preventDefault();
+  event.stopPropagation();
+  cross.step = null;
+  // (held down, the key turns it on as each turn has ended)
+  if (event.repeat && keyTurn !== null && performance.now() < keyTurn.until) return true;
+  // (a press while the last one still turns it goes on from where that ends)
+  const from = keyTurn !== null && performance.now() < keyTurn.until ? keyTurn.bearing : map.getBearing();
+  keyTurn = { bearing: (Math.round(from / TURN_KEY_DEG) + by) * TURN_KEY_DEG, until: performance.now() + TURN_MS };
+  map.easeTo({ bearing: keyTurn.bearing, around: map.unproject([cross.point.x, cross.point.y]), duration: TURN_MS, easing: (t) => t * (2 - t) }, { originalEvent: event });
+  return true;
+}
+let keyTurn = null; // the turn of the last press: { bearing it ends at, until }
+
 map.getCanvas().addEventListener('focus', () => {
   // (come by the keyboard, the input used last: the tooltip is the crosshair's, where a mouse rests on the map)
   if (keysOnMap()) {
@@ -2537,7 +2572,7 @@ map.getCanvas().addEventListener('keydown', (event) => {
       return;
     }
   }
-  if (zoomKey(event) || stepKey(event)) return;
+  if (zoomKey(event) || turnKey(event) || stepKey(event)) return;
   // (Escape with nothing open puts the tooltip away, until the crosshair aims at something else, WCAG 1.4.13; what is open
   // Escape closes, see "the way back")
   if (event.key === 'Escape' && !state.selection && keysOnMap()) {
@@ -2724,6 +2759,8 @@ let watch = null; // the running navigator.geolocation.watchPosition; null while
 // The map is on its way to the first position. Those that come meanwhile do
 // not move it: following them at once would end the flight halfway in.
 let arriving = false;
+let heldBack = false; // a position came while a finger was on the map that follows it, or as that turned: it goes there after it
+let twoFingers = null; // the map as two fingers began to move it while it follows the visitor: { zoom, bearing }
 
 // The button wears the classes of MapLibre's own control for this, and with
 // them its icons (vendor/maplibre-gl/maplibre-gl.css). The control itself is
@@ -2805,7 +2842,10 @@ function onPosition({ coords }) {
     // (not where motion is reduced: there the map is at the position at once)
     arriving = map.isMoving();
   } else if (state.follow && !arriving) {
-    centreOnPosition();
+    // (under a finger on the map it would end what that does, as two that turn it, and as the map turns by itself that: after
+    // it, see "moveend" below)
+    if (sightHeld.size || map.isRotating()) heldBack = true;
+    else centreOnPosition();
   }
   showLocating();
   draw();
@@ -2842,15 +2882,30 @@ function toggleLocating() {
   showLocating();
 }
 
-// Moving the map by hand ends the following; the marker stays. Zooming does
-// not end it, and neither does what moves the map without a hand: the window
-// changing its size, or the following itself.
+// Moving the map by hand ends the following; the marker stays. Zooming and
+// turning do not end it, and neither does what moves the map without a hand:
+// the window changing its size, or the following itself.
 map.on('movestart', (event) => {
-  if (!state.follow || !state.position || !event.originalEvent || map.isZooming()) return;
+  if (!state.follow || !state.position || !event.originalEvent || map.isZooming() || map.isRotating()) return;
+  // (two fingers drag the map a little before they zoom or turn it: what they did shows as they come off)
+  if (event.originalEvent.touches?.length > 1) {
+    twoFingers = { zoom: map.getZoom(), bearing: map.getBearing() };
+    return;
+  }
   state.follow = false;
   showLocating();
 });
 map.on('moveend', (event) => {
+  const from = twoFingers;
+  twoFingers = null;
+  if (from && state.follow && !zoomedOrTurned(from)) {
+    state.follow = false;
+    showLocating();
+  }
+  if (heldBack && !sightHeld.size) {
+    heldBack = false;
+    if (state.follow && state.position) centreOnPosition();
+  }
   if (!event.arriving) return;
   arriving = false;
   // (the position may have become a better one during the flight)
@@ -3054,13 +3109,13 @@ function glideToChosen() {
 
 // The pointers (fingers, a mouse button) down on the map now, see glideToChosen,
 // and the map as the first came down (a drag has moved it a little by the
-// time it says it has begun): its zoom, its middle, and how far a hand may
+// time it says it has begun): its zoom, its turn, its middle, and how far a hand may
 // slip without meaning to move it, a finger further than a mouse.
 const SIGHT_SLIP_PX = { mouse: 8, other: 12 };
 const sightHeld = new Set();
 let held = null;
 map.getCanvasContainer().addEventListener('pointerdown', (event) => {
-  if (!sightHeld.size) held = { zoom: map.getZoom(), centre: map.getCenter(), slip: SIGHT_SLIP_PX[event.pointerType === 'mouse' ? 'mouse' : 'other'] };
+  if (!sightHeld.size) held = { zoom: map.getZoom(), bearing: map.getBearing(), centre: map.getCenter(), slip: SIGHT_SLIP_PX[event.pointerType === 'mouse' ? 'mouse' : 'other'] };
   sightHeld.add(event.pointerId);
 }, true);
 for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, (event) => sightHeld.delete(event.pointerId), true);
@@ -3071,14 +3126,16 @@ for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type,
 // A slip of a few pixels is not a drag.
 // A zoom goes on, unless it leaves the vehicle where the map would have to
 // glide for it at once (sightDue): a pinch on the vehicle, + and −, which
-// zoom around it, the wheel, a double tap. All this also while the vehicle's
+// zoom around it, the wheel, a double tap. So does turning the map (#418). All this also while the vehicle's
 // kind is switched off, so that switching it on again does not bring the map
 // back. Not the glides, nor what moves the map for the details; nor before
 // the vehicle has been on the free map, as the map is moved to look for it.
 let grabbed = null; // the map as a move by hand began, as held is
+/** Whether the map was zoomed or turned since it was as `from` says, and not only moved. */
+const zoomedOrTurned = (from) => Math.abs(map.getZoom() - from.zoom) >= 0.01 || Math.abs(map.getBearing() - from.bearing) >= 0.5;
 map.on('movestart', (event) => {
   if (!event.originalEvent) return;
-  grabbed = sight?.seen ? (sightHeld.size ? held : { zoom: map.getZoom(), centre: map.getCenter(), slip: 0 }) : null;
+  grabbed = sight?.seen ? (sightHeld.size ? held : { zoom: map.getZoom(), bearing: map.getBearing(), centre: map.getCenter(), slip: 0 }) : null;
 });
 map.on('moveend', (event) => {
   if (!event.originalEvent) return;
@@ -3086,7 +3143,7 @@ map.on('moveend', (event) => {
   grabbed = null;
   if (!sight?.seen || sight.selection !== state.selection || !freeMap().fits) return;
   const place = sightPlace(true);
-  const zoomed = from !== null && Math.abs(map.getZoom() - from.zoom) >= 0.01;
+  const zoomed = from !== null && zoomedOrTurned(from);
   const [was, is] = from ? [map.project(from.centre), map.project(map.getCenter())] : [];
   const slipped = from !== null && !zoomed && Math.hypot(was.x - is.x, was.y - is.y) <= from.slip;
   if (slipped) return;
@@ -3114,6 +3171,127 @@ map.getContainer().addEventListener('click', (event) => {
   if (button.classList.contains('maplibregl-ctrl-zoom-in')) map.zoomIn({ around }, { originalEvent: event, aroundChosen: true });
   else map.zoomOut({ around }, { originalEvent: event, aroundChosen: true });
 }, true);
+
+// ---------- which way is up ----------
+
+// The map can be turned (#418): by two fingers, by the right mouse button, or
+// with the keyboard (turnKey). A pinch that is a little askew does not turn
+// it: MapLibre waits for a twist of 25 px. Let go within a few degrees of
+// north, it goes there. While it is turned, a button on top of the map's
+// others has a compass needle, the filled half of which points to the north,
+// and turns the map back. With north up it is not there, and the others stay
+// where they are as it comes and goes. Which way the map is turned is not
+// kept: not for the next visit and not in an address, so that nobody opens a
+// turned map without knowing why.
+let turnable = false;
+let drawnMap = false; // whether the map is drawn from a style, and not made of picture tiles
+let styleThere = false; // whether a style has come
+/**
+ * Whether the map may be turned: not one of picture tiles, whose names are
+ * part of the pictures and would turn with them, nor a screen on a wall. And
+ * not before its style has come, as at a start without a connection: until
+ * then nothing glides, and the button could not turn it back.
+ */
+function mayTurn(drawn = drawnMap) {
+  drawnMap = drawn;
+  turnable = drawnMap && styleThere && !FIXED;
+  if (turnable) {
+    map.dragRotate.enable();
+    map.touchZoomRotate.enableRotation();
+  } else {
+    map.dragRotate.disable();
+    map.touchZoomRotate.disableRotation();
+    if (map.getBearing()) map.setBearing(0);
+  }
+  // (what the keys do, for a screen reader: see "aria-describedby" of the map)
+  $('map-keys').textContent = [t('map.keys'), turnable && t('map.keysShift')].filter(Boolean).join(' ');
+}
+
+map.on('style.load', () => {
+  styleThere = true;
+  mayTurn();
+});
+
+const needle = toDom({ tag: 'svg', attrs: { class: 'icon needle', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, children: [
+  { tag: 'path', attrs: { class: 'north', d: 'M12 1 16.5 12h-9z' }, children: [] },
+  { tag: 'path', attrs: { class: 'south', d: 'M12 21.4 8.5 12.8h7z' }, children: [] },
+] });
+const northButton = el('button', { type: 'button', title: t('map.north'), 'aria-label': t('map.north'), onclick: pressNorth }, [needle]);
+const northGroup = el('div', { class: 'maplibregl-ctrl maplibregl-ctrl-group own-icon' }, [northButton]);
+northGroup.hidden = true;
+/** For map.addControl: the button as a group of its own, like the zoom buttons. */
+const northControl = { onAdd: () => northGroup, onRemove: () => northGroup.remove() };
+
+// (A right-drag that ends over a card would open the browser's menu there, where that comes as the button is let go, as on
+// Windows.)
+let rightDrag = false;
+window.addEventListener('pointerdown', (event) => { rightDrag = turnable && event.button === 2 && map.getCanvasContainer().contains(event.target); }, true);
+window.addEventListener('contextmenu', (event) => {
+  if (rightDrag) event.preventDefault();
+  rightDrag = false;
+}, true);
+
+let northPressed = null; // after a press on the button: the timer that lets it go
+/** The needle as the map is turned, and the button only while it is. */
+function showNorth() {
+  const bearing = map.getBearing();
+  // (less than a degree cannot be seen, and a glide to north ends a hair beside it)
+  const hidden = Math.abs(bearing) < 0.5 && northPressed === null;
+  needle.style.transform = `rotate(${-bearing}deg)`;
+  if (hidden === northGroup.hidden) return;
+  // (the keyboard on it goes on to the map, as from the card that points to what is open: hidePointer)
+  const keys = hidden && document.activeElement === northButton && northButton.matches(':focus-visible');
+  northGroup.hidden = hidden;
+  if (keys) map.getCanvas().focus();
+}
+map.on('rotate', showNorth);
+
+/**
+ * A press on the button. It stays a moment longer than the map takes to turn,
+ * so that a second press, as of a double tap, meets it again and not the map
+ * under it, where it would close what is open.
+ */
+function pressNorth() {
+  const turn = () => {
+    clearTimeout(northPressed);
+    northPressed = setTimeout(() => {
+      northPressed = null;
+      showNorth();
+    }, NORTH_STAYS_MS);
+    if (map.getBearing()) turnNorth();
+  };
+  // (on its way to a stop or the visitor's position, the map gets there first; not where a hand takes it from there)
+  if (map.isZooming()) map.once('moveend', () => { if (!sightHeld.size) turn(); });
+  else turn();
+}
+
+/**
+ * Turns the map back to north around what is looked at, so that this stays
+ * where it is: the visitor's own position where the map follows it, else the
+ * vehicle of the open trip or the open stop, where it is on the free map,
+ * else the middle of the free map, also on a phone with details open.
+ */
+function turnNorth() {
+  const { padding } = freeMap();
+  const room = { left: padding.left, top: padding.top, right: viewSize.x - padding.right, bottom: viewSize.y - padding.bottom };
+  const { selection } = state;
+  const open = state.board !== null ? null : selection?.type === 'trip' ? state.vehicles.get(selection.id) : selection?.type === 'station' ? selection.data : null;
+  const inRoom = (place) => Number.isFinite(place?.lat) && Number.isFinite(place.lon) && chosenIn({ at: map.project([place.lon, place.lat]), room }, [0, 0]);
+  // (followed, it goes back into the middle as well: the hand that turned the map may have moved it a little)
+  const about = state.follow && state.position ? { center: [state.position.lon, state.position.lat] }
+    : { around: inRoom(open) ? [open.lon, open.lat] : map.unproject([(room.left + room.right) / 2, (room.top + room.bottom) / 2]) };
+  // (a half-turn takes longer than a few degrees)
+  map.easeTo({ bearing: 0, ...about, duration: 250 + 250 * (Math.abs(map.getBearing()) / 180) });
+}
+
+// Let go close to north, by hand or as it ran on from that, the map goes
+// there. (MapLibre does it too, bearingSnap, but around the middle of the
+// whole map, which details may cover. After what follows the visitor or the
+// vehicle has read the gesture, whose "moveend" come before this one.)
+map.on('moveend', (event) => {
+  const bearing = Math.abs(map.getBearing());
+  if (event.originalEvent && bearing > 0.01 && bearing < NORTH_SNAP_DEG) turnNorth();
+});
 
 // ---------- the pointer to what is open ----------
 
@@ -3690,7 +3868,7 @@ function chooseTown(town) {
   leaveSearch(town.name);
   if (!panel.hidden) closePanel();
   const [south, west, north, east] = town.box;
-  map.fitBounds([[west, south], [east, north]], { padding: clearOfCards(), maxZoom: TOWN_ZOOM });
+  fitMap([[west, south], [east, north]], { padding: clearOfCards(), maxZoom: TOWN_ZOOM });
 }
 
 function chooseStop(stop) {
@@ -6930,7 +7108,7 @@ function fitTrip(trip) {
   if (points.length < 2 || (unseen && inSight(points))) return;
   const lats = points.filter((_, i) => i % 2 === 0);
   const lons = points.filter((_, i) => i % 2 === 1);
-  map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: clearOfCards(), maxZoom: LINE_ZOOM, duration: 0 });
+  fitMap([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: clearOfCards(), maxZoom: LINE_ZOOM, duration: 0 });
 }
 
 /**
@@ -7050,11 +7228,11 @@ function fitLine(line) {
   const bounds = state.selection?.route?.bounds;
   // (at once where the map has no style yet, as at a start without a connection: before it has one it moves no camera that glides)
   const glide = map.isStyleLoaded() ? {} : { duration: 0 };
-  if (bounds) map.fitBounds([[bounds[1], bounds[0]], [bounds[3], bounds[2]]], { padding: clearOfCards(), maxZoom: LINE_ZOOM, ...glide });
+  if (bounds) fitMap([[bounds[1], bounds[0]], [bounds[3], bounds[2]]], { padding: clearOfCards(), maxZoom: LINE_ZOOM, ...glide });
   else if (line.vehicles.length) {
     const lats = line.vehicles.map((v) => v.lat);
     const lons = line.vehicles.map((v) => v.lon);
-    map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: clearOfCards(), maxZoom: LINE_ZOOM, ...glide });
+    fitMap([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: clearOfCards(), maxZoom: LINE_ZOOM, ...glide });
   }
 }
 
@@ -7407,26 +7585,35 @@ function clearOfSheet(y) {
 
 /**
  * Keeps the map's buttons in its corner clear of the details (#187): beside
- * them on a wide screen, above the sheet on a narrow one, moving with it and
- * hidden while it leaves no map for them. A board has the map beside it, so
- * the corner is free. The credits under the buttons stay where they are.
+ * them on a wide screen, above the sheet on a narrow one, moving with it,
+ * and each hidden while the sheet leaves it no room below the header card.
+ * A board has the map beside it, so the corner is free. The credits under
+ * the buttons stay where they are.
+ * The one that turns the map back to north, on top of the others while it is
+ * there, needs more room than they do: where the header card leaves it none
+ * on a narrow screen, it stands beside the uppermost of them that has some.
  */
-let buttonsMoved = { x: 0, y: 0 };
 function clearMapButtons() {
-  const groups = [...map.getContainer().querySelectorAll('.maplibregl-ctrl-bottom-right > .maplibregl-ctrl-group')];
+  const groups = [...map.getContainer().querySelectorAll('.maplibregl-ctrl-bottom-right > .maplibregl-ctrl-group:not([hidden])')];
   if (!groups.length) return;
+  const move = (group, { x, y }) => { group.style.transform = x || y ? `translate(${x}px, ${y}px)` : ''; };
   // (where they are without being moved)
-  const rects = groups.map((group) => group.getBoundingClientRect());
+  for (const group of groups) move(group, { x: 0, y: 0 });
+  const boxes = new Map(groups.map((group) => [group, group.getBoundingClientRect()]));
+  const rects = [...boxes.values()];
+  const others = groups.filter((group) => group !== northGroup);
   const at = {
-    top: Math.min(...rects.map((r) => r.top)) - buttonsMoved.y,
-    bottom: Math.max(...rects.map((r) => r.bottom)) - buttonsMoved.y,
-    left: Math.min(...rects.map((r) => r.left)) - buttonsMoved.x,
-    right: Math.max(...rects.map((r) => r.right)) - buttonsMoved.x,
+    // (with the one to north counted while it is not there either, so that the others do not move as it comes and goes)
+    top: Math.min(...others.map((group) => boxes.get(group).top)) - (turnable ? NORTH_ROOM_PX : 0),
+    bottom: Math.max(...rects.map((r) => r.bottom)),
+    left: Math.min(...rects.map((r) => r.left)),
+    right: Math.max(...rects.map((r) => r.right)),
   };
   const moved = { x: 0, y: 0 };
-  let out = false;
+  let squeezed = false; // between the header card and a sheet
   // (as far from what they give way to as from the edge of the screen)
   const gap = Math.max(0, window.innerWidth - at.right);
+  const belowCard = () => $('controls').getBoundingClientRect().bottom + gap;
   if (rightToLeft() && !narrowScreen.matches) {
     // (right to left their corner is under the header card, a tall one in a low window, and the details are across the map)
     const card = $('controls').getBoundingClientRect();
@@ -7437,13 +7624,19 @@ function clearMapButtons() {
       if (details.bottom > at.top && details.left < at.right) moved.x = details.left - gap - at.right;
     } else if (details.top < at.bottom) {
       moved.y = details.top - gap - at.bottom;
-      out = at.top + moved.y < $('controls').getBoundingClientRect().bottom + gap;
+      squeezed = true;
     }
   }
-  buttonsMoved = moved;
+  const fits = (group) => boxes.get(group).top + moved.y >= belowCard();
   for (const group of groups) {
-    group.style.transform = moved.x || moved.y ? `translate(${moved.x}px, ${moved.y}px)` : '';
-    group.style.visibility = out ? 'hidden' : '';
+    move(group, moved);
+    group.style.visibility = squeezed && !fits(group) ? 'hidden' : '';
+  }
+  if (boxes.has(northGroup) && narrowScreen.matches && state.board === null && !fits(northGroup)) {
+    const north = boxes.get(northGroup);
+    const beside = others.filter(fits).map((group) => boxes.get(group)).sort((a, b) => a.top - b.top)[0];
+    if (beside) move(northGroup, { x: beside.left - gap - north.right, y: beside.top - north.top + moved.y });
+    northGroup.style.visibility = beside ? '' : 'hidden';
   }
   coverCredits();
 }
@@ -7465,8 +7658,9 @@ const clearing = new ResizeObserver(clearMapButtons);
 clearing.observe(panel);
 // (and their corner: the credits below them fold up once the map is there, which moves the buttons down, #254)
 clearing.observe(map.getContainer().querySelector('.maplibregl-ctrl-bottom-right'));
-// (right to left it is the header card that lies over their corner, as high as it is unfolded)
-if (rightToLeft()) clearing.observe($('controls'));
+// (and the header card, as high as it is unfolded: right to left it lies over their corner, and on a narrow screen it
+// takes the room of the one on top)
+clearing.observe($('controls'));
 map.on('resize', clearMapButtons);
 
 
@@ -8235,7 +8429,7 @@ function showBoardStops(first) {
     const below = view.bottom - credits.top + 8;
     if (padding.top + below < 0.8 * view.height) padding.bottom = Math.max(padding.bottom, below);
   }
-  map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding, maxZoom: SEARCH_ZOOM, duration: 0 });
+  fitMap([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding, maxZoom: SEARCH_ZOOM, duration: 0 });
 }
 
 /** The stops of the board in its order, the open one first: [{ path, joined }]. */
@@ -8532,6 +8726,7 @@ function showArea(area, about) {
   // the data is HTML and may contain links. (Not set again where it is the
   // same: shown again, as the server answers.)
   setMapStyle(area);
+  mayTurn(Boolean(area.styleUrl));
   // (its files, once it has drawn with them, for the service worker to keep: see sayMapFiles)
   if (area.styleUrl && !mapStyled) {
     mapStyled = true;
@@ -8566,6 +8761,8 @@ function showArea(area, about) {
     if (window.isSecureContext && navigator.geolocation) map.addControl(locateControl, 'bottom-right');
     // (not every browser lets a page have the whole screen: an iPhone does not)
     if (document.fullscreenEnabled) map.addControl(fullscreenControl, 'bottom-right');
+    // (on top of all, where it comes and goes without moving the others)
+    map.addControl(northControl, 'bottom-right');
   }
   // (details may be open already, from the address)
   clearMapButtons();

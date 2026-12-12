@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'خريطة بالمواقع الحالية للمركبات',
   'map.keys': 'مفاتيح الأسهم تحرّك الخريطة، و+ و− للتكبير والتصغير، وEnter يفتح ما تحت علامة التصويب.',
+  'map.keysShift': 'مفتاح Shift مع السهم الأيسر أو الأيمن يدوّرها.',
   'map.skip': 'إلى الخريطة',
   'map.keysMove': 'تحريك الخريطة',
+  'map.keysTurn': 'تدوير',
   'map.keysZoom': 'تكبير وتصغير',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'فتح',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'تصغير',
   'map.credits': 'إظهار المصادر أو إخفاؤها',
   'map.locate': 'عرض موقعي',
+  'map.north': 'تدوير الخريطة نحو الشمال',
   'map.pointer': 'الانتقال إلى {name}',
   'map.fullscreen': 'ملء الشاشة',
   'map.fullscreenExit': 'إنهاء ملء الشاشة',

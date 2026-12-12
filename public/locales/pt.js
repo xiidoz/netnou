@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'Mapa com a posição atual dos veículos',
   'map.keys': 'As setas movem o mapa, + e − aproximam e afastam, Enter abre o que está sob a mira.',
+  'map.keysShift': 'Shift com a seta para a esquerda ou para a direita roda-o.',
   'map.skip': 'Ir para o mapa',
   'map.keysMove': 'mover o mapa',
+  'map.keysTurn': 'rodar',
   'map.keysZoom': 'zoom',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'abrir',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'Afastar',
   'map.credits': 'Mostrar ou ocultar os créditos',
   'map.locate': 'Mostrar a minha localização',
+  'map.north': 'Rodar o mapa para norte',
   'map.pointer': 'Ir para {name}',
   'map.fullscreen': 'Ecrã inteiro',
   'map.fullscreenExit': 'Sair do ecrã inteiro',

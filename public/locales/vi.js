@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'Bản đồ với vị trí hiện tại của các phương tiện',
   'map.keys': 'Phím mũi tên di chuyển bản đồ, + và − để thu phóng, Enter mở mục nằm dưới tâm ngắm.',
+  'map.keysShift': 'Shift với phím mũi tên trái hoặc phải để xoay bản đồ.',
   'map.skip': 'Đến bản đồ',
   'map.keysMove': 'di chuyển bản đồ',
+  'map.keysTurn': 'xoay',
   'map.keysZoom': 'thu phóng',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'mở',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'Thu nhỏ',
   'map.credits': 'Hiện hoặc ẩn thông tin nguồn',
   'map.locate': 'Hiển thị vị trí của tôi',
+  'map.north': 'Xoay bản đồ về hướng bắc',
   'map.pointer': 'Đi tới {name}',
   'map.fullscreen': 'Toàn màn hình',
   'map.fullscreenExit': 'Thoát toàn màn hình',

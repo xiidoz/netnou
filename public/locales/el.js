@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'Χάρτης με τις τρέχουσες θέσεις των οχημάτων',
   'map.keys': 'Τα βέλη μετακινούν τον χάρτη, τα + και − κάνουν ζουμ, το Enter ανοίγει ό,τι βρίσκεται κάτω από το σταυρόνημα.',
+  'map.keysShift': 'Το Shift με το αριστερό ή το δεξί βέλος τον στρέφει.',
   'map.skip': 'Στον χάρτη',
   'map.keysMove': 'μετακίνηση',
+  'map.keysTurn': 'στροφή',
   'map.keysZoom': 'ζουμ',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'άνοιγμα',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'Σμίκρυνση',
   'map.credits': 'Εμφάνιση ή απόκρυψη των πηγών',
   'map.locate': 'Εμφάνιση της τοποθεσίας μου',
+  'map.north': 'Στροφή του χάρτη προς τον βορρά',
   'map.pointer': 'Μετάβαση σε {name}',
   'map.fullscreen': 'Πλήρης οθόνη',
   'map.fullscreenExit': 'Έξοδος από πλήρη οθόνη',

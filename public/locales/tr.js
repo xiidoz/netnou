@@ -24,8 +24,10 @@ export default {
 
   'map.label': 'Araçların güncel konumlarını gösteren harita',
   'map.keys': 'Ok tuşları haritayı kaydırır, + ve − yakınlaştırıp uzaklaştırır, Enter hedef işaretinin altındakini açar.',
+  'map.keysShift': 'Shift ile sol veya sağ ok tuşu onu çevirir.',
   'map.skip': 'Haritaya geç',
   'map.keysMove': 'haritayı kaydır',
+  'map.keysTurn': 'çevir',
   'map.keysZoom': 'yakınlaştır/uzaklaştır',
   'map.keyEnter': 'Enter',
   'map.keysOpen': 'aç',
@@ -35,6 +37,7 @@ export default {
   'map.zoomOut': 'Uzaklaştır',
   'map.credits': 'Kaynakları göster veya gizle',
   'map.locate': 'Konumumu göster',
+  'map.north': 'Haritayı kuzeye çevir',
   'map.pointer': 'Git: {name}',
   'map.fullscreen': 'Tam ekran',
   'map.fullscreenExit': 'Tam ekrandan çık',
