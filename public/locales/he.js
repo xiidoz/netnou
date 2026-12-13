@@ -37,6 +37,8 @@ export default {
   'map.zoomOut': 'הקטנה',
   'map.credits': 'הצגה או הסתרה של הקרדיטים',
   'map.locate': 'הצגת המיקום שלי',
+  'map.facing': 'סיבוב המפה יחד איתי',
+  'map.facingOn': 'המפה מסתובבת איתך',
   'map.north': 'סיבוב המפה לצפון',
   'map.pointer': 'מעבר אל {name}',
   'map.fullscreen': 'מסך מלא',
@@ -59,6 +61,7 @@ export default {
 
   'locate.denied': 'לדף הזה אין הרשאה לראות את המיקום. אפשר לשנות זאת בהגדרות הדפדפן או המכשיר.',
   'locate.failed': 'לא ניתן לאתר את המיקום.',
+  'locate.noCompass': 'לדף הזה אין הרשאה לראות לאן המכשיר פונה.',
   'locate.outside': 'המיקום נמצא מחוץ לאזור של המפה הזו.',
 
   'search.label': 'חיפוש יישוב, תחנה או קו',

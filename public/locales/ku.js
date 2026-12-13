@@ -37,6 +37,8 @@ export default {
   'map.zoomOut': 'Dûr bike',
   'map.credits': 'Çavkaniyan nîşan bide an veşêre',
   'map.locate': 'Cihê min nîşan bide',
+  'map.facing': 'Nexşeyê bi min re bizivirîne',
+  'map.facingOn': 'Nexşe bi te re dizivire',
   'map.north': 'Nexşeyê ber bi bakur ve bizivirîne',
   'map.pointer': 'Here {name}',
   'map.fullscreen': 'Ekrana tijî',
@@ -59,6 +61,7 @@ export default {
 
   'locate.denied': 'Destûr nîne ku ev rûpel cihê te bibîne. Ev di mîhengên gerokê an amûrê de dikare were guhertin.',
   'locate.failed': 'Cihê te nehat dîtin.',
+  'locate.noCompass': 'Destûr nîne ku ev rûpel bibîne amûr ber bi ku ve ye.',
   'locate.outside': 'Cihê te li derveyî herêma vê nexşeyê ye.',
 
   'search.label': 'Li bajarekî, rawestgehekê an xetekê bigere',

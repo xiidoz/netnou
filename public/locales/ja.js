@@ -37,6 +37,8 @@ export default {
   'map.zoomOut': '縮小',
   'map.credits': '出典の表示・非表示',
   'map.locate': '現在地を表示',
+  'map.facing': '自分の向きに合わせて地図を回転',
+  'map.facingOn': '地図が向きに合わせて回転します',
   'map.north': '地図を北向きに戻す',
   'map.pointer': '{name}へ移動',
   'map.fullscreen': '全画面表示',
@@ -59,6 +61,7 @@ export default {
 
   'locate.denied': 'このページには現在地の利用が許可されていません。ブラウザまたは端末の設定で変更できます。',
   'locate.failed': '現在地を取得できませんでした。',
+  'locate.noCompass': 'このページには端末の向きの利用が許可されていません。',
   'locate.outside': '現在地はこの地図の範囲外です。',
 
   'search.label': '市町村・停留所・路線を検索',

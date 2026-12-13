@@ -37,6 +37,8 @@ export default {
   'map.zoomOut': 'Zúmáil amach',
   'map.credits': 'Taispeáin nó folaigh na creidiúintí',
   'map.locate': 'Taispeáin mo shuíomh',
+  'map.facing': 'Cas an léarscáil liom',
+  'map.facingOn': 'Tá an léarscáil ag casadh leat',
   'map.north': 'Cas an léarscáil ó thuaidh',
   'map.pointer': 'Téigh chuig {name}',
   'map.fullscreen': 'Lánscáileán',
@@ -59,6 +61,7 @@ export default {
 
   'locate.denied': 'Níl cead ag an leathanach seo do shuíomh a fheiceáil. Is féidir é sin a athrú i socruithe an bhrabhsálaí nó an ghléis.',
   'locate.failed': 'Níorbh fhéidir do shuíomh a aimsiú.',
+  'locate.noCompass': 'Níl cead ag an leathanach seo a fheiceáil cén treo a bhfuil an gléas dírithe.',
   'locate.outside': 'Tá do shuíomh lasmuigh de limistéar na léarscáile seo.',
 
   'search.label': 'Cuardaigh baile, stad nó líne',

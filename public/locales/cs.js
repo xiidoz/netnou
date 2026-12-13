@@ -37,6 +37,8 @@ export default {
   'map.zoomOut': 'Oddálit',
   'map.credits': 'Zobrazit nebo skrýt zdroje',
   'map.locate': 'Zobrazit moji polohu',
+  'map.facing': 'Otáčet mapu se mnou',
+  'map.facingOn': 'Mapa se otáčí s vámi',
   'map.north': 'Otočit mapu na sever',
   'map.pointer': 'Přejít na {name}',
   'map.fullscreen': 'Celá obrazovka',
@@ -59,6 +61,7 @@ export default {
 
   'locate.denied': 'Tato stránka nemá přístup k poloze. Změnit to lze v nastavení prohlížeče nebo zařízení.',
   'locate.failed': 'Polohu se nepodařilo zjistit.',
+  'locate.noCompass': 'Tato stránka nemá přístup k tomu, kam zařízení míří.',
   'locate.outside': 'Poloha je mimo oblast této mapy.',
 
   'search.label': 'Hledat obec, zastávku nebo linku',

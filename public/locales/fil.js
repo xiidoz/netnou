@@ -37,6 +37,8 @@ export default {
   'map.zoomOut': 'Mag-zoom out',
   'map.credits': 'Ipakita o itago ang mga credit',
   'map.locate': 'Ipakita ang lokasyon ko',
+  'map.facing': 'Iikot ang mapa kasabay ko',
+  'map.facingOn': 'Umiikot ang mapa kasabay mo',
   'map.north': 'Iharap ang mapa sa hilaga',
   'map.pointer': 'Pumunta sa {name}',
   'map.fullscreen': 'Buong screen',
@@ -59,6 +61,7 @@ export default {
 
   'locate.denied': 'Hindi pinapayagang makita ng pahinang ito ang lokasyon mo. Mababago ito sa mga setting ng browser o ng device.',
   'locate.failed': 'Hindi mahanap ang lokasyon mo.',
+  'locate.noCompass': 'Hindi pinapayagang makita ng pahinang ito kung saan nakaharap ang device.',
   'locate.outside': 'Nasa labas ng saklaw ng mapang ito ang lokasyon mo.',
 
   'search.label': 'Maghanap ng bayan, hintuan, o linya',

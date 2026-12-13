@@ -37,6 +37,8 @@ export default {
   'map.zoomOut': 'Atitolinti',
   'map.credits': 'Rodyti arba slėpti šaltinius',
   'map.locate': 'Rodyti mano vietą',
+  'map.facing': 'Sukti žemėlapį kartu su manimi',
+  'map.facingOn': 'Žemėlapis sukasi kartu su jumis',
   'map.north': 'Pasukti žemėlapį į šiaurę',
   'map.pointer': 'Pereiti: {name}',
   'map.fullscreen': 'Visas ekranas',
@@ -59,6 +61,7 @@ export default {
 
   'locate.denied': 'Šiam puslapiui neleidžiama matyti jūsų vietos. Tai galima pakeisti naršyklės arba įrenginio nustatymuose.',
   'locate.failed': 'Nepavyko nustatyti jūsų vietos.',
+  'locate.noCompass': 'Šiam puslapiui neleidžiama matyti, į kurią pusę nukreiptas įrenginys.',
   'locate.outside': 'Jūsų vieta yra už šio žemėlapio srities ribų.',
 
   'search.label': 'Ieškoti vietovės, stotelės ar maršruto',

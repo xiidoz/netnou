@@ -37,6 +37,8 @@ export default {
   'map.zoomOut': 'Suumi välja',
   'map.credits': 'Näita või peida allikaviiteid',
   'map.locate': 'Näita minu asukohta',
+  'map.facing': 'Pööra kaarti koos minuga',
+  'map.facingOn': 'Kaart pöörleb kaasa',
   'map.north': 'Pööra kaart põhja poole',
   'map.pointer': 'Mine: {name}',
   'map.fullscreen': 'Täisekraan',
@@ -59,6 +61,7 @@ export default {
 
   'locate.denied': 'See leht ei tohi sinu asukohta näha. Seda saab muuta brauseri või seadme seadetes.',
   'locate.failed': 'Sinu asukohta ei õnnestunud leida.',
+  'locate.noCompass': 'See leht ei tohi näha, kuhu seade on suunatud.',
   'locate.outside': 'Sinu asukoht on väljaspool selle kaardi ala.',
 
   'search.label': 'Otsi kohta, peatust või liini',

@@ -37,6 +37,8 @@ export default {
   'map.zoomOut': 'Micșorează',
   'map.credits': 'Afișează sau ascunde sursele',
   'map.locate': 'Arată locația mea',
+  'map.facing': 'Rotește harta odată cu mine',
+  'map.facingOn': 'Harta se rotește odată cu tine',
   'map.north': 'Rotește harta spre nord',
   'map.pointer': 'Mergi la {name}',
   'map.fullscreen': 'Ecran complet',
@@ -59,6 +61,7 @@ export default {
 
   'locate.denied': 'Această pagină nu are acces la locație. Se poate schimba din setările browserului sau ale dispozitivului.',
   'locate.failed': 'Locația nu a putut fi determinată.',
+  'locate.noCompass': 'Această pagină nu are voie să știe încotro este îndreptat dispozitivul.',
   'locate.outside': 'Locația este în afara zonei acestei hărți.',
 
   'search.label': 'Caută o localitate, o stație sau o linie',

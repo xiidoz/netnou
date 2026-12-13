@@ -37,6 +37,8 @@ export default {
   'map.zoomOut': 'Loitonna',
   'map.credits': 'Näytä tai piilota lähdetiedot',
   'map.locate': 'Näytä sijaintini',
+  'map.facing': 'Käännä karttaa mukanani',
+  'map.facingOn': 'Kartta kääntyy mukanasi',
   'map.north': 'Käännä kartta pohjoiseen',
   'map.pointer': 'Siirry: {name}',
   'map.fullscreen': 'Koko näyttö',
@@ -59,6 +61,7 @@ export default {
 
   'locate.denied': 'Tämä sivu ei saa nähdä sijaintiasi. Sen voi muuttaa selaimen tai laitteen asetuksista.',
   'locate.failed': 'Sijaintiasi ei löytynyt.',
+  'locate.noCompass': 'Tämä sivu ei saa nähdä, mihin suuntaan laite osoittaa.',
   'locate.outside': 'Sijaintisi on tämän kartan alueen ulkopuolella.',
 
   'search.label': 'Hae paikkakuntaa, pysäkkiä tai linjaa',

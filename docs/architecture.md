@@ -1106,14 +1106,34 @@ otherwise a server would load a file written by older code:
   three at most. Its service and the rectangle around its stations are
   added up from the stations when the list is got ready.
 - **Own position.** A button above the zoom buttons shows where the visitor
-  is and has the map follow them, until they move the map themselves or
-  switch it off. It is off at every start, and a visitor outside the area is
-  told so while the map stays where it is. The marker lies under the
-  vehicles, with a ring wider than their markers, so that both show when the
-  visitor is in one. The button and the following are the page's own, only
-  the icons are those of MapLibre's `GeolocateControl`: that control moves
-  the map before it says where the visitor is. The position stays in the
-  browser ([what the server gets to see](deployment.md#running-a-public-instance)).
+  is and has the map follow them, until they move the map themselves: on a
+  phone in the middle of what the header card and the details leave free of
+  the map, or as near to it as keeps an open stop in view with them. It is
+  off at every start, and a visitor outside the area is told so while the
+  map stays where it is. The marker lies under the vehicles, with a ring
+  wider than their markers, so that both show when the visitor is in one.
+  The button and the following are the page's own, not MapLibre's
+  `GeolocateControl`: that control moves the map before it says where the
+  visitor is. The position stays in the browser ([what the server gets to
+  see](deployment.md#running-a-public-instance)).
+- **The way the visitor faces.** On a phone a cone at the visitor's
+  position shows which way they face, and a second press on the button has
+  the map turn with them
+  ([#418](https://github.com/xiidoz/netnou/issues/418)), as the map apps of
+  phones do; one more press, or the compass needle, has north up again. The
+  icon of the button is a crosshair: empty, with a dot while the map
+  follows the visitor, with an arrow on blue while it turns with them too.
+  Dragged or turned by hand, the map stops turning with them. On foot the
+  way is that of the phone's compass: its upper edge lying flat, what is
+  behind it held up. On board, from 9 km/h on, it is the way the position
+  moves, as steel bends a compass and few hold their phone the way the bus
+  goes; that way is kept while the vehicle waits and in a tunnel, for a
+  minute after the last one or until the visitor has walked for five
+  seconds. The map follows the readings as on a spring, a little with every
+  frame, as they come seldom and unevenly. An iPhone asks the visitor with
+  that second press whether the page may use the compass. Where the device
+  has none, as most computers, or the map cannot be turned, the second
+  press switches the function off.
 - **Offline start.** The service worker keeps the page's files per version:
   the server writes the version of the files (`pageVersion`, a few characters
   of what they hold) into `sw.js` as it sends it, so that a browser installs

@@ -37,6 +37,8 @@ export default {
   'map.zoomOut': 'Punguza',
   'map.credits': 'Onyesha au ficha vyanzo',
   'map.locate': 'Onyesha mahali nilipo',
+  'map.facing': 'Geuza ramani pamoja nami',
+  'map.facingOn': 'Ramani inageuka pamoja nawe',
   'map.north': 'Geuza ramani ielekee kaskazini',
   'map.pointer': 'Nenda kwenye {name}',
   'map.fullscreen': 'Skrini nzima',
@@ -59,6 +61,7 @@ export default {
 
   'locate.denied': 'Ukurasa huu hauruhusiwi kuona mahali ulipo. Hilo linaweza kubadilishwa katika mipangilio ya kivinjari au ya kifaa.',
   'locate.failed': 'Mahali ulipo hapakuweza kupatikana.',
+  'locate.noCompass': 'Ukurasa huu hauruhusiwi kuona kifaa kimeelekea wapi.',
   'locate.outside': 'Mahali ulipo ni nje ya eneo la ramani hii.',
 
   'search.label': 'Tafuta mji, kituo au njia',

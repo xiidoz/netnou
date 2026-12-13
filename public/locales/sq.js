@@ -37,6 +37,8 @@ export default {
   'map.zoomOut': 'Zvogëlo',
   'map.credits': 'Shfaq ose fshih burimet',
   'map.locate': 'Shfaq vendndodhjen time',
+  'map.facing': 'Rrotullo hartën bashkë me mua',
+  'map.facingOn': 'Harta rrotullohet bashkë me ty',
   'map.north': 'Ktheje hartën nga veriu',
   'map.pointer': 'Shko te {name}',
   'map.fullscreen': 'Ekran i plotë',
@@ -59,6 +61,7 @@ export default {
 
   'locate.denied': 'Kjo faqe nuk ka leje të shohë vendndodhjen. Kjo mund të ndryshohet te cilësimet e shfletuesit ose të pajisjes.',
   'locate.failed': 'Vendndodhja nuk u gjet.',
+  'locate.noCompass': 'Kjo faqe nuk ka leje të shohë nga është drejtuar pajisja.',
   'locate.outside': 'Vendndodhja është jashtë zonës së kësaj harte.',
 
   'search.label': 'Kërko një vend, stacion ose linjë',
