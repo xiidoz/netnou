@@ -1107,7 +1107,7 @@ test('what gets the keyboard focus in the details is in sight: clear of the time
   assert.match(read('style.css'), /\.timetable-head\.loose \{ position: static; \}/);
   // the credits are out of the keyboard's way where the details lie over their middle, with the map's buttons moved
   assert.match(app, /credits\.inert = !panel\.hidden && box\.width > 0 && panel\.contains\(document\.elementFromPoint\(/);
-  assert.match(app, /group\.style\.visibility = squeezed && !fits\(group\) \? 'hidden' : '';\s*\}[\s\S]{0,700}?\s+coverCredits\(\);/);
+  assert.match(app, /group\.style\.visibility = squeezed && !fits\(group\) \? 'hidden' : '';\s*\}[\s\S]{0,700}?\s+placed\(\);/);
 });
 
 test('on a phone the details never lie under the header card: they move with its foot, and its grip keeps a finger\'s room above them', () => {
@@ -1118,13 +1118,16 @@ test('on a phone the details never lie under the header card: they move with its
   // (where there is too little room, as on a phone on its side, the strip gives way first, then the head runs off the foot)
   assert.match(app, /return Math\.round\(Math\.max\(room - gap, Math\.min\(low, SHEET_MIDDLE \* viewSize\.y, room - 8\)\)\);/);
   assert.match(app, /const room = sheetTop\(foot, gap\);/);
-  assert.match(app, /if \(!unfolded \|\| gripRow\.matches\) return 8;[^]*return gripFoot \+ 4 \+ GRIP_REACH_PX;/);
+  assert.match(app, /if \(!unfolded \|\| gripRow\.matches \|\| state\.display\) return 8;[^]*return gripFoot \+ 4 \+ GRIP_REACH_PX;/);
   // gliding with the card as it unfolds and folds, and at once under a finger that pulls its grip
   assert.match(app, /sizeCard\(fold \? low : high\);\s*followCard\(controls\.getBoundingClientRect\(\)\.top \+ \(fold \? low : high\), sheetGap\(!fold\), false\);/);
   assert.match(app, /sizeCard\(height\);\s*const part = [^\n]*\n\s*followCard\(controls\.getBoundingClientRect\(\)\.top \+ height, [^\n]*, true\);/);
   assert.match(css, /\.panel\.dragging, \.panel\.following, \.dialog\.dragging \{ transition: none; \}/);
   // a touch on the map folds the unfolded card; one on the details does not, or they would move under the finger
-  assert.match(app, /\$\('map'\)\.addEventListener\('pointerdown', \(\) => \{\s*if \(!sheetOpen\(\) \|\| !card\.unfolded\) return;/);
+  assert.match(app, /\$\('map'\)\.addEventListener\('pointerdown', \(event\) => \{\s*if \(!cardGivesWay\(\) \|\| !card\.unfolded \|\| ofMapButton\(event\)\) return;/);
+  // a press on one of the map's buttons does so once it has reached the button, which may move with the card; held
+  // sideways the card stays, and the button where it is for a second press (#424)
+  assert.match(app, /\$\('map'\)\.addEventListener\('click', \(event\) => \{\s*if \(event\.detail === 0 \|\| !sheetOpen\(\) \|\| !card\.unfolded \|\| !ofMapButton\(event\)\) return;\s*restCard\(true\);[^;]*cardFoldedAt = performance\.now\(\);\s*\}\);/);
   // (and the click that ends that touch does not land on the details gliding up under the finger meanwhile; the map's
   // own buttons, and a click of no finger, keep theirs)
   assert.match(app, /const swallow = \(click\) => \{\s*stop\(\);\s*if \(click\.detail === 0 \|\| !panel\.contains\(click\.target\)\) return;/);
@@ -1139,7 +1142,7 @@ test('on a phone the details never lie under the header card: they move with its
   assert.match(app, /if \(card\.unfolded && Math\.abs\(next - now\) <= 4\) \{\s*restSheet\(heights\[2\]\);\s*restCard\(true\);\s*\} else restSheet\(next\);/);
   assert.match(app, /setSheetHeight\(Math\.max\(24, Math\.min\(high \+ 16, Math\.max\(high, below\), drag\.height \+ by\)\)\);/);
   assert.doesNotMatch(app, /for \(const surface of \[\$\('map'\), panel\]\)/);
-  assert.match(app, /if \(!sheetOpen\(\) \|\| !card\.unfolded\) return;\s*restCard\(true\);\s*cardFoldedAt = performance\.now\(\);/);
+  assert.match(app, /if \(!cardGivesWay\(\) \|\| !card\.unfolded \|\| ofMapButton\(event\)\) return;\s*restCard\(true\);\s*cardFoldedAt = performance\.now\(\);/);
   // the details pulled on up past their highest under the unfolded card, or flicked up from there, fold it
   assert.match(app, /else if \(card\.unfolded && rest >= top - 1 && [^\n]*\) \{\s*restSheet\(top\);\s*restCard\(true\);\s*\} else restSheet\(rest\);/);
   // the grip: 44 px with its strip below; folded over the details, the pill's column up over the title instead, clear of
@@ -1605,7 +1608,10 @@ test('a card at the edge of the map points to the open trip\'s vehicle or the op
   // at most 85 % of the seen map's width there at a top or foot, 75 % at a side; 8 px clear of the map's buttons and
   // notes; not put up in the middle of a glide or a flight; a jump of more than its height glides (not with reduced motion)
   assert.match(app, /const wide = Math\.floor\(\(across \? POINTER_WIDE\.across : POINTER_WIDE\.side\) \* \(to - from\)\);/);
-  assert.match(app, /const clear = \[\s*\.\.\.cards,/);
+  assert.match(app, /let clear = \[\.\.\.cards, \.\.\.notes\];/);
+  // (nearer to all of them where nothing is free as far from them as that, as below the card unfolded on a phone held
+  // sideways, #424; else as it was)
+  assert.match(app, /if \(hitAt\(\[x, y\]\)\) \{\s*const apart = clear;\s*const less = .*;\s*clear = \[\.\.\.cardsOver\.map\(less\(margin - POINTER_CLOSE_PX\)\), \.\.\.notes\.map\(less\(POINTER_CLEAR_PX - POINTER_CLOSE_PX\)\)\];\s*const has = !fresh && pointed\.goal;\s*const nearer = has && onScreen\(has\) && !hitAt\(has\) \? has : settled\(start\);\s*if \(hitAt\(nearer\)\) clear = apart;\s*else \[x, y\] = nearer;\s*\}/);
   assert.match(app, /let x = spot\.side === '-x' \? spot\.x - w : spot\.side === '\+x' \? spot\.x : spot\.x - w \/ 2;\s*let y = spot\.side === '-y' \? spot\.y - h : spot\.side === '\+y' \? spot\.y : spot\.y - h \/ 2;/);
   assert.match(app, /if \(across\) x \+= Math\.max\(0, 1 - Math\.abs\(corner\.x - spot\.x\) \/ w\) \* \(\(corner\.x === into\.right \? corner\.x : corner\.x - w\) - x\);\s*else y \+= Math\.max\(0, 1 - Math\.abs\(corner\.y - spot\.y\) \/ h\) \* \(\(corner\.y === into\.bottom \? corner\.y : corner\.y - h\) - y\);/);
   // (off a button or note: a way clear of everything where there is one, not from one button onto the next and back;
@@ -1696,12 +1702,165 @@ function part(from, to) {
 const constants = (names) => names.map((name) => part(`const ${name} = `, ';') + ';');
 
 /**
+ * Puts the map's buttons where the code of app.js puts them among the cards on
+ * a screen, boxes as [left, top, right, bottom], and says where each is: its
+ * left and top edge, or null where it is hidden. They stand in their corner
+ * with the zoom at the foot.
+ * @param foot how far above the edge of the screen that is
+ * @param before the header card as it was when they were placed once before
+ * @param glides how high the card is unfolded, while it glides there or back
+ */
+function buttonsPlaced({ size: [width, height], card, before = null, glides = 0, details = null, board = null, rtl = false, screen = 'low', notch = 0, foot = 50, full = true, north = true }) {
+  const rect = ([left, top, right, bottom]) => ({ left, top, right, bottom, width: right - left, height: bottom - top });
+  const right = width - notch - 10;
+  const groups = [];
+  const names = [];
+  let bottom = height - foot;
+  for (const [name, high, there] of [['zoom', 80, true], ['locate', 40, true], ['full', 40, full], ['north', 40, north]]) {
+    if (!there) continue;
+    const natural = [right - 40, bottom - high, right, bottom];
+    const group = {
+      style: {},
+      getBoundingClientRect() {
+        const [x, y] = this.style.transform ? this.style.transform.match(/-?[\d.]+/g).map(Number) : [0, 0];
+        return rect([natural[0] + x, natural[1] + y, natural[2] + x, natural[3] + y]);
+      },
+    };
+    groups.unshift(group);
+    names.unshift(name);
+    bottom -= high + 10;
+  }
+  let seen = before ?? card;
+  const controls = { getBoundingClientRect: () => rect(seen), classList: { contains: (name) => name === 'sized' && glides > 0 } };
+  const context = {
+    map: { getContainer: () => ({ querySelectorAll: () => groups }) }, window: { innerWidth: width }, state: { board }, turnable: true, NORTH_ROOM_PX: 50,
+    panel: { hidden: !details, getBoundingClientRect: () => rect(details ?? [0, 0, 0, 0]) }, $: () => controls, controls, cardHigh: glides,
+    narrowScreen: { matches: screen === 'narrow' }, lowScreen: { matches: screen === 'low' }, rightToLeft: () => rtl, notch: () => notch, coverCredits() {}, facingHint: { hidden: true },
+    northGroup: groups[names.indexOf('north')] ?? {}, fullscreenButton: { parentNode: groups[names.indexOf('full')] ?? null },
+  };
+  vm.runInNewContext(`${part('function clearMapButtons(', '/**\n * The credits of the map where')}\nclearMapButtons();`, context);
+  seen = card;
+  context.clearMapButtons();
+  return Object.fromEntries(names.map((name, i) => {
+    const { left, top } = groups[i].getBoundingClientRect();
+    return [name, groups[i].style.visibility === 'hidden' ? null : [left, top]];
+  }));
+}
+
+test('the map\'s buttons stand clear of both cards on a phone held sideways, or are hidden whole (#424)', () => {
+  // left to right beside the details and below the header card, folded there
+  const phone = { size: [740, 360], card: [12, 12, 372, 71], details: [388, 12, 728, 324] };
+  assert.deepEqual(buttonsPlaced({ ...phone, north: false }), { full: [338, 130], locate: [338, 180], zoom: [338, 230] });
+  // the one to north, with no room on top of them, beside the uppermost, towards the middle of the map; the others stay
+  assert.deepEqual(buttonsPlaced(phone), { north: [288, 130], full: [338, 130], locate: [338, 180], zoom: [338, 230] });
+  // right to left in their corner, not under the details across the map
+  const mirrored = { ...phone, card: [368, 12, 728, 71], details: [12, 12, 352, 324], rtl: true };
+  assert.deepEqual(buttonsPlaced(mirrored), { north: [640, 130], full: [690, 130], locate: [690, 180], zoom: [690, 230] });
+  // lower still, the one for the full screen goes aside too, at the same place with the one to north and without
+  const low = { ...mirrored, size: [800, 300], card: [428, 12, 788, 71] };
+  assert.deepEqual(buttonsPlaced(low), { north: [700, 170], full: [700, 120], locate: [750, 120], zoom: [750, 170] });
+  assert.deepEqual(buttonsPlaced({ ...low, north: false }), { full: [700, 120], locate: [750, 120], zoom: [750, 170] });
+  // between two notches as far from the details as from the edge of the map
+  const iphone = { size: [844, 390], card: [59, 12, 419, 71], details: [445, 12, 785, 333], notch: 47, foot: 71, full: false };
+  assert.deepEqual(buttonsPlaced(iphone), { north: [395, 139], locate: [395, 189], zoom: [395, 239] });
+  // below a card that the visitor unfolds, and a folded one with a warning, all of them go aside that have no room, in as
+  // many columns as it takes: the one for the visitor's position next to the zoom, at its foot, clear of the card's grip
+  const unfolded = { north: [188, 270], full: [238, 270], locate: [288, 270], zoom: [338, 230] };
+  assert.deepEqual(buttonsPlaced({ ...phone, card: [12, 12, 372, 209] }), unfolded);
+  assert.deepEqual(buttonsPlaced({ ...iphone, size: [844, 340], card: [59, 12, 419, 130] }), { north: [295, 229], locate: [345, 229], zoom: [395, 189] });
+  // … from the start of its glide to the end of the way back, for a finger to find them where they were
+  assert.deepEqual(buttonsPlaced({ ...phone, glides: 197 }), unfolded);
+  // where there is no room for the zoom either, they are hidden, never a part of one to be seen, until there is some again
+  assert.deepEqual(buttonsPlaced({ ...iphone, size: [844, 340], card: [59, 12, 419, 209] }), { north: null, locate: null, zoom: null });
+  assert.deepEqual(buttonsPlaced({ ...iphone, size: [844, 340], before: [59, 12, 419, 209] }), { north: [395, 89], locate: [395, 139], zoom: [395, 189] });
+  // not at the very edge of a window lower than all of them, but aside, level with one of them that is below the card
+  assert.deepEqual(buttonsPlaced({ size: [800, 280], card: [12, 12, 372, 71], details: [448, 12, 788, 244] }), { north: [348, 100], full: [398, 50], locate: [398, 100], zoom: [398, 150] });
+  // a board has the map beside it, not under it: they stay in the corner of that
+  assert.deepEqual(buttonsPlaced({ ...phone, size: [370, 360], card: [12, 12, 358, 199], details: [370, 0, 740, 360], board: 50 }), { north: [320, 80], full: [320, 130], locate: [320, 180], zoom: [320, 230] });
+  // … and where the card ends beside them, as on a larger phone, they stay as they are
+  assert.deepEqual(buttonsPlaced({ size: [844, 390], card: [12, 12, 372, 209], details: [492, 12, 832, 354] }), { north: [442, 110], full: [442, 160], locate: [442, 210], zoom: [442, 260] });
+  // with the details closed right to left beside the header card, 10 px from it also with a notch
+  assert.deepEqual(buttonsPlaced({ ...iphone, card: [425, 12, 785, 209], details: null, rtl: true }), { north: [375, 139], locate: [375, 189], zoom: [375, 239] });
+  // an upright phone and a wide screen as before: above the sheet, and beside the details
+  assert.deepEqual(buttonsPlaced({ size: [390, 844], card: [8, 8, 382, 55], details: [0, 439, 390, 844], screen: 'narrow' }), { north: [340, 199], full: [340, 249], locate: [340, 299], zoom: [340, 349] });
+  assert.deepEqual(buttonsPlaced({ size: [1280, 800], card: [12, 12, 432, 252], details: [878, 12, 1268, 764], screen: 'wide' }), { north: [828, 520], full: [828, 570], locate: [828, 620], zoom: [828, 670] });
+  // (where they move, the line beside the one for the visitor's position moves with them)
+  assert.match(read('app.js'), /const placed = \(\) => \{\s*coverCredits\(\);\s*if \(!facingHint\.hidden\) placeHint\(\);\s*\};/);
+});
+
+test('the header card folds beside open details on a phone held sideways, as it does on one held upright (#424)', () => {
+  const classes = new Set();
+  const context = {
+    panel: { hidden: false }, state: { display: false }, document: { documentElement: { dataset: {} }, activeElement: null },
+    searchBox: { contains: (node) => node === 'field' }, $: () => ({ setAttribute() {}, classList: classes }),
+  };
+  for (const name of ['narrowScreen', 'lowScreen']) context[name] = { matches: false, addEventListener: (type, listener) => { context[name].turned = listener; } };
+  const api = vm.runInNewContext(`${part('const card = { folded: false', '// (also as the page comes')}
+    ${part('for (const screen of [narrowScreen, lowScreen]) {', '// The grip works as that of the details')}({ card, showFold, setFold })`, context);
+  const folded = () => {
+    api.showFold();
+    return context.document.documentElement.dataset.fold !== undefined;
+  };
+  // on a wide screen only by hand
+  assert.equal(folded(), false);
+  context.lowScreen.matches = true;
+  assert.equal(folded(), true);
+  context.lowScreen.matches = false;
+  context.narrowScreen.matches = true;
+  assert.equal(folded(), true);
+  // unfolded over open details it is as it was once they close
+  context.narrowScreen.matches = false;
+  context.lowScreen.matches = true;
+  api.setFold(false);
+  assert.equal(folded(), false);
+  api.card.unfolded = false;
+  assert.equal(folded(), true);
+  context.panel.hidden = true;
+  assert.equal(folded(), false);
+  assert.equal(classes.size, 0);
+  // not on a display, whose card has no grip to unfold it
+  context.panel.hidden = false;
+  context.state.display = true;
+  assert.equal(folded(), false);
+  context.state.display = false;
+  // as the phone is turned it folds at once; the search shuts where the visitor folds the card over it, and stays open
+  // where the window alone did that, as with the keyboard of a tablet
+  context.document.activeElement = 'field';
+  assert.equal(folded(), true);
+  assert.equal(classes.size, 0);
+  context.lowScreen.matches = false;
+  context.lowScreen.turned();
+  assert.equal(context.document.documentElement.dataset.fold, undefined);
+  context.lowScreen.matches = true;
+  context.lowScreen.turned();
+  assert.equal(context.document.documentElement.dataset.fold, '');
+  assert.deepEqual([...classes], ['searching']);
+  // back from a board the card is folded, and the search is behind the lens only where the card is
+  const app = read('app.js');
+  assert.match(app, /card\.unfolded = false;\s*showFold\(\);\s*root\.dataset\.board = /);
+  assert.match(app, /const searchBehindLens = \(\) => \(state\.board !== null \? narrowScreen\.matches : document\.documentElement\.dataset\.fold !== undefined\);/);
+  // a screen of the same size in the script and in the style sheet, where the two cards never lie on each other
+  const low = '(pointer: coarse) and (max-height: 500px) and (min-width: 721px)';
+  assert.ok(app.includes(`const lowScreen = matchMedia('${low}');`));
+  const css = read('style.css');
+  for (const [from, wide] of [[721, 340], [900, 390]]) {
+    assert.ok(css.includes(`@media ${low.replace('721', from)} {\n  .controls { max-width: calc(100vw - var(--safe-left) - var(--safe-right) - 3 * var(--gap) - ${wide}px); }\n}`), `${from}`);
+    assert.match(css, from === 721 ? /\.panel \{[^}]*\swidth: 340px;/ : /@media \(min-width: 900px\) \{\s*\.panel \{ width: 390px; \}/);
+  }
+  // at rest after a glide the map's buttons are placed once more: the card has its last size before that; while it glides
+  // they stand as below the unfolded card, whose height is measured as the glide or a pull begins
+  assert.match(app, /const high = controls\.offsetHeight;\s*cardHigh = high;/);
+  assert.match(app, /const open = cardGivesWay\(\);\s*const done = /);
+  assert.match(app, /if \(cardGivesWay\(\) === open\) setFold\(fold\);\s*else showFold\(\);[\s\S]{0,80}?clearMapButtons\(\);\s*placeBubbles\(\);/);
+});
+
+/**
  * Places a bubble with the code of app.js among boxes as the page has them on
  * a screen, each as [left, top, right, bottom], and says where it goes.
  * @param full the size of the bubble in one line; narrower it wraps, and grows by what it wraps
  * @param row its size in one row, for the offer of a language
  */
-function bubblePlaced({ size: [width, height], card, details = null, buttons, rtl = false, narrow = false, full = [328, 94], row = null, tells = false, notch = 0, credits = null }) {
+function bubblePlaced({ size: [width, height], card, details = null, buttons, rtl = false, narrow = false, low = false, full = [328, 94], row = null, tells = false, notch = 0, credits = null }) {
   const rect = ([left, top, right, bottom]) => ({ left, top, right, bottom, width: right - left, height: bottom - top });
   const classes = new Set();
   const bubble = {
@@ -1719,7 +1878,7 @@ function bubblePlaced({ size: [width, height], card, details = null, buttons, rt
   const context = {
     map: { getContainer: () => ({ querySelector: () => credits && { getBoundingClientRect: () => rect(credits) }, querySelectorAll: () => buttons.map((box) => ({ style: {}, getBoundingClientRect: () => rect(box) })) }) },
     panel: { hidden: !details, classList: { contains: () => true }, getBoundingClientRect: () => rect(details ?? [0, 0, 0, 0]) },
-    $: () => ({ getBoundingClientRect: () => rect(card) }), document: {}, getComputedStyle: () => ({ bottom: '40px', getPropertyValue: () => `${notch}px` }),
+    $: () => ({ getBoundingClientRect: () => rect(card) }), lowScreen: { matches: low }, document: {}, getComputedStyle: () => ({ bottom: '40px', getPropertyValue: () => `${notch}px` }),
     state: { board: null }, viewSize: { x: width, y: height }, narrowScreen: { matches: narrow }, rightToLeft: () => rtl, SHEET_MIDDLE: 0.48,
     bubble, offer: row ? bubble : {}, offerTells: tells, mapNoteNode: { hidden: true },
   };
@@ -1753,6 +1912,9 @@ test('a bubble goes where it covers neither the map\'s buttons nor the header ca
   const small = { size: [740, 360], card: [12, 12, 372, 209], details: [388, 12, 728, 324], buttons: [[338, 230, 378, 310]], row };
   assert.deepEqual(bubblePlaced(small), at(45, 268, 299, 320, true));
   assert.deepEqual(bubblePlaced({ ...phone, size: [844, 340] }), at(97, 248, 351, 300, true));
+  // … and there at once beside the details on a phone held sideways, whose map is small (#424), not with them closed
+  assert.deepEqual(bubblePlaced({ ...phone, low: true }), at(97, 298, 351, 350, true));
+  assert.deepEqual(bubblePlaced({ ...phone, low: true, details: null, buttons: [[794, 160, 834, 340]] }), at(258, 256, 586, 350));
   // what the way back answers is said in full, whatever it covers
   assert.deepEqual(bubblePlaced({ ...small, tells: true }), at(16, 167, 328, 320));
   // lower still it waits, and has room beside the header card once the details are closed; another bubble has no second form
@@ -1925,7 +2087,7 @@ function facingMap({ iphone = false, answer = 'granted', compass = true, drawn =
       page.ends += 1;
       tell('moveend');
     },
-    getContainer: () => ({ getBoundingClientRect: () => ({ left: 0, top: 0 }), querySelectorAll: () => page.buttons.map((box) => ({ style: {}, getBoundingClientRect: () => box })) }),
+    getContainer: () => ({ getBoundingClientRect: () => ({ left: 0, top: 0, right: 390, bottom: 844 }), querySelectorAll: () => page.buttons.map((box) => ({ style: {}, getBoundingClientRect: () => box })), querySelector: () => page.credits && { getBoundingClientRect: () => page.credits } }),
   };
   const node = (props = {}) => {
     const classes = new Set();
@@ -1943,8 +2105,8 @@ function facingMap({ iphone = false, answer = 'granted', compass = true, drawn =
     navigator: { geolocation: { watchPosition: (found, failed) => { Object.assign(page, { found, refuse: () => failed({ code: 1, PERMISSION_DENIED: 1 }), loses: () => failed({ code: 2, PERMISSION_DENIED: 1 }) }); return 1; }, clearWatch() { page.off += 1; } } },
     state: { board: null, selection: null, follow: false, position: null, vehicles: new Map(), stations: [], outline: [], bbox: [0, 0, 90, 90] }, sight: null, viewSize: { x: 390, y: 844 }, metresPerPixel: () => 1, sightHeld: page.held,
     // (a phone, whose free map ends at the top of the details where some are open)
-    narrowScreen: { matches: true }, panel: page.panel, freeMap: () => ({ padding: { left: 24, top: page.free ? 2 * page.free - 820 : 80, right: 24, bottom: page.panel.hidden ? 24 : 430 }, fits: true }), chosenIn: () => true, keysOnMap: () => true, cross: { point: null, step: null },
-    el: (tag, props) => node(props), icon: () => node(), toDom: () => node(), mdiCrosshairs: '', mdiNavigation: '', clearMapButtons() {}, draw() {}, askDraw() { page.draws += 1; }, showNote: (text) => page.notes.push(text),
+    narrowScreen: (page.narrow = { matches: true }), panel: page.panel, controls: { getBoundingClientRect: () => page.card ?? { left: 12, right: 378, top: 12, bottom: 56 } }, notch: (side) => page.notch?.[side] ?? 0, freeMap: () => ({ padding: { left: 24, top: page.free ? 2 * page.free - 820 : 80, right: 24, bottom: page.panel.hidden ? 24 : 430 }, fits: true }), chosenIn: () => true, keysOnMap: () => true, cross: { point: null, step: null },
+    el: (tag, props) => node(props), icon: () => node(), toDom: () => node(), mdiCrosshairs: '', mdiNavigation: '', clearMapButtons() { if (page.facingHint?.hidden === false) context.placeHint(); }, rightToLeft: () => Boolean(page.mirrored), draw() {}, askDraw() { page.draws += 1; }, showNote: (text) => page.notes.push(text),
     setTimeout: (run) => timers.push(run), clearTimeout() {},
   };
   const source = [
@@ -2297,8 +2459,8 @@ test('on a phone the visitor is kept in the middle of the map that the header ca
 });
 
 test('the line that says that the map turns stands beside the button, clear of the visitor and of the other buttons', () => {
-  const placed = (position, buttons = []) => {
-    const page = facingMap();
+  const placed = (position, buttons = [], over = {}) => {
+    const page = Object.assign(facingMap(), over);
     // (the visitor is kept in the middle between the cards: these as high as it takes)
     page.free = position;
     page.buttons = buttons;
@@ -2314,6 +2476,34 @@ test('the line that says that the map turns stands beside the button, clear of t
   assert.deepEqual(placed(640), [330, 578]);
   // … to the left of another button there
   assert.deepEqual(placed(640, [{ left: 290, right: 330, top: 550, bottom: 590 }]), [280, 578]);
+  // … below the header card where it would go under that, short of the credits, and clear of the visitor there as well
+  const card = { left: 12, right: 250, top: 12, bottom: 625 };
+  assert.deepEqual(placed(450, [], { card }), [330, 649]);
+  assert.deepEqual(placed(450, [], { card, credits: { top: 665 } }), [330, 645]);
+  assert.deepEqual(placed(450, [], { card, credits: { top: 655 } }), [330, 643]);
+  assert.deepEqual(placed(450, [], { card: { ...card, right: 175 } }), [330, 620]);
+  assert.deepEqual(placed(640, [], { card: { ...card, bottom: 607 } }), [330, 688]);
+  // … and one beside a button low on the map not over the credits
+  assert.deepEqual(placed(450, [], { credits: { top: 630 } }), [330, 612]);
+  // as wide as the map on that side: up to its edge, and right to left beside the details of a wide screen up to those (#424)
+  const room = ({ mirrored, narrow, board = null, notch }) => {
+    const page = Object.assign(facingMap(), { notch });
+    page.mirrored = mirrored;
+    page.press();
+    page.moves(11, 49);
+    page.points(90);
+    page.panel.hidden = false;
+    page.panel.getBoundingClientRect = () => ({ left: 12, right: 150, top: 12, bottom: 354 });
+    page.narrow.matches = narrow;
+    page.state.board = board;
+    page.press();
+    return page.facingHint.style.maxWidth;
+  };
+  assert.equal(room({ mirrored: false, narrow: false }), '314px');
+  assert.equal(room({ mirrored: true, narrow: true }), '314px');
+  assert.equal(room({ mirrored: false, narrow: false, notch: { left: 47 } }), '267px');
+  assert.equal(room({ mirrored: true, narrow: false }), '170px');
+  assert.equal(room({ mirrored: true, narrow: false, board: 50 }), '314px');
 });
 
 test('the cone is drawn anew only where it shows', () => {

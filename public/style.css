@@ -224,6 +224,14 @@ button { font: inherit; color: inherit; }
 @media (min-width: 900px) {
   .controls { width: 420px; }
 }
+/* (and on a phone held sideways no wider than the details beside it leave it, 340 or 390 px wide: between two notches there
+   is less room than the two of them take) */
+@media (pointer: coarse) and (max-height: 500px) and (min-width: 721px) {
+  .controls { max-width: calc(100vw - var(--safe-left) - var(--safe-right) - 3 * var(--gap) - 340px); }
+}
+@media (pointer: coarse) and (max-height: 500px) and (min-width: 900px) {
+  .controls { max-width: calc(100vw - var(--safe-left) - var(--safe-right) - 3 * var(--gap) - 390px); }
+}
 /* Out of sight until it is what this visitor gets, so that it does not change
    under their eyes: first.js says so before the first paint where the page
    came that way, app.js once it has made it so. */
