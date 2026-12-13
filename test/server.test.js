@@ -1298,6 +1298,60 @@ test('a visit of the page is reported to the analytics service the operator name
   }
 });
 
+test('a visit is reported with whether its page started, as the browser asks for what the page needs, and without it as the server stops (#425)', async () => {
+  const reports = [];
+  const service = http.createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (chunk) => chunks.push(chunk));
+    req.on('end', () => {
+      reports.push(JSON.parse(Buffer.concat(chunks)));
+      res.end('ok');
+    });
+  });
+  service.listen(0, '127.0.0.1');
+  await once(service, 'listening');
+  // (without a timetable: the page starts all the same)
+  const proc = start({
+    NETNOU_PORT: '0',
+    NETNOU_HOST: '127.0.0.1',
+    NETNOU_DATA_DIR: path.join(dir, 'started'),
+    NETNOU_BBOX: BBOX.join(','),
+    NETNOU_TIMEZONE: 'UTC',
+    NETNOU_OSM_PBF_URLS: '',
+    NETNOU_FEED_URL: `${upstream.url}/none.zip`,
+    NETNOU_REALTIME_URL: `${upstream.url}/none.pb`,
+    NETNOU_VISITS_URL: `http://127.0.0.1:${service.address().port}/`,
+    NETNOU_VISITS_BODY: '{"url":"{path}","started":"{started}"}',
+  });
+  let text = '';
+  proc.stdout.on('data', (chunk) => { text += chunk; });
+  proc.stderr.on('data', (chunk) => { text += chunk; });
+  try {
+    port = Number((await until(() => /Netnou listening on http:\/\/127\.0\.0\.1:(\d+)/.exec(text), 'the server to listen'))[1]);
+    const opened = { 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document', 'User-Agent': 'Browser' };
+    const page = await request('/?lang=en', { headers: opened });
+    await request('/stop/alpha', { headers: opened });
+    // what the page's head has the browser ask for, before any script runs, is what the server takes as the start
+    assert.match(page.body.toString(), /<link rel="preload" as="fetch" href="api\/area" crossorigin>/);
+    await request('/api/status', { headers: { 'Sec-Fetch-Site': 'same-origin', 'User-Agent': 'Browser', Referer: `http://127.0.0.1:${port}/?lang=en` } });
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    assert.deepEqual(reports, []);
+    await request('/api/area', { headers: { 'Sec-Fetch-Site': 'same-origin', 'User-Agent': 'Browser', Referer: `http://127.0.0.1:${port}/?lang=en` } });
+    await until(() => reports.length, 'the report of the page that started');
+    assert.deepEqual(reports, [{ url: '/?lang=en', started: 'yes' }]);
+    proc.kill();
+    await once(proc, 'exit');
+    // (Windows ends a process without telling it)
+    if (process.platform !== 'win32') assert.deepEqual(reports.slice(1), [{ url: '/stop/alpha' }]);
+  } finally {
+    if (proc.exitCode === null && proc.signalCode === null) {
+      proc.kill();
+      await once(proc, 'exit');
+    }
+    service.close();
+  }
+});
+
 test('a wrong setting or an unusable data directory ends the start with exit code 1', async () => {
   const run = async (settings) => {
     const proc = start({ NETNOU_PORT: '0', NETNOU_HOST: '127.0.0.1', NETNOU_BBOX: BBOX.join(','), NETNOU_FEED_URL: `${upstream.url}/feed.zip`, NETNOU_REALTIME_URL: `${upstream.url}/realtime.pb`, ...settings });

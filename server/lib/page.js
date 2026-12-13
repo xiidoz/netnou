@@ -414,7 +414,8 @@ export function renderPage(html, { language, main, asked, texts, siteName, areaN
   const styleOrigin = styleUrl ? new URL(styleUrl).origin : null;
   tags.push(
     ...[...PAGE_MODULES, ...(PAGE_MODULES.includes(own) ? [] : [own])].map((file) => `<link rel="modulepreload" href="${file}"${urgent(file) ? '' : ' fetchpriority="low"'}>`),
-    // (crossorigin: as fetch() asks, or the answer is not the one it takes)
+    // (crossorigin: as fetch() asks, or the answer is not the one it takes; api/area is also how a visit shows that its page
+    // started, #425, see lib/visits.js)
     '<link rel="preload" as="fetch" href="api/area" crossorigin>',
     '<link rel="preload" as="fetch" href="api/status" crossorigin>',
   );

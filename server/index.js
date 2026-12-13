@@ -805,6 +805,8 @@ describeArea();
 
 function handleApi(req, res, url) {
   if (url.pathname === '/api/status') return sendJson(req, res, 200, status());
+  // (what a browser asks for at every start of the page, as its head says (lib/page.js), or else its script: the visit waits for that, #425)
+  if (url.pathname === '/api/area') visits?.started(req);
   if (url.pathname === '/api/area' && areaInfo) {
     if (etagMatches(req, areaEtag)) {
       res.writeHead(304, { ETag: areaEtag, 'Cache-Control': 'no-cache', Vary: 'Accept-Encoding' });
@@ -1023,7 +1025,12 @@ server.listen(config.port, config.host, () => {
 for (const signal of ['SIGTERM', 'SIGINT']) {
   process.on(signal, () => {
     log(`${signal} received, shutting down`);
-    server.close(() => process.exit(0));
+    // (the visits that wait for their page to start are told of now)
+    const told = visits?.stop();
+    server.close(async () => {
+      await told;
+      process.exit(0);
+    });
     setTimeout(() => process.exit(0), 3000).unref();
   });
 }

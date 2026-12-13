@@ -19,7 +19,7 @@ test('the patterns are checked at the start, and an error names the setting', ()
     [{ url: 'umami:3000/api/send', body: '', headers: '' }, /^NETNOU_VISITS_URL must be an http\(s\) URL/],
     [{ url: 'ftp://stats.example.org/', body: '', headers: '' }, /^NETNOU_VISITS_URL must be an http\(s\) URL/],
     [{ url: 'https://{host}.example.org/count', body: '', headers: '' }, /^NETNOU_VISITS_URL: placeholders may stand in the values of its query only/],
-    [{ url: 'https://stats.example.org/count?ip={ipaddress}', body: '', headers: '' }, /^NETNOU_VISITS_URL: \{ipaddress\} is no placeholder; there are \{address\}, \{host\}, \{path\}, \{source\}, \{language\}, \{browser\}, \{ip\}, \{ip-short\}, \{title\}$/],
+    [{ url: 'https://stats.example.org/count?ip={ipaddress}', body: '', headers: '' }, /^NETNOU_VISITS_URL: \{ipaddress\} is no placeholder; there are \{address\}, \{host\}, \{path\}, \{source\}, \{language\}, \{browser\}, \{ip\}, \{ip-short\}, \{title\}, \{started\}$/],
     [{ url: 'https://stats.example.org/', body: '{"url": "{path}"', headers: '' }, /^NETNOU_VISITS_BODY must be JSON/],
     [{ url: 'https://stats.example.org/', body: '{"hits": [{"agent": "{user-agent}"}]}', headers: '' }, /^NETNOU_VISITS_BODY: \{user-agent\} is no placeholder/],
     [{ url: 'https://stats.example.org/', body: '', headers: '["Authorization", "Bearer k"]' }, /^NETNOU_VISITS_HEADERS must be a JSON object of header names and texts/],
@@ -154,6 +154,107 @@ test('a stop or a line the page opens is reported as a visit of its address, onc
   });
   // not from another site's page, nor with Do Not Track
   for (const headers of [{ ...asked, 'Sec-Fetch-Site': 'cross-site' }, { ...asked, DNT: '1' }]) assert.deepEqual(await opened(headers), { before: 1, after: 1 }, JSON.stringify(headers));
+});
+
+test('where the pattern asks whether the page started, a visit waits for the browser to ask for what the page needs, for half a minute at most (#425)', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const told = [];
+  const visits = new Visits(visitsPattern({ url: 'https://stats.example.org/api/send', body: '{"url":"{path}","ip":"{ip}","started":"{started}","tag":"started-{started}"}', headers: '' }), {
+    publicUrl: 'https://karte.example.org/live/',
+    log: () => {},
+    fetch: (url, init) => {
+      const { url: path, ip, started, tag } = JSON.parse(init.body);
+      assert.equal(tag, `started-${started ?? ''}`);
+      told.push(`${path} ${ip} ${started}`);
+      return Promise.resolve(new Response('', { status: 200 }));
+    },
+  });
+  // what has been reported since it was last asked
+  const reported = async () => {
+    for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve));
+    return told.splice(0);
+  };
+  const ONE = { 'User-Agent': BROWSER, 'X-Forwarded-For': '203.0.113.47' };
+  const OTHER = { ...ONE, 'X-Forwarded-For': '203.0.113.48' };
+  const open = (address, who, { sent = true } = {}) => {
+    const { pathname, searchParams } = new URL(address, 'http://localhost');
+    const res = new EventEmitter();
+    visits.seen(requestOf({ ...who, 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document' }), res, { pathname, query: searchParams, title: 'Netnou' });
+    if (sent) res.emit('finish');
+    return res;
+  };
+  const start = (address, who) => visits.started(requestOf({ 'Sec-Fetch-Mode': 'cors', 'Sec-Fetch-Dest': 'empty', 'Sec-Fetch-Site': 'same-origin', ...(address && { Referer: `https://karte.example.org/live${address}` }), ...who }));
+
+  // the page starts, at an address with a query, of which the report has a part
+  open('/stop/alpha?utm_source=flyer&lines=U1', ONE);
+  assert.deepEqual(await reported(), []);
+  start('/stop/alpha?utm_source=flyer&lines=U1', ONE);
+  assert.deepEqual(await reported(), ['/live/stop/alpha?utm_source=flyer 203.0.113.47 yes']);
+  // and again with no visit waiting: nothing to say
+  start('/stop/alpha?utm_source=flyer&lines=U1', ONE);
+  t.mock.timers.tick(60_000);
+  assert.deepEqual(await reported(), []);
+
+  // not the start of this visit: another address, browser or page, a request that names no page, one of another site's
+  // page or of a browser that asks not to be tracked
+  open('/', ONE);
+  start('/', OTHER);
+  start('/', { ...ONE, 'User-Agent': 'another' });
+  start('/stop/alpha', ONE);
+  start('/?lang=en', ONE);
+  start(null, ONE);
+  start('/', { ...ONE, Referer: 'no address' });
+  start('/', { ...ONE, 'Sec-Fetch-Site': 'cross-site' });
+  start('/', { ...ONE, DNT: '1' });
+  t.mock.timers.tick(29_999);
+  assert.deepEqual(await reported(), []);
+  t.mock.timers.tick(1);
+  assert.deepEqual(await reported(), ['/live/ 203.0.113.47 no']);
+
+  // two behind one address, with the same browser: one start, one visit
+  open('/', ONE);
+  open('/', ONE);
+  start('/', ONE);
+  assert.deepEqual(await reported(), ['/live/ 203.0.113.47 yes']);
+  t.mock.timers.tick(30_000);
+  assert.deepEqual(await reported(), ['/live/ 203.0.113.47 no']);
+
+  // the browser asks while the rest of the page is on its way; a page that did not get through is no visit
+  const slow = open('/', ONE, { sent: false });
+  start('/', ONE);
+  assert.deepEqual(await reported(), ['/live/ 203.0.113.47 yes']);
+  slow.emit('finish');
+  slow.emit('close');
+  open('/', ONE, { sent: false }).emit('close');
+  t.mock.timers.tick(60_000);
+  assert.deepEqual(await reported(), []);
+
+  // a browser that asks not to be tracked does not wait either; a stop opened in the page has no need to
+  open('/', { ...ONE, 'Sec-GPC': '1' });
+  assert.equal(visits.waiting.size, 0);
+  const res = new EventEmitter();
+  visits.opened(requestOf({ ...ONE, 'Sec-Fetch-Site': 'same-origin' }), res, { pathname: '/stop/beta', title: 'Beta' });
+  res.emit('finish');
+  assert.deepEqual(await reported(), ['/live/stop/beta 203.0.113.47 yes']);
+
+  // too many waiting: the oldest is reported without it; and all that are left as the server stops, also more than may be under way
+  open('/stop/first', ONE);
+  for (let i = 0; i < 1000; i++) open('/', ONE);
+  assert.deepEqual(await reported(), ['/live/stop/first 203.0.113.47 undefined']);
+  for (let i = 0; i < 950; i++) start('/', ONE);
+  await reported();
+  await visits.stop();
+  assert.deepEqual(await reported(), Array(50).fill('/live/ 203.0.113.47 undefined'));
+  t.mock.timers.tick(60_000);
+  assert.deepEqual(await reported(), []);
+});
+
+test('a visit waits for its start only where one of the three settings asks for it (#425)', () => {
+  const waits = (settings) => new Visits(visitsPattern({ body: '', headers: '', ...settings }), { publicUrl: null, log: () => {} }).waiting !== null;
+  assert.ok(!waits({ url: 'https://stats.example.org/count?started=1', body: UMAMI, headers: '{"X-Title":"{title}"}' }));
+  assert.ok(waits({ url: 'https://stats.example.org/count?started={started}' }));
+  assert.ok(waits({ url: 'https://stats.example.org/count', body: '{"hits":[{"note":"started: {started}"}]}' }));
+  assert.ok(waits({ url: 'https://stats.example.org/count', headers: '{"X-Started":"{started}"}' }));
 });
 
 test('reports go out one each, are dropped where too many are under way, and a failure is logged when it begins and ends', async () => {

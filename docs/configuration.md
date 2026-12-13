@@ -647,8 +647,9 @@ is yours: the three settings are a pattern of the request, whose
 placeholders the server fills in. It knows no service by name. Without
 `NETNOU_VISITS_URL` nothing is reported. What only a script in the page
 could learn, a screen's size or how long the page took to load, is not
-known so; and a program that fetches the page as a browser would, without
-saying that it is one, is counted.
+known so. A program that fetches the page as a browser would, without
+saying that it is one, is counted too; `{started}` tells most of them from
+visitors ([Did the page start?](#did-the-page-start)).
 
 ```sh
 NETNOU_VISITS_URL='http://umami:3000/api/send'
@@ -672,6 +673,7 @@ with a line that names the setting.
 | `{ip}` | the IP address of the visitor |
 | `{ip-short}` | the same without its end: of an IPv4 address the last number 0, of an IPv6 address the first 48 bits |
 | `{title}` | the title of the page, in the language it was sent in |
+| `{started}` | whether the page started in the browser: `yes` or `no` ([Did the page start?](#did-the-page-start)) |
 
 - **Host and path** are those of `NETNOU_PUBLIC_URL` where it is set. Without
   it they come from the request: its `Host` header, `https` where
@@ -718,14 +720,47 @@ What counts as a visit:
   from the page itself only, where the browser says whose a request is
   (`Sec-Fetch-Site: same-origin`), and with the same exceptions as above.
 
-A visit is reported once the answer to the visitor has been written, with
-one attempt of at most 5 seconds; with 20 reports under way, more are
-dropped, so that a service that hangs cannot hold up the server. A visit
-that cannot be reported is lost: the server keeps nothing of it. The log
-says at the start where visits are reported, by the host alone, as the
-address may hold a key; once when reports begin to fail, with the status
-and the beginning of the answer; and once when they get through again.
-Nothing is logged for a single visit.
+### Did the page start?
+
+A browser that opens the page goes on to load what the page needs. Most
+programs that fetch it take the HTML and nothing else. With `{started}` in one
+of the three patterns, the report says which it was. Every visit is still
+reported, so that you see the programs as well, and can look at either side
+on its own.
+
+The sign is the request for [`/api/area`](api.md#get-apiarea), which the
+head of the page has a browser ask for at every start. The page sends and
+loads nothing more for it.
+
+- **The visit waits** until that request comes, and is then reported with
+  `yes`; after 30 seconds without one, with `no`. The request needs only the
+  beginning of the page: at 8 kB a second it came after 7 seconds. Without
+  `{started}` in a pattern nothing waits.
+- **It belongs to the visit** from the same IP address and the same browser
+  whose page it names in its `Referer`, the oldest of them where there are
+  several. One start answers for one visit.
+- **A stop, a line or a trip opened in the page** is reported at once, with
+  `yes`.
+- **What waits is in memory only:** the facts of the report, for those 30
+  seconds. Of a browser that asks not to be tracked nothing is kept.
+- **Nothing is filled in where it is not known:** when the server stops, all
+  that wait are reported at once, and so is the oldest when more than 1,000
+  wait.
+
+It is a fact about the visit, not proof of a person. A program that drives a
+real browser starts the page too. `no` can be a person whose connection broke
+off, or whose browser does not say where a request comes from.
+
+### How it is reported
+
+A visit is reported once the answer to the visitor has been written, or,
+with `{started}`, once that is known. There is one attempt of at most 5
+seconds; with 20 reports under way, more are dropped, so that a service that
+hangs cannot hold up the server. A visit that cannot be reported is lost: the
+server keeps nothing of it. The log says at the start where visits are
+reported, by the host alone, as the address may hold a key; once when reports
+begin to fail, with the status and the beginning of the answer; and once when
+they get through again. Nothing is logged for a single visit.
 
 ### Patterns for some services
 
@@ -740,6 +775,9 @@ keeps no IP address:
 NETNOU_VISITS_URL='http://umami:3000/api/send'
 NETNOU_VISITS_BODY='{"type":"event","payload":{"website":"<the ID Umami gives the site>","hostname":"{host}","url":"{path}","referrer":"{source}","language":"{language}","title":"{title}","ip":"{ip}","userAgent":"{browser}"}}'
 ```
+
+With `"tag":"started-{started}"` in its `payload` as well, the visits can be
+filtered by the tag `started-yes` or `started-no`.
 
 **Plausible**, its Events API (`POST /api/event`). The browser and the IP
 address go in headers:
@@ -770,7 +808,8 @@ A service that is to have less than the whole IP address gets `{ip-short}`
 in place of `{ip}`, and tells visitors of one network apart the less well.
 
 Telling visitors about it, what is passed on to which service and how long
-that keeps it, is your responsibility, as the legal notices are
+that keeps it, is your responsibility, as the legal notices are; with
+`{started}`, whether their page started is part of it
 ([Running a public instance](deployment.md#running-a-public-instance)).
 
 ## Version and updates
