@@ -1242,7 +1242,7 @@ li:last-child > .row.stop .rail::before { bottom: 50%; }
    wide as any clock time, so that the signs line up down a list; empty where on time (delaySum in panel.js). */
 .delay .planned { display: inline-block; width: calc(var(--clock-chars, 5) * 1ch); margin-right: 1px; text-align: right; color: var(--text-muted); font-weight: 400; }
 /* (said by a screen reader, not seen) */
-.spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.spoken, .offer.one-row #offer-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .delay[data-delay="none"] { color: var(--text-muted); }
 .delay[data-delay="early"] { color: var(--delay-early-text); }
 .delay[data-delay="ok"] { color: var(--delay-ok-text); }
@@ -1365,6 +1365,13 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
 .offer-switch { padding: 6px 14px; background: var(--bg); color: var(--text); font-weight: 600; }
 .offer-never { padding: 6px 10px; background: none; color: var(--bg); text-decoration: underline; text-underline-offset: 3px; }
 .offer button:focus-visible { outline-color: var(--bg); }
+/* In one row where it has no room for more, as on a phone held sideways (placeBubble in app.js): its button says it all
+   by itself, in the visitor's language; the line is left to a screen reader. */
+.offer.one-row { display: flex; align-items: center; gap: 10px; padding-block: 8px; }
+.offer.one-row > div { display: contents; }
+.offer.one-row .offer-sign { padding-top: 0; }
+.offer.one-row .offer-never { display: none; }
+.offer.one-row .offer-close { order: 1; margin-block: 0; }
 
 /* ---------- display mode ---------- */
 

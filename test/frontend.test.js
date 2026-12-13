@@ -1083,7 +1083,7 @@ test('without a connection the card says it, and the map goes on with what it ha
   // and not where none is
   // (where the connection is lost, not while the server loads its timetable; the kinds by the chips the card shows; an
   // open line's own vehicles whatever is chosen)
-  assert.match(app, /const kinds = \(\) => selection\?\.type === 'line' \|\| \[\.\.\.chipCounts\]\.some\(\(\[mode, node\]\) => state\.enabled\.has\(mode\) && !node\.parentElement\.hidden\);\s*const lost = state\.lost && \(panel\.hidden \|\| Boolean\(selection\?\.failing\)\) && state\.board === null && !state\.display && tip\.hidden && offer\.hidden && kinds\(\);/);
+  assert.match(app, /const kinds = \(\) => selection\?\.type === 'line' \|\| \[\.\.\.chipCounts\]\.some\(\(\[mode, node\]\) => state\.enabled\.has\(mode\) && !node\.parentElement\.hidden\);\s*const lost = state\.lost && \(panel\.hidden \|\| Boolean\(selection\?\.failing\)\) && state\.board === null && !state\.display && tip\.hidden && \(offer\.hidden \|\| offerWaits\(\)\) && kinds\(\);/);
   // the one tip waits for a later landing at a stop
   assert.match(app, /OFFERING \|\| UNDO \|\| connectionLost\(\)\) return;/);
 });
@@ -1231,7 +1231,7 @@ test('the keyboard reaches the map from its first stop, and the map shows its ke
   assert.match(app, /padding = viewSize\.y - below\.top - below\.bottom >= viewSize\.y - above\.top - above\.bottom \? below : above;/);
   assert.match(app, /if \(padding\.top >= banner\.bottom\) edges\.top = Math\.max\(edges\.top, banner\.bottom \+ 4\);\s*else edges\.bottom = Math\.min\(edges\.bottom, banner\.top - 4\);/);
   // (not half under the card in a short window: they give way there too)
-  assert.match(app, /if \(meets\(\$\('controls'\)\.getBoundingClientRect\(\), mapKeys\.getBoundingClientRect\(\)\)\) mapKeys\.classList\.add\('gave-way'\);/);
+  assert.match(app, /if \(mapKeys\.style\.visibility === 'hidden' \|\| meets\(\$\('controls'\)\.getBoundingClientRect\(\), mapKeys\.getBoundingClientRect\(\)\)\) mapKeys\.classList\.add\('gave-way'\);/);
 });
 
 test('the map with the keyboard has its crosshair in the middle of its free part, and Enter opens what lies under it', () => {
@@ -1694,6 +1694,83 @@ function part(from, to) {
 }
 /** The constants of app.js with these names. */
 const constants = (names) => names.map((name) => part(`const ${name} = `, ';') + ';');
+
+/**
+ * Places a bubble with the code of app.js among boxes as the page has them on
+ * a screen, each as [left, top, right, bottom], and says where it goes.
+ * @param full the size of the bubble in one line; narrower it wraps, and grows by what it wraps
+ * @param row its size in one row, for the offer of a language
+ */
+function bubblePlaced({ size: [width, height], card, details = null, buttons, rtl = false, narrow = false, full = [328, 94], row = null, tells = false, notch = 0, credits = null }) {
+  const rect = ([left, top, right, bottom]) => ({ left, top, right, bottom, width: right - left, height: bottom - top });
+  const classes = new Set();
+  const bubble = {
+    style: {},
+    classList: { toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)) },
+    getBoundingClientRect() {
+      const [wide, high] = classes.has('one-row') ? row : full;
+      const room = parseFloat(this.style.maxWidth) || width - 32;
+      const [w, h] = wide <= room ? [wide, high] : [room, high + 59];
+      const middle = parseFloat(this.style.left) || width / 2;
+      const foot = height - (parseFloat(this.style.bottom) || 40);
+      return rect([middle - w / 2, foot - h, middle + w / 2, foot]);
+    },
+  };
+  const context = {
+    map: { getContainer: () => ({ querySelector: () => credits && { getBoundingClientRect: () => rect(credits) }, querySelectorAll: () => buttons.map((box) => ({ style: {}, getBoundingClientRect: () => rect(box) })) }) },
+    panel: { hidden: !details, classList: { contains: () => true }, getBoundingClientRect: () => rect(details ?? [0, 0, 0, 0]) },
+    $: () => ({ getBoundingClientRect: () => rect(card) }), document: {}, getComputedStyle: () => ({ bottom: '40px', getPropertyValue: () => `${notch}px` }),
+    state: { board: null }, viewSize: { x: width, y: height }, narrowScreen: { matches: narrow }, rightToLeft: () => rtl, SHEET_MIDDLE: 0.48,
+    bubble, offer: row ? bubble : {}, offerTells: tells, mapNoteNode: { hidden: true },
+  };
+  vm.runInNewContext(`${part('function placeBubble(', '// The map without a connection: its vehicles leave it')}\nplaceBubble(bubble);`, context);
+  if (bubble.style.visibility === 'hidden') return 'waits';
+  const { left, top, right, bottom } = bubble.getBoundingClientRect();
+  return { left, top, right, bottom, oneRow: classes.has('one-row') };
+}
+
+test('a bubble goes where it covers neither the map\'s buttons nor the header card nor the details, else it waits', () => {
+  const at = (left, top, right, bottom, oneRow = false) => ({ left, top, right, bottom, oneRow });
+  const row = [254, 52];
+  // a phone held sideways, with the details of a stop open: left to right beside the buttons, as on a wide screen
+  const phone = { size: [844, 390], card: [12, 12, 372, 209], details: [492, 12, 832, 354], buttons: [[442, 160, 482, 340]], row };
+  assert.deepEqual(bubblePlaced(phone), at(60, 256, 388, 350));
+  const wide = { size: [1280, 800], card: [12, 12, 432, 252], details: [878, 12, 1268, 764], buttons: [[828, 590, 868, 770]], row };
+  assert.deepEqual(bubblePlaced(wide), at(253, 666, 581, 760));
+  assert.deepEqual(bubblePlaced({ ...wide, details: null, buttons: [[1230, 590, 1270, 770]] }), at(476, 666, 804, 760));
+  // right to left the buttons stand between the cards: on their other side, below the header card (#422), not in the 44 px
+  // that are left beside the details
+  const mirrored = { size: [844, 390], card: [472, 12, 832, 209], details: [12, 12, 352, 354], buttons: [[422, 180, 462, 360]], rtl: true, row };
+  assert.deepEqual(bubblePlaced(mirrored), at(486, 256, 814, 350));
+  // and with the details closed not in the middle of the map, where those buttons are
+  assert.deepEqual(bubblePlaced({ ...mirrored, details: null }), at(50, 256, 378, 350));
+  // clear of the notch of a phone held sideways, and above credits of two lines
+  assert.deepEqual(bubblePlaced({ ...mirrored, size: [844, 340], details: null, card: [425, 12, 785, 209], buttons: [[375, 130, 415, 310]], notch: 47, full: [300, 94] }), at(64, 206, 364, 300));
+  assert.deepEqual(bubblePlaced({ ...phone, credits: [0, 341, 844, 390] }), at(60, 241, 388, 335));
+  // on a wide screen as left to right, beside the details on the other side
+  assert.deepEqual(bubblePlaced({ size: [1280, 800], card: [848, 12, 1268, 252], details: [12, 12, 402, 764], buttons: [[1230, 590, 1270, 770]], rtl: true, row }), at(655, 666, 983, 760));
+  // the offer of a language in one row where it has no room in full: too narrow a room, or too low a one
+  const small = { size: [740, 360], card: [12, 12, 372, 209], details: [388, 12, 728, 324], buttons: [[338, 230, 378, 310]], row };
+  assert.deepEqual(bubblePlaced(small), at(45, 268, 299, 320, true));
+  assert.deepEqual(bubblePlaced({ ...phone, size: [844, 340] }), at(97, 248, 351, 300, true));
+  // what the way back answers is said in full, whatever it covers
+  assert.deepEqual(bubblePlaced({ ...small, tells: true }), at(16, 167, 328, 320));
+  // lower still it waits, and has room beside the header card once the details are closed; another bubble has no second form
+  const low = { ...phone, size: [800, 300], details: [448, 12, 788, 264], buttons: [[398, 120, 438, 250]] };
+  assert.equal(bubblePlaced(low), 'waits');
+  assert.deepEqual(bubblePlaced({ ...low, details: null, buttons: [[750, 70, 790, 250]] }), at(397, 166, 725, 260));
+  assert.equal(bubblePlaced({ ...small, row: null }), 'waits');
+  // upright above the sheet, and not over the header card where the sheet stands high
+  const upright = { size: [390, 844], card: [8, 8, 382, 55], details: [0, 439, 390, 844], buttons: [[340, 249, 380, 429]], narrow: true, row };
+  assert.deepEqual(bubblePlaced(upright), at(16, 276, 330, 429));
+  assert.deepEqual(bubblePlaced({ ...upright, details: [0, 160, 390, 844], buttons: [] }), at(68, 98, 322, 150, true));
+  assert.equal(bubblePlaced({ ...upright, details: [0, 120, 390, 844], buttons: [] }), 'waits');
+  // while it waits a tap elsewhere does not put it away, as the one that closes the details gives it room
+  const app = read('app.js');
+  assert.match(app, /document\.addEventListener\('pointerdown', \(event\) => offer\.hidden \|\| offerWaits\(\) \|\| offer\.contains\(event\.target\) \|\| hideOffer\(\), true\);/);
+  assert.match(app, /if \(offer\.hidden \|\| \(waited && state\.board !== null\)\) return;/);
+  assert.equal(app.match(/clearMapButtons\(\);\s*placeBubbles\(\);\s*cardsMove\(\);/g).length, 2);
+});
 
 /**
  * Runs the part of app.js that turns the map, with a map that notes what it

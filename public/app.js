@@ -2346,8 +2346,8 @@ function showMapKeys(shown) {
     const banner = $('banner').getBoundingClientRect();
     if (meets(banner, mapKeys.getBoundingClientRect())) mapKeys.style.bottom = `${document.documentElement.clientHeight - banner.top + 8}px`;
   }
-  // (and where the card leaves them no room, in a short window, they give way, as to the crosshair: not half under it)
-  if (meets($('controls').getBoundingClientRect(), mapKeys.getBoundingClientRect())) mapKeys.classList.add('gave-way');
+  // (and where the cards leave them no room, in a short window, they give way, as to the crosshair: not half under them)
+  if (mapKeys.style.visibility === 'hidden' || meets($('controls').getBoundingClientRect(), mapKeys.getBoundingClientRect())) mapKeys.classList.add('gave-way');
 }
 
 /** Where the keys of the map begin, in px of the map, while they are seen; else null. */
@@ -4613,57 +4613,113 @@ function offerTip() {
 }
 
 /**
- * Puts a bubble (the tip, the offer of a language, the line on the map) where it is seen: on a
- * phone above the details, which may still be gliding up (as in
- * clearOfCards), beside the map's buttons there, and out of sight while the
- * details leave no map for it, as the buttons are (clearMapButtons); else
- * at the foot of the map, in the middle of what the
- * details leave of it. Without details as style.css has it, but above the
- * credits where they are open: on a phone they take three lines.
+ * Puts a bubble (the tip, the offer of a language, the line on the map, the
+ * map's keys) where it is seen and covers nothing: neither the header card
+ * nor the details nor the map's buttons. Where it has no room, the offer of a
+ * language tries again in one row (style.css); where that has none either,
+ * it stays out of sight until there is some (placeBubbles).
  * @param settled whether the details have come to rest: then right above
  *   them however high they are, as for the line on the map (mapNote)
  */
 function placeBubble(bubble, { settled = false } = {}) {
+  // (the way back, once pressed, says what has come of it to a visitor who waits for that: in full, whatever it covers)
+  const tells = bubble === offer && offerTells;
+  const fits = (bubble === offer && !tells ? [false, true] : [false]).some((inOneRow) => {
+    bubble.classList.toggle('one-row', inOneRow);
+    return putBubble(bubble, settled);
+  });
+  if (!fits && !tells) bubble.style.visibility = 'hidden';
+}
+
+/** The bubbles that are up, put anew: the details, the header card, the map's buttons or the window have changed. */
+function placeBubbles() {
+  if (!mapNoteNode.hidden) placeBubble(mapNoteNode, { settled: true });
+  const waited = offerWaits();
+  // (one that waits goes on waiting while a board is up: it would come over its departures)
+  if (offer.hidden || (waited && state.board !== null)) return;
+  placeBubble(offer);
+  // (in sight only now: said anew, for a screen reader to read it out)
+  if (waited && !offerWaits()) $('offer-text').textContent = `${$('offer-text').textContent}`;
+}
+
+/**
+ * Puts a bubble in the form it has, and says whether it has room there. On a
+ * phone above the details, which may still be gliding up (as in
+ * clearOfCards), beside the map's buttons there, and only where the details
+ * leave some map below the header card; else at the foot of the map: in the
+ * middle where no details are open, if it covers nothing there, or in the
+ * widest room between the details, the map's buttons and, where it does not
+ * fit below it, the header card. Above the credits where they are open: on a
+ * phone they take three lines.
+ */
+function putBubble(bubble, settled) {
   bubble.style.bottom = '';
   bubble.style.left = '';
   bubble.style.maxWidth = '';
   bubble.style.visibility = '';
-  // (on a phone beside the map's buttons, which stand at the foot of the map or above the details)
-  if (narrowScreen.matches && state.board === null) besideMapButtons(bubble);
-  if (panel.hidden || state.board !== null) {
-    const credits = map.getContainer().querySelector('.maplibregl-ctrl-attrib')?.getBoundingClientRect();
-    if (credits?.height && viewSize.y - credits.top + 10 > parseFloat(getComputedStyle(bubble).bottom)) bubble.style.bottom = `${viewSize.y - credits.top + 10}px`;
-    return;
-  }
-  const details = panel.getBoundingClientRect();
+  const open = !panel.hidden && state.board === null;
+  const details = open ? panel.getBoundingClientRect() : null;
+  const credits = map.getContainer().querySelector('.maplibregl-ctrl-attrib')?.getBoundingClientRect();
+  // (closer to them beside open details, which leave the least room)
+  const above = credits?.height ? viewSize.y - credits.top + (open ? BUBBLE_GAP_PX : 10) : 0;
+  if (above > parseFloat(getComputedStyle(bubble).bottom)) bubble.style.bottom = `${above}px`;
+  if (state.board !== null) return true;
+  const card = $('controls').getBoundingClientRect();
   if (narrowScreen.matches) {
-    const sheetTop = settled || panel.classList.contains('sized') ? details.top : Math.min(details.top, viewSize.y * (1 - SHEET_MIDDLE));
-    bubble.style.bottom = `${viewSize.y - sheetTop + 10}px`;
-    // (and hidden, as those buttons, while the sheet leaves no map for it below the card: until it comes down again)
-    if (sheetTop - bubble.offsetHeight - 10 < $('controls').getBoundingClientRect().bottom + 10) bubble.style.visibility = 'hidden';
-  } else {
-    // (in the middle of the map the details leave, beside its buttons there)
-    besideMapButtons(bubble, details);
+    // (beside the map's buttons, which stand at the foot of the map or above the details)
+    besideMapButtons(bubble);
+    if (open) bubble.style.bottom = `${viewSize.y - (settled || panel.classList.contains('sized') ? details.top : Math.min(details.top, viewSize.y * (1 - SHEET_MIDDLE))) + 10}px`;
+    // (below the card by as much as it is above the sheet, where there is one)
+    return bubble.getBoundingClientRect().top >= card.bottom + (open ? 10 : BUBBLE_GAP_PX);
   }
+  const buttons = mapButtonBoxes();
+  const clear = () => {
+    const box = bubble.getBoundingClientRect();
+    return box.top >= 0 && ![card, ...buttons].some((other) => box.left < other.right && box.right > other.left && box.top < other.bottom + BUBBLE_GAP_PX && box.bottom > other.top);
+  };
+  if (!open && clear()) return true;
+  const mirrored = rightToLeft();
+  // (the edge of the map without what the notch of a phone held sideways takes of it)
+  const notch = (side) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(`--safe-${side}`)) || 0;
+  const left = (open && mirrored ? details.right : notch('left')) + 16;
+  const right = open && !mirrored ? details.left - 10 : viewSize.x - notch('right') - 16;
+  return [...roomsBetween(left, right, buttons), ...roomsBetween(left, right, [card, ...buttons])].some(([from, to]) => {
+    bubble.style.left = `${(from + to) / 2}px`;
+    bubble.style.maxWidth = `${to - from}px`;
+    return clear();
+  });
 }
+// (how far a bubble stays from the header card at least, and the narrowest room in which its text still reads as one)
+const BUBBLE_GAP_PX = 6;
+const BUBBLE_ROOM_PX = 210;
+
+/** What boxes leave between left and right, the widest first, as [from, to]: without what is too narrow for a bubble. */
+function roomsBetween(left, right, boxes) {
+  const rooms = [];
+  let from = left;
+  for (const box of [...boxes].sort((a, b) => a.left - b.left)) {
+    rooms.push([from, Math.min(right, box.left - 10)]);
+    from = Math.max(from, box.right + 10);
+  }
+  rooms.push([from, right]);
+  return rooms.filter(([a, b]) => b - a >= BUBBLE_ROOM_PX).sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]));
+}
+
+/** Where the map's buttons are: without those hidden for want of room, which leave theirs (clearMapButtons). */
+const mapButtonBoxes = () => [...map.getContainer().querySelectorAll('.maplibregl-ctrl-bottom-right > .maplibregl-ctrl-group')]
+  .filter((group) => group.style.visibility !== 'hidden')
+  .map((group) => group.getBoundingClientRect()).filter((box) => box.width > 0);
 
 /**
  * A bubble beside the map's buttons in their corner: in the middle of the
- * room they leave, so that none of them is covered while it is up; on a wide
- * screen also clear of the details, which lie on the other side of the map
- * where the page reads right to left, its buttons staying in their corner.
- * Buttons hidden for want of room leave theirs (clearMapButtons).
+ * room they leave, so that none of them is covered while it is up.
  */
-function besideMapButtons(bubble, details = null) {
-  const buttons = [...map.getContainer().querySelectorAll('.maplibregl-ctrl-bottom-right > .maplibregl-ctrl-group')]
-    .filter((group) => group.style.visibility !== 'hidden')
-    .map((group) => group.getBoundingClientRect()).filter((box) => box.width > 0);
-  if (!buttons.length && !details) return;
-  const mirrored = rightToLeft();
-  const left = (details && mirrored ? details.right : 0) + 16;
-  const right = Math.min(details && !mirrored ? details.left : viewSize.x, ...buttons.map((box) => box.left)) - 10;
-  bubble.style.left = `${(left + right) / 2}px`;
-  bubble.style.maxWidth = `${right - left}px`;
+function besideMapButtons(bubble) {
+  const buttons = mapButtonBoxes();
+  if (!buttons.length) return;
+  const right = Math.min(viewSize.x, ...buttons.map((box) => box.left)) - 10;
+  bubble.style.left = `${(16 + right) / 2}px`;
+  bubble.style.maxWidth = `${right - 16}px`;
 }
 
 // The map without a connection: its vehicles leave it as their known ways
@@ -4674,7 +4730,6 @@ function besideMapButtons(bubble, details = null) {
 // One bubble at a time: not while the tip or the offer of a language is up.
 const mapNoteNode = $('map-note');
 let mapNoteText = null;
-let mapNoteWatched = false;
 
 /** Shows the line on the map, or hides it: after each frame, with how many vehicles are still on it (draw). */
 function mapNote(left, selection) {
@@ -4683,7 +4738,7 @@ function mapNote(left, selection) {
   // the kinds shown, and not where none is, as it would say that vehicles come: by the chips the card has, as the kinds
   // of none are not on the map; an open line's vehicles, which show whatever is chosen, are its own)
   const kinds = () => selection?.type === 'line' || [...chipCounts].some(([mode, node]) => state.enabled.has(mode) && !node.parentElement.hidden);
-  const lost = state.lost && (panel.hidden || Boolean(selection?.failing)) && state.board === null && !state.display && tip.hidden && offer.hidden && kinds();
+  const lost = state.lost && (panel.hidden || Boolean(selection?.failing)) && state.board === null && !state.display && tip.hidden && (offer.hidden || offerWaits()) && kinds();
   const text = lost && (left.all === 0 || (selection?.type === 'trip' && left.all === left.open)) ? t('map.vehiclesLoad') : null;
   if (text === mapNoteText) return;
   mapNoteText = text;
@@ -4691,11 +4746,6 @@ function mapNote(left, selection) {
   if (text === null) return;
   mapNoteNode.textContent = text;
   placeBubble(mapNoteNode, { settled: true });
-  // (it moves with the sheet, and with the window)
-  if (mapNoteWatched) return;
-  mapNoteWatched = true;
-  new ResizeObserver(() => mapNoteNode.hidden || placeBubble(mapNoteNode, { settled: true })).observe(panel);
-  addEventListener('resize', () => mapNoteNode.hidden || placeBubble(mapNoteNode, { settled: true }));
 }
 
 function hideTip() {
@@ -4725,6 +4775,8 @@ const offer = $('offer');
 const OFFERED = languageToOffer();
 const OFFERING = Boolean(OFFERED) && !OPENED_AS_DISPLAY && loadSetting('offerLanguage', true) !== false;
 let offerMade = false;
+// (whether the way back says what has come of pressing it: goBack)
+let offerTells = false;
 // (the way back while its bubble is up)
 let undoShown = null;
 // (where a chain of choices began: one made after another in this visit goes back to where the first began, also once
@@ -4757,15 +4809,16 @@ function showOffer(code, text, switchText, neverText, closeText) {
   // (after it is there, so that a screen reader reads it out)
   $('offer-text').textContent = text;
   placeBubble(offer);
-  // (it moves with the sheet, and with the window)
-  new ResizeObserver(() => offer.hidden || placeBubble(offer)).observe(panel);
-  addEventListener('resize', () => offer.hidden || placeBubble(offer));
 }
+
+/** Whether the bubble is up but out of sight, for want of room (placeBubble). */
+const offerWaits = () => offer.style.visibility === 'hidden';
 
 function hideOffer() {
   // (the keyboard where it can go on: the bubble had it as the first stop of the page)
   if (offer.contains(document.activeElement)) settingsButton.focus();
   offer.hidden = true;
+  offerTells = false;
   undoShown = null;
 }
 /** Puts the bubble away for good: its ✕ and Escape, which end a chain of choices as well. */
@@ -4779,8 +4832,9 @@ $('offer-never').addEventListener('click', () => {
   hideOffer();
 });
 $('offer-close').addEventListener('click', dismissOffer);
-// (as it begins, a tap or a drag of the map or the sheet: what it was for happens all the same)
-document.addEventListener('pointerdown', (event) => offer.hidden || offer.contains(event.target) || hideOffer(), true);
+// (as it begins, a tap or a drag of the map or the sheet: what it was for happens all the same; not while the bubble is
+// out of sight for want of room, as the tap that closes the details is what gives it some)
+document.addEventListener('pointerdown', (event) => offer.hidden || offerWaits() || offer.contains(event.target) || hideOffer(), true);
 document.addEventListener('keydown', (event) => {
   if (offer.hidden || event.key !== 'Escape') return;
   // (an Escape meant for a dialog or the settings goes there, unless the bubble has the keyboard)
@@ -4796,13 +4850,18 @@ document.addEventListener('keydown', (event) => {
 
 /** The way back after a choice: the language there was before it, its texts loaded first, as a choice does. */
 async function goBack(undo) {
-  const slow = setTimeout(() => { $('offer-text').textContent = undo.texts.loading; }, SLOW_MS);
+  const tell = (text) => {
+    $('offer-text').textContent = text;
+    offerTells = true;
+    placeBubble(offer);
+  };
+  const slow = setTimeout(() => tell(undo.texts.loading), SLOW_MS);
   const loaded = await withinTry(textsOf(undo.back));
   clearTimeout(slow);
   // (put away meanwhile: nothing happens)
   if (offer.hidden || undoShown !== undo) return;
   if (!loaded) {
-    $('offer-text').textContent = undo.texts.offline;
+    tell(undo.texts.offline);
     return;
   }
   chainOrigin = null;
@@ -8089,6 +8148,7 @@ function coverCredits() {
 }
 const clearing = new ResizeObserver(() => {
   clearMapButtons();
+  placeBubbles();
   cardsMove();
 });
 clearing.observe(panel);
@@ -8099,6 +8159,7 @@ clearing.observe(map.getContainer().querySelector('.maplibregl-ctrl-bottom-right
 clearing.observe($('controls'));
 map.on('resize', () => {
   clearMapButtons();
+  placeBubbles();
   cardsMove();
 });
 
