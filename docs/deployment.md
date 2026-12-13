@@ -280,7 +280,9 @@ Worth watching:
   or a stop, a line or a trip in it: the visitor's IP address, the name of their
   browser and the site they came from, which it passes on, with the address
   and the title of the page, to the analytics service named there, and
-  keeps nothing of either
+  keeps nothing of either. Where the report is to say whether the page
+  started, it holds them in memory until that is known, for 30 seconds at
+  most
   ([Counting visits](configuration.md#counting-visits)). The page stores eight settings in the browser's
   `localStorage` (`netnou.lang`, `netnou.theme`, `netnou.flags`,
   `netnou.hiddenModes`, `netnou.colorBy`, `netnou.view`, `netnou.times`,
