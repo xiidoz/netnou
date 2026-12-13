@@ -134,6 +134,22 @@ button { font: inherit; color: inherit; }
 .needle .north { fill: var(--north); }
 /* (an outline: which half points to the north shows without telling the colours apart) */
 .needle .south { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+/* The button for the visitor's position (app.js, "the visitor's own position"): a crosshair with nothing in it, a dot
+   while the map follows them, an arrow on blue, as the page shows what is switched on, while it also turns with them. */
+.locate-group { position: relative; }
+/* (the line beside it is the last child of the group, for which MapLibre leaves the lower corners square) */
+.locate-group.own-icon .locate:first-child { border-radius: inherit; }
+.locate .icon { width: 24px; height: 24px; }
+.locate :is(.here, .ahead) { display: none; }
+.maplibregl-ctrl-group.own-icon .locate.follows { color: var(--accent); }
+.locate.here:not(.turns) .here, .locate.turns .ahead { display: block; }
+.maplibregl-ctrl-group.own-icon .locate.turns { background: var(--accent); color: var(--bg); }
+.maplibregl-ctrl-group.own-icon .locate.failing { background: none; color: var(--delay-severe-text); }
+/* (the crosshair alone: an arrow that went round would point everywhere) */
+.locate.waiting .icon > :not(.here, .ahead) { transform-origin: center; animation: maplibregl-spin 2s linear infinite; }
+/* That the map turns along, beside that button for a moment, in the look of the tip. (What the script sets keeps it on
+   the screen and clear of the compass needle.) */
+.facing-hint { position: absolute; top: 50%; transform: translateY(-50%); box-sizing: border-box; width: max-content; padding: 8px 14px; border-radius: 10px; background: var(--text); color: var(--bg); box-shadow: var(--shadow); font-size: 14px; text-align: center; text-wrap: balance; pointer-events: none; }
 /* the controls of MapLibre in the colours of the cards */
 .maplibregl-ctrl-group,
 .maplibregl-ctrl.maplibregl-ctrl-attrib {
@@ -145,7 +161,7 @@ button { font: inherit; color: inherit; }
 /* the marker for a newer version, next to the running one */
 .maplibregl-ctrl-attrib a.update { font-weight: 650; white-space: nowrap; }
 .maplibregl-ctrl-bottom-right { bottom: var(--safe-bottom); right: var(--safe-right); }
-/* Their icons are dark drawings. The hues stay: the one for the visitor's position is blue while it is on, and red while it fails. */
+/* Their icons are dark drawings. */
 :root[data-theme="dark"] .maplibregl-ctrl-icon,
 :root[data-theme="dark"] .maplibregl-ctrl-attrib-button { filter: invert(1) hue-rotate(180deg); }
 
@@ -485,7 +501,7 @@ button { font: inherit; color: inherit; }
   .panel, .dialog, .controls.sized { transition: none !important; }
   .chips { scroll-behavior: auto !important; }
   /* the icon that turns while the visitor's position is looked for */
-  .maplibregl-ctrl-geolocate-waiting .maplibregl-ctrl-icon { animation: none !important; }
+  .locate.waiting .icon > * { animation: none !important; }
 }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -1485,12 +1501,12 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
 /* (the buttons of the map, one above the other and 10 px apart, the two of the zoom in one block: under a mouse as large as MapLibre draws them, with 44 px of width and as much height as there is room; for a finger 40 px, with 44 by 44) */
 .maplibregl-ctrl-group button::after { left: -7px; right: -8px; top: 0; bottom: 0; }
 .maplibregl-ctrl-group button:first-child::after { top: -5px; }
-.maplibregl-ctrl-group button:last-child::after { bottom: -5px; }
+.maplibregl-ctrl-group button:last-of-type::after { bottom: -5px; }
 @media (pointer: coarse) {
   .maplibregl-ctrl-group button { width: 40px; height: 40px; }
   .maplibregl-ctrl-group button::after { left: -2px; right: -2px; }
   .maplibregl-ctrl-group button:first-child::after { top: -4px; }
-  .maplibregl-ctrl-group button:last-child::after { bottom: -4px; }
+  .maplibregl-ctrl-group button:last-of-type::after { bottom: -4px; }
 }
 /* (the button that shows the sources of the map, in the corner of the screen) */
 .maplibregl-ctrl-attrib-button::after { inset: -10px; }

@@ -37,6 +37,8 @@ export default {
   'map.zoomOut': 'Zoom arrière',
   'map.credits': 'Afficher ou masquer les crédits',
   'map.locate': 'Afficher ma position',
+  'map.facing': 'Tourner la carte avec moi',
+  'map.facingOn': 'La carte tourne avec vous',
   'map.north': 'Tourner la carte vers le nord',
   'map.pointer': 'Aller à {name}',
   'map.fullscreen': 'Plein écran',
@@ -59,6 +61,7 @@ export default {
 
   'locate.denied': 'Cette page n’a pas accès à la position. Cela se règle dans les paramètres du navigateur ou de l’appareil.',
   'locate.failed': 'Impossible de déterminer la position.',
+  'locate.noCompass': 'Cette page n’a pas le droit de savoir dans quelle direction pointe l’appareil.',
   'locate.outside': 'La position se trouve hors de la zone de cette carte.',
 
   'search.label': 'Rechercher une commune, un arrêt ou une ligne',

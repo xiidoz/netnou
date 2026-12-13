@@ -37,6 +37,8 @@ export default {
   'map.zoomOut': 'Thu nhỏ',
   'map.credits': 'Hiện hoặc ẩn thông tin nguồn',
   'map.locate': 'Hiển thị vị trí của tôi',
+  'map.facing': 'Xoay bản đồ theo hướng của tôi',
+  'map.facingOn': 'Bản đồ xoay theo bạn',
   'map.north': 'Xoay bản đồ về hướng bắc',
   'map.pointer': 'Đi tới {name}',
   'map.fullscreen': 'Toàn màn hình',
@@ -59,6 +61,7 @@ export default {
 
   'locate.denied': 'Trang này không được phép xem vị trí của bạn. Có thể thay đổi điều này trong cài đặt của trình duyệt hoặc thiết bị.',
   'locate.failed': 'Không tìm được vị trí của bạn.',
+  'locate.noCompass': 'Trang này không được phép xem thiết bị đang hướng về đâu.',
   'locate.outside': 'Vị trí của bạn nằm ngoài khu vực của bản đồ này.',
 
   'search.label': 'Tìm thành phố, trạm dừng hoặc tuyến',

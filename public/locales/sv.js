@@ -37,6 +37,8 @@ export default {
   'map.zoomOut': 'Zooma ut',
   'map.credits': 'Visa eller dölj källhänvisningar',
   'map.locate': 'Visa min position',
+  'map.facing': 'Vrid kartan med mig',
+  'map.facingOn': 'Kartan vrids med dig',
   'map.north': 'Vrid kartan mot norr',
   'map.pointer': 'Gå till {name}',
   'map.fullscreen': 'Helskärm',
@@ -59,6 +61,7 @@ export default {
 
   'locate.denied': 'Sidan får inte se din position. Det kan ändras i webbläsarens eller enhetens inställningar.',
   'locate.failed': 'Din position kunde inte hittas.',
+  'locate.noCompass': 'Sidan får inte se åt vilket håll enheten pekar.',
   'locate.outside': 'Din position ligger utanför kartans område.',
 
   'search.label': 'Sök ort, hållplats eller linje',

@@ -37,6 +37,8 @@ export default {
   'map.zoomOut': '축소',
   'map.credits': '출처 표시/숨기기',
   'map.locate': '내 위치 보기',
+  'map.facing': '내 방향에 맞춰 지도 돌리기',
+  'map.facingOn': '지도가 방향에 맞춰 돌아가요',
   'map.north': '지도를 북쪽으로 돌리기',
   'map.pointer': '이동: {name}',
   'map.fullscreen': '전체 화면',
@@ -59,6 +61,7 @@ export default {
 
   'locate.denied': '이 페이지는 위치 정보를 사용할 수 없어요. 브라우저나 기기 설정에서 바꿀 수 있어요.',
   'locate.failed': '현재 위치를 찾지 못했어요.',
+  'locate.noCompass': '이 페이지는 기기가 향한 방향을 알 수 없어요.',
   'locate.outside': '현재 위치가 이 지도의 범위 밖에 있어요.',
 
   'search.label': '지역, 정류장, 노선 검색',

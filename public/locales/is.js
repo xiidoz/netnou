@@ -37,6 +37,8 @@ export default {
   'map.zoomOut': 'Þysja út',
   'map.credits': 'Sýna eða fela heimildir',
   'map.locate': 'Sýna staðsetningu mína',
+  'map.facing': 'Snúa kortinu með mér',
+  'map.facingOn': 'Kortið snýst með þér',
   'map.north': 'Snúa kortinu í norður',
   'map.pointer': 'Fara til: {name}',
   'map.fullscreen': 'Fylla skjáinn',
@@ -59,6 +61,7 @@ export default {
 
   'locate.denied': 'Þessi síða má ekki sjá staðsetningu þína. Því er hægt að breyta í stillingum vafrans eða tækisins.',
   'locate.failed': 'Ekki tókst að finna staðsetningu þína.',
+  'locate.noCompass': 'Þessi síða má ekki sjá í hvaða átt tækið vísar.',
   'locate.outside': 'Staðsetning þín er utan svæðis þessa korts.',
 
   'search.label': 'Leita að stað, biðstöð eða leið',

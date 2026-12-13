@@ -37,6 +37,8 @@ export default {
   'map.zoomOut': 'Redueix',
   'map.credits': 'Mostra o amaga els crèdits',
   'map.locate': 'Mostra la meva ubicació',
+  'map.facing': 'Gira el mapa amb mi',
+  'map.facingOn': 'El mapa gira amb tu',
   'map.north': 'Gira el mapa cap al nord',
   'map.pointer': 'Ves a {name}',
   'map.fullscreen': 'Pantalla completa',
@@ -59,6 +61,7 @@ export default {
 
   'locate.denied': 'Aquesta pàgina no té permís per veure la ubicació. Es pot canviar a la configuració del navegador o del dispositiu.',
   'locate.failed': 'No s’ha pogut trobar la ubicació.',
+  'locate.noCompass': 'Aquesta pàgina no té permís per saber cap a on apunta el dispositiu.',
   'locate.outside': 'La ubicació és fora de l’àrea d’aquest mapa.',
 
   'search.label': 'Cerca una població, una parada o una línia',

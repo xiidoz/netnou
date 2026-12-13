@@ -60,6 +60,11 @@ export default {
   'map.credits': 'Show or hide the credits',
   // the button above the zoom buttons: it shows where the visitor is, and has the map follow them
   'map.locate': 'Show my location',
+  // what the same button does once the map is on the visitor, on a phone: it has the map turn with them, so that what is
+  // ahead of them is up, and go on doing so; not "in my direction", which might be the way to them
+  'map.facing': 'Turn the map as I turn',
+  // shown beside it for a moment as the map begins to turn along; short
+  'map.facingOn': 'The map turns with you',
   // the button with the compass needle, there only while the map is turned: it turns it back, so that north is up
   'map.north': 'Turn the map north',
   // the card at the edge of the map that points to the vehicle of the open trip, or to the open stop, while it is out of view,
@@ -93,6 +98,8 @@ export default {
   // Why the visitor's location is not shown after all; these go away by themselves.
   'locate.denied': 'This page may not see your location. The settings of the browser or of the device can change that.',
   'locate.failed': 'Your location could not be found.',
+  // (an iPhone has asked whether the page may use its compass, and the visitor said no)
+  'locate.noCompass': 'This page is not allowed to see which way the device points.',
   'locate.outside': 'Your location is outside the area of this map.',
 
   // The search for stops and lines, in the card with the filters. The label is also what the empty field says.

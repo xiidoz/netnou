@@ -37,6 +37,8 @@ export default {
   'map.zoomOut': 'Herauszoomen',
   'map.credits': 'Quellenangaben ein- oder ausblenden',
   'map.locate': 'Eigenen Standort anzeigen',
+  'map.facing': 'Karte mit Blickrichtung drehen',
+  'map.facingOn': 'Karte dreht sich mit',
   'map.north': 'Karte nach Norden drehen',
   'map.pointer': 'Zu {name} springen',
   'map.fullscreen': 'Vollbild',
@@ -59,6 +61,7 @@ export default {
 
   'locate.denied': 'Diese Seite darf den Standort nicht abfragen. Das lässt sich in den Einstellungen des Browsers oder des Geräts ändern.',
   'locate.failed': 'Der Standort konnte nicht ermittelt werden.',
+  'locate.noCompass': 'Diese Seite darf nicht abfragen, wohin das Gerät zeigt.',
   'locate.outside': 'Der Standort liegt außerhalb des Gebiets dieser Karte.',
 
   'search.label': 'Ort, Haltestelle oder Linie suchen',

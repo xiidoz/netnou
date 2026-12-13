@@ -37,6 +37,8 @@ export default {
   'map.zoomOut': 'Ċekken',
   'map.credits': 'Uri jew aħbi l-krediti',
   'map.locate': 'Uri fejn jien',
+  'map.facing': 'Dawwar il-mappa miegħi',
+  'map.facingOn': 'Il-mappa qed iddur miegħek',
   'map.north': 'Dawwar il-mappa lejn it-tramuntana',
   'map.pointer': 'Mur għal {name}',
   'map.fullscreen': 'Skrin sħiħ',
@@ -59,6 +61,7 @@ export default {
 
   'locate.denied': 'Din il-paġna m’għandhiex permess tara fejn int. Dan tista’ tbiddlu fl-issettjar tal-browser jew tal-apparat.',
   'locate.failed': 'Ma setax jinstab fejn int.',
+  'locate.noCompass': 'Din il-paġna m’għandhiex permess tara lejn fejn qed iħares l-apparat.',
   'locate.outside': 'Int barra ż-żona ta’ din il-mappa.',
 
   'search.label': 'Fittex lokalità, waqfa jew linja',

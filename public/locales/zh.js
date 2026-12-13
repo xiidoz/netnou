@@ -37,6 +37,8 @@ export default {
   'map.zoomOut': '缩小',
   'map.credits': '显示或隐藏版权信息',
   'map.locate': '显示我的位置',
+  'map.facing': '让地图随我转动',
+  'map.facingOn': '地图会随您转动',
   'map.north': '将地图转回正北',
   'map.pointer': '跳转到{name}',
   'map.fullscreen': '全屏',
@@ -59,6 +61,7 @@ export default {
 
   'locate.denied': '此页面无权获取位置。可在浏览器或设备的设置中更改。',
   'locate.failed': '无法确定当前位置。',
+  'locate.noCompass': '此页面无权获取设备的朝向。',
   'locate.outside': '当前位置不在此地图的范围内。',
 
   'search.label': '搜索城镇、站点或线路',

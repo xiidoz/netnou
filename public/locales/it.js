@@ -37,6 +37,8 @@ export default {
   'map.zoomOut': 'Riduci',
   'map.credits': 'Mostra o nascondi i crediti',
   'map.locate': 'Mostra la mia posizione',
+  'map.facing': 'Ruota la mappa con me',
+  'map.facingOn': 'La mappa ruota con te',
   'map.north': 'Ruota la mappa verso nord',
   'map.pointer': 'Vai a {name}',
   'map.fullscreen': 'Schermo intero',
@@ -59,6 +61,7 @@ export default {
 
   'locate.denied': 'Questa pagina non ha accesso alla posizione. Si può cambiare nelle impostazioni del browser o del dispositivo.',
   'locate.failed': 'Impossibile determinare la posizione.',
+  'locate.noCompass': 'Questa pagina non può sapere in che direzione punta il dispositivo.',
   'locate.outside': 'La posizione è fuori dall’area di questa mappa.',
 
   'search.label': 'Cerca località, fermata o linea',

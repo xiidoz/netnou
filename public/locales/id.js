@@ -37,6 +37,8 @@ export default {
   'map.zoomOut': 'Perkecil',
   'map.credits': 'Tampilkan atau sembunyikan kredit',
   'map.locate': 'Tampilkan lokasi saya',
+  'map.facing': 'Putar peta mengikuti arah saya',
+  'map.facingOn': 'Peta berputar mengikuti Anda',
   'map.north': 'Putar peta ke utara',
   'map.pointer': 'Lompat ke {name}',
   'map.fullscreen': 'Layar penuh',
@@ -59,6 +61,7 @@ export default {
 
   'locate.denied': 'Halaman ini tidak diizinkan melihat lokasi Anda. Hal ini dapat diubah di pengaturan browser atau perangkat.',
   'locate.failed': 'Lokasi Anda tidak dapat ditemukan.',
+  'locate.noCompass': 'Halaman ini tidak diizinkan melihat ke mana perangkat mengarah.',
   'locate.outside': 'Lokasi Anda berada di luar area peta ini.',
 
   'search.label': 'Cari kota, halte, atau rute',

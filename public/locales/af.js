@@ -37,6 +37,8 @@ export default {
   'map.zoomOut': 'Zoem uit',
   'map.credits': 'Wys of versteek die bronvermelding',
   'map.locate': 'Wys my ligging',
+  'map.facing': 'Draai die kaart saam met my',
+  'map.facingOn': 'Die kaart draai saam',
   'map.north': 'Draai die kaart na die noorde',
   'map.pointer': 'Spring na {name}',
   'map.fullscreen': 'Volskerm',
@@ -59,6 +61,7 @@ export default {
 
   'locate.denied': 'Hierdie bladsy het nie toegang tot die ligging nie. Dit kan in die instellings van die blaaier of die toestel verander word.',
   'locate.failed': 'Die ligging kon nie bepaal word nie.',
+  'locate.noCompass': 'Hierdie bladsy mag nie sien in watter rigting die toestel wys nie.',
   'locate.outside': 'Die ligging is buite die gebied van hierdie kaart.',
 
   'search.label': 'Soek ’n plek, halte of lyn',

@@ -37,6 +37,8 @@ export default {
   'map.zoomOut': 'Kicsinyítés',
   'map.credits': 'Források megjelenítése vagy elrejtése',
   'map.locate': 'Saját helyzet megjelenítése',
+  'map.facing': 'Térkép forgatása velem együtt',
+  'map.facingOn': 'A térkép önnel együtt fordul',
   'map.north': 'Térkép északra forgatása',
   'map.pointer': 'Ugrás: {name}',
   'map.fullscreen': 'Teljes képernyő',
@@ -59,6 +61,7 @@ export default {
 
   'locate.denied': 'Ez az oldal nem férhet hozzá a helyadatokhoz. Ezt a böngésző vagy az eszköz beállításaiban lehet módosítani.',
   'locate.failed': 'A helyzetet nem sikerült meghatározni.',
+  'locate.noCompass': 'Ez az oldal nem láthatja, merre néz az eszköz.',
   'locate.outside': 'A helyzet kívül esik a térkép területén.',
 
   'search.label': 'Település, megálló vagy vonal keresése',

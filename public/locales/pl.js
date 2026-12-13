@@ -37,6 +37,8 @@ export default {
   'map.zoomOut': 'Oddal',
   'map.credits': 'Pokaż lub ukryj źródła',
   'map.locate': 'Pokaż moją lokalizację',
+  'map.facing': 'Obracaj mapę razem ze mną',
+  'map.facingOn': 'Mapa obraca się razem z tobą',
   'map.north': 'Obróć mapę na północ',
   'map.pointer': 'Przejdź do {name}',
   'map.fullscreen': 'Pełny ekran',
@@ -59,6 +61,7 @@ export default {
 
   'locate.denied': 'Ta strona nie ma dostępu do lokalizacji. Można to zmienić w ustawieniach przeglądarki lub urządzenia.',
   'locate.failed': 'Nie udało się ustalić lokalizacji.',
+  'locate.noCompass': 'Ta strona nie ma dostępu do kierunku, w którym zwrócone jest urządzenie.',
   'locate.outside': 'Lokalizacja jest poza obszarem tej mapy.',
 
   'search.label': 'Szukaj miejscowości, przystanku lub linii',

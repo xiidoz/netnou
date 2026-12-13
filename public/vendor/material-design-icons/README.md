@@ -19,8 +19,7 @@ by 24. In `index.html` an element asks for one by its name here, with
 builds, [`public/app.js`](../../app.js) draws itself (`icon`). `.icon` in
 [`public/style.css`](../../style.css) gives an icon its size and its colour.
 
-The icons of the zoom buttons, the location button and the credits are not
-these: they are MapLibre's own and come with its style sheet.
+The icons of the zoom buttons and the credits are not these: they are MapLibre's own and come with its style sheet.
 
 ## Adding an icon
 

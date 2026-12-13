@@ -37,6 +37,8 @@ export default {
   'map.zoomOut': 'Zoom ut',
   'map.credits': 'Vis eller skjul kildehenvisninger',
   'map.locate': 'Vis posisjonen min',
+  'map.facing': 'Drei kartet med meg',
+  'map.facingOn': 'Kartet dreier med deg',
   'map.north': 'Drei kartet mot nord',
   'map.pointer': 'Gå til {name}',
   'map.fullscreen': 'Fullskjerm',
@@ -59,6 +61,7 @@ export default {
 
   'locate.denied': 'Siden har ikke lov til å se posisjonen din. Det kan endres i innstillingene til nettleseren eller enheten.',
   'locate.failed': 'Posisjonen din ble ikke funnet.',
+  'locate.noCompass': 'Siden har ikke lov til å se hvilken vei enheten peker.',
   'locate.outside': 'Posisjonen din er utenfor området til dette kartet.',
 
   'search.label': 'Søk etter sted, holdeplass eller linje',

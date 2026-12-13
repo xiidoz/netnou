@@ -37,6 +37,8 @@ export default {
   'map.zoomOut': 'Zuƙo waje',
   'map.credits': 'Nuna ko ɓoye tushen bayanai',
   'map.locate': 'Nuna inda nake',
+  'map.facing': 'Juya taswira tare da ni',
+  'map.facingOn': 'Taswira tana juyawa tare da kai',
   'map.north': 'Juya taswira zuwa arewa',
   'map.pointer': 'Je zuwa {name}',
   'map.fullscreen': 'Cikakken allo',
@@ -59,6 +61,7 @@ export default {
 
   'locate.denied': 'Wannan shafin ba shi da izinin ganin wurinka. Ana iya canza hakan a saitunan burauza ko na na’ura.',
   'locate.failed': 'Ba a iya gano wurinka ba.',
+  'locate.noCompass': 'Wannan shafin ba shi da izinin ganin inda na’urar ta fuskanta.',
   'locate.outside': 'Wurinka yana wajen yankin wannan taswira.',
 
   'search.label': 'Bincika gari, tasha ko layi',

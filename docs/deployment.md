@@ -299,12 +299,14 @@ Worth watching:
   and is sent nowhere; a stop or a line they choose from it is asked for
   like one chosen on the map.
 - **The visitor's location.** The page asks for it only when the visitor
-  touches the button for it, reads it in the browser and sends it nowhere as
-  such. While the map is centred on the visitor, though, the requests for
+  touches the button for it, reads it in the browser and sends it nowhere
+  as such. The same goes for the way they face, from the compass of a
+  phone. While the map is centred on the visitor, though, the requests for
   vehicles, stations and the map are those for the section around them, as
-  for any section somebody looks at, and that section is what `netnou.view`
-  holds as the last view. Whoever can see these requests, a reverse proxy or
-  the provider of the map, can tell roughly where that is.
+  for any section somebody looks at, and that section is what
+  `netnou.view` holds as the last view. Whoever can see these requests, a
+  reverse proxy or the provider of the map, can tell roughly where that
+  is.
 - **Legal notices.** An imprint or a privacy notice, where the law requires
   one, is your responsibility: the pages are yours to write and to host.
   `NETNOU_LINKS` puts links to them, and to any other page of your own, at the
@@ -419,10 +421,11 @@ NETNOU_EMBED_ORIGINS=https://home.example.org,http://homeassistant.local:8123
 - `*` lets every site show the page.
 - Without the setting no site may: another site could show the page as a
   part of its own, or lay buttons of its own over it.
-- In a frame the page works as on its own, with two exceptions that are up
-  to the frame: the button for the visitor's position and keeping the screen
-  on need `allow="geolocation; screen-wake-lock"` on the frame. Without that
-  the page goes on without them.
+- In a frame the page works as on its own, with three exceptions that are up
+  to the frame: the button for the visitor's position, the map turning with
+  the way they face and keeping the screen on. On the frame they need
+  `allow="geolocation; accelerometer; gyroscope; magnetometer; screen-wake-lock"`.
+  Without that the page goes on without them.
 
 ## Troubleshooting
 

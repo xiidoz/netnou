@@ -1547,8 +1547,10 @@ test('the vehicle of an open trip stays in sight: a tap glides it into the middl
   // (following the visitor ends once the vehicle has been on the free map, not before)
   assert.match(app, /function sightSeen\(\) \{\s*sight\.seen = true;\s*if \(!state\.follow\) return;\s*state\.follow = false;\s*showLocating\(\);\s*\}/);
   // the map's + and − zoom around it while it is followed on the free map, as a pinch on it does
-  assert.match(app, /const button = event\.target\.closest\?\.\('\.maplibregl-ctrl-zoom-in, \.maplibregl-ctrl-zoom-out'\);\s*const place = button && sight\?\.seen && sightPlace\(\);\s*if \(!place \|\| !chosenIn\(place, \[0, 0\]\)\) return;/);
+  assert.match(app, /const button = event\.target\.closest\?\.\('\.maplibregl-ctrl-zoom-in, \.maplibregl-ctrl-zoom-out'\);\s*const place = button && sight\?\.seen && sightPlace\(\);/);
   assert.match(app, /if \(button\.classList\.contains\('maplibregl-ctrl-zoom-in'\)\) map\.zoomIn\(\{ around \}, \{ originalEvent: event, aroundChosen: true \}\);\s*else map\.zoomOut\(\{ around \}, \{ originalEvent: event, aroundChosen: true \}\);\s*\}, true\);/);
+  // … or around the visitor, where the map follows them
+  assert.match(app, /const on = place && chosenIn\(place, \[0, 0\]\) \? place\.v : button && state\.follow \? state\.position : null;/);
   // the sheet at rest does not move the map for it a second way
   assert.match(app, /if \(state\.chosenAt && state\.selection && sight\?\.selection !== state\.selection\) clearOfSheet\(state\.chosenAt\.y\);/);
 });
@@ -1609,7 +1611,7 @@ test('a card at the edge of the map points to the open trip\'s vehicle or the op
   // (off a button or note: a way clear of everything where there is one, not from one button onto the next and back;
   // a way onto something else counts with its own next step)
   assert.match(app, /const open = free\.flatMap\(\(way\) => \(hitAt\(way\) \? waysOff\(way, hitAt\(way\)\)\.filter\(onScreen\) : \[way\]\)\)\.filter\(\(way\) => !hitAt\(way\)\);/);
-  assert.match(app, /\[x, y\] = \(open\.length \? open : free\.length \? free : ways\)\.reduce\(/);
+  assert.match(app, /place = \(open\.length \? open : free\.length \? free : ways\)\.reduce\(/);
   // (a jump of where it goes glides there from where it was: the rest of the way an offset that comes down to nothing,
   // so the glide ends on where it goes even as that moves on; not where what it points to moved about as far, as in a
   // quick pan; not with reduced motion)
@@ -1622,8 +1624,11 @@ test('a card at the edge of the map points to the open trip\'s vehicle or the op
   assert.match(app, /const POINTER_GLIDE_MS = 250;/);
   assert.match(app, /const POINTER_WIDE = \{ across: 0\.85, side: 0\.75 \};/);
   assert.match(app, /const POINTER_CLEAR_PX = 8;/);
-  assert.match(app, /\.\.\.map\.getContainer\(\)\.querySelectorAll\('\.maplibregl-ctrl'\), \.\.\.document\.querySelectorAll\('\.tip:not\(\[hidden\]\)'\)/);
-  assert.match(app, /const fresh = pointer\.hidden;\s*if \(fresh && map\.isMoving\(\) && !movedByHand\) return;/);
+  assert.match(app, /\.\.\.map\.getContainer\(\)\.querySelectorAll\('\.maplibregl-ctrl'\), \.\.\.document\.querySelectorAll\('\.tip:not\(\[hidden\]\), \.facing-hint:not\(\[hidden\]\)'\)/);
+  assert.match(app, /const fresh = pointer\.hidden;\s*if \(fresh && map\.isMoving\(\) && !movedByHand && !facing\.turn\) return;/);
+  // … and above or below the visitor where the map follows them, on the side it is on until the other is clearly nearer
+  assert.match(app, /const own = state\.follow && state\.position \? ownBox\(\) : null;/);
+  assert.match(app, /const cost = \(\{ at, place \}\) => far\(place, \[x, y\]\) - \(at === pointed\.side \? POINTER_TALL_PX : 0\);/);
   // the arrow at the end that faces it, which changes only a quarter of the card past its middle, turned as the way
   // from the arrow to it goes
   assert.match(app, /const lean = fresh \? 0 : w \/ 4;\s*const right = pointer\.classList\.contains\('leftward'\) \? at\.x > middleX \+ lean : at\.x >= middleX - lean;\s*pointer\.classList\.toggle\('leftward', !right\);/);
@@ -1648,7 +1653,7 @@ test('the map can be turned by hand, and a button turns it back to north', () =>
   // and where somebody operates it
   assert.match(app, /dragRotate: false,\s*pitchWithRotate: false,\s*bearingSnap: 0,\s*touchPitch: false,\s*maxPitch: 0,/);
   assert.match(app, /setMapStyle\(area\);\s*mayTurn\(Boolean\(area\.styleUrl\)\);/);
-  assert.match(app, /turnable = drawnMap && styleThere && !FIXED;\s*if \(turnable\) \{\s*map\.dragRotate\.enable\(\);\s*map\.touchZoomRotate\.enableRotation\(\);\s*\} else \{\s*map\.dragRotate\.disable\(\);\s*map\.touchZoomRotate\.disableRotation\(\);\s*if \(map\.getBearing\(\)\) map\.setBearing\(0\);/);
+  assert.match(app, /turnable = drawnMap && styleThere && !FIXED;\s*if \(turnable\) \{\s*map\.dragRotate\.enable\(\);\s*map\.touchZoomRotate\.enableRotation\(\);\s*\} else \{\s*map\.dragRotate\.disable\(\);\s*map\.touchZoomRotate\.disableRotation\(\);\s*endFacing\(\);\s*if \(map\.getBearing\(\)\) map\.setBearing\(0\);/);
   // the button: on top of the map's others, there only while the map is turned; the keyboard on it goes on to the map
   assert.match(app, /map\.addControl\(fullscreenControl, 'bottom-right'\);\s*map\.addControl\(northControl, 'bottom-right'\);/);
   assert.match(app, /const keys = hidden && document\.activeElement === northButton && northButton\.matches\(':focus-visible'\);\s*northGroup\.hidden = hidden;\s*if \(keys\) map\.getCanvas\(\)\.focus\(\);/);
@@ -1669,7 +1674,7 @@ test('the map can be turned by hand, and a button turns it back to north', () =>
   assert.match(app, /if \(heldBack && !sightHeld\.size\) \{\s*heldBack = false;\s*if \(state\.follow && state\.position\) centreOnPosition\(\);/);
   assert.match(app, /if \(event\.originalEvent\.touches\?\.length > 1\) \{\s*twoFingers = \{ zoom: map\.getZoom\(\), bearing: map\.getBearing\(\) \};\s*return;/);
   assert.match(app, /if \(from && state\.follow && !zoomedOrTurned\(from\)\) \{\s*state\.follow = false;\s*showLocating\(\);/);
-  assert.match(app, /if \(sightHeld\.size \|\| map\.isRotating\(\)\) heldBack = true;\s*else centreOnPosition\(\);/);
+  assert.match(app, /else if \(sightHeld\.size \|\| map\.isRotating\(\)\) heldBack = true;\s*else centreOnPosition\(\);/);
   assert.match(app, /const zoomedOrTurned = \(from\) => Math\.abs\(map\.getZoom\(\) - from\.zoom\) >= 0\.01 \|\| Math\.abs\(map\.getBearing\(\) - from\.bearing\) >= 0\.5;/);
   // Shift and the arrow keys turn it, and the page says so where they do
   assert.match(app, /el\('span', \{ text: t\('map\.keysTurn'\) \}\)/);
@@ -1680,17 +1685,21 @@ test('the map can be turned by hand, and a button turns it back to north', () =>
   assert.match(app, /saveSetting\('view', \{ lat: center\.lat, lon: center\.lng, zoom: map\.getZoom\(\) \}\);/);
 });
 
+/** The part of app.js from one text up to another. */
+function part(from, to) {
+  const app = read('app.js');
+  const start = app.indexOf(from);
+  assert.ok(start >= 0 && app.indexOf(to, start) > start, from);
+  return app.slice(start, app.indexOf(to, start));
+}
+/** The constants of app.js with these names. */
+const constants = (names) => names.map((name) => part(`const ${name} = `, ';') + ';');
+
 /**
  * Runs the part of app.js that turns the map, with a map that notes what it
  * is told and stands where it is put: its places are its pixels.
  */
 function turnedMap({ state = {}, styleUrl = true, fixed = false } = {}) {
-  const app = read('app.js');
-  const part = (from, to) => {
-    const start = app.indexOf(from);
-    assert.ok(start >= 0 && app.indexOf(to, start) > start, from);
-    return app.slice(start, app.indexOf(to, start));
-  };
   const heard = {}, timers = [];
   const page = { bearing: 0, zooming: false, now: 0, eased: [], held: new Set() };
   const on = (type, listener) => { (heard[type] ??= []).push(listener); };
@@ -1704,10 +1713,12 @@ function turnedMap({ state = {}, styleUrl = true, fixed = false } = {}) {
     state: { board: null, selection: null, follow: false, position: null, vehicles: new Map(), ...state }, viewSize: { x: 400, y: 800 }, sightHeld: page.held,
     freeMap: () => ({ padding: { left: 0, top: 100, right: 0, bottom: 400 } }), chosenIn: ({ at, room }) => at.x >= room.left && at.x <= room.right && at.y >= room.top && at.y <= room.bottom,
     el: (tag, props) => ({ ...props, style: {} }), toDom: () => ({ style: {} }), setTimeout: (run) => timers.push(run), clearTimeout: (id) => { if (id) timers[id - 1] = () => {}; },
-    keysOnMap: () => true, cross: { point: { x: 200, y: 300 }, step: null },
+    keysOnMap: () => true, cross: { point: { x: 200, y: 300 }, step: null }, ownOffset: () => [0, 0],
+    // (it does not turn with the visitor here: see facingMap)
+    facing: { on: false }, endFacing() {}, showLocating() {},
   };
   const source = [
-    ...['NORTH_SNAP_DEG', 'NORTH_STAYS_MS', 'TURN_KEY_DEG', 'TURN_MS'].map((name) => part('const ' + name + ' = ', ' //')),
+    ...constants(['NORTH_SNAP_DEG', 'NORTH_STAYS_MS', 'TURN_KEY_DEG', 'TURN_MS']),
     part('function turnKey(event) {', '\nmap.getCanvas()'), part('// ---------- which way is up ----------', '// ---------- the pointer to what is open'),
     '({ mayTurn, needle, northGroup, northButton, turnKey })',
   ].join('\n');
@@ -1797,4 +1808,454 @@ test('let go close to north the map goes there, and Shift with an arrow key turn
   // a map of picture tiles and a screen on a wall stay as they are
   assert.equal(turnedMap({ styleUrl: false }).key('ArrowLeft'), false);
   assert.equal(turnedMap({ fixed: true }).key('ArrowLeft'), false);
+});
+
+/**
+ * Runs the parts of app.js that show where the visitor is and turn the map
+ * with them, with a phone that points where it is told to and a map that is
+ * drawn when it is told to.
+ * @param iphone   whether the way comes as on an iPhone: asked for with a press, and as one figure
+ * @param answer   what its owner says to that question
+ * @param compass  whether the device tells the way at all
+ * @param drawn    whether the map is one that can be turned
+ */
+function facingMap({ iphone = false, answer = 'granted', compass = true, drawn = true } = {}) {
+  const heard = {}, sensors = {}, timers = [];
+  const page = { bearing: 0, centre: [10, 50], moving: false, now: 0, held: new Set(), angle: 0, notes: [], asked: 0, off: 0, eased: [], passed: [], ends: 0, draws: 0, buttons: [], panel: { hidden: true, classList: { contains: () => false } } };
+  const tell = (type, event = {}) => (heard[type] ?? []).forEach((listener) => listener(event));
+  const handler = { enable() {}, disable() {}, enableRotation() {}, disableRotation() {} };
+  // (a degree is a thousand pixels, also while the map is turned)
+  const go = ({ bearing = page.bearing, center = page.centre, offset = [0, 0] }) => {
+    page.centre = center.map((at, axis) => at - offset[axis] / 1000);
+    page.bearing = ((bearing + 540) % 360) - 180;
+    page.passed = [...page.passed, Math.round(page.bearing)];
+    tell('rotate');
+  };
+  const map = {
+    on: (type, listener) => { (heard[type] ??= []).push(listener); }, once() {}, dragRotate: handler, touchZoomRotate: handler, isZooming: () => false, isRotating: () => false, isMoving: () => page.moving,
+    getBearing: () => page.bearing, setBearing: (bearing) => go({ bearing }), getZoom: () => 15, getCenter: () => ({ lng: page.centre[0], lat: page.centre[1] }),
+    project: (place) => ({ x: ((place.lng ?? place[0]) - page.centre[0]) * 1000 + 195, y: ((place.lat ?? place[1]) - page.centre[1]) * 1000 + 422 }),
+    unproject: ([x, y]) => ({ lng: page.centre[0] + (x - 195) / 1000, lat: page.centre[1] + (y - 422) / 1000 }), getCanvas: () => ({ focus() {} }), getCanvasContainer: () => ({}),
+    flyTo: go,
+    easeTo(options) {
+      page.eased.push(options);
+      go(options);
+      page.moving = options.easeId === 'facing';
+    },
+    stop() {
+      if (!page.moving) return;
+      page.moving = false;
+      page.ends += 1;
+      tell('moveend');
+    },
+    getContainer: () => ({ getBoundingClientRect: () => ({ left: 0, top: 0 }), querySelectorAll: () => page.buttons.map((box) => ({ style: {}, getBoundingClientRect: () => box })) }),
+  };
+  const node = (props = {}) => {
+    const classes = new Set();
+    // (the line beside the button, 150 px wide, is where its style says)
+    const box = props.class !== 'facing-hint' ? () => ({ left: 340, right: 380, top: 600, bottom: 640, width: 40 })
+      : function () { const [right, top] = [380 - parseFloat(this.style.right), 600 + parseFloat(this.style.top) - 18]; return { left: right - 150, right, top, bottom: top + 36 }; };
+    return { attrs: {}, style: {}, offsetHeight: 36, ...props, append() {}, setAttribute(name, value) { this.attrs[name] = value; }, getBoundingClientRect: box, classList: { toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)), list: () => [...classes].join(' ') } };
+  };
+  const window = { addEventListener: (type, listener) => { sensors[type] = listener; }, removeEventListener: (type) => { delete sensors[type]; } };
+  if (compass && !iphone) window.ondeviceorientationabsolute = null;
+  const context = {
+    map, window, FIXED: false, document: { activeElement: null }, performance: { now: () => page.now }, t: (key) => key, $: () => ({}), screen: { orientation: { get angle() { return page.angle; } } },
+    // (Chromium has the question as well, and the event that says it need not be asked)
+    DeviceOrientationEvent: compass ? { requestPermission: async () => { page.asked += 1; await page.late; return answer; } } : undefined,
+    navigator: { geolocation: { watchPosition: (found, failed) => { Object.assign(page, { found, refuse: () => failed({ code: 1, PERMISSION_DENIED: 1 }), loses: () => failed({ code: 2, PERMISSION_DENIED: 1 }) }); return 1; }, clearWatch() { page.off += 1; } } },
+    state: { board: null, selection: null, follow: false, position: null, vehicles: new Map(), stations: [], outline: [], bbox: [0, 0, 90, 90] }, sight: null, viewSize: { x: 390, y: 844 }, metresPerPixel: () => 1, sightHeld: page.held,
+    // (a phone, whose free map ends at the top of the details where some are open)
+    narrowScreen: { matches: true }, panel: page.panel, freeMap: () => ({ padding: { left: 24, top: page.free ? 2 * page.free - 820 : 80, right: 24, bottom: page.panel.hidden ? 24 : 430 }, fits: true }), chosenIn: () => true, keysOnMap: () => true, cross: { point: null, step: null },
+    el: (tag, props) => node(props), icon: () => node(), toDom: () => node(), mdiCrosshairs: '', mdiNavigation: '', clearMapButtons() {}, draw() {}, askDraw() { page.draws += 1; }, showNote: (text) => page.notes.push(text),
+    setTimeout: (run) => timers.push(run), clearTimeout() {},
+  };
+  const source = [
+    ...constants(['LOCATE_ZOOM', 'LOCATE_TIMEOUT_MS', 'NORTH_SNAP_DEG', 'NORTH_STAYS_MS', 'COMPASS_SETTLE_S', 'CARDS_REST_MS', 'FACING_CONE_PX', 'OWN_ROOM_PX', 'DRIVEN_MPS', 'DRIVEN_HOLD_MS', 'WALKED_MPS', 'WALKED_READINGS', 'FACING_LAG_S', 'DRIVEN_LAG_S', 'FACING_WAKE_DEG', 'FACING_STILL_MS', 'FACING_BREAK_MS', 'FACING_HINT_MS']),
+    part("// ---------- the visitor's own position ----------", '// ---------- the chosen vehicle in sight'), part('// ---------- which way is up ----------', '// ---------- the pointer to what is open'),
+    '({ mayTurn, facing, compassWay, centreAfresh, locateButton, facingHint, northGroup, northButton })',
+  ].join('\n');
+  Object.assign(page, vm.runInNewContext(source, context), {
+    state: context.state, project: map.project, tell, press: () => page.locateButton.onclick(),
+    // the phone points somewhere, lying in the hand, for so many seconds; the map is drawn 60 times in each
+    points(way, seconds = 2) {
+      const event = iphone ? { webkitCompassHeading: way, webkitCompassAccuracy: 10 } : { absolute: true, alpha: (360 - way) % 360, beta: 0, gamma: 0 };
+      for (let frame = 0; frame < seconds * 60; frame += 1) {
+        page.now += 1000 / 60;
+        sensors[iphone ? 'deviceorientation' : 'deviceorientationabsolute']?.(event);
+        tell('render');
+      }
+    },
+    // a position has come, with the speed and the course of the visitor where the device tells them
+    moves: (longitude, latitude, speed = null, heading = null) => page.found({ coords: { latitude, longitude, accuracy: 10, speed, heading } }),
+    looks: () => page.locateButton.classList.list(), listens: () => Object.keys(sensors).some((type) => type.startsWith('deviceorientation')),
+  });
+  tell('style.load');
+  page.mayTurn(drawn);
+  return page;
+}
+// (it rests as soon as nobody could tell the difference)
+const answered = async () => { for (let i = 0; i < 5; i += 1) await null; };
+const near = (got, wanted, message) => assert.ok(Math.abs(got - wanted) < 1, (message ?? '') + ' ' + got + ' is not ' + wanted);
+
+// #418: the map turns with the visitor
+test('the button for the visitor\'s position shows it, then has the map turn with them, then north up again', () => {
+  const page = facingMap();
+  page.press();
+  assert.equal(page.looks(), 'follows waiting');
+  page.moves(11, 49);
+  page.points(90);
+  assert.deepEqual([page.bearing, page.looks(), page.locateButton.title, page.locateButton.attrs['aria-pressed']], [0, 'follows here', 'map.facing', 'false']);
+  page.press();
+  page.points(90);
+  near(page.bearing, 90);
+  assert.deepEqual([page.looks(), page.locateButton.attrs['aria-label'], page.locateButton.attrs['aria-pressed'], page.facingHint.hidden, page.northGroup.hidden], ['follows here turns', 'map.facing', 'true', false, false]);
+  // the shorter way round, over north; the button to north stays there although north is up now
+  page.passed = [];
+  page.points(350);
+  near(page.bearing, -10);
+  assert.ok(page.passed.includes(0) && !page.passed.some((way) => Math.abs(way) > 95), page.passed.join(' '));
+  page.points(0);
+  assert.equal(page.northGroup.hidden, false);
+  page.points(200);
+  page.press();
+  page.points(200);
+  assert.deepEqual([page.bearing, page.looks(), page.state.follow, page.facingHint.hidden], [0, 'follows here', true, true]);
+  // … as the needle does it
+  page.press();
+  page.points(200);
+  page.northButton.onclick();
+  page.points(200);
+  assert.deepEqual([page.bearing, page.looks()], [0, 'follows here']);
+  assert.equal(page.off, 0);
+});
+
+test('a hand that moves or turns the map ends that it turns with the visitor, and one that only holds it does not', () => {
+  const page = facingMap();
+  const turning = () => {
+    if (!page.state.follow) page.press();
+    page.press();
+    page.points(90);
+    assert.equal(page.facing.on, true);
+  };
+  page.press();
+  page.moves(11, 49);
+  page.points(90);
+  turning();
+  // (a finger comes down as the map turns: left where it is, without MapLibre's stop(), which would end what the finger begins)
+  page.points(180, 0.2);
+  const [there, ends] = [page.bearing, page.ends];
+  page.held.add(1);
+  page.points(180);
+  assert.deepEqual([page.bearing, page.ends, there > 90 && there < 170], [there, ends, true]);
+  page.held.clear();
+  page.moving = false;
+  page.points(180);
+  near(page.bearing, 180, 'let go');
+  page.tell('rotatestart', { originalEvent: {} });
+  assert.deepEqual([page.facing.on, page.state.follow], [false, true]);
+  turning();
+  page.tell('movestart', { originalEvent: {} });
+  assert.deepEqual([page.facing.on, page.state.follow, page.locateButton.title, page.locateButton.attrs['aria-pressed']], [false, false, 'map.locate', 'false']);
+  // and a map that can no longer be turned, as one of picture tiles
+  turning();
+  page.mayTurn(false);
+  assert.deepEqual([page.facing.on, page.bearing, page.locateButton.title], [false, 0, 'map.locate']);
+});
+
+test('where the map cannot turn with the visitor, the button shows their position and hides it again', () => {
+  for (const options of [{ compass: false }, { drawn: false }]) {
+    const page = facingMap(options);
+    page.press();
+    page.moves(11, 49);
+    page.points(90);
+    assert.deepEqual([page.locateButton.title, page.locateButton.attrs['aria-pressed']], ['map.locate', 'true']);
+    page.press();
+    assert.deepEqual([page.off, page.state.position, page.looks(), page.listens()], [1, null, '', false]);
+  }
+});
+
+test('an iPhone is asked for the way with the press that wants it, once, and may say no', async () => {
+  const page = facingMap({ iphone: true });
+  page.press();
+  page.moves(11, 49);
+  assert.deepEqual([page.asked, page.listens(), page.locateButton.title], [0, false, 'map.facing']);
+  page.press();
+  await answered();
+  assert.deepEqual([page.asked, page.facing.on], [1, false]);
+  page.points(45);
+  near(page.bearing, 45);
+  page.press();
+  page.press();
+  assert.deepEqual([page.asked, page.facing.on, page.notes.length], [1, true, 0]);
+  const refused = facingMap({ iphone: true, answer: 'denied' });
+  refused.press();
+  refused.moves(11, 49);
+  refused.press();
+  await answered();
+  assert.deepEqual([[...refused.notes], refused.locateButton.title, refused.state.follow], [['locate.noCompass'], 'map.locate', true]);
+  // … not on board, where the way is known without it, until the ride ends
+  const rider = facingMap({ iphone: true, answer: 'denied' });
+  rider.press();
+  rider.moves(11, 49, 12, 70);
+  rider.press();
+  await answered();
+  rider.moves(11, 49, 12, 70);
+  rider.points(0);
+  near(rider.bearing, 70);
+  assert.deepEqual([rider.notes.length, rider.facing.on], [0, true]);
+  rider.now += 61_000;
+  rider.moves(11, 49, 0, null);
+  assert.deepEqual([rider.facing.on, rider.facing.way, rider.locateButton.title], [false, null, 'map.locate']);
+  // … and with a yes the map turns at once there as well, also while the bus waits
+  const waiting = facingMap({ iphone: true });
+  waiting.press();
+  waiting.moves(11, 49, 12, 70);
+  waiting.moves(11, 49, 0, null);
+  waiting.press();
+  await answered();
+  assert.equal(waiting.facing.on, true);
+  waiting.points(0);
+  near(waiting.bearing, 70);
+});
+
+test('an answer that comes late turns nothing on that has ended meanwhile', async () => {
+  const asked = async (meanwhile) => {
+    const page = facingMap({ iphone: true });
+    let answer;
+    page.late = new Promise((resolve) => { answer = resolve; });
+    page.press();
+    page.moves(11, 49);
+    page.press();
+    meanwhile(page);
+    answer();
+    await answered();
+    page.points(45);
+    return page;
+  };
+  near((await asked(() => {})).bearing, 45);
+  const dragged = await asked((page) => page.tell('movestart', { originalEvent: {} }));
+  assert.deepEqual([dragged.bearing, dragged.facing.on, dragged.state.follow], [0, false, false]);
+  const ended = await asked((page) => page.refuse());
+  assert.deepEqual([ended.bearing, ended.listens(), ended.notes.length], [0, false, 1]);
+});
+
+test('the way a phone points is that of its upper edge lying flat, and of what is behind it held up, on its side as well', () => {
+  const { compassWay } = facingMap();
+  const way = (alpha, beta, gamma, angle = 0) => Math.round(compassWay({ absolute: true, alpha, beta, gamma }, angle)) % 360;
+  for (const beta of [0, 30, 60, 89, 91, 120, 150]) assert.equal(way(270, beta, 0), 90, 'raised by ' + beta);
+  // upright it is held askew as well: leaning to a side by 15 degrees
+  const leant = (beta, lean) => {
+    // (the angles of a phone raised by so much and then turned in its own plane)
+    const [b, l] = [beta, lean].map((degrees) => (degrees * Math.PI) / 180);
+    const [right, top, behind] = [[Math.cos(l), Math.sin(l) * Math.cos(b), Math.sin(l) * Math.sin(b)], [-Math.sin(l), Math.cos(l) * Math.cos(b), Math.cos(l) * Math.sin(b)], [0, -Math.sin(b), Math.cos(b)]];
+    const [x, z] = [Math.asin(top[2]), Math.atan2(-top[0], top[1])].map((angle) => (angle * 180) / Math.PI);
+    return compassWay({ absolute: true, alpha: z, beta: x, gamma: (Math.atan2(-right[2], behind[2]) * 180) / Math.PI }, 0);
+  };
+  assert.ok(Math.abs(((leant(88, 15) + 540) % 360) - 180) < 2, String(leant(88, 15)));
+  // turned on the spot to its left side or its right one: what is right of the phone, or left of it, is up on the screen
+  assert.equal(way(270, 0, 0, 90), 180);
+  assert.equal(way(270, 0, 0, 270), 0);
+  assert.equal(way(0, 0, -89, 90), 90);
+  // as an iPhone says it, and what says nothing: an event against no north, one without figures, a compass that is lost
+  assert.equal(compassWay({ webkitCompassHeading: 300, webkitCompassAccuracy: 15 }, 90), 30);
+  assert.equal(compassWay({ webkitCompassHeading: 300, webkitCompassAccuracy: -1 }, 0), null);
+  assert.equal(compassWay({ absolute: false, alpha: 10, beta: 0, gamma: 0 }, 0), null);
+  assert.equal(compassWay({ absolute: true, alpha: null, beta: null, gamma: null }, 0), null);
+});
+
+test('on board the map turns with the way the vehicle goes, also while that waits, and with the phone again once its rider walks', () => {
+  const page = facingMap();
+  page.press();
+  page.moves(11, 49);
+  page.points(200);
+  page.press();
+  page.moves(11, 49, 12, 90);
+  page.points(200, 6);
+  near(page.bearing, 90, 'on board');
+  // (braking, waiting and setting off, through the speeds of somebody on foot, and a crawl in traffic)
+  for (const speed of [3, 2, 1, 0, 0.1, 0, 0.1, 1, 2, 3, 2.4, 2.3, 2.4, 2.4, 1.9, 2.4, 1, 0, 1, 1.5, 0, 1, 0, 1.5, 1, 0]) {
+    page.moves(11, 49, speed, speed > 2.5 ? 90 : null);
+    page.points(200, 1);
+    near(page.bearing, 90, 'at ' + speed + ' m/s');
+  }
+  // … and one that tells the speed without a course
+  for (let i = 0; i < 6; i += 1) page.moves(11, 49, 10, null);
+  page.points(200, 30);
+  near(page.bearing, 90, 'at a stop');
+  for (let i = 0; i < 5; i += 1) page.moves(11, 49, 1.3, 0);
+  page.points(200);
+  near(page.bearing, -160, 'on foot');
+  // … or a minute after it last went as fast
+  page.moves(11, 49, 12, 90);
+  page.points(200, 59);
+  near(page.bearing, 90, 'for a minute');
+  page.points(200, 5);
+  near(page.bearing, -160, 'and no longer');
+  // … but for as long as no position comes, as in a tunnel
+  page.moves(11, 49, 12, 90);
+  page.points(200, 3);
+  page.loses();
+  page.points(200, 70);
+  near(page.bearing, 90, 'in a tunnel');
+  // (the course comes once a second: the map takes longer to turn after it than after the phone)
+  const half = (go) => {
+    const from = page.bearing;
+    go();
+    page.points(200, 0.4);
+    return Math.abs(page.bearing - from) / 90;
+  };
+  const onBoard = half(() => page.moves(11, 49, 12, 0));
+  assert.ok(onBoard > 0.2 && onBoard < 0.5, String(onBoard));
+});
+
+test('the map turns evenly with the visitor, without swinging past them, and rests with them', () => {
+  const page = facingMap();
+  page.press();
+  page.moves(11, 49);
+  page.points(0);
+  page.press();
+  page.points(0);
+  page.eased.length = 0;
+  page.points(90);
+  const ways = page.eased.map(({ bearing }) => bearing);
+  const steps = ways.slice(1).map((way, i) => way - ways[i]);
+  assert.ok(steps.every((step) => step > -0.001 && step < 8), steps.map((step) => step.toFixed(1)).join(' '));
+  // it is there within a second, and moves the map no more then
+  assert.ok(ways[60] > 89, String(ways[60]));
+  assert.equal(page.moving, false);
+  page.eased.length = 0;
+  page.points(91);
+  assert.equal(page.eased.length, 0);
+  // it goes along as well, and one long move of the map is many
+  page.moves(11.01, 49);
+  page.points(91);
+  near(page.project([11.01, 49]).x, 195);
+  assert.ok(page.eased.every(({ easeId }) => easeId === 'facing'));
+  // … which ends every four seconds for what waits for that, and goes on
+  page.ends = 0;
+  for (let way = 91; way < 91 + 450; way += 1) page.points(way % 360, 1 / 60);
+  assert.equal(page.ends, 1);
+  // and behind a board that covers the map it rests
+  page.state.board = 100;
+  page.points(0);
+  page.eased.length = 0;
+  page.points(90);
+  assert.deepEqual([page.eased.length, page.moving], [0, false]);
+  page.state.board = null;
+  page.points(90);
+  near(page.bearing, 90);
+});
+
+test('on a phone the visitor is kept in the middle of the map that the header card and the details leave free', () => {
+  const page = facingMap();
+  const at = () => {
+    const { x, y } = page.project([page.state.position.lon, page.state.position.lat]);
+    return [Math.round(x), Math.round(y)];
+  };
+  page.press();
+  page.moves(11, 49);
+  assert.deepEqual(at(), [195, 422 + 28]);
+  page.panel.hidden = false;
+  page.moves(11, 49);
+  assert.deepEqual(at(), [195, 422 - 175]);
+  // turning with them it glides there and back as the details open and close
+  page.points(90);
+  page.press();
+  page.points(90);
+  assert.deepEqual(at(), [195, 247]);
+  page.panel.hidden = true;
+  page.points(90, 0.1);
+  assert.ok(at()[1] > 247 && at()[1] < 450, String(at()));
+  page.points(90, 3);
+  assert.deepEqual(at(), [195, 450]);
+  // following without turning, they go there as soon as the cards rest, and a stop that is open stays in sight with them
+  page.press();
+  page.panel.hidden = false;
+  page.centreAfresh();
+  assert.deepEqual(at(), [195, 247]);
+  const stop = (by) => {
+    page.state.selection = { type: 'station', id: 'a', data: null };
+    page.state.stations = [{ id: 'a', lon: 11, lat: 49 + by / 1000 }];
+    page.centreAfresh();
+    return at()[1];
+  };
+  // (80 to 414 are free: a stop 200 px above them, one as far below, one that is too far, and one out of sight sideways)
+  assert.deepEqual([stop(-200), stop(200), stop(-400), stop(50)], [280, 214, 247, 247]);
+  stop(200);
+  page.state.stations[0].lon += 0.2;
+  page.centreAfresh();
+  assert.deepEqual(at(), [195, 247]);
+  // once they have walked out of its reach, or from afar into it, they stay in the middle, also as the position trembles
+  const walk = (from, ...to) => {
+    stop(0);
+    page.moves(11, 49 - from / 1000);
+    page.state.selection = { ...page.state.selection };
+    return to.map((by) => { page.moves(11, 49 - by / 1000); return at()[1]; });
+  };
+  assert.deepEqual(walk(200, 300, 340, 330, 340, 100), [114, 247, 247, 247, 247]);
+  assert.deepEqual(walk(400, 340, 330, 340, 300), [247, 247, 247, 247]);
+  // … until the location is switched off and on again
+  page.refuse();
+  page.press();
+  page.moves(11, 48.8);
+  assert.deepEqual(at(), [195, 214]);
+  // back to north it is where the stop will be then: one below them on the map upside down is above them
+  page.moves(11, 49);
+  stop(200);
+  page.bearing = 180;
+  page.northButton.onclick();
+  assert.equal(page.bearing, 0);
+  near(page.eased.at(-1).offset[1], 280 - 422);
+  // … not under a finger: after it
+  page.state.selection = null;
+  page.centreAfresh();
+  page.held.add(1);
+  page.panel.hidden = true;
+  page.centreAfresh();
+  assert.deepEqual(at(), [195, 247]);
+  page.held.clear();
+  page.tell('moveend');
+  assert.deepEqual(at(), [195, 450]);
+});
+
+test('the line that says that the map turns stands beside the button, clear of the visitor and of the other buttons', () => {
+  const placed = (position, buttons = []) => {
+    const page = facingMap();
+    // (the visitor is kept in the middle between the cards: these as high as it takes)
+    page.free = position;
+    page.buttons = buttons;
+    page.press();
+    page.moves(11, 49);
+    page.points(90);
+    page.press();
+    return [380 - parseFloat(page.facingHint.style.right), 600 + parseFloat(page.facingHint.style.top)];
+  };
+  assert.deepEqual(placed(450), [330, 620]);
+  // (their ring and cone from 44 px above them to 30 below)
+  assert.deepEqual(placed(600), [330, 648]);
+  assert.deepEqual(placed(640), [330, 578]);
+  // … to the left of another button there
+  assert.deepEqual(placed(640, [{ left: 290, right: 330, top: 550, bottom: 590 }]), [280, 578]);
+});
+
+test('the cone is drawn anew only where it shows', () => {
+  const page = facingMap();
+  const draws = (way) => {
+    page.draws = 0;
+    page.points(way, 0.5);
+    return page.draws;
+  };
+  page.press();
+  page.points(0);
+  assert.equal(draws(90), 0);
+  page.moves(11, 49);
+  assert.ok(draws(180) > 0);
+  page.loses();
+  assert.equal(draws(270), 0);
+  page.moves(11, 49);
+  // (the map moved away by hand)
+  page.tell('movestart', { originalEvent: {} });
+  page.centre = [12, 49];
+  assert.equal(draws(0), 0);
 });

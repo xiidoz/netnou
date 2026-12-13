@@ -37,6 +37,8 @@ export default {
   'map.zoomOut': 'Uitzoomen',
   'map.credits': 'Bronvermelding tonen of verbergen',
   'map.locate': 'Mijn locatie tonen',
+  'map.facing': 'Kaart met mij laten meedraaien',
+  'map.facingOn': 'De kaart draait mee',
   'map.north': 'Kaart naar het noorden draaien',
   'map.pointer': 'Spring naar {name}',
   'map.fullscreen': 'Volledig scherm',
@@ -59,6 +61,7 @@ export default {
 
   'locate.denied': 'Deze pagina mag de locatie niet zien. Dat is te wijzigen in de instellingen van de browser of het apparaat.',
   'locate.failed': 'De locatie kon niet worden bepaald.',
+  'locate.noCompass': 'Deze pagina mag niet zien waar het apparaat naartoe wijst.',
   'locate.outside': 'De locatie ligt buiten het gebied van deze kaart.',
 
   'search.label': 'Zoek een plaats, halte of lijn',

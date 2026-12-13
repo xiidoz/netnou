@@ -37,6 +37,8 @@ export default {
   'map.zoomOut': 'Tālināt',
   'map.credits': 'Rādīt vai slēpt datu avotus',
   'map.locate': 'Rādīt manu atrašanās vietu',
+  'map.facing': 'Griezt karti kopā ar mani',
+  'map.facingOn': 'Karte griežas kopā ar jums',
   'map.north': 'Pagriezt karti uz ziemeļiem',
   'map.pointer': 'Pāriet: {name}',
   'map.fullscreen': 'Pilnekrāna režīms',
@@ -59,6 +61,7 @@ export default {
 
   'locate.denied': 'Šai lapai nav atļauts redzēt atrašanās vietu. To var mainīt pārlūkprogrammas vai ierīces iestatījumos.',
   'locate.failed': 'Neizdevās noteikt atrašanās vietu.',
+  'locate.noCompass': 'Šai lapai nav atļauts redzēt, uz kuru pusi vērsta ierīce.',
   'locate.outside': 'Atrašanās vieta ir ārpus šīs kartes apgabala.',
 
   'search.label': 'Meklēt apdzīvotu vietu, pieturu vai maršrutu',

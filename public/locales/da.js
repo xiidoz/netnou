@@ -37,6 +37,8 @@ export default {
   'map.zoomOut': 'Zoom ud',
   'map.credits': 'Vis eller skjul kildeangivelser',
   'map.locate': 'Vis min placering',
+  'map.facing': 'Drej kortet med mig',
+  'map.facingOn': 'Kortet drejer med',
   'map.north': 'Drej kortet mod nord',
   'map.pointer': 'Gå til {name}',
   'map.fullscreen': 'Fuld skærm',
@@ -59,6 +61,7 @@ export default {
 
   'locate.denied': 'Siden må ikke se din placering. Det kan ændres i browserens eller enhedens indstillinger.',
   'locate.failed': 'Din placering kunne ikke findes.',
+  'locate.noCompass': 'Siden må ikke se, hvilken vej enheden peger.',
   'locate.outside': 'Din placering ligger uden for kortets område.',
 
   'search.label': 'Søg efter by, stoppested eller linje',

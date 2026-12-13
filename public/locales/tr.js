@@ -37,6 +37,8 @@ export default {
   'map.zoomOut': 'Uzaklaştır',
   'map.credits': 'Kaynakları göster veya gizle',
   'map.locate': 'Konumumu göster',
+  'map.facing': 'Haritayı benimle birlikte döndür',
+  'map.facingOn': 'Harita sizinle birlikte dönüyor',
   'map.north': 'Haritayı kuzeye çevir',
   'map.pointer': 'Git: {name}',
   'map.fullscreen': 'Tam ekran',
@@ -59,6 +61,7 @@ export default {
 
   'locate.denied': 'Bu sayfanın konuma erişim izni yok. Bu, tarayıcının ya da cihazın ayarlarından değiştirilebilir.',
   'locate.failed': 'Konum bulunamadı.',
+  'locate.noCompass': 'Bu sayfanın cihazın hangi yöne baktığını görme izni yok.',
   'locate.outside': 'Konum bu haritanın kapsadığı alanın dışında.',
 
   'search.label': 'Yer, durak veya hat ara',

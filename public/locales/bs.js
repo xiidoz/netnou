@@ -37,6 +37,8 @@ export default {
   'map.zoomOut': 'Umanji',
   'map.credits': 'Prikaži ili sakrij izvore',
   'map.locate': 'Prikaži moju lokaciju',
+  'map.facing': 'Okreći mapu zajedno sa mnom',
+  'map.facingOn': 'Mapa se okreće s vama',
   'map.north': 'Okreni mapu prema sjeveru',
   'map.pointer': 'Idi na {name}',
   'map.fullscreen': 'Cijeli ekran',
@@ -59,6 +61,7 @@ export default {
 
   'locate.denied': 'Ova stranica nema pristup lokaciji. To se može promijeniti u postavkama preglednika ili uređaja.',
   'locate.failed': 'Lokaciju nije bilo moguće odrediti.',
+  'locate.noCompass': 'Ova stranica nema pristup smjeru u kojem je uređaj okrenut.',
   'locate.outside': 'Lokacija je izvan područja ove mape.',
 
   'search.label': 'Traži mjesto, stajalište ili liniju',
