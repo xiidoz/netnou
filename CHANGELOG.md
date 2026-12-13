@@ -8,7 +8,9 @@ This file is written by
 messages when a release is made. Do not edit it by hand; see
 [Releases](CONTRIBUTING.md#releases).
 
-## [0.34.0](https://github.com/xiidoz/netnou/compare/v0.33.0...v0.34.0) (2026-12-13)
+## [0.34.0](https://github.com/xiidoz/netnou/compare/v0.33.0...v0.34.0) – The Compass Release
+
+Riders now turn the map with two fingers, and a compass needle turns it back to north. A second press on the location button turns the map with the way a rider faces, from the phone's compass or, on board, the vehicle's movement. On phones held sideways, the map's buttons stay free, and operators' visit reports say whether the page started.
 
 
 ### Features
