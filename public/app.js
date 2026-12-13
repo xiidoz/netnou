@@ -2063,7 +2063,8 @@ document.addEventListener('pointerdown', (event) => {
 map.on('click', (event) => {
   // (the tap that folds the unfolded card does only that: see "the card while details are open"; one that shuts the
   // search with a screen's keyboard up never comes here, see fitSearchDrop)
-  if (FIXED || performance.now() - cardFoldedAt < 700) return;
+  // (by when the finger did it: on a busy phone the page hears of it later)
+  if (FIXED || event.originalEvent.timeStamp - cardFoldedAt < 700) return;
   hideTooltip();
   if (secondTap) return;
   const hit = hitTest(event.point, { finger: fingerOnMap });
@@ -3188,16 +3189,25 @@ map.on('rotatestart', (event) => {
 });
 
 let facingHinted = null; // the timer that takes the line away
-/**
- * Says beside the button that the map turns along now, for a moment; above
- * or below the visitor where it would cover them, as on a small phone, and
- * to the left of all the buttons that are at its height.
- */
+/** Says beside the button that the map turns along now, for a moment. */
 function hintFacing() {
   facingHint.hidden = false;
-  // (the button to north has come: on a small phone beside this one)
+  // (the button to north has come, and the line goes where the buttons leave it room)
   clearMapButtons();
+  clearTimeout(facingHinted);
+  facingHinted = setTimeout(() => { facingHint.hidden = true; }, FACING_HINT_MS);
+}
+
+/**
+ * Puts that line beside the button; above or below the visitor where it would
+ * cover them, as on a small phone, below the header card where it would go
+ * under that, as under one unfolded on a phone held sideways, and to the left
+ * of all the buttons that are at its height, short of details on that side
+ * (right to left). Again whenever the buttons move (clearMapButtons).
+ */
+function placeHint() {
   const box = map.getContainer().getBoundingClientRect();
+  const from = rightToLeft() && !narrowScreen.matches && !panel.hidden && state.board === null ? panel.getBoundingClientRect().right + 10 : Math.max(box.left, notch('left')) + 16;
   const button = locateButton.getBoundingClientRect();
   const buttons = [...map.getContainer().querySelectorAll('.maplibregl-ctrl-bottom-right > .maplibregl-ctrl-group:not([hidden])')].filter((group) => group.style.visibility !== 'hidden').map((group) => group.getBoundingClientRect());
   const put = (middle) => {
@@ -3205,27 +3215,40 @@ function hintFacing() {
     const half = facingHint.offsetHeight / 2;
     const left = Math.min(button.left, ...buttons.filter((r) => r.top < middle + half && r.bottom > middle - half).map((r) => r.left));
     facingHint.style.right = `${button.right - left + 10}px`;
-    facingHint.style.maxWidth = `${left - box.left - 26}px`;
+    facingHint.style.maxWidth = `${left - 10 - from}px`;
     const r = facingHint.getBoundingClientRect();
     return { left: r.left - box.left, right: r.right - box.left, top: r.top - box.top, bottom: r.bottom - box.top };
   };
-  const own = ownBox();
   // (touching is no covering, and a place just above or below comes out a hair off)
-  const covers = (r) => r.left < own.right - 1 && r.right > own.left + 1 && r.top < own.bottom - 1 && r.bottom > own.top + 1;
-  const beside = (button.top + button.bottom) / 2;
-  const line = put(beside);
+  const meets = (r, other) => r.left < other.right - 1 && r.right > other.left + 1 && r.top < other.bottom - 1 && r.bottom > other.top + 1;
+  const own = ownBox();
+  const covers = (r) => meets(r, own);
+  const card = controls.getBoundingClientRect();
+  const underCard = (r) => meets(r, { left: card.left - box.left, right: card.right - box.left, top: card.top - box.top, bottom: card.bottom - box.top });
+  const credits = map.getContainer().querySelector('.maplibregl-ctrl-attrib')?.getBoundingClientRect().top ?? box.bottom;
+  let beside = (button.top + button.bottom) / 2;
+  let line = put(beside);
+  // (one of several lines beside a button at the foot of the map: not over the credits)
+  if (line.bottom + box.top > credits) {
+    beside = credits - facingHint.offsetHeight / 2;
+    line = put(beside);
+  }
+  // (between the card's foot and the credits; twice, as it may take more lines where the buttons leave it less room)
+  for (let pass = 0; pass < 2 && underCard(line); pass++) {
+    const high = facingHint.offsetHeight;
+    beside = card.bottom + high / 2 + Math.max(0, Math.min(6, (credits - card.bottom - high) / 2));
+    line = put(beside);
+  }
   if (covers(line)) {
     const { padding } = freeMap();
     const half = (line.bottom - line.top) / 2;
     const others = [own.top - half, own.bottom + half].map((middle) => middle + box.top).sort((p, q) => Math.abs(p - beside) - Math.abs(q - beside));
     const fits = others.some((middle) => {
       const r = put(middle);
-      return r.top >= padding.top && r.bottom <= viewSize.y - padding.bottom && !covers(r);
+      return r.top >= padding.top && r.bottom <= viewSize.y - padding.bottom && !covers(r) && !underCard(r);
     });
     if (!fits) put(beside);
   }
-  clearTimeout(facingHinted);
-  facingHinted = setTimeout(() => { facingHint.hidden = true; }, FACING_HINT_MS);
 }
 
 /** How far the visitor is from a place of the map, in pixels. */
@@ -3722,6 +3745,7 @@ map.on('moveend', (event) => {
 // the map's buttons and notes, sliding along them. Not while the map
 // follows the vehicle, which brings it back by itself.
 const POINTER_CLEAR_PX = 8; // kept free around the map's buttons and notes (around the cards and at the screen's edges: the margin of freeMap)
+const POINTER_CLOSE_PX = 4; // kept free around all of them where there is no other place for it
 const POINTER_WIDE = { across: 0.85, side: 0.75 }; // the most of the seen map's width there it takes at a top or foot, and at a side (where most
 // names of stops still fit on a phone, which begin with their town: "Nürnberg Celtisplatz")
 const POINTER_REACH_PX = 12; // how far the mark of a stop reaches from its middle (a vehicle's: SIGHT_MARK_PX)
@@ -3931,13 +3955,11 @@ function placePointer() {
     pointed.wide = wide;
     pointed.size = null;
   }
-  const clear = [
-    ...cards,
-    ...[...map.getContainer().querySelectorAll('.maplibregl-ctrl'), ...document.querySelectorAll('.tip:not([hidden]), .facing-hint:not([hidden])')]
-      .map((node) => node.getBoundingClientRect())
-      .filter((r) => r.width && r.height)
-      .map((r) => inMap(r, POINTER_CLEAR_PX)),
-  ];
+  const notes = [...map.getContainer().querySelectorAll('.maplibregl-ctrl'), ...document.querySelectorAll('.tip:not([hidden]), .facing-hint:not([hidden])')]
+    .map((node) => node.getBoundingClientRect())
+    .filter((r) => r.width && r.height)
+    .map((r) => inMap(r, POINTER_CLEAR_PX));
+  let clear = [...cards, ...notes];
   pointer.hidden = false;
   pointed.size ??= [pointer.offsetWidth, pointer.offsetHeight];
   const [w, h] = pointed.size;
@@ -3982,7 +4004,20 @@ function placePointer() {
     return place;
   };
   const far = (one, other) => Math.hypot(one[0] - other[0], one[1] - other[1]);
-  [x, y] = settled([x, y]);
+  const start = [x, y];
+  [x, y] = settled(start);
+  // (no place as far from the cards as that which is clear of the buttons, as below the header card unfolded on a phone
+  // held sideways: nearer to all of them, if there is one there, and the one it has while that is clear, so that it does
+  // not hop between two as the map turns)
+  if (hitAt([x, y])) {
+    const apart = clear;
+    const less = (by) => (r) => ({ left: r.left + by, top: r.top + by, right: r.right - by, bottom: r.bottom - by });
+    clear = [...cardsOver.map(less(margin - POINTER_CLOSE_PX)), ...notes.map(less(POINTER_CLEAR_PX - POINTER_CLOSE_PX))];
+    const has = !fresh && pointed.goal;
+    const nearer = has && onScreen(has) && !hitAt(has) ? has : settled(start);
+    if (hitAt(nearer)) clear = apart;
+    else [x, y] = nearer;
+  }
   // Not over the visitor, whom the map follows: above or below them, and on
   // the side where it is until the other is clearly nearer, so that a hand
   // that is not quite still does not have it hop to and fro.
@@ -4063,6 +4098,8 @@ const searchBox = $('search');
 const searchField = $('search-field');
 const searchResults = $('search-results');
 const narrowScreen = matchMedia('(max-width: 720px)'); // as in style.css
+// (a phone held sideways: the header card and the details stand side by side, as on a wide screen, over a low map)
+const lowScreen = matchMedia('(pointer: coarse) and (max-height: 500px) and (min-width: 721px)'); // as in style.css
 let finder = null; // the thread that searches, once the field has been used
 let finderHasList = false; // whether it has the list, as far as its answers say: until the first one it is loading it
 let turn = 0; // the number of the question it was asked last; an answer to an earlier one is too late
@@ -4344,8 +4381,8 @@ searchField.addEventListener('keydown', (event) => {
   }
 });
 
-/** Whether the search is behind the button with the lens: above a board on a narrow screen, as style.css has it. */
-const searchBehindLens = () => (narrowScreen.matches && state.board !== null) || document.documentElement.dataset.fold !== undefined;
+/** Whether the search is behind the button with the lens: in a folded card, and above a board on a narrow screen, as style.css has it. */
+const searchBehindLens = () => (state.board !== null ? narrowScreen.matches : document.documentElement.dataset.fold !== undefined);
 
 /**
  * Shuts the search without choosing anything. The focus stays in the field;
@@ -4616,15 +4653,17 @@ function offerTip() {
  * Puts a bubble (the tip, the offer of a language, the line on the map, the
  * map's keys) where it is seen and covers nothing: neither the header card
  * nor the details nor the map's buttons. Where it has no room, the offer of a
- * language tries again in one row (style.css); where that has none either,
- * it stays out of sight until there is some (placeBubbles).
+ * language tries again in one row (style.css), and beside the details on a
+ * phone held sideways it does so first, as there is little map; where that has
+ * none either, it stays out of sight until there is some (placeBubbles).
  * @param settled whether the details have come to rest: then right above
  *   them however high they are, as for the line on the map (mapNote)
  */
 function placeBubble(bubble, { settled = false } = {}) {
   // (the way back, once pressed, says what has come of it to a visitor who waits for that: in full, whatever it covers)
   const tells = bubble === offer && offerTells;
-  const fits = (bubble === offer && !tells ? [false, true] : [false]).some((inOneRow) => {
+  const low = lowScreen.matches && !panel.hidden && state.board === null;
+  const fits = (bubble !== offer || tells ? [false] : low ? [true, false] : [false, true]).some((inOneRow) => {
     bubble.classList.toggle('one-row', inOneRow);
     return putBubble(bubble, settled);
   });
@@ -4679,8 +4718,6 @@ function putBubble(bubble, settled) {
   };
   if (!open && clear()) return true;
   const mirrored = rightToLeft();
-  // (the edge of the map without what the notch of a phone held sideways takes of it)
-  const notch = (side) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(`--safe-${side}`)) || 0;
   const left = (open && mirrored ? details.right : notch('left')) + 16;
   const right = open && !mirrored ? details.left - 10 : viewSize.x - notch('right') - 16;
   return [...roomsBetween(left, right, buttons), ...roomsBetween(left, right, [card, ...buttons])].some(([from, to]) => {
@@ -4689,6 +4726,8 @@ function putBubble(bubble, settled) {
     return clear();
   });
 }
+/** What the notch of a phone held sideways takes of an edge of the map, 'left' or 'right', in px. */
+const notch = (side) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(`--safe-${side}`)) || 0;
 // (how far a bubble stays from the header card at least, and the narrowest room in which its text still reads as one)
 const BUBBLE_GAP_PX = 6;
 const BUBBLE_ROOM_PX = 210;
@@ -5272,10 +5311,11 @@ let panelOpener = null;
 // heights, that and all of it. Its grip, a row at its foot, folds and
 // unfolds it, with a tap or a pull. On a phone it folds by itself while the
 // details of a stop, a line or a trip are open, so that the map has the room
-// between it and them; unfolded there, it folds again when the map is
-// touched. The details never lie under it: they come up to its foot at most,
-// and move with that foot as it unfolds and folds (sheetGap, "the card's
-// foot").
+// between it and them, and held sideways, where they stand beside it, the
+// map's buttons the room below it (#424); unfolded there, it folds again when
+// the map is touched. The details never lie under it: a sheet comes up to its
+// foot at most, and moves with that foot as it unfolds and folds (sheetGap,
+// "the card's foot").
 const card = { folded: false, unfolded: false }; // folded by the visitor; unfolded while details are open on a phone
 let sheetOwn = null; // (the height of the sheet before the card's foot moved it down, to go back to: see followCard)
 let sheetOwnNatural = false; // (whether that was the height it has by itself)
@@ -5283,14 +5323,16 @@ let sheetNatural = null; // (the height in px a sheet glides to on its way back 
 let sheetAtTop = false; // whether the sheet last came to rest at the highest of its heights, up to the card
 let cardFoldedAt = -Infinity; // (when a touch on the map folded the card last)
 const sheetOpen = () => narrowScreen.matches && !panel.hidden;
+/** Whether open details have the card fold by itself: on a phone, upright and held sideways; not on a display, whose card has no grip. */
+const cardGivesWay = () => !panel.hidden && !state.display && (narrowScreen.matches || lowScreen.matches);
 function showFold() {
-  const fold = sheetOpen() ? !card.unfolded : card.folded;
+  const fold = cardGivesWay() ? !card.unfolded : card.folded;
   if (fold) document.documentElement.dataset.fold = '';
   else delete document.documentElement.dataset.fold;
   $('card-grip').setAttribute('aria-expanded', String(!fold));
 }
 function setFold(fold) {
-  if (sheetOpen()) card.unfolded = !fold;
+  if (cardGivesWay()) card.unfolded = !fold;
   else card.folded = fold;
   showFold();
 }
@@ -5306,7 +5348,13 @@ new MutationObserver(() => {
   renderBanner();
   markLost(panel.hidden ? false : document.documentElement.hasAttribute('data-lost') || Boolean(state.selection?.failing));
 }).observe(panel, { attributes: true, attributeFilter: ['hidden'] });
-narrowScreen.addEventListener('change', showFold);
+for (const screen of [narrowScreen, lowScreen]) {
+  screen.addEventListener('change', () => {
+    showFold();
+    // (a search that is typed in stays open in the folded card: the keyboard of a tablet may be what makes the window low)
+    if (document.documentElement.dataset.fold !== undefined && searchBox.contains(document.activeElement)) $('controls').classList.add('searching');
+  });
+}
 showFold();
 // The grip works as that of the details: a tap takes the card to its other
 // height, gliding; pulled, the card's foot follows the finger, and let go it
@@ -5406,6 +5454,7 @@ const reaching = new ResizeObserver(gripReach);
 reaching.observe(panel);
 reaching.observe(controls);
 narrowScreen.addEventListener('change', gripReach);
+let cardHigh = 0; // (the card's height unfolded, as measured last)
 /** The card's height folded and unfolded, in px, as it is by itself: measured with the other state put on for a moment. */
 function cardHeights() {
   const was = folded();
@@ -5416,6 +5465,7 @@ function cardHeights() {
   const low = controls.offsetHeight;
   setFoldAttribute(false);
   const high = controls.offsetHeight;
+  cardHigh = high;
   setFoldAttribute(was);
   if (given !== null) {
     controls.classList.add('sized');
@@ -5449,11 +5499,14 @@ function restCard(fold) {
   // (the details up to its foot glide with it, to where that foot comes to rest)
   followCard(controls.getBoundingClientRect().top + (fold ? low : high), sheetGap(!fold), false);
   // (where the details closed or opened while it glided, the card is as it is with or without them, not as it was told)
-  const open = sheetOpen();
+  const open = cardGivesWay();
   const done = () => {
     sizeCard(null);
-    if (sheetOpen() === open) setFold(fold);
+    if (cardGivesWay() === open) setFold(fold);
     else showFold();
+    // (at rest: see sideways)
+    clearMapButtons();
+    placeBubbles();
   };
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) done();
   else cardRest = setTimeout(done, 220);
@@ -5516,14 +5569,16 @@ grip.addEventListener('click', () => restCard(!folded()));
 }
 // (a touch on the map folds the card and is not a tap on the map as well: as outside an open box. Not one on the
 // details: they would move up with the card's foot under the finger, and what it meant to tap with them.)
-$('map').addEventListener('pointerdown', () => {
-  if (!sheetOpen() || !card.unfolded) return;
+// (one that takes the press: not "+" where the map goes no nearer)
+const ofMapButton = (event) => event.target.closest('.maplibregl-ctrl :is(button:enabled, summary, a)') !== null;
+$('map').addEventListener('pointerdown', (event) => {
+  // (not a press on one of the map's buttons, see below)
+  if (!cardGivesWay() || !card.unfolded || ofMapButton(event)) return;
   // (gliding, as from its grip: the details up to its foot go with it)
   restCard(true);
   cardFoldedAt = performance.now();
   // The click that ends this touch does not land on the details: they glide
-  // up under the finger meanwhile, and would take it (a row, their ✕). The
-  // map's own buttons stay where they are and take theirs.
+  // up under the finger meanwhile, and would take it (a row, their ✕).
   const swallow = (click) => {
     stop();
     // (a click of no finger, as a key or a screen reader makes, is one of its own)
@@ -5540,6 +5595,15 @@ $('map').addEventListener('pointerdown', () => {
   // (until that click; a touch that moved has none, and then until the next touch or key, which are their own)
   addEventListener('pointerdown', stop, true);
   addEventListener('keydown', stop, true);
+});
+// (one on a button of the map folds it above a sheet only once the button has had it, which may move with the card and
+// slip away from under the finger; not for the keyboard, which stays on the button. Held sideways the card stays: the
+// buttons have their room beside each other there, and the one for the visitor's position is pressed twice.)
+$('map').addEventListener('click', (event) => {
+  if (event.detail === 0 || !sheetOpen() || !card.unfolded || !ofMapButton(event)) return;
+  restCard(true);
+  // (the second tap of two, where the button has moved away, is none on the map)
+  cardFoldedAt = performance.now();
 });
 
 function closePanel() {
@@ -8008,7 +8072,8 @@ function sheetTop(foot, gap) {
  * gripReach), and the details have that room.
  */
 function sheetGap(unfolded = !folded()) {
-  if (!unfolded || gripRow.matches) return 8;
+  // (nor has the card of a display a grip)
+  if (!unfolded || gripRow.matches || state.display) return 8;
   // (how far the grip's row reaches below the card's edge, as it rests: style.css, .card-grip's margins)
   if (!controls.classList.contains('sized') && grip.getClientRects().length) gripFoot = Math.round(grip.getBoundingClientRect().bottom - controls.getBoundingClientRect().bottom);
   return gripFoot + 4 + GRIP_REACH_PX;
@@ -8084,11 +8149,16 @@ function clearOfSheet(y) {
  * The one that turns the map back to north, on top of the others while it is
  * there, needs more room than they do: where the header card leaves it none
  * on a narrow screen, it stands beside the uppermost of them that has some.
+ * On a phone held sideways both cards are beside them: see sideways.
  */
 function clearMapButtons() {
   const groups = [...map.getContainer().querySelectorAll('.maplibregl-ctrl-bottom-right > .maplibregl-ctrl-group:not([hidden])')];
   if (!groups.length) return;
   const move = (group, { x, y }) => { group.style.transform = x || y ? `translate(${x}px, ${y}px)` : ''; };
+  const placed = () => {
+    coverCredits();
+    if (!facingHint.hidden) placeHint();
+  };
   // (where they are without being moved)
   for (const group of groups) move(group, { x: 0, y: 0 });
   const boxes = new Map(groups.map((group) => [group, group.getBoundingClientRect()]));
@@ -8104,7 +8174,15 @@ function clearMapButtons() {
   const moved = { x: 0, y: 0 };
   let squeezed = false; // between the header card and a sheet
   // (as far from what they give way to as from the edge of the screen)
-  const gap = Math.max(0, window.innerWidth - at.right);
+  const gap = Math.max(0, window.innerWidth - notch('right') - at.right);
+  if (lowScreen.matches && !panel.hidden && state.board === null) {
+    for (const [group, to] of sideways(boxes, at, gap)) {
+      move(group, to ?? { x: 0, y: 0 });
+      group.style.visibility = to ? '' : 'hidden';
+    }
+    placed();
+    return;
+  }
   const belowCard = () => $('controls').getBoundingClientRect().bottom + gap;
   if (rightToLeft() && !narrowScreen.matches) {
     // (right to left their corner is under the header card, a tall one in a low window, and the details are across the map)
@@ -8130,7 +8208,51 @@ function clearMapButtons() {
     if (beside) move(northGroup, { x: beside.left - gap - north.right, y: beside.top - north.top + moved.y });
     northGroup.style.visibility = beside ? '' : 'hidden';
   }
-  coverCredits();
+  placed();
+}
+
+/**
+ * Where the map's buttons go on a phone held sideways with details open
+ * (#424), for each group how far it is moved, or null where it has no room
+ * and is hidden: beside the details, or right to left, where those are across
+ * the map, in their corner, and below the header card, which is folded there.
+ * What has no room on top of the others, in a window made low by the bars of
+ * the browser, or below a card with a warning or one that the visitor has
+ * unfolded, stands beside them, towards the middle of the map: in columns as
+ * low as theirs, the button for the visitor's position first, then the one for
+ * the full screen, and the one to north last, so that the others do not move
+ * as it comes and goes. Beside the zoom alone they stand at its foot, clear of
+ * the strip below the card that a finger takes for its grip. While the card
+ * glides or is pulled, they stand as below the unfolded card, so that a finger
+ * finds them where they were.
+ */
+function sideways(boxes, at, gap) {
+  const card = controls.getBoundingClientRect();
+  const cardFoot = controls.classList.contains('sized') ? Math.max(card.bottom, card.top + cardHigh) : card.bottom;
+  const details = panel.getBoundingClientRect();
+  const x = !rightToLeft() && details.bottom > at.top && details.left < at.right ? details.left - gap - at.right : 0;
+  // (how high the buttons may stand in a column there)
+  const highest = (left, right) => (card.left < right && card.right > left ? cardFoot + gap : gap);
+  const groups = [...boxes.keys()];
+  const to = new Map(groups.map((group) => [group, boxes.get(group).top >= highest(at.left + x, at.right + x) ? { x, y: 0 } : null]));
+  const tops = groups.filter((group) => to.get(group)).map((group) => boxes.get(group).top).sort((a, b) => a - b);
+  if (!tops.length) return to;
+  const full = fullscreenButton.parentNode;
+  const aside = [...groups.filter((group) => group !== northGroup && group !== full), full, northGroup].filter((group) => to.get(group) === null);
+  let left = at.left + x;
+  let y = Infinity;
+  for (const group of aside) {
+    const box = boxes.get(group);
+    if (y + box.height > at.bottom) {
+      left -= gap + box.width;
+      // (level with the uppermost of the others that is clear of the card there)
+      y = tops.find((top) => top >= highest(left, left + box.width) && top + 2 * box.height + gap <= at.bottom) ?? at.bottom - box.height;
+      if (y < highest(left, left + box.width)) break;
+    }
+    to.set(group, { x: left - box.left, y: y - box.top });
+    y += box.height + gap;
+  }
+  return to;
 }
 
 /**
@@ -8355,6 +8477,9 @@ function setBoard(share, written = true) {
     root.style.removeProperty('--board');
   } else {
     boardWas = share;
+    // (a board has the header card in full, or its title alone: back at the details the card is folded, as they open)
+    card.unfolded = false;
+    showFold();
     root.dataset.board = share === 100 ? 'alone' : '';
     root.style.setProperty('--board', `${share}%`);
   }

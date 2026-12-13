@@ -856,8 +856,15 @@ otherwise a server would load a file written by older code:
   in its place. With a mouse the grip is a row with a chevron. On a phone
   the card folds by itself while details are open, so that the map between
   card and sheet has room; the grip unfolds it over the map for the search
-  and the filters, and a touch on the map or the details folds it again and
-  does nothing else. The fold lasts as long as the page is open.
+  and the filters, and a touch on the map folds it again and does nothing
+  else (one on a button of the map works that button first). Held sideways it
+  folds as well ([#424](https://github.com/xiidoz/netnou/issues/424)): the
+  details stand beside it there, and the map's buttons below it. Where they
+  have no room on top of each other, in a low window or under the card
+  unfolded again, the zoom keeps its place and the others stand beside it
+  (`sideways` in `app.js`), so a press on one of them leaves the card
+  unfolded there; in a window too low even for the zoom they are hidden, and
+  none is ever covered in part. The fold lasts as long as the page is open.
 - **The lines of a stop to show** ([#164](https://github.com/xiidoz/netnou/issues/164)).
   Beside the departures a chip says which lines they are of, all ("Filter",
   #255) or only those chosen, and opens a sheet to choose them in: the directions of
