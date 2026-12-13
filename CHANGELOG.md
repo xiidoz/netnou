@@ -8,6 +8,21 @@ This file is written by
 messages when a release is made. Do not edit it by hand; see
 [Releases](CONTRIBUTING.md#releases).
 
+## [0.34.0](https://github.com/xiidoz/netnou/compare/v0.33.0...v0.34.0) (2026-12-13)
+
+
+### Features
+
+* **map:** pressed again, the location button turns the map with the way the visitor faces ([#421](https://github.com/xiidoz/netnou/issues/421)) ([1723642](https://github.com/xiidoz/netnou/commit/172364242e48a08c2c8eaa374561aa35b57195ea))
+* **map:** two fingers turn the map, and a compass needle turns it back to north ([#419](https://github.com/xiidoz/netnou/issues/419)) ([1f9a963](https://github.com/xiidoz/netnou/commit/1f9a9632118b32b15015177da585039b79b76152))
+* **server:** say with each visit whether the page started, to tell people from programs ([#426](https://github.com/xiidoz/netnou/issues/426)) ([aefb1dd](https://github.com/xiidoz/netnou/commit/aefb1dd538c915a62d5d375e5e4ee97bf9fd3652)), closes [#425](https://github.com/xiidoz/netnou/issues/425)
+
+
+### Bug Fixes
+
+* **map:** the header card makes room for the map's buttons on a phone held sideways ([#427](https://github.com/xiidoz/netnou/issues/427)) ([842e47c](https://github.com/xiidoz/netnou/commit/842e47c739bf09018aaa678aa4a9c4e3d5638b75)), closes [#424](https://github.com/xiidoz/netnou/issues/424)
+* **map:** the language offer covers no buttons or cards on a phone held sideways ([#423](https://github.com/xiidoz/netnou/issues/423)) ([c01b272](https://github.com/xiidoz/netnou/commit/c01b2726fb9f289374ed8c278ad1be0da91a1472)), closes [#422](https://github.com/xiidoz/netnou/issues/422)
+
 ## [0.33.0](https://github.com/xiidoz/netnou/compare/v0.32.0...v0.33.0) – The Follow Release
 
 The map now follows a vehicle a rider taps, gliding after it in small steps as it drives on. When the open trip's vehicle or stop is out of view, a card at the map's edge names it and, pressed, brings the map back to it. A double tap on the map now zooms in without closing what is open.
