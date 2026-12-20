@@ -209,6 +209,58 @@ export const GONE_S = 30;
 /** Whether a departure has left long enough to be out of the lists, by the clock it is drawn at (context.now). */
 export const leftAlready = (dep, now) => now !== undefined && leavesAt(dep) < now - GONE_S;
 
+// ---------- departures from a trip's arrival (#428) ----------
+
+// The minutes to change at a stop that a rider sets: whole minutes, never 0,
+// as no one makes a change of 0 minutes.
+export const CHANGE_MIN = 1;
+export const CHANGE_MAX = 60;
+// How many of the departures that a trip now misses its list keeps: the
+// earliest, the first one it offered, and the closest ones.
+const MISSED_KEPT = 3;
+
+/** Where the list from a trip's arrival starts: the minute it is expected to arrive in, plus the minutes to change. */
+export const startOf = ({ planned, delay }, change) => Math.floor((planned + (delay ?? 0)) / 60) * 60 + change * 60;
+
+/**
+ * The departures of a list from a trip's arrival as its rows: each with the
+ * minutes it leaves to change, from the minute of the expected arrival to
+ * that it leaves in; \`short\` below the minutes set, \`missed\` in the
+ * minute of the arrival or before it, by how many minutes. Those that have
+ * left go (leftAlready); of more than MISSED_KEPT missed, the earliest and
+ * the closest stay. In the order they are given, which is the order they
+ * leave.
+ * @param arrival { planned, delay } as api/departures has it
+ * @returns [{ dep, kind: 'change' | 'short' | 'missed', minutes, by }]
+ */
+export function changeRows(departures, arrival, change, now) {
+  const arrives = Math.floor((arrival.planned + (arrival.delay ?? 0)) / 60);
+  const rows = departures.filter((dep) => !leftAlready(dep, now)).map((dep) => {
+    const minutes = Math.floor(leavesAt(dep) / 60) - arrives;
+    return { dep, kind: minutes <= 0 ? 'missed' : minutes < change ? 'short' : 'change', minutes, by: Math.max(0, -minutes) };
+  });
+  const missed = rows.filter((row) => row.kind === 'missed');
+  if (missed.length <= MISSED_KEPT) return rows;
+  const kept = new Set([missed[0], ...missed.slice(1 - MISSED_KEPT)]);
+  return rows.filter((row) => row.kind !== 'missed' || kept.has(row));
+}
+
+/**
+ * The minutes to change as typed into the settings: digits of any script (a
+ * digit counts by its place in its run of ten, so ٣ is 3 as 3 is), a comma
+ * or a point before decimals, rounded, from CHANGE_MIN to CHANGE_MAX; null
+ * for what is no number.
+ */
+export function readChange(text) {
+  const plain = String(text).trim().replace(/\p{Nd}/gu, (digit) => {
+    let zero = digit.codePointAt(0);
+    while (/\p{Nd}/u.test(String.fromCodePoint(zero - 1))) zero--;
+    return String((digit.codePointAt(0) - zero) % 10);
+  }).replace(',', '.');
+  if (!/^(\d+\.?\d*|\.\d+)$/.test(plain)) return null;
+  return Math.min(CHANGE_MAX, Math.max(CHANGE_MIN, Math.round(Number(plain))));
+}
+
 const departureKey = (dep) => `${dep.trip} ${dep.planned}`;
 
 /**

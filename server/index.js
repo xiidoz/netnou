@@ -8,6 +8,7 @@ import { readChoice } from '../public/choice.js';
 import { readDisplay, readStops } from '../public/display.js';
 import { t, textsIn } from '../public/i18n.js';
 import { nearby, placesOf } from '../public/nearby.js';
+import { CHANGE_MAX, CHANGE_MIN } from '../public/panel.js';
 import { kilometres } from '../public/search.js';
 import { townToShow } from '../public/stops.js';
 import { loadConfig, parseBox, parsePlace } from './config.js';
@@ -370,11 +371,10 @@ function arrivalOf({ tripId, date, call, change, since }, station, now) {
   return { ...found, state, start: state === 'ahead' ? Math.min(since ?? Infinity, Math.floor(expected / 60) * 60 + change * 60) : null };
 }
 
-// The minutes to change at a stop (#428): whole minutes from 1 to 60, 1 unless given as such.
-const CHANGE_MAX = 60;
+// The minutes to change at a stop (#428): whole minutes as the page lets them be set, the least unless given as such.
 const changeOf = (text) => {
   const minutes = Math.round(Number(text));
-  return Number.isFinite(minutes) ? Math.min(CHANGE_MAX, Math.max(1, minutes)) : 1;
+  return Number.isFinite(minutes) ? Math.min(CHANGE_MAX, Math.max(CHANGE_MIN, minutes)) : CHANGE_MIN;
 };
 
 /** The trip's arrival api/departures is asked for (?trip=<id>_<yyyymmdd>&call=&change=&since=), or null. */
