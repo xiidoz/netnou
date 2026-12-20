@@ -129,12 +129,17 @@ const HORIZON_S = 90;
 // In the reduced form of a vehicle (see lite()) the browser gets its position
 // now and this many seconds ahead.
 export const LITE_AHEAD_S = 60;
+// A stop is close enough to change to on foot where one of its platforms is
+// this near one of the stop's (#428; the connection search of #429 too).
+export const NEARBY_M = 400;
+// The squares of the platforms by place (nearbyStations): about 550 m a side.
+const NEARBY_CELL = 0.005;
 
 const round5 = (x) => Math.round(x * 1e5) / 1e5;
 // Modes of a station whose stops are this near each other are at one of its
 // places (placesOf).
 const PLACE_MERGE_M = 25;
-const metres = (lat1, lon1, lat2, lon2) => Math.hypot((lon2 - lon1) * Math.cos((((lat1 + lat2) / 2) * Math.PI) / 180), lat2 - lat1) * 111_320;
+const metresApart = (lat1, lon1, lat2, lon2) => Math.hypot((lon2 - lon1) * Math.cos((((lat1 + lat2) / 2) * Math.PI) / 180), lat2 - lat1) * 111_320;
 
 /**
  * The places of a station where its modes stop apart (#234): each mode at the
@@ -146,7 +151,7 @@ const metres = (lat1, lon1, lat2, lon2) => Math.hypot((lon2 - lon1) * Math.cos((
 export function placesOf(middles) {
   const places = [];
   for (const middle of [...middles].sort((a, b) => b.weight - a.weight)) {
-    const near = places.find((place) => metres(place.lat, place.lon, middle.lat, middle.lon) <= PLACE_MERGE_M);
+    const near = places.find((place) => metresApart(place.lat, place.lon, middle.lat, middle.lon) <= PLACE_MERGE_M);
     if (near) near.modes.push(middle.mode);
     else places.push({ lat: middle.lat, lon: middle.lon, modes: [middle.mode] });
   }
@@ -1630,6 +1635,87 @@ export class Timetable extends Schedule {
         to: this.headsignAt(t, p),
       })),
     };
+  }
+
+  /**
+   * When a trip gets to one of its stops (#428): by which of its calls it is,
+   * as a stop it calls at twice is two arrivals. Null for a trip unknown or
+   * not running on that day, a call it does not have, and its first stop,
+   * where it gets to nobody.
+   * @param date the service day, YYYYMMDD
+   * @returns { t, p, station, planned, delay, platform, line, mode, to,
+   *   skipped, cancelled }: `planned` in epoch seconds, `delay` the one
+   *   reported for the arrival there or null, `station` by its number
+   */
+  arrivalAt(tripId, date, call, realtime) {
+    const t = this.tripIndex.get(tripId);
+    if (t === undefined || !this.runsOn(t, date) || !Number.isInteger(call) || call < 1 || call >= this.stopCount(t)) return null;
+    const day = realtime ? realtime.day(date) : -1;
+    const row = day < 0 ? -1 : realtime.row(day, t);
+    const stop = this.stopsOf(t)[call];
+    const route = this.tripRoute[t];
+    return {
+      t,
+      p: call,
+      station: this.stationOf[stop],
+      planned: serviceDayStart(date) + this.schedArr(t, call),
+      delay: row < 0 ? null : realtime.arrDelay(row, call),
+      platform: this.stops.platform[stop],
+      line: this.lineName(route),
+      mode: this.routeModes[route],
+      to: this.headsign(t),
+      skipped: row >= 0 && realtime.skipped(row, call),
+      cancelled: row >= 0 && realtime.cancelled[row] === 1,
+    };
+  }
+
+  /**
+   * The stations close enough to a station to change to on foot (#428): those
+   * something leaves from with a platform within `metres` of one of its
+   * platforms, nearest first, each with how far its nearest platform is.
+   */
+  nearbyStations(station, metres = NEARBY_M) {
+    const { cells, platformsOf } = (this.nearbyIndex ??= this.#nearbyIndex());
+    const { lat, lon } = this.stops;
+    const reach = Math.ceil(metres / 500);
+    const best = new Map(); // station → metres of its nearest platform
+    for (const from of platformsOf.get(station) ?? [station]) {
+      const [row, col] = [Math.floor(lat[from] / NEARBY_CELL), Math.floor(lon[from] / NEARBY_CELL)];
+      for (let r = row - reach; r <= row + reach; r++) {
+        for (let c = col - reach; c <= col + reach; c++) {
+          for (const to of cells.get(`${r} ${c}`) ?? []) {
+            const other = this.stationOf[to];
+            if (other === station) continue;
+            const far = metresApart(lat[from], lon[from], lat[to], lon[to]);
+            if (far <= metres && !(best.get(other) <= far)) best.set(other, far);
+          }
+        }
+      }
+    }
+    return [...best].map(([found, far]) => ({ station: found, metres: far })).sort((a, b) => a.metres - b.metres || a.station - b.station);
+  }
+
+  /** The platforms something leaves from, in squares by place; and every platform a trip calls at, by its station. */
+  #nearbyIndex() {
+    const cells = new Map();
+    const platformsOf = new Map();
+    const leaves = new Set();
+    for (let pattern = 0; pattern + 1 < this.patternStart.length; pattern++) {
+      for (let k = this.patternStart[pattern]; k < this.patternStart[pattern + 1]; k++) {
+        const stop = this.patternStops[k];
+        const station = this.stationOf[stop];
+        if (!platformsOf.has(station)) platformsOf.set(station, new Set());
+        platformsOf.get(station).add(stop);
+        // (the last stop of a pattern: nothing leaves from there)
+        if (k + 1 < this.patternStart[pattern + 1]) leaves.add(stop);
+      }
+    }
+    for (const stop of leaves) {
+      const key = `${Math.floor(this.stops.lat[stop] / NEARBY_CELL)} ${Math.floor(this.stops.lon[stop] / NEARBY_CELL)}`;
+      if (!cells.has(key)) cells.set(key, []);
+      cells.get(key).push(stop);
+    }
+    return { cells, platformsOf };
   }
 
   /**
