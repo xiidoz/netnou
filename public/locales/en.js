@@ -336,6 +336,8 @@ export default {
   'facts.todayMark': 'today',
   'facts.linesToday': { one: '{count} line runs today', other: '{count} lines run today' },
   'facts.linesOfToday': { one: '{count} of {all} lines runs today', other: '{count} of {all} lines run today' },
+  // with the stops close by, which a stop opened from a trip lists too (#428)
+  'facts.linesNearby': { one: '{count} line runs here and nearby today', other: '{count} lines run here and nearby today' },
   'facts.stopToday': '{lines}, from {first} to {last}',
   'facts.until': '{often} until {until}',
   'facts.first': 'first trip {time}',
@@ -395,6 +397,28 @@ export default {
   'departures.minutes': '{count} min',
   // the line in a list of departures where the next day begins
   'departures.tomorrow': 'tomorrow',
+  // A stop opened from a trip that has not arrived there yet lists what leaves after the trip arrives (#428). Its first
+  // row is the arrival: "Arrival", and on the right the minutes a rider wants at a stop to change (a button to set
+  // them: "at least 2 min" over "to change"), and a cross that shows the departures from now.
+  'arrival.title': 'Arrival',
+  'arrival.least': 'at least {count} min',
+  // under the minutes of each departure, and of the button: what they are
+  'arrival.change': 'to change',
+  // fewer minutes than the rider set
+  'arrival.short': 'only {count} min',
+  // a departure the trip misses, by how many minutes, or that leaves in the minute the trip arrives
+  'arrival.missed': 'missed',
+  'arrival.by': 'by {count} min',
+  'arrival.onArrival': 'on arrival',
+  'arrival.none': 'No departures in the 24 hours after arriving.',
+  // for a screen reader: the minutes of a departure, and the first row and its buttons
+  'arrival.said': { one: '{count} minute to change', other: '{count} minutes to change' },
+  'arrival.shortSaid': { one: 'only {count} minute to change', other: 'only {count} minutes to change' },
+  'arrival.missedSaid': { one: 'missed by {count} minute', other: 'missed by {count} minutes' },
+  'arrival.missedOnArrival': 'missed, leaves on arrival',
+  'arrival.rowSaid': '{line} arrives here at {time}. Departures from then.',
+  'arrival.leastSaid': { one: 'At least {count} minute to change, change it', other: 'At least {count} minutes to change, change it' },
+  'arrival.fromNow': 'Show departures from now',
 
   // the page of an address of a stop or a line (#37), for search engines and previews
   'address.stopTitle': '{stop} departures live',

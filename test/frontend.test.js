@@ -423,7 +423,7 @@ test('the minutes to change are a spin button behind the gear after the departur
   const app = withoutComments(read('app.js'));
   // (kept in the browser, and read back as a figure from 1 to 60 whatever was kept)
   assert.match(app, /change: readChange\(loadSetting\('change', CHANGE_MIN\)\) \?\? CHANGE_MIN,/);
-  assert.match(app, /if \(changed\) saveSetting\('change', change\);/);
+  assert.match(app, /if \(!changed\) return;\s*saveSetting\('change', change\);/);
   // (what the field says to a screen reader, and − and + at the ends, which keep the focus where it is)
   assert.match(app, /changeField\.setAttribute\('aria-valuetext', t\('change\.said', \{ count: change \}\)\);/);
   assert.match(app, /changeLess\.setAttribute\('aria-disabled', String\(change <= CHANGE_MIN\)\);/);
@@ -504,8 +504,8 @@ test('what is opened or closed after a board or a vehicle on the map leaves a st
   // (and where details the page holds, or an address it could not ask about, take its place without a connection)
   assert.deepEqual(app.match(/setBoard\(null\b[^)]*\)/g), ['setBoard(null, false)', 'setBoard(null, false)', 'setBoard(null, false)', 'setBoard(null, false)']);
   // (the next address has a board where one is shown, not where the address before had one; and the lines chosen of a stop that is open, #164)
-  // (with the name of the details it was opened from, where it was, for the way back to them)
-  assert.match(app, /history\[step\]\(from \? \{ from, \.\.\.\(fromStop \? \{ fromStop \} : \{\}\) \} : null, '', new URL\(`\$\{path\}\$\{boardQuery\(location\.search, state\.board, state\.extra, state\.lines\)\}`/);
+  // (with the name of the details it was opened from, where it was, for the way back to them; and of a list from a trip's arrival, that, #428)
+  assert.match(app, /history\[step\]\(from \|\| Object\.keys\(more\)\.length \? \{ \.\.\.\(from \? \{ from \} : \{\}\), \.\.\.\(fromStop \? \{ fromStop \} : \{\}\), \.\.\.more \} : null, '', new URL\(`\$\{path\}\$\{boardQuery\(location\.search, state\.board, state\.extra, state\.lines\)\}`/);
   // (a vehicle chosen on the map goes straight to its trip, not by the map alone)
   const click = app.slice(app.indexOf("map.on('click'"));
   assert.doesNotMatch(click.slice(0, click.indexOf('});')), /showAddress/);
@@ -1505,8 +1505,8 @@ test('a start without a connection opens what the page holds for its address, sa
   assert.match(app, /selection\.failing = true;\s*selection\.connecting = false;/);
   // at the map, what was open last, where any of it lies ahead
   assert.match(app, /const fits = held && readBoard\(location\.search\) === null && \(atMap \|\| asked === choiceValue\(held\.lines \?\? \[\]\)\);\s*if \(fits && \(!atMap \|\| stillAhead\(held\)\)\) \{/);
-  // each answer stored, not a board's, with which address is open, the map alone too; the area with the server's clock
-  assert.match(app, /if \(entry\.board === null\) holdDetails\(path, \{ \.\.\.entry, selection: storable\(selection\) \}\);/);
+  // each answer stored, not a board's nor a list from a trip's arrival (#428), with which address is open, the map alone too; the area with the server's clock
+  assert.match(app, /if \(entry\.board === null && !selection\.arrival && !selection\.near\) holdDetails\(path, \{ \.\.\.entry, selection: storable\(selection\) \}\);/);
   assert.match(app, /showAddress\('', null\);\s*holdLast\(''\);/);
   assert.match(app, /holdArea\(area, state\.clockOffset\);/);
   assert.match(app, /const VISITED = HELD;/);

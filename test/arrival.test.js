@@ -1,10 +1,13 @@
 // The page's rules for the departures of a stop opened from a trip, from its
 // arrival there (#428; public/panel.js): where the list starts, how many
 // minutes each departure leaves to change, which ones the trip will now miss
-// and which of those stay, and the minutes to change as typed in the settings.
+// and which of those stay, and the minutes to change as typed in the settings;
+// and how the details of the stop list them.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { changeRows, readChange, startOf, stepChange } from '../public/panel.js';
+import { t as translate } from '../public/i18n.js';
+import en from '../public/locales/en.js';
+import { changeRows, departureLists, lineLists, readChange, startOf, stepChange, stopToday, toHtml } from '../public/panel.js';
 
 const T = (hhmm, seconds = 0) => Date.parse(`2026-11-16T${hhmm}:00Z`) / 1000 + seconds;
 const dep = (trip, hhmm, delay = 0) => ({ trip, planned: T(hhmm), delay, line: trip, mode: 'tram', to: '', platform: '', cancelled: false, warnings: [] });
@@ -16,6 +19,8 @@ test('the list starts at the minute of the expected arrival plus the minutes to 
   // (a delay not known: the planned time counts)
   assert.equal(startOf({ planned: T('13:44'), delay: null }, 3), T('13:47'));
   assert.equal(startOf({ planned: T('13:44', 40), delay: 0 }, 13), T('13:57'));
+  // (the minute it is shown to arrive in: 40 s late shows as 13:45, +1)
+  assert.equal(startOf({ planned: T('13:44'), delay: 40 }, 1), T('13:46'));
 });
 
 test('each departure the minutes it leaves to change; below the minutes set "short"; in the minute of the arrival or before it missed, by how much', () => {
@@ -25,6 +30,8 @@ test('each departure the minutes it leaves to change; below the minutes set "sho
   assert.deepEqual(said(rows), ['S4 missed by 1', '11 missed by 0', 'S3 missed by 0', 'U2 short 1', 'S1 change 14']);
   // (a departure whose delay is not known counts by its planned time)
   assert.deepEqual(said(changeRows([dep('X', '13:50', null)], arrival, 1, T('13:37'))), ['X change 4']);
+  // (from the minute the arrival is shown in: 40 s late shows as 13:45, so what leaves at 13:45 leaves as it arrives)
+  assert.deepEqual(said(changeRows([dep('S4', '13:45'), dep('S3', '13:46')], { planned: T('13:44'), delay: 40 }, 1, T('13:37'))), ['S4 missed by 0', 'S3 change 1']);
 });
 
 test('of more than three missed, the earliest stays, the first one offered, and the two closest; in the order they leave', () => {
@@ -70,4 +77,88 @@ test('the keys of the minutes to change: up and down by 1, page up and page down
   assert.equal(stepChange(60, 'ArrowUp'), 60);
   assert.equal(stepChange(13, 'Enter'), null);
   assert.equal(stepChange(13, 'Home'), null);
+});
+
+// ---------- the details of the stop ----------
+
+const html = (nodes) => [nodes].flat().map(toHtml).join('');
+// (times of day in UTC, so that the test reads the same anywhere)
+const drawing = (more = {}) => ({
+  t: (key, params) => translate(key, params, en),
+  time: (epoch) => new Date(epoch * 1000).toISOString().slice(11, 16),
+  day: (epoch) => new Date(epoch * 1000).toISOString().slice(0, 10),
+  now: T('13:30'),
+  times: 'minutes',
+  ...more,
+});
+const ARRIVAL = { line: 'U1', mode: 'subway', to: 'Fürth Hardhöhe', planned: T('13:44'), delay: 0, platform: '1', start: T('13:46'), state: 'ahead' };
+const stopOf = (departures, arrival = ARRIVAL) => ({ name: 'Hauptbahnhof', departures, arrival });
+
+test('a list from an arrival begins with the arrival, said as one sentence, its minutes to change a button and a cross for the list from now', () => {
+  const said = html(departureLists(stopOf([dep('U2', '13:47')]), drawing({ change: 2 })));
+  assert.ok(said.startsWith('<ul class="rows departures"><li class="arrival"><div class="row departure times-both arrival resting">'), said.slice(0, 200));
+  assert.ok(said.includes('<span class="badge" data-mode="subway" aria-hidden="true">U1</span><span class="name" aria-hidden="true">Arrival</span>'));
+  // (its time with the delay as a sum, and its platform)
+  assert.ok(said.includes('<span class="details" aria-hidden="true"><span class="time">13:44</span><span class="delay" data-delay="ok"><span class="planned"></span>±0</span><span class="platform">Plat. 1</span></span>'));
+  assert.ok(said.includes('<span class="spoken">U1 arrives here at 13:44. Departures from then.</span>'));
+  assert.ok(said.includes('<span class="end"><button type="button" class="least" aria-expanded="false" aria-label="At least 2 minutes to change, change it" data-focus="least"><span>at least 2 min</span><small>to change</small></button>'));
+  assert.ok(said.includes('<button type="button" class="clear" aria-label="Show departures from now" title="Show departures from now" data-focus="clear"><svg class="icon"'));
+  // (late: the time it comes, and the planned one in the sum)
+  const late = html(departureLists(stopOf([dep('U2', '13:49')], { ...ARRIVAL, delay: 120 }), drawing({ change: 2 })));
+  assert.ok(late.includes('<span class="time">13:46</span><span class="delay" data-delay="minor"><span class="planned"><span aria-hidden="true">13:44</span>'));
+  assert.ok(late.includes('U1 arrives here at 13:46.'));
+});
+
+test('each departure from an arrival says on the right the minutes it leaves to change, "only" below the minutes set, and the time it leaves below its destination', () => {
+  const said = html(departureLists(stopOf([dep('U2', '13:45'), dep('S1', '13:58')]), drawing({ change: 2 })));
+  assert.ok(said.includes('<span class="minutes change"><span aria-hidden="true">only 1 min</span><small aria-hidden="true">to change</small><span class="spoken">only 1 minute to change</span></span>'));
+  assert.ok(said.includes('<span class="minutes change"><span aria-hidden="true">14 min</span><small aria-hidden="true">to change</small><span class="spoken">14 minutes to change</span></span>'));
+  // (the time it leaves always, whatever the visitor chose for the times: the minutes on the right are not until it leaves)
+  assert.ok(said.includes('<span class="details"><span class="time">13:58</span>'));
+  assert.ok(!said.includes('data-leaves'));
+});
+
+test('a departure from an arrival that the trip misses says so on one line, by how much, or that it leaves as the trip arrives', () => {
+  const said = html(departureLists(stopOf([dep('S4', '13:43'), dep('11', '13:44', 20), dep('S1', '13:58')]), drawing({ change: 2 })));
+  assert.ok(said.includes('<button type="button" class="row departure times-both missed" data-trip="S4">'));
+  assert.ok(said.includes('<span class="minutes change"><span aria-hidden="true">missed</span><small aria-hidden="true">by 1 min</small><span class="spoken">missed by 1 minute</span></span>'));
+  assert.ok(said.includes('<span class="minutes change"><span aria-hidden="true">missed</span><small aria-hidden="true">on arrival</small><span class="spoken">missed, leaves on arrival</span></span>'));
+});
+
+test('a departure from a stop close by says from where, on a line of its own under its destination', () => {
+  const said = html(departureLists(stopOf([{ ...dep('S1', '13:58'), stop: 'Nürnberg Hbf' }]), drawing({ change: 2 })));
+  assert.ok(said.includes('<button type="button" class="row departure times-both merged" data-trip="S1">'), said);
+  assert.ok(said.includes('<span class="name" title=""></span><span class="stop">from Nürnberg Hbf</span><span class="details">'), said);
+  // (as in the list from now, where the stops close by stay after the cross)
+  const now = html(departureLists({ name: 'Hauptbahnhof', departures: [{ ...dep('S1', '13:58'), stop: 'Nürnberg Hbf' }] }, drawing()));
+  assert.ok(now.includes('<span class="stop">from Nürnberg Hbf</span>'));
+});
+
+test('a list from an arrival without departures says so after the arrival; once the trip has arrived it is the list from now, and a stop skipped or a trip cancelled say so in its first row', () => {
+  const none = html(departureLists(stopOf([]), drawing({ change: 2 })));
+  assert.ok(none.includes('<li class="arrival">'));
+  assert.ok(none.endsWith('<p class="panel-empty">No departures in the 24 hours after arriving.</p>'), none);
+  const arrived = html(departureLists(stopOf([dep('U2', '13:47')], { ...ARRIVAL, state: 'arrived', start: null }), drawing({ change: 2, now: T('13:45') })));
+  assert.ok(!arrived.includes('arrival'));
+  assert.ok(arrived.includes('data-leaves'));
+  const skipped = html(departureLists(stopOf([dep('U2', '13:47')], { ...ARRIVAL, state: 'skipped', start: null }), drawing({ change: 2 })));
+  assert.ok(skipped.includes('<li class="arrival"><div class="row departure times-both arrival resting cancelled">'), skipped.slice(0, 300));
+  assert.ok(skipped.includes('<span class="platform">skipped</span>'));
+  assert.ok(!skipped.includes('class="end"'));
+  const cancelled = html(departureLists(stopOf([dep('U2', '13:47')], { ...ARRIVAL, state: 'cancelled', start: null }), drawing({ change: 2 })));
+  assert.ok(cancelled.includes('<span class="platform">Trip cancelled</span>'));
+  // (and as the server writes the page of the stop, which has no arrival: as ever)
+  assert.equal(html(departureLists(stopOf([dep('U2', '13:47')]), drawing())), html(departureLists({ name: 'Hauptbahnhof', departures: [dep('U2', '13:47')] }, drawing())));
+});
+
+test('all lines from an arrival: the arrival first, then each way with the minutes its next departure leaves to change', () => {
+  const board = { ...stopOf([]), lines: [{ name: 'U2', mode: 'subway', agency: 'VAG', path: 'line/u2', ways: [{ to: 'Flughafen', departure: dep('U2', '13:50') }] }] };
+  const said = html(lineLists(board, drawing({ change: 2 })));
+  assert.ok(said.startsWith('<ul class="rows departures arrival-list"><li class="arrival">'), said.slice(0, 120));
+  assert.ok(said.includes('<span class="minutes change"><span aria-hidden="true">6 min</span><small aria-hidden="true">to change</small><span class="spoken">6 minutes to change</span></span>'));
+});
+
+test('the line below the name of a stop with the stops close by says that its lines run here and nearby', () => {
+  const today = { date: '2026-11-16', first: T('05:00'), last: T('23:00'), lines: 3, nearby: true };
+  assert.equal(html(stopToday(today, drawing())), '<p class="facts">3 lines run here and nearby today, from 05:00 to 23:00</p>');
 });
