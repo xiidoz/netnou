@@ -1210,7 +1210,10 @@ test('a finger finds what it means on every touch screen: vehicles, the names of
   // click with a mouse does what it does
   assert.match(css, /\.search-results li:not\(\.search-heading\) \{ min-height: 44px; \}/);
   assert.match(app, /drop\.style\.maxHeight = `\$\{Math\.floor\(Math\.max\(Math\.min\(3 \* 44, visible - 8\), visible - KEYBOARD_ROOM_PX\)\)\}px`;/);
-  assert.match(app, /if \(!keyboardUp \|\| event\.pointerType === 'mouse' \|\| document\.activeElement !== searchField \|\| !searchBox\.classList\.contains\('open'\) \|\| searchBox\.contains\(event\.target\)\) return;\s*const swallow = \(click\) => \{\s*stop\(\);\s*if \(click\.detail === 0\) return;\s*click\.stopPropagation\(\);\s*click\.preventDefault\(\);/);
+  assert.match(app, /if \(!keyboardUp \|\| event\.pointerType === 'mouse' \|\| document\.activeElement !== searchField \|\| !searchBox\.classList\.contains\('open'\) \|\| searchBox\.contains\(event\.target\)\) return;\s*swallowClick\(true\);/);
+  assert.match(app, /function swallowClick\(blur\) \{\s*const swallow = \(click\) => \{\s*stop\(\);\s*if \(click\.detail === 0\) return;\s*click\.stopPropagation\(\);\s*click\.preventDefault\(\);/);
+  // (so does a finger's press beside the minutes to change, which takes what it typed and leaves the details open, #428)
+  assert.match(app, /if \(document\.activeElement === changeField && event\.pointerType !== 'mouse'\) swallowClick\(false\);\s*showSettings\(false\);/);
   // (not a page zoomed in to read: a keyboard comes with the field's focus, at the page's own scale)
   assert.match(app, /document\.activeElement === searchField && Math\.abs\(view\.scale - 1\) < 0\.01;/);
   // (the map's tap is that click: nothing more to hold back on the map, so the next tap there is its own at once)

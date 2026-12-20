@@ -95,14 +95,17 @@ const drawing = (more = {}) => ({
 const ARRIVAL = { line: 'U1', mode: 'subway', to: 'Fürth Hardhöhe', planned: T('13:44'), delay: 0, platform: '1', start: T('13:46'), state: 'ahead' };
 const stopOf = (departures, arrival = ARRIVAL) => ({ name: 'Hauptbahnhof', departures, arrival });
 
-test('a list from an arrival begins with the arrival, said as one sentence, its minutes to change a button and a cross for the list from now', () => {
+test('a list from an arrival begins with the arrival, in a list of its own, said as one sentence, its minutes to change a button and a cross for the list from now', () => {
   const said = html(departureLists(stopOf([dep('U2', '13:47')]), drawing({ change: 2 })));
-  assert.ok(said.startsWith('<ul class="rows departures"><li class="arrival"><div class="row departure times-both arrival resting">'), said.slice(0, 200));
+  // (its own, as with all lines: its buttons leave the column of the minutes below as narrow as their figures)
+  assert.ok(said.startsWith('<ul class="rows departures arrival-list"><li class="arrival"><div class="row departure times-both arrival resting">'), said.slice(0, 200));
+  assert.ok(said.includes('</div></li></ul><ul class="rows departures"><li><button type="button" class="row departure times-both" data-trip="U2">'), said);
   assert.ok(said.includes('<span class="badge" data-mode="subway" aria-hidden="true">U1</span><span class="name" aria-hidden="true">Arrival</span>'));
   // (its time with the delay as a sum, and its platform)
   assert.ok(said.includes('<span class="details" aria-hidden="true"><span class="time">13:44</span><span class="delay" data-delay="ok"><span class="planned"></span>±0</span><span class="platform">Plat. 1</span></span>'));
   assert.ok(said.includes('<span class="spoken">U1 arrives here at 13:44. Departures from then.</span>'));
-  assert.ok(said.includes('<span class="end"><button type="button" class="least" aria-expanded="false" aria-controls="settings" aria-label="At least 2 minutes to change, change it" data-focus="least"><span>at least 2 min</span><small>to change</small></button>'));
+  // (named by what it shows, which speech input says, and described by the sentence: WCAG 2.5.3)
+  assert.ok(said.includes('<span class="end"><span id="least-said" hidden>At least 2 minutes to change, change it</span><button type="button" class="least" aria-expanded="false" aria-controls="settings" aria-describedby="least-said" data-focus="least"><span>at least 2 min</span> <small>to change</small></button>'), said);
   assert.ok(said.includes('<button type="button" class="clear" aria-label="Show departures from now" title="Show departures from now" data-focus="clear"><svg class="icon"'));
   // (late: the time it comes, and the planned one in the sum)
   const late = html(departureLists(stopOf([dep('U2', '13:49')], { ...ARRIVAL, delay: 120 }), drawing({ change: 2 })));
@@ -162,6 +165,11 @@ test('all lines from an arrival: the arrival first, then each way with the minut
   const said = html(lineLists(board, drawing({ change: 2 })));
   assert.ok(said.startsWith('<ul class="rows departures arrival-list"><li class="arrival">'), said.slice(0, 120));
   assert.ok(said.includes('<span class="minutes change"><span aria-hidden="true">6 min</span><small aria-hidden="true">to change</small><span class="spoken">6 minutes to change</span></span>'));
+  // (a way whose next departure is tomorrow, beyond the hour, says so where the minutes stand, as from now)
+  const tomorrow = { ...board, lines: [{ ...board.lines[0], ways: [{ to: 'Flughafen', departure: { ...dep('U2', '13:50'), planned: T('13:50', 13 * 3600 + 25 * 60) } }] }] };
+  const later = html(lineLists(tomorrow, drawing({ change: 2 })));
+  assert.ok(later.includes('<span class="day">tomorrow</span>'), later);
+  assert.ok(!later.includes('<span class="minutes change"></span>'), later);
 });
 
 test('the line below the name of a stop with the stops close by says that its lines run here and nearby', () => {

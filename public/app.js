@@ -4279,13 +4279,24 @@ window.visualViewport?.addEventListener('scroll', fitSearchDrop);
 // (the press that shuts it: its click goes nowhere, the map's included, whose tap is that very click)
 document.addEventListener('pointerdown', (event) => {
   if (!keyboardUp || event.pointerType === 'mouse' || document.activeElement !== searchField || !searchBox.classList.contains('open') || searchBox.contains(event.target)) return;
+  // (the keyboard goes with the field's focus; nor is it left on what was pressed, which did nothing)
+  swallowClick(true);
+}, true);
+
+/**
+ * The click of the press that has begun goes nowhere, the map's included,
+ * whose tap is that very click: of a press that shuts what a finger types
+ * into, the list of the search or the settings with the minutes to change
+ * (#428), which takes what was typed and is not to do more.
+ * @param blur whether the focus goes from what has it then
+ */
+function swallowClick(blur) {
   const swallow = (click) => {
     stop();
     if (click.detail === 0) return;
     click.stopPropagation();
     click.preventDefault();
-    // (the keyboard goes with the field's focus; nor is it left on what was pressed, which did nothing)
-    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    if (blur && document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   };
   const stop = () => {
     document.removeEventListener('click', swallow, true);
@@ -4299,7 +4310,7 @@ document.addEventListener('pointerdown', (event) => {
     addEventListener('pointerdown', stop, true);
     addEventListener('keydown', stop, true);
   });
-}, true);
+}
 
 /** Shuts the list, and on a narrow screen the field with it. */
 function closeSearch() {
@@ -5020,7 +5031,11 @@ function openSettingsAtChange(event) {
 document.addEventListener('pointerdown', (event) => {
   // (not for the list of languages, which opens over them and goes back to them)
   // (nor for the minutes to change of a list from an arrival, which open and close them themselves)
-  if (!settings.hidden && !settings.contains(event.target) && !settingsButton.contains(event.target) && !languagesDialog.contains(event.target) && !event.target.closest?.('.arrival .least')) showSettings(false);
+  if (settings.hidden || settings.contains(event.target) || settingsButton.contains(event.target) || languagesDialog.contains(event.target) || event.target.closest?.('.arrival .least')) return;
+  // (a finger typing the minutes to change has no Enter on an iPhone: its press beside them takes them, and does no more,
+  // as the details stay open with the list they are for, #428)
+  if (document.activeElement === changeField && event.pointerType !== 'mouse') swallowClick(false);
+  showSettings(false);
 }, true);
 
 // ---------- the list of languages ----------
@@ -5317,6 +5332,9 @@ async function chooseFromList(code) {
 // the figure, so that typing replaces it. The figure shows as the rows show
 // figures, with the unit before or after it as the language writes it.
 const changeField = $('change');
+// (how long the minutes rest before the list from the arrival is asked for with them)
+const CHANGE_ASK_MS = 300;
+let changeTimer = null;
 const changeLess = $('change-less');
 const changeMore = $('change-more');
 // (the unit read with the figure as its description too: some screen readers read the figure alone, not aria-valuetext)
@@ -5350,7 +5368,11 @@ function setChange(change) {
     delete selection.arrival.since;
     if (selection.data && here() === selection.data.path) history.replaceState({ ...withoutArrival(history.state), ...arrivalStep(selection) }, '', location.href);
     showSelection();
-    loadSelection();
+    // (asked once the steps pause: Up held from 1 to 60 is one question, not 59)
+    clearTimeout(changeTimer);
+    changeTimer = setTimeout(() => {
+      if (state.selection === selection && selection.arrival) loadSelection();
+    }, CHANGE_ASK_MS);
   }
 }
 /** Takes the figure typed into the field, or puts back the one before where it is none. */
@@ -6427,6 +6449,7 @@ function takeAnswer(selection, data, first, sentAt = null) {
     data.linesDay = data.today ? { date: data.today.date, last: data.today.last } : null;
   }
   selection.data = data;
+  delete selection.fromNow;
   // (the start of a list from an arrival, which moves only earlier: asked for with it from now on, #428)
   if (selection.arrival && data.arrival?.start) selection.arrival.since = data.arrival.start;
   // (of the lines chosen when they were asked for: see renderStation)
@@ -6491,7 +6514,9 @@ function takeAnswer(selection, data, first, sentAt = null) {
 /**
  * The list from now in place of that from a trip's arrival (#428), as a
  * step of the history of its own: Back shows that from the arrival again.
- * The stops close by stay in it.
+ * The stops close by stay in it. Until it comes, the word that it is on the
+ * way, or without a connection that it comes once that is back: what the
+ * answer from the arrival lists is not from now.
  */
 function departuresFromNow() {
   const selection = state.selection;
@@ -6504,6 +6529,8 @@ function departuresFromNow() {
   history.pushState({ ...withoutArrival(history.state), near: true }, '', location.href);
   delete selection.arrival;
   selection.near = true;
+  selection.fromNow = true;
+  showSelection();
   loadSelection();
 }
 
@@ -6567,8 +6594,6 @@ function fillPanel(head, ...nodes) {
   // (a button of a board by what it does, where its place on the board changes: data-focus)
   const keyed = focusNext ?? (panel.contains(document.activeElement) ? document.activeElement.dataset?.focus : undefined);
   focusNext = null;
-  const first = focusFirst;
-  focusFirst = false;
   panelHead.replaceChildren(...head);
   showWayBack();
   panelBody.replaceChildren(...nodes);
@@ -6588,7 +6613,9 @@ function fillPanel(head, ...nodes) {
   else if (same) same.focus({ preventScroll: true });
   else if (focused >= 0) panelBody.querySelectorAll(FOCUSED_IN_BODY)[focused]?.focus({ preventScroll: true });
   else if (inHead >= 0) (panelHead.querySelectorAll('button')[inHead] ?? panel).focus({ preventScroll: true });
-  else if (first && document.activeElement === panel) panelBody.querySelector(FOCUSED_IN_BODY)?.focus({ preventScroll: true });
+  // (the first row, where one was to have it and the details held it meanwhile: not before there is one)
+  else if (focusFirst && document.activeElement === panel) panelBody.querySelector(FOCUSED_IN_BODY)?.focus({ preventScroll: true });
+  if (focusFirst && document.activeElement !== panel) focusFirst = false;
   // (what had it is gone, with nothing in its place: the details keep it, not the page)
   if (hadFocus && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true });
   focusGivenBack = false;
@@ -8158,7 +8185,8 @@ function renderStation(board) {
   // (as the server writes them into the page of the stop: panel.js)
   // (its next departures, or all its lines: until they come, a word that they are on the way)
   // (and without a connection, where other lines are chosen than those the departures held are of: not those of the others)
-  const waiting = state.view === 'lines' ? !board.lines : otherLinesHeld();
+  // (and after the cross of a list from an arrival, until the list from now comes: departuresFromNow)
+  const waiting = state.selection?.fromNow || (state.view === 'lines' ? !board.lines : otherLinesHeld());
   const drawn = drawing();
   // (where the connection is lost, that they will come once it is back: see "a connection lost")
   // (without a connection, that they load once it is back, and a button to try at once; quiet: the head says why)

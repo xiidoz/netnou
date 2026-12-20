@@ -387,17 +387,18 @@ export function departureLists(board, context) {
   const arrival = arrivalOf(board, context);
   const sorted = arrival?.state === 'ahead' ? changeRows(departures, arrival, context.change, context.now) : departures.map((dep) => ({ dep }));
   const rows = sorted.map(({ dep, ...change }) => h('li', { class: old && reserve.has(dep) ? 'stale' : null }, departureRow(dep, signed, withKinds, false, false, change.kind ? change : null)));
-  const first = arrival ? h('li', { class: 'arrival' }, arrivalRow(arrival, withKinds)) : null;
+  // (in a list of its own, as with all lines: its buttons would widen the column of the minutes of every row below)
+  const first = arrival ? h('ul', { class: 'rows departures arrival-list' }, h('li', { class: 'arrival' }, arrivalRow(arrival, withKinds))) : null;
   const list = (part) => h('ul', { class: `rows departures${signed ? ' signed' : ''}` }, part);
   // (the 24 hours the text speaks of are the furthest departures() in server/lib/timetable.js looks; where the
   // connection is lost, the page does not know there are none: the note in the head says why it is empty)
   if (!rows.length) {
     const none = context.lost ? whenBack(context) : h('p', { class: 'panel-empty' }, arrival?.state === 'ahead' ? t('arrival.none') : t('departures.none'));
-    return first ? [list([first]), none] : [none];
+    return first ? [first, none] : [none];
   }
   const split = tomorrowAt(sorted.map(({ dep }) => dep), context);
   const top = split < 0 ? rows : rows.slice(0, split);
-  const lists = [first || top.length ? list([first, ...top]) : null, ...(split < 0 ? [] : [h('h2', { class: 'rows-head day-head' }, t('departures.tomorrow')), list(rows.slice(split))])].filter(Boolean);
+  const lists = [first, top.length ? list(top) : null, ...(split < 0 ? [] : [h('h2', { class: 'rows-head day-head' }, t('departures.tomorrow')), list(rows.slice(split))])].filter(Boolean);
   return context.lost && !more ? [...lists, whenBack(context)] : lists;
 }
 
@@ -426,8 +427,9 @@ export function departureRow(dep, signed, context, byLine = false, resting = fal
   const later = byLine && day(dep.planned) > day(now);
   const unknown = live && !dep.cancelled && (dep.delay === null || dep.delay === undefined);
   const leaves = () => h('span', { class: 'time' }, time(leavesAt(dep)));
-  // (on the right: one of another day says so; with both, beyond the hour nothing, as the time is below)
-  const when = change ? changeNode(change, context)
+  // (on the right: one of another day says so, also from an arrival beyond the hour; with both, beyond the hour nothing, as
+  // the time is below)
+  const when = change && !(later && change.minutes > MINUTES_MAX) ? changeNode(change, context)
     : later ? h('span', { class: 'day' }, t('departures.tomorrow'))
       : times === 'time' ? leaves()
         : minutesNode(dep, times === 'minutes' ? 'time' : 'none', context);
@@ -497,8 +499,11 @@ function arrivalRow(arrival, context) {
       h('span', { class: 'platform' }, gone ?? (arrival.platform ? t('stop.platform', { platform: arrival.platform }) : ''))),
     ahead ? h('span', { class: 'spoken' }, t('arrival.rowSaid', { line: lineSaid(arrival.line, arrival.mode, context), time: at })) : null,
     ahead ? h('span', { class: 'end' },
-      h('button', { type: 'button', class: 'least', 'aria-expanded': String(Boolean(context.settingsOpen)), 'aria-controls': 'settings', 'aria-label': t('arrival.leastSaid', { count: change }), 'data-focus': 'least' },
-        h('span', {}, t('arrival.least', { count: change })), h('small', {}, t('arrival.change'))),
+      // (named by what it shows, which speech input says, and described by the sentence, which a screen reader adds: WCAG
+      // 2.5.3; the space keeps the two words apart in the name)
+      h('span', { id: 'least-said', hidden: true }, t('arrival.leastSaid', { count: change })),
+      h('button', { type: 'button', class: 'least', 'aria-expanded': String(Boolean(context.settingsOpen)), 'aria-controls': 'settings', 'aria-describedby': 'least-said', 'data-focus': 'least' },
+        h('span', {}, t('arrival.least', { count: change })), ' ', h('small', {}, t('arrival.change'))),
       h('button', { type: 'button', class: 'clear', 'aria-label': t('arrival.fromNow'), title: t('arrival.fromNow'), 'data-focus': 'clear' }, iconOf(mdiClose))) : null);
 }
 
