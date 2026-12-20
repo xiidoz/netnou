@@ -133,8 +133,19 @@ test('from an arrival: what leaves the stop and those close by from the start, t
   assert.equal(board.name, 'Bahnhof');
   // (once the start has passed, from now: tram 4 at 13:46 has left by 13:47)
   assert.deepEqual(ids(timetable.departures('B', at('13:47'), null, { from: at('13:45'), near: near(), leaveOut: loop() }).departures).slice(0, 3), ['from-n', 'b-2', 'from-p']);
+  // (a start ahead is sharp, by the minute a departure is shown to leave in: tram 4 at 13:50:30 leaves in 13:50, before
+  // a start at 13:51, though a list from now keeps what has left for half a minute)
+  assert.deepEqual(ids(timetable.departures('B', at('13:30'), null, { from: at('13:51'), near: near(), leaveOut: loop() }).departures).slice(0, 2), ['from-p', 'to-z']);
   // (without a start, as today: the loop trip itself leaves at 13:45)
   assert.deepEqual(ids(timetable.departures('B', at('13:30'), null).departures).slice(0, 3), ['loop', 'b-1', 'b-2']);
+});
+
+test('from an arrival that has got later: the limit counts from the start the list would have afresh, what leaves before it comes on top', () => {
+  // (what the trip may now miss stays in its list, so a busy stop still has a full list of departures it can catch)
+  const listed = (counted) => ids(timetable.departures('B', at('13:30'), null, { from: at('13:45'), counted, near: near(), leaveOut: loop(), limit: 2, least: 1 }).departures);
+  assert.deepEqual(listed(null), ['b-1', 'from-n']);
+  assert.deepEqual(listed(at('13:47')), ['b-1', 'from-n', 'b-2']);
+  assert.deepEqual(listed(at('13:55')), ['b-1', 'from-n', 'b-2', 'from-p', 'to-z']);
 });
 
 test('from an arrival after midnight: the departures of the same service day and of the next come in the order they leave', () => {
@@ -149,6 +160,9 @@ test('the lines of a stop from an arrival: those close by in, the trip itself no
   const way = (name) => lines.find((line) => line.name === name).ways[0];
   assert.equal(way('9').departure.stop, 'Nordtor');
   assert.equal(way('4').departure.trip.replace(/_\d{8}$/, ''), 'b-1');
+  // (from a start at 13:51, tram 4 at 13:50:30 is not the next one of its way)
+  const later = timetable.linesAt('B', at('13:30'), null, { from: at('13:51'), near: near(), leaveOut: loop() });
+  assert.notEqual(later.find((line) => line.name === '4').ways[0].departure?.trip.replace(/_\d{8}$/, ''), 'b-2');
   // (the U1 goes on from B, but its next departure there is the trip itself, or tomorrow's)
   assert.ok(!(way('U1').departure?.trip === `loop_${MONDAY}`));
   // (and what there is to choose from in the filter: the lines close by too)

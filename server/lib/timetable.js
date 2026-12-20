@@ -20,6 +20,7 @@
 //            interpolates between them
 
 import { bearing, choiceKey, inChoice } from '../../public/choice.js';
+import { leavesAt } from '../../public/panel.js';
 import { NETS } from './network.js';
 import { searchList } from './search-list.js';
 import { addDays, localDate, serviceDayStart } from './time.js';
@@ -1731,12 +1732,16 @@ export class Timetable extends Schedule {
    *   (`later`), which the page keeps for while its connection is lost (#364)
    * @param from where a list from a trip's arrival starts (#428), in epoch
    *   seconds: from then, or from now once that has passed
+   * @param counted where the list would start afresh, where the trip has got
+   *   later since `from` was set (#428): the limit and `least` count from
+   *   then, and what leaves before it, which the trip may now miss and the
+   *   page keeps, comes on top
    * @param near the stations close by (nearbyStations) whose departures are in
    *   the list too, each with the name of its stop (`stop`)
    * @param leaveOut the trip that is not listed, { t, date }: the one the
    *   arrival is of
    */
-  departures(stationId, now, realtime, { windowS = 7200, limit = 40, least = 10, furthestS = 86_400, lines = [], later = false, from = null, near = [], leaveOut = null } = {}) {
+  departures(stationId, now, realtime, { windowS = 7200, limit = 40, least = 10, furthestS = 86_400, lines = [], later = false, from = null, counted = null, near = [], leaveOut = null } = {}) {
     const station = this.stopIndex.get(stationId);
     if (station === undefined || this.visitStart[station] === this.visitStart[station + 1]) return null;
 
@@ -1754,10 +1759,12 @@ export class Timetable extends Schedule {
       return chosen.get(id);
     } : null;
     const start = from === null ? now : Math.max(from, now);
-    const within = this.#leavingFrom([station, ...near], start, realtime, windowS, keep, leaveOut);
-    let found = within.slice(0, limit);
+    const sharp = from !== null && from > now;
+    const within = this.#leavingFrom([station, ...near], start, realtime, windowS, keep, leaveOut, sharp);
+    const before = counted === null ? 0 : within.filter((leaves) => Math.floor(leavesAt(leaves) / 60) * 60 < counted).length;
+    let found = within.slice(0, before + limit);
     // (the longer search only where it is needed: a busy station has enough within the window)
-    if (found.length < least) found = this.#leavingFrom([station, ...near], start, realtime, furthestS, keep, leaveOut).slice(0, least);
+    if (found.length < before + least) found = this.#leavingFrom([station, ...near], start, realtime, furthestS, keep, leaveOut, sharp).slice(0, before + least);
     return {
       id: stationId,
       name: this.stops.name[station],
@@ -1848,7 +1855,7 @@ export class Timetable extends Schedule {
     // the first beyond laterS ends the search)
     const start = from === null ? now : Math.max(from, now);
     const until = start + laterS;
-    for (const leaves of this.#leavingFrom(stations, start, realtime, windowS, null, leaveOut)) {
+    for (const leaves of this.#leavingFrom(stations, start, realtime, windowS, null, leaveOut, from !== null && from > now)) {
       if (leaves.cancelled) continue;
       const expected = leaves.planned + (leaves.delay ?? 0);
       if (open === 0 && (laterS <= 0 || expected > until)) break;
@@ -1930,10 +1937,14 @@ export class Timetable extends Schedule {
    * What leaves any of the stations (by their numbers) within `windowS`
    * seconds of `now`, by when it leaves, each with its station, and without
    * the trip `leaveOut` ({ t, date }) where one is given (#428).
+   * @param sharp whether `now` is the start of a list from a trip's arrival,
+   *   ahead (#428): then only what is shown to leave in its minute or after
+   *   it (leavesAt in public/panel.js, by which the page counts the minutes
+   *   to change), not what a list from now keeps for half a minute once left
    */
-  #leavingFrom(stations, now, realtime, windowS, keep, leaveOut) {
+  #leavingFrom(stations, now, realtime, windowS, keep, leaveOut, sharp = false) {
     const found = stations.flatMap((station) => this.leaving(station, now, realtime, windowS, keep).map((leaves) => ({ ...leaves, station })));
-    const kept = leaveOut ? found.filter(({ t, date }) => t !== leaveOut.t || date !== leaveOut.date) : found;
+    const kept = leaveOut || sharp ? found.filter((leaves) => (!leaveOut || leaves.t !== leaveOut.t || leaves.date !== leaveOut.date) && (!sharp || Math.floor(leavesAt(leaves) / 60) * 60 >= now)) : found;
     if (stations.length > 1) kept.sort((a, b) => a.planned + (a.delay ?? 0) - (b.planned + (b.delay ?? 0)) || a.day - b.day || a.t - b.t || a.p - b.p || a.station - b.station);
     return kept;
   }

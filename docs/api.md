@@ -834,12 +834,16 @@ is unknown or does not run that day.
 | `planned` | integer | when the trip is to get there by its timetable, epoch seconds |
 | `delay` | integer or null | the delay reported for its arrival there, in seconds, or `null` where none is |
 | `platform` | string | the platform it gets to, as for a stop of [a trip](#get-apitrip) |
-| `start` | integer or null | where the list starts: the minute of the expected arrival plus `change` minutes, or `since` where that is earlier; `null` unless `state` is `ahead` |
+| `start` | integer or null | where the list starts: the minute the arrival is shown in (the planned time moved by the delay in whole minutes) plus `change` minutes, or `since` where that is earlier; `null` unless `state` is `ahead` |
 | `state` | string | `ahead`; `arrived` once the expected arrival has passed; `skipped` where the trip skips the stop, `cancelled` where it is cancelled |
 
-While the arrival is `ahead`, `departures`, `later` and the departures of
-`lines` start at `start`, or at now once that has passed, and leave out the
-trip itself (its other runs, on other days, are other trips). Otherwise
+While the arrival is `ahead`, `departures` and `later` start at `start`,
+or at now once that has passed: those shown to leave in its minute or after
+it. Where `since` is the earlier, what leaves before the start the list
+would have without it comes on top of the 40, so a busy station still lists
+as many departures to change to. Each way of `lines` has its next departure
+from that start without `since`. All of them leave out the trip itself
+(its other runs, on other days, are other trips). Otherwise
 they start at now, as without `trip`. Either way they include the
 departures of the stops close by: those that something leaves from with a
 platform within 400 m of one of the station's platforms. Each departure of

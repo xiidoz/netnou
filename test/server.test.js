@@ -13,6 +13,7 @@ import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 import { LANGUAGES } from '../public/i18n.js';
+import { leavesAt } from '../public/panel.js';
 import { addDays } from '../server/lib/time.js';
 import { encodeFeed, makeZip, startUpstream } from './helpers.js';
 
@@ -499,11 +500,12 @@ test('/api/departures from a trip\'s arrival (#428): the arrival, the list from 
   const { arrival } = json;
   assert.deepEqual([arrival.line, arrival.mode, arrival.to, arrival.state], ['U1', 'subway', 'Rundkurs', 'ahead']);
   assert.equal(arrival.planned, midnight + hour * 3600 + 1800);
-  const minute = Math.floor((arrival.planned + (arrival.delay ?? 0)) / 60) * 60;
+  // (the minute it is shown to arrive in, leavesAt in public/panel.js)
+  const minute = Math.floor(leavesAt(arrival) / 60) * 60;
   assert.equal(arrival.start, minute + 180);
   // (not the trip itself, which goes on from Beta; its run of the next day is another trip)
   assert.ok(!json.departures.some((dep) => dep.trip === `T1_${today}`));
-  assert.ok(json.departures.every((dep) => dep.planned + (dep.delay ?? 0) >= arrival.start - 30));
+  assert.ok(json.departures.every((dep) => Math.floor(leavesAt(dep) / 60) * 60 >= arrival.start));
   // (the minutes to change are 1 to 60, 1 unless they are given as such)
   for (const [change, minutes] of [['0', 1], ['99', 60], ['x', 1], ['2.6', 3], ['', 1]]) {
     assert.equal((await asked(`&change=${change}`)).json.arrival.start, minute + minutes * 60, `change=${change}`);

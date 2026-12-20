@@ -8,7 +8,7 @@ import { readChoice } from '../public/choice.js';
 import { readDisplay, readStops } from '../public/display.js';
 import { t, textsIn } from '../public/i18n.js';
 import { nearby, placesOf } from '../public/nearby.js';
-import { CHANGE_MAX, CHANGE_MIN } from '../public/panel.js';
+import { CHANGE_MAX, CHANGE_MIN, startOf } from '../public/panel.js';
 import { kilometres } from '../public/search.js';
 import { townToShow } from '../public/stops.js';
 import { loadConfig, parseBox, parsePlace } from './config.js';
@@ -341,7 +341,9 @@ function departuresAnswer(stationId, now, { chosen = [], directions = false, lin
   const arrival = asked && station !== undefined ? arrivalOf(asked, station, now) : null;
   const near = (arrival || nearAsked) && station !== undefined ? timetable.nearbyStations(station).map((found) => found.station) : [];
   const around = { from: arrival?.start ?? null, near, leaveOut: arrival ? { t: arrival.t, date: asked.date } : null };
-  const board = timetable.departures(stationId, now, realtime.snapshot, { lines: chosen, windowS: LATER_S, later, ...around });
+  // (where the trip has got later since the list was opened, what it may now miss comes on top of the limit; the
+  // lines of the stop have each way's next departure from the start afresh, as missed ones stay only in the list)
+  const board = timetable.departures(stationId, now, realtime.snapshot, { lines: chosen, windowS: LATER_S, later, ...around, counted: arrival?.fresh ?? null });
   if (!board) return null;
   const known = near.length ? facts(timetable).stops([timetable.stopIndex.get(board.id), ...near], now) : stopFacts(board.id, now);
   return {
@@ -351,7 +353,7 @@ function departuresAnswer(stationId, now, { chosen = [], directions = false, lin
     path: stopAddress(timetable.stopIndex.get(board.id)),
     ...(arrival ? { arrival: { line: arrival.line, mode: arrival.mode, to: arrival.to, planned: arrival.planned, delay: arrival.delay, platform: arrival.platform, start: arrival.start, state: arrival.state } } : {}),
     ...(directions ? { directions: timetable.directions(board.id, { near }) } : {}),
-    ...(lines ? linesOf(board.id, now, known, later, around) : {}),
+    ...(lines ? linesOf(board.id, now, known, later, { ...around, from: arrival?.fresh ?? null }) : {}),
   };
 }
 
@@ -359,16 +361,19 @@ function departuresAnswer(stationId, now, { chosen = [], directions = false, lin
  * A trip's arrival at a station (#428), as api/departures answers with it:
  * `state` ahead, arrived (it is past), skipped or cancelled; while it is
  * ahead, `start` where its list starts: the minute of the arrival plus the
- * minutes to change, or the start the list has already where that is
- * earlier, as a list from an arrival only ever starts earlier. Null where
- * the trip does not get to this station by that call.
+ * minutes to change, as the page counts them (startOf in public/panel.js),
+ * or the start the list has already where that is earlier, as a list from
+ * an arrival only ever starts earlier; `fresh` where it would start without
+ * the one it has. Null where the trip does not get to this station by that
+ * call.
  */
 function arrivalOf({ tripId, date, call, change, since }, station, now) {
   const found = timetable.arrivalAt(tripId, date, call, realtime.snapshot);
   if (!found || found.station !== station) return null;
   const expected = found.planned + (found.delay ?? 0);
   const state = found.cancelled ? 'cancelled' : found.skipped ? 'skipped' : expected < now ? 'arrived' : 'ahead';
-  return { ...found, state, start: state === 'ahead' ? Math.min(since ?? Infinity, Math.floor(expected / 60) * 60 + change * 60) : null };
+  const fresh = state === 'ahead' ? startOf(found, change) : null;
+  return { ...found, state, start: fresh === null ? null : Math.min(since ?? Infinity, fresh), fresh };
 }
 
 // The minutes to change at a stop (#428): whole minutes as the page lets them be set, the least unless given as such.
