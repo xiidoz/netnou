@@ -225,7 +225,7 @@ export const startOf = ({ planned, delay }, change) => Math.floor((planned + (de
 /**
  * The departures of a list from a trip's arrival as its rows: each with the
  * minutes it leaves to change, from the minute of the expected arrival to
- * that it leaves in; \`short\` below the minutes set, \`missed\` in the
+ * that it leaves in; `short` below the minutes set, `missed` in the
  * minute of the arrival or before it, by how many minutes. Those that have
  * left go (leftAlready); of more than MISSED_KEPT missed, the earliest and
  * the closest stay. In the order they are given, which is the order they
@@ -259,6 +259,15 @@ export function readChange(text) {
   }).replace(',', '.');
   if (!/^(\d+\.?\d*|\.\d+)$/.test(plain)) return null;
   return Math.min(CHANGE_MAX, Math.max(CHANGE_MIN, Math.round(Number(plain))));
+}
+
+// (the keys of the field of the minutes, as those of a spin button: up and down by one, a page by five)
+const CHANGE_STEPS = { ArrowUp: 1, ArrowDown: -1, PageUp: 5, PageDown: -5 };
+
+/** The minutes to change after a key in their field, from CHANGE_MIN to CHANGE_MAX; null for a key that is not theirs. */
+export function stepChange(change, key) {
+  if (!Object.hasOwn(CHANGE_STEPS, key)) return null;
+  return Math.min(CHANGE_MAX, Math.max(CHANGE_MIN, change + CHANGE_STEPS[key]));
 }
 
 const departureKey = (dep) => `${dep.trip} ${dep.planned}`;

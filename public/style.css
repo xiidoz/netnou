@@ -313,7 +313,7 @@ button { font: inherit; color: inherit; }
   z-index: 3;
   top: 46px;
   inset-inline-end: 6px;
-  width: 236px;
+  width: 248px;
   padding: 2px 12px 12px;
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -346,6 +346,40 @@ button { font: inherit; color: inherit; }
 .setting { display: grid; gap: 4px; margin-top: 10px; }
 .setting > :first-child { color: var(--text-muted); }
 .setting .segmented button { padding: 5px 6px; }
+/* The minutes to change (#428): − and + as wide as a finger and more, the
+   figure between them in a field with the unit beside it, as tall as the
+   buttons. The field's ring is drawn over the borders of − and +. */
+.segmented.stepper { display: grid; grid-template-columns: 56px 1fr 56px; align-items: stretch; }
+.segmented.stepper > button { font-size: 18px; line-height: 1; padding-block: 3px; }
+.segmented.stepper > button[aria-disabled="true"] { color: var(--text-muted); cursor: default; }
+.stepper .field {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  align-content: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-block: 1px solid var(--border);
+  background: var(--bg);
+  cursor: text;
+}
+.stepper .field:has(input:focus-visible) { z-index: 1; outline: 2px solid var(--accent); outline-offset: 2px; }
+.stepper input {
+  width: 2.4ch;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  /* (16 px and not the 13 of the rows: a phone enlarges the page for a field with smaller letters) */
+  font: inherit;
+  font-size: 16px;
+  font-weight: 650;
+  text-align: end;
+}
+.stepper input:focus-visible { outline: none; }
+.stepper .unit { color: var(--text-muted); }
+.stepper .unit:empty { display: none; }
 /* At the foot, below a line, what is not a setting but something to do: the page as a screen on a wall. */
 .setting.wall { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
 .setting.wall > :first-child { color: var(--text); }
@@ -1485,7 +1519,7 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
 .view-switch button, .choice-open, .choice-clear, .panel-back, .maplibregl-ctrl-group button,
 .offer-close, .offer-switch, .offer-never, .language-open { position: relative; }
 .settings-open::after, .search-open::after, .search-close::after, .close::after, .share::after, .board-toggle::after, .heart::after,
-.chips-more span::after, .segmented button::after, .wall-start::after, .view-switch button::after,
+.chips-more span::after, .segmented button::after, .wall-start::after, .stepper .field::after, .view-switch button::after,
 .choice-open::after, .choice-clear::after, .panel-back::before, .panel-back::after,
 .maplibregl-ctrl-group button::after, .maplibregl-ctrl-attrib-button::after,
 .offer-close::after, .offer-switch::after, .offer-never::after, .language-open::after { content: ""; position: absolute; }
@@ -1502,7 +1536,7 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
 .offer-close::after { inset: -6px -6px -4px; }
 .offer-switch::after, .offer-never::after { left: 0; right: 0; top: calc(50% - 22px); height: 44px; }
 /* (the switches of the settings and the button below them, with what they are called between them) */
-.segmented button::after, .wall-start::after { left: 0; right: 0; top: calc(50% - 22px); height: 44px; }
+.segmented button::after, .wall-start::after, .stepper .field::after { left: 0; right: 0; top: calc(50% - 22px); height: 44px; }
 /* (the row of the language, as high as a finger needs where it has one line) */
 .language-open::after { left: 0; right: 0; top: min(0px, calc(50% - 22px)); bottom: min(0px, calc(50% - 22px)); }
 /* (the way back: below it the name or the badge of a trip; above it the bar of the sheet, which keeps its stroke in the middle for a finger) */

@@ -4,7 +4,7 @@
 // and which of those stay, and the minutes to change as typed in the settings.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { changeRows, readChange, startOf } from '../public/panel.js';
+import { changeRows, readChange, startOf, stepChange } from '../public/panel.js';
 
 const T = (hhmm, seconds = 0) => Date.parse(`2026-11-16T${hhmm}:00Z`) / 1000 + seconds;
 const dep = (trip, hhmm, delay = 0) => ({ trip, planned: T(hhmm), delay, line: trip, mode: 'tram', to: '', platform: '', cancelled: false, warnings: [] });
@@ -57,4 +57,17 @@ test('the minutes to change as typed: digits of any script, rounded, from 1 to 6
   assert.equal(readChange(''), null);
   assert.equal(readChange('x'), null);
   assert.equal(readChange('-'), null);
+});
+
+test('the keys of the minutes to change: up and down by 1, page up and page down by 5, within 1 to 60; other keys are not theirs', () => {
+  assert.equal(stepChange(13, 'ArrowUp'), 14);
+  assert.equal(stepChange(13, 'ArrowDown'), 12);
+  assert.equal(stepChange(13, 'PageUp'), 18);
+  assert.equal(stepChange(13, 'PageDown'), 8);
+  assert.equal(stepChange(1, 'ArrowDown'), 1);
+  assert.equal(stepChange(3, 'PageDown'), 1);
+  assert.equal(stepChange(58, 'PageUp'), 60);
+  assert.equal(stepChange(60, 'ArrowUp'), 60);
+  assert.equal(stepChange(13, 'Enter'), null);
+  assert.equal(stepChange(13, 'Home'), null);
 });

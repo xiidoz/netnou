@@ -15,7 +15,7 @@ import { FAVOURITE_NAME_ZOOM, HEART_MIDDLE, NAME_HEIGHT, PLACES_ZOOM, RAIL_MODES
 import { favouritesFrom, isFavourite, lineFavourite, metres, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from './favourites.js';
 import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choice.js';
 import { HELD, heldArea, heldDetails, heldLast, heldPaths, holdArea, holdDetails, holdLast } from './held.js';
-import { DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
+import { CHANGE_MAX, CHANGE_MIN, readChange, stepChange, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
 import { BOARD_MAX, BOARD_SHARE, BOARD_STOPS, boardBlocks, boardQuery, boardShare, displayQuery, ledBy, readBoard, readDisplay, readStops } from './display.js';
 import { mdiAppleKeyboardShift, mdiArrowCollapse, mdiArrowExpand, mdiArrowRight, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiCityVariantOutline, mdiCrosshairs, mdiFullscreen, mdiFullscreenExit, mdiHeart, mdiHeartOutline, mdiMinusCircleOutline, mdiNavigation, mdiPlus } from './vendor/material-design-icons/icons.js';
 import { AttributionControl, MapLibreMap, NavigationControl } from './vendor/maplibre-gl/maplibre-gl.mjs';
@@ -416,6 +416,7 @@ const state = {
   flags: loadSetting('flags', true) !== false, // the vehicles carry their delay as a flag
   theme: 'auto', // one of THEMES, see there
   times: 'both', // one of TIMES, see there
+  change: readChange(loadSetting('change', CHANGE_MIN)) ?? CHANGE_MIN, // the minutes a rider wants at a stop to change, see there
   clock: loadSetting('clock', true) !== false, // the board of a stop has a clock
   board: null, // the share of the screen in percent the open stop takes as a board, or null for its details (see "the board")
   extra: [], // the further stops on the board of the open stop: [{ path, joined }], see "a board of several stops"
@@ -4978,6 +4979,8 @@ const settings = $('settings');
 const settingsButton = $('settings-open');
 
 function showSettings(open) {
+  // (a figure typed and not yet taken counts as they close: the digit pad of an iPhone has no Enter)
+  if (!open) takeChange();
   settings.hidden = !open;
   settingsButton.setAttribute('aria-expanded', String(open));
   // (the way back after a choice waits for the settings to close, see offerLanguage)
@@ -5273,6 +5276,78 @@ async function chooseFromList(code) {
     });
   }
 }
+
+// The minutes a rider wants at a stop to change (#428), from CHANGE_MIN to
+// CHANGE_MAX, CHANGE_MIN unless set: the departures of a stop opened from a
+// trip start at its arrival and these. A spin button in the settings, kept
+// in the browser: − and + count at once, Up and Down by one, Page Up and
+// Page Down by five (stepChange); a figure typed in the digits of any script
+// counts on Enter, when the field is left and when the settings close
+// (readChange); anything else goes back to the figure before. A tap selects
+// the figure, so that typing replaces it. The figure shows as the rows show
+// figures, with the unit before or after it as the language writes it.
+const changeField = $('change');
+const changeLess = $('change-less');
+const changeMore = $('change-more');
+const changeBefore = el('span', { class: 'unit', 'aria-hidden': 'true' });
+const changeAfter = el('span', { class: 'unit', 'aria-hidden': 'true' });
+changeField.before(changeBefore);
+changeField.after(changeAfter);
+function showChange() {
+  const change = state.change;
+  const figure = formatNumber(change);
+  const text = withoutIsolates(t('departures.minutes', { count: change }));
+  const at = text.indexOf(figure);
+  changeBefore.textContent = at > 0 ? text.slice(0, at).trim() : '';
+  changeAfter.textContent = at >= 0 ? text.slice(at + figure.length).trim() : '';
+  changeField.value = figure;
+  changeField.setAttribute('aria-valuenow', String(change));
+  changeField.setAttribute('aria-valuetext', t('change.said', { count: change }));
+  changeLess.setAttribute('aria-disabled', String(change <= CHANGE_MIN));
+  changeMore.setAttribute('aria-disabled', String(change >= CHANGE_MAX));
+}
+function setChange(change) {
+  const changed = change !== state.change;
+  state.change = change;
+  showChange();
+  if (changed) saveSetting('change', change);
+}
+/** Takes the figure typed into the field, or puts back the one before where it is none. */
+function takeChange() {
+  setChange(readChange(changeField.value) ?? state.change);
+}
+changeField.addEventListener('change', takeChange);
+changeField.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+    takeChange();
+    changeField.select();
+    return;
+  }
+  const change = stepChange(readChange(changeField.value) ?? state.change, event.key);
+  if (change === null) return;
+  event.preventDefault();
+  setChange(change);
+  changeField.select();
+});
+{
+  // (selected as it gets the focus, and kept so by the release of the press that gave it: else that puts the caret at it)
+  let focused = false;
+  changeField.addEventListener('focus', () => {
+    focused = true;
+    changeField.select();
+  });
+  changeField.addEventListener('mouseup', (event) => {
+    if (focused) event.preventDefault();
+    focused = false;
+  });
+}
+for (const [button, step] of [[changeLess, -1], [changeMore, 1]]) {
+  button.addEventListener('click', () => {
+    if (button.getAttribute('aria-disabled') === 'true') return;
+    setChange(Math.min(CHANGE_MAX, Math.max(CHANGE_MIN, state.change + step)));
+  });
+}
+showChange();
 
 // The clock on the board of a stop, or none for a board on a screen that
 // has a clock of its own: chosen in the settings, kept in the browser.

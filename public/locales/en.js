@@ -34,6 +34,12 @@ export default {
   'times.time': 'Time',
   'times.minutes': 'Minutes',
   'times.both': 'Both',
+  // the minutes a rider wants at a stop to change from one trip to the next (#428): what the setting is called,
+  // its figure as a screen reader says it, and its − and + as said
+  'change.label': 'Minutes to change',
+  'change.said': { one: '{count} minute', other: '{count} minutes' },
+  'change.less': '1 minute less',
+  'change.more': '1 minute more',
   // the time of day at the top of the board of a stop, which a screen with a clock of its own can do without
   'clock.label': 'Clock on the board',
   'clock.on': 'Show',

@@ -412,6 +412,35 @@ test('every key in use has a text and every text is in use', () => {
   for (const key of Object.keys(en)) assert.ok(used.has(key) || DYNAMIC_KEYS.some((prefix) => key.startsWith(prefix)), `${key} in locales/en.js is not used`);
 });
 
+test('the minutes to change are a spin button behind the gear after the departure times, its − and + out of the Tab order (#428)', () => {
+  const html = read('index.html').replace(/<!--[\s\S]*?-->/g, '');
+  const at = html.indexOf('<span id="change-label"');
+  assert.ok(html.indexOf('id="times-label"') < at && at < html.indexOf('id="clock-label"'), 'after the departure times, before the clock');
+  const row = html.slice(at, html.indexOf('</div>', html.indexOf('<div class="segmented stepper">', at)));
+  assert.match(row, /<button type="button" id="change-less" tabindex="-1" aria-label="1 minute less" data-i18n-aria-label="change\.less">−<\/button>/);
+  assert.match(row, /<input type="text" id="change" inputmode="numeric" autocomplete="off" role="spinbutton" aria-valuemin="1" aria-valuemax="60" aria-labelledby="change-label">/);
+  assert.match(row, /<button type="button" id="change-more" tabindex="-1" aria-label="1 minute more" data-i18n-aria-label="change\.more">\+<\/button>/);
+  const app = withoutComments(read('app.js'));
+  // (kept in the browser, and read back as a figure from 1 to 60 whatever was kept)
+  assert.match(app, /change: readChange\(loadSetting\('change', CHANGE_MIN\)\) \?\? CHANGE_MIN,/);
+  assert.match(app, /if \(changed\) saveSetting\('change', change\);/);
+  // (what the field says to a screen reader, and − and + at the ends, which keep the focus where it is)
+  assert.match(app, /changeField\.setAttribute\('aria-valuetext', t\('change\.said', \{ count: change \}\)\);/);
+  assert.match(app, /changeLess\.setAttribute\('aria-disabled', String\(change <= CHANGE_MIN\)\);/);
+  // a figure typed counts on Enter, when the field is left and when the settings close: the digit pad of an iPhone has no Enter
+  assert.match(app, /changeField\.addEventListener\('change', takeChange\);/);
+  assert.match(app, /if \(event\.key === 'Enter'\) \{\s*takeChange\(\);/);
+  assert.match(app, /function showSettings\(open\) \{\s*if \(!open\) takeChange\(\);/);
+  const css = read('style.css');
+  assert.match(css, /\.bubble \{[^}]*\swidth: 248px;/);
+  assert.match(css, /\.segmented\.stepper \{ display: grid; grid-template-columns: 56px 1fr 56px;/);
+  // (the field's ring over the borders of − and +, and the room of a finger)
+  assert.match(css, /\.stepper \.field:has\(input:focus-visible\) \{ z-index: 1; outline: 2px solid var\(--accent\);/);
+  assert.match(css, /\.stepper \.field::after \{ left: 0; right: 0; top: calc\(50% - 22px\); height: 44px; \}/);
+  // (a phone enlarges the page for a field with letters under 16 px)
+  assert.match(css, /\.stepper input \{[^}]*font-size: 16px;/);
+});
+
 test('what index.html hides from screen readers is no stop for the keyboard either', () => {
   const hidden = read('index.html').match(/<[a-z][^>]*\saria-hidden="true"[^>]*>/g) ?? [];
   // the arrows of the row of filters on a phone
