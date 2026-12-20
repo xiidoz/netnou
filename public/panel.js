@@ -209,6 +209,67 @@ export const GONE_S = 30;
 /** Whether a departure has left long enough to be out of the lists, by the clock it is drawn at (context.now). */
 export const leftAlready = (dep, now) => now !== undefined && leavesAt(dep) < now - GONE_S;
 
+// ---------- departures from a trip's arrival (#428) ----------
+
+// The minutes to change at a stop that a rider sets: whole minutes, never 0,
+// as no one makes a change of 0 minutes.
+export const CHANGE_MIN = 1;
+export const CHANGE_MAX = 60;
+// How many of the departures that a trip now misses its list keeps: the
+// earliest, the first one it offered, and the closest ones.
+const MISSED_KEPT = 3;
+
+/** Where the list from a trip's arrival starts: the minute it is shown to arrive in (leavesAt), plus the minutes to change. */
+export const startOf = (arrival, change) => Math.floor(leavesAt(arrival) / 60) * 60 + change * 60;
+
+/**
+ * The departures of a list from a trip's arrival as its rows: each with the
+ * minutes it leaves to change, from the minute the arrival is shown in to
+ * that it is shown to leave in (leavesAt); `short` below the minutes set, `missed` in the
+ * minute of the arrival or before it, by how many minutes. Those that have
+ * left go (leftAlready); of more than MISSED_KEPT missed, the earliest and
+ * the closest stay. In the order they are given, which is the order they
+ * leave.
+ * @param arrival { planned, delay } as api/departures has it
+ * @returns [{ dep, kind: 'change' | 'short' | 'missed', minutes, by }]
+ */
+export function changeRows(departures, arrival, change, now) {
+  const arrives = Math.floor(leavesAt(arrival) / 60);
+  const rows = departures.filter((dep) => !leftAlready(dep, now)).map((dep) => {
+    const minutes = Math.floor(leavesAt(dep) / 60) - arrives;
+    return { dep, kind: minutes <= 0 ? 'missed' : minutes < change ? 'short' : 'change', minutes, by: Math.max(0, -minutes) };
+  });
+  const missed = rows.filter((row) => row.kind === 'missed');
+  if (missed.length <= MISSED_KEPT) return rows;
+  const kept = new Set([missed[0], ...missed.slice(1 - MISSED_KEPT)]);
+  return rows.filter((row) => row.kind !== 'missed' || kept.has(row));
+}
+
+/**
+ * The minutes to change as typed into the settings: digits of any script (a
+ * digit counts by its place in its run of ten, so ٣ is 3 as 3 is), a comma
+ * or a point before decimals, rounded, from CHANGE_MIN to CHANGE_MAX; null
+ * for what is no number.
+ */
+export function readChange(text) {
+  const plain = String(text).trim().replace(/\p{Nd}/gu, (digit) => {
+    let zero = digit.codePointAt(0);
+    while (/\p{Nd}/u.test(String.fromCodePoint(zero - 1))) zero--;
+    return String((digit.codePointAt(0) - zero) % 10);
+  }).replace(',', '.');
+  if (!/^(\d+\.?\d*|\.\d+)$/.test(plain)) return null;
+  return Math.min(CHANGE_MAX, Math.max(CHANGE_MIN, Math.round(Number(plain))));
+}
+
+// (the keys of the field of the minutes, as those of a spin button: up and down by one, a page by five)
+const CHANGE_STEPS = { ArrowUp: 1, ArrowDown: -1, PageUp: 5, PageDown: -5, Home: -CHANGE_MAX, End: CHANGE_MAX };
+
+/** The minutes to change after a key in their field, from CHANGE_MIN to CHANGE_MAX (Home and End go there); null for a key that is not theirs. */
+export function stepChange(change, key) {
+  if (!Object.hasOwn(CHANGE_STEPS, key)) return null;
+  return Math.min(CHANGE_MAX, Math.max(CHANGE_MIN, change + CHANGE_STEPS[key]));
+}
+
 const departureKey = (dep) => `${dep.trip} ${dep.planned}`;
 
 /**
@@ -303,10 +364,14 @@ export function tomorrowAt(departures, { day, now }) {
 
 /**
  * The departures of a stop, as the details list them: a row for each, which
- * opens its trip; where the next day begins, a line between two lists.
+ * opens its trip; where the next day begins, a line between two lists. Of a
+ * stop opened from a trip that has not arrived there yet (#428, the page
+ * alone: context.change), the trip's arrival first (arrivalRow) and each
+ * departure with the minutes it leaves to change (changeRows).
  * @param board as api/departures answers
- * @param context { t, time, day, now, times }: times is the visitor's way of
- *   showing them (time of day, minutes or both)
+ * @param context { t, time, day, now, times, change }: times is the visitor's
+ *   way of showing them (time of day, minutes or both); change the minutes to
+ *   change at a stop where the list is from board.arrival
  */
 export function departureLists(board, context) {
   const { t } = context;
@@ -318,13 +383,22 @@ export function departureLists(board, context) {
   const signed = departures.some((dep) => dep.warnings.length > 0);
   // (the badges of a name the stop has in two kinds say their kind)
   const withKinds = { ...context, twoKinds: twoKinds([board.today], departures) };
-  const rows = departures.map((dep) => h('li', { class: old && reserve.has(dep) ? 'stale' : null }, departureRow(dep, signed, withKinds)));
+  // (from an arrival, the minutes each leaves to change, and of those the trip misses the earliest and the closest, #428)
+  const arrival = arrivalOf(board, context);
+  const sorted = arrival?.state === 'ahead' ? changeRows(departures, arrival, context.change, context.now) : departures.map((dep) => ({ dep }));
+  const rows = sorted.map(({ dep, ...change }) => h('li', { class: old && reserve.has(dep) ? 'stale' : null }, departureRow(dep, signed, withKinds, false, false, change.kind ? change : null)));
+  // (in a list of its own, as with all lines: its buttons would widen the column of the minutes of every row below)
+  const first = arrival ? h('ul', { class: 'rows departures arrival-list' }, h('li', { class: 'arrival' }, arrivalRow(arrival, withKinds))) : null;
+  const list = (part) => h('ul', { class: `rows departures${signed ? ' signed' : ''}` }, part);
   // (the 24 hours the text speaks of are the furthest departures() in server/lib/timetable.js looks; where the
   // connection is lost, the page does not know there are none: the note in the head says why it is empty)
-  if (!rows.length) return [context.lost ? whenBack(context) : h('p', { class: 'panel-empty' }, t('departures.none'))];
-  const list = (part) => h('ul', { class: `rows departures${signed ? ' signed' : ''}` }, part);
-  const split = tomorrowAt(departures, context);
-  const lists = split < 0 ? [list(rows)] : [split > 0 ? list(rows.slice(0, split)) : null, h('h2', { class: 'rows-head day-head' }, t('departures.tomorrow')), list(rows.slice(split))].filter(Boolean);
+  if (!rows.length) {
+    const none = context.lost ? whenBack(context) : h('p', { class: 'panel-empty' }, arrival?.state === 'ahead' ? t('arrival.none') : t('departures.none'));
+    return first ? [first, none] : [none];
+  }
+  const split = tomorrowAt(sorted.map(({ dep }) => dep), context);
+  const top = split < 0 ? rows : rows.slice(0, split);
+  const lists = [first, top.length ? list(top) : null, ...(split < 0 ? [] : [h('h2', { class: 'rows-head day-head' }, t('departures.tomorrow')), list(rows.slice(split))])].filter(Boolean);
   return context.lost && !more ? [...lists, whenBack(context)] : lists;
 }
 
@@ -346,25 +420,91 @@ export function departureLists(board, context) {
  *   said of it, under the head of the trip where it did not load (app.js),
  *   without the badge the head has
  */
-export function departureRow(dep, signed, context, byLine = false, resting = false) {
-  const { t, time, day, now, times, live } = context;
+export function departureRow(dep, signed, context, byLine = false, resting = false, change = null) {
+  const { t, time, day, now, live } = context;
+  // (from an arrival, the time it leaves always below its destination: what stands on the right is not until then, #428)
+  const times = change ? 'both' : context.times;
   const later = byLine && day(dep.planned) > day(now);
   const unknown = live && !dep.cancelled && (dep.delay === null || dep.delay === undefined);
   const leaves = () => h('span', { class: 'time' }, time(leavesAt(dep)));
-  // (on the right: one of another day says so; with both, beyond the hour nothing, as the time is below)
-  const when = later ? h('span', { class: 'day' }, t('departures.tomorrow'))
-    : times === 'time' ? leaves()
-      : minutesNode(dep, times === 'minutes' ? 'time' : 'none', context);
-  const classes = `row departure times-${times}${byLine || resting ? ' by-line' : ''}${dep.cancelled ? ' cancelled' : ''}`;
+  // (on the right: one of another day says so, also from an arrival beyond the hour; with both, beyond the hour nothing, as
+  // the time is below)
+  const when = change && !(later && change.minutes > MINUTES_MAX) ? changeNode(change, context)
+    : later ? h('span', { class: 'day' }, t('departures.tomorrow'))
+      : times === 'time' ? leaves()
+        : minutesNode(dep, times === 'minutes' ? 'time' : 'none', context);
+  const classes = `row departure times-${times}${byLine || resting ? ' by-line' : ''}${dep.cancelled ? ' cancelled' : ''}${change?.kind === 'missed' ? ' missed' : ''}${dep.stop ? ' merged' : ''}`;
   return h(resting ? 'div' : 'button', resting ? { class: `${classes} resting` } : { type: 'button', class: classes, 'data-trip': dep.trip },
     byLine || resting ? null : lineBadge(dep.line, dep.mode, context, context.twoKinds?.has(dep.line)),
     h('span', { class: 'name', title: dep.to }, dep.to),
+    // (of a stop close by, which a list from an arrival has, #428: from where, as on a board of several stops)
+    dep.stop ? h('span', { class: 'stop' }, t('board.from', { stop: dep.stop })) : null,
     h('span', { class: 'details' },
       times === 'both' || later ? leaves() : null,
       delayCell(dep.cancelled ? h('span', { class: 'delay' }) : unknown ? unknownDelay(context, times !== 'minutes') : times === 'minutes' ? delayNode(dep.delay) : delaySum(dep.planned, dep.delay, context), dep.warnings, signed, context),
       h('span', { class: 'platform' }, dep.cancelled ? t('departures.cancelled') : dep.platform ? t('stop.platform', { platform: dep.platform }) : '')),
     when,
   );
+}
+
+/**
+ * The arrival a list of a stop's departures is from (#428): that of the
+ * answer, where the page asks for the list from an arrival (context.change);
+ * null where there is none, or the trip has arrived and the list is from now.
+ */
+const arrivalOf = (board, context) => (context.change && board.arrival && board.arrival.state !== 'arrived' ? board.arrival : null);
+
+/**
+ * On the right of a departure from an arrival (#428): the minutes it leaves
+ * to change, over what they are; "only" below the minutes set; one the trip
+ * misses by how much, or that it leaves as the trip arrives. Said in words.
+ * Above an hour nothing, as of the minutes until a departure (MINUTES_MAX):
+ * the time it leaves stands below.
+ * @param change { kind, minutes, by } of changeRows
+ */
+function changeNode({ kind, minutes, by }, { t }) {
+  if (minutes > MINUTES_MAX) return h('span', { class: 'minutes change' });
+  const [shown, below, said] = kind === 'missed'
+    ? [t('arrival.missed'), by === 0 ? t('arrival.onArrival') : t('arrival.by', { count: by }), by === 0 ? t('arrival.missedOnArrival') : t('arrival.missedSaid', { count: by })]
+    : kind === 'short' ? [t('arrival.short', { count: minutes }), t('arrival.change'), t('arrival.shortSaid', { count: minutes })]
+      : [t('departures.minutes', { count: minutes }), t('arrival.change'), t('arrival.said', { count: minutes })];
+  return h('span', { class: 'minutes change' }, h('span', { 'aria-hidden': 'true' }, shown), h('small', { 'aria-hidden': 'true' }, below), h('span', { class: 'spoken' }, said));
+}
+
+/**
+ * The first row of a list from a trip's arrival at the stop (#428), which is
+ * no button: the trip's badge, "Arrival", below it when it comes with the
+ * delay as a sum and its platform, said as one sentence; on the right the
+ * minutes to change, which open the settings at them, and a cross for the
+ * list from now (app.js). Where the stop is skipped or the trip cancelled,
+ * it says so in their place, and the list is from now.
+ * @param arrival { line, mode, planned, delay, platform, state } as api/departures has it
+ */
+function arrivalRow(arrival, context) {
+  const { t, time, change } = context;
+  const ahead = arrival.state === 'ahead';
+  const gone = arrival.state === 'skipped' ? t('stop.skipped') : arrival.state === 'cancelled' ? t('trip.cancelled') : null;
+  const at = time(leavesAt(arrival));
+  // (what the sentence says, hidden from a screen reader where there is one)
+  const shown = ahead ? { 'aria-hidden': 'true' } : {};
+  const sign = lineBadge(arrival.line, arrival.mode, context, context.twoKinds?.has(arrival.line));
+  sign.attrs = { ...sign.attrs, ...shown };
+  const unknown = context.live && (arrival.delay === null || arrival.delay === undefined);
+  return h('div', { class: `row departure times-both arrival resting${gone ? ' cancelled' : ''}` },
+    sign,
+    h('span', { class: 'name', ...shown }, t('arrival.title')),
+    h('span', { class: 'details', ...shown },
+      h('span', { class: 'time' }, at),
+      gone ? h('span', { class: 'delay' }) : unknown ? unknownDelay(context) : delaySum(arrival.planned, arrival.delay ?? null, context),
+      h('span', { class: 'platform' }, gone ?? (arrival.platform ? t('stop.platform', { platform: arrival.platform }) : ''))),
+    ahead ? h('span', { class: 'spoken' }, t('arrival.rowSaid', { line: lineSaid(arrival.line, arrival.mode, context), time: at })) : null,
+    ahead ? h('span', { class: 'end' },
+      // (named by what it shows, which speech input says, and described by the sentence, which a screen reader adds: WCAG
+      // 2.5.3; the space keeps the two words apart in the name)
+      h('span', { id: 'least-said', hidden: true }, t('arrival.leastSaid', { count: change })),
+      h('button', { type: 'button', class: 'least', 'aria-expanded': String(Boolean(context.settingsOpen)), 'aria-controls': 'settings', 'aria-describedby': 'least-said', 'data-focus': 'least' },
+        h('span', {}, t('arrival.least', { count: change })), ' ', h('small', {}, t('arrival.change'))),
+      h('button', { type: 'button', class: 'clear', 'aria-label': t('arrival.fromNow'), title: t('arrival.fromNow'), 'data-focus': 'clear' }, iconOf(mdiClose))) : null);
 }
 
 // ---------- the lines of a stop ----------
@@ -400,7 +540,11 @@ export function lineLists(board, context) {
   const day = board.linesDay ?? board.today;
   const otherDay = Boolean(board.linesDay && board.today && board.linesDay.date !== board.today.date);
   const today = !otherDay && dayHolds(day?.date, day?.last, context);
-  if (!lines.length) return [h('p', { class: 'panel-empty' }, t('departures.none'))];
+  // (from an arrival, #428: the arrival first, and each way's next departure from it with the minutes it leaves to change)
+  const arrival = arrivalOf(board, context);
+  const first = arrival ? h('ul', { class: 'rows departures arrival-list' }, h('li', { class: 'arrival' }, arrivalRow(arrival, context))) : null;
+  const changeOf = (departure) => (arrival?.state === 'ahead' ? changeRows([departure], arrival, context.change, context.now)[0] ?? null : null);
+  if (!lines.length) return [first, h('p', { class: 'panel-empty' }, t('departures.none'))].filter(Boolean);
   const signed = lines.some((line) => line.ways.some((way) => way.departure?.warnings.length > 0));
   const kinds = [...new Set(lines.map((line) => kindOf(line.mode)))];
   // (each way with how often it leaves here that way now, and when last today, #289)
@@ -409,7 +553,7 @@ export function lineLists(board, context) {
   const way = (line, { to, facts, ...held }) => {
     const departure = nextOfWay(held, context.now, context.lost);
     return h('li', {}, departure && !leftAlready(departure, context.now)
-      ? departureRow({ ...departure, line: line.name, mode: line.mode }, signed, context, true)
+      ? departureRow({ ...departure, line: line.name, mode: line.mode }, signed, context, true, false, changeOf(departure))
       : h('div', { class: `row departure times-${times} by-line resting` },
         h('span', { class: 'name', title: to }, to),
         // (that none leaves in the next 24 hours, as long as the page knows: not beyond the two hours it holds of an answer
@@ -418,7 +562,7 @@ export function lineLists(board, context) {
     facts && today ? h('p', { class: 'line-facts' }, todayText(facts, context)) : null);
   };
   const towns = board.towns?.towns ?? [];
-  return [...kinds.flatMap((kind) => [
+  return [first, ...kinds.flatMap((kind) => [
     kinds.length > 1 ? h('h2', { class: 'rows-head' }, t(`mode.${kind}`)) : null,
     h('ul', { class: `line-rows${signed ? ' signed' : ''}` }, lines.filter((line) => kindOf(line.mode) === kind).map((line) =>
       h('li', {}, lineLink(line, context), h('ul', {}, line.ways.map((one) => way(line, one)))))),
@@ -639,7 +783,9 @@ export function stopToday(today, context) {
   // (not of a day that is over, as of an answer held from the day before, #375)
   if (!today || !dayHolds(today.date, today.last, context)) return null;
   // (of how many, where some of its lines do not run today: their badges are all under "Alle Linien")
-  const lines = (today.all ?? today.lines) > today.lines ? t('facts.linesOfToday', { count: today.lines, all: today.all }) : t('facts.linesToday', { count: today.lines });
+  // (with the stops close by, as a list from an arrival has them, #428: of those all together)
+  const lines = today.nearby ? t('facts.linesNearby', { count: today.lines })
+    : (today.all ?? today.lines) > today.lines ? t('facts.linesOfToday', { count: today.lines, all: today.all }) : t('facts.linesToday', { count: today.lines });
   const said = today.first === null ? t('facts.stopNone') : t('facts.stopToday', { lines, first: time(today.first), last: time(today.last) });
   return h('p', { class: 'facts' }, said);
 }

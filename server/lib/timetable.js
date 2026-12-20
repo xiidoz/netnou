@@ -20,6 +20,7 @@
 //            interpolates between them
 
 import { bearing, choiceKey, inChoice } from '../../public/choice.js';
+import { leavesAt } from '../../public/panel.js';
 import { NETS } from './network.js';
 import { searchList } from './search-list.js';
 import { addDays, localDate, serviceDayStart } from './time.js';
@@ -129,12 +130,23 @@ const HORIZON_S = 90;
 // In the reduced form of a vehicle (see lite()) the browser gets its position
 // now and this many seconds ahead.
 export const LITE_AHEAD_S = 60;
+// A stop is close enough to change to on foot where one of its platforms is
+// this near one of the stop's (#428; the connection search of #429 too).
+export const NEARBY_M = 400;
+// With the stops close by, a list has as many of a stop's own departures as it
+// would alone and theirs in that time, at most this many times as many in all
+// (#428): at a hub its own 40 departures reach 17 minutes ahead, all 40 of
+// them together 8.
+const NEAR_TIMES = 3;
+// The squares of the platforms by place (nearbyStations): 0.005°, about 550 m
+// north to south and less east to west, 360 m at 49°.
+const NEARBY_CELL = 0.005;
 
 const round5 = (x) => Math.round(x * 1e5) / 1e5;
 // Modes of a station whose stops are this near each other are at one of its
 // places (placesOf).
 const PLACE_MERGE_M = 25;
-const metres = (lat1, lon1, lat2, lon2) => Math.hypot((lon2 - lon1) * Math.cos((((lat1 + lat2) / 2) * Math.PI) / 180), lat2 - lat1) * 111_320;
+const metresApart = (lat1, lon1, lat2, lon2) => Math.hypot((lon2 - lon1) * Math.cos((((lat1 + lat2) / 2) * Math.PI) / 180), lat2 - lat1) * 111_320;
 
 /**
  * The places of a station where its modes stop apart (#234): each mode at the
@@ -146,7 +158,7 @@ const metres = (lat1, lon1, lat2, lon2) => Math.hypot((lon2 - lon1) * Math.cos((
 export function placesOf(middles) {
   const places = [];
   for (const middle of [...middles].sort((a, b) => b.weight - a.weight)) {
-    const near = places.find((place) => metres(place.lat, place.lon, middle.lat, middle.lon) <= PLACE_MERGE_M);
+    const near = places.find((place) => metresApart(place.lat, place.lon, middle.lat, middle.lon) <= PLACE_MERGE_M);
     if (near) near.modes.push(middle.mode);
     else places.push({ lat: middle.lat, lon: middle.lon, modes: [middle.mode] });
   }
@@ -1633,6 +1645,89 @@ export class Timetable extends Schedule {
   }
 
   /**
+   * When a trip gets to one of its stops (#428): by which of its calls it is,
+   * as a stop it calls at twice is two arrivals. Null for a trip unknown or
+   * not running on that day, a call it does not have, and its first stop,
+   * where it gets to nobody.
+   * @param date the service day, YYYYMMDD
+   * @returns { t, p, station, planned, delay, platform, line, mode, to,
+   *   skipped, cancelled }: `planned` in epoch seconds, `delay` the one
+   *   reported for the arrival there or null, `station` by its number
+   */
+  arrivalAt(tripId, date, call, realtime) {
+    const t = this.tripIndex.get(tripId);
+    if (t === undefined || !this.runsOn(t, date) || !Number.isInteger(call) || call < 1 || call >= this.stopCount(t)) return null;
+    const day = realtime ? realtime.day(date) : -1;
+    const row = day < 0 ? -1 : realtime.row(day, t);
+    const stop = this.stopsOf(t)[call];
+    const route = this.tripRoute[t];
+    return {
+      t,
+      p: call,
+      station: this.stationOf[stop],
+      planned: serviceDayStart(date) + this.schedArr(t, call),
+      delay: row < 0 ? null : realtime.arrDelay(row, call),
+      platform: this.stops.platform[stop],
+      line: this.lineName(route),
+      mode: this.routeModes[route],
+      to: this.headsign(t),
+      skipped: row >= 0 && realtime.skipped(row, call),
+      cancelled: row >= 0 && realtime.cancelled[row] === 1,
+    };
+  }
+
+  /**
+   * The stations close enough to a station to change to on foot (#428): those
+   * something leaves from with a platform within `metres` of one of its
+   * platforms, nearest first, each with how far its nearest platform is.
+   */
+  nearbyStations(station, metres = NEARBY_M) {
+    const { cells, platformsOf } = (this.nearbyIndex ??= this.#nearbyIndex());
+    const { lat, lon } = this.stops;
+    const best = new Map(); // station → metres of its nearest platform
+    for (const from of platformsOf.get(station) ?? [station]) {
+      const [row, col] = [Math.floor(lat[from] / NEARBY_CELL), Math.floor(lon[from] / NEARBY_CELL)];
+      // (how many squares each way: a degree of longitude is the shorter the further north)
+      const reach = Math.ceil(metres / (NEARBY_CELL * 111_320));
+      const across = Math.ceil(metres / (NEARBY_CELL * 111_320 * Math.cos((lat[from] * Math.PI) / 180)));
+      for (let r = row - reach; r <= row + reach; r++) {
+        for (let c = col - across; c <= col + across; c++) {
+          for (const to of cells.get(`${r} ${c}`) ?? []) {
+            const other = this.stationOf[to];
+            if (other === station) continue;
+            const far = metresApart(lat[from], lon[from], lat[to], lon[to]);
+            if (far <= metres && !(best.get(other) <= far)) best.set(other, far);
+          }
+        }
+      }
+    }
+    return [...best].map(([found, far]) => ({ station: found, metres: far })).sort((a, b) => a.metres - b.metres || a.station - b.station);
+  }
+
+  /** The platforms something leaves from, in squares by place; and every platform a trip calls at, by its station. */
+  #nearbyIndex() {
+    const cells = new Map();
+    const platformsOf = new Map();
+    const leaves = new Set();
+    for (let pattern = 0; pattern + 1 < this.patternStart.length; pattern++) {
+      for (let k = this.patternStart[pattern]; k < this.patternStart[pattern + 1]; k++) {
+        const stop = this.patternStops[k];
+        const station = this.stationOf[stop];
+        if (!platformsOf.has(station)) platformsOf.set(station, new Set());
+        platformsOf.get(station).add(stop);
+        // (the last stop of a pattern: nothing leaves from there)
+        if (k + 1 < this.patternStart[pattern + 1]) leaves.add(stop);
+      }
+    }
+    for (const stop of leaves) {
+      const key = `${Math.floor(this.stops.lat[stop] / NEARBY_CELL)} ${Math.floor(this.stops.lon[stop] / NEARBY_CELL)}`;
+      if (!cells.has(key)) cells.set(key, []);
+      cells.get(key).push(stop);
+    }
+    return { cells, platformsOf };
+  }
+
+  /**
    * Departures from a station (all its platforms): those of the next
    * `windowS` seconds, `limit` at most, and where they are fewer than
    * `least`, the next ones after them up to `least`, from the next
@@ -1643,8 +1738,20 @@ export class Timetable extends Schedule {
    *   many of them as a quiet one (#164)
    * @param later whether also those after them within the `windowS` seconds
    *   (`later`), which the page keeps for while its connection is lost (#364)
+   * @param from where a list from a trip's arrival starts (#428), in epoch
+   *   seconds: from then, or from now once that has passed
+   * @param counted where the list would start afresh, where the trip has got
+   *   later since `from` was set (#428): the limit and `least` count from
+   *   then, and what leaves before it, which the trip may now miss and the
+   *   page keeps, comes on top
+   * @param near the stations close by (nearbyStations) whose departures are in
+   *   the list too, each with the name of its stop (`stop`): `limit` then
+   *   counts the station's own, and theirs until the last of them come on top,
+   *   NEAR_TIMES times `limit` at most
+   * @param leaveOut the trip that is not listed, { t, date }: the one the
+   *   arrival is of
    */
-  departures(stationId, now, realtime, { windowS = 7200, limit = 40, least = 10, furthestS = 86_400, lines = [], later = false } = {}) {
+  departures(stationId, now, realtime, { windowS = 7200, limit = 40, least = 10, furthestS = 86_400, lines = [], later = false, from = null, counted = null, near = [], leaveOut = null } = {}) {
     const station = this.stopIndex.get(stationId);
     if (station === undefined || this.visitStart[station] === this.visitStart[station + 1]) return null;
 
@@ -1661,10 +1768,13 @@ export class Timetable extends Schedule {
       }
       return chosen.get(id);
     } : null;
-    const within = this.leaving(station, now, realtime, windowS, keep);
-    let found = within.slice(0, limit);
+    const start = from === null ? now : Math.max(from, now);
+    const sharp = from !== null && from > now;
+    const within = this.#leavingFrom([station, ...near], start, realtime, windowS, keep, leaveOut, sharp);
+    const before = counted === null ? 0 : within.filter((leaves) => Math.floor(leavesAt(leaves) / 60) * 60 < counted).length;
+    let found = within.slice(0, before + (near.length ? this.#nearLimit(within, before, station, limit) : limit));
     // (the longer search only where it is needed: a busy station has enough within the window)
-    if (found.length < least) found = this.leaving(station, now, realtime, furthestS, keep).slice(0, least);
+    if (found.length < before + least) found = this.#leavingFrom([station, ...near], start, realtime, furthestS, keep, leaveOut, sharp).slice(0, before + least);
     return {
       id: stationId,
       name: this.stops.name[station],
@@ -1673,16 +1783,40 @@ export class Timetable extends Schedule {
       lat: this.stops.lat[station],
       lon: this.stops.lon[station],
       notes: realtime?.notesOfStation(station) ?? [],
-      departures: found.map((leaves) => this.departureOf(leaves, realtime)),
-      ...(later ? { later: within.slice(found.length).map((leaves) => this.departureOf(leaves, realtime)) } : {}),
+      departures: found.map((leaves) => this.departureOf(leaves, realtime, station)),
+      ...(later ? { later: within.slice(found.length).map((leaves) => this.departureOf(leaves, realtime, station)) } : {}),
     };
   }
 
-  /** A departure as the board lists it, from what leaving() found. */
-  departureOf({ t, p, date, planned, delay, cancelled }, realtime) {
+  /**
+   * How many departures from `first` on a list with the stops close by has
+   * (#428): up to the `limit`th of the station's own, with those of the
+   * others until then; all, NEAR_TIMES times `limit` at most, where it has
+   * fewer of its own.
+   */
+  #nearLimit(within, first, station, limit) {
+    let own = 0;
+    for (let k = first; k < within.length && k - first < limit * NEAR_TIMES; k++) {
+      if (within[k].station === station && ++own === limit) {
+        // (and those that leave in the same second as it)
+        const until = within[k].planned + (within[k].delay ?? 0);
+        while (k + 1 < within.length && within[k + 1].planned + (within[k + 1].delay ?? 0) === until && k + 1 - first < limit * NEAR_TIMES) k++;
+        return k + 1 - first;
+      }
+    }
+    return limit * NEAR_TIMES;
+  }
+
+  /**
+   * A departure as the board lists it, from what leaving() found.
+   * @param asked the station whose departures are listed: one of another, a
+   *   stop close by (#428), says its name (`stop`)
+   */
+  departureOf({ t, p, date, planned, delay, cancelled, station }, realtime, asked = station) {
     const route = this.tripRoute[t];
     return {
       trip: `${this.tripId(t)}_${date}`,
+      ...(station !== undefined && station !== asked ? { stop: this.stops.name[station] } : {}),
       line: this.lineName(route),
       mode: this.routeModes[route],
       to: this.headsignAt(t, p),
@@ -1709,15 +1843,20 @@ export class Timetable extends Schedule {
    *   `index` is the number of the line (its address, Addresses.linePath), `at`
    *   its place; by kind, then by line as names of lines are sorted, the
    *   busier way first; null for an unknown station
+   * @param from, near, leaveOut as for departures(): from a trip's arrival,
+   *   with the stations close by, without the trip itself (#428)
    */
-  linesAt(stationId, now, realtime, { windowS = 86_400, laterS = 0 } = {}) {
+  linesAt(stationId, now, realtime, { windowS = 86_400, laterS = 0, from = null, near = [], leaveOut = null } = {}) {
     const station = this.stopIndex.get(stationId);
     if (station === undefined) return null;
+    const stations = [station, ...near];
     // (each line and its ways by their next station, with how many trips go which way)
     const found = new Map(); // line number → Map(next station → { trips, to })
-    for (let visit = this.visitStart[station]; visit < this.visitStart[station + 1]; visit++) {
+    for (const [visit, index] of stations.flatMap((at, index) => Array.from({ length: this.visitStart[at + 1] - this.visitStart[at] }, (_, k) => [this.visitStart[at] + k, index]))) {
       const pattern = this.visitPattern[visit];
+      // (of a stop close by only the trips listed from there, as in its departures: #leavingFrom)
       const p = this.visitPosition[visit];
+      if (!this.listedFrom(pattern, index, stations, p)) continue;
       const next = this.nextStation(pattern, p);
       if (next < 0) continue; // (its end: nothing leaves)
       for (let k = this.patternFirst[pattern]; k < this.patternFirst[pattern + 1]; k++) {
@@ -1745,8 +1884,9 @@ export class Timetable extends Schedule {
     let open = lines.reduce((sum, line) => sum + line.ways.length, 0);
     // (and after it, those within laterS: departures come by when they leave, so once every way has its next one,
     // the first beyond laterS ends the search)
-    const until = now + laterS;
-    for (const leaves of this.leaving(station, now, realtime, windowS)) {
+    const start = from === null ? now : Math.max(from, now);
+    const until = start + laterS;
+    for (const leaves of this.#leavingFrom(stations, start, realtime, windowS, null, leaveOut, from !== null && from > now)) {
       if (leaves.cancelled) continue;
       const expected = leaves.planned + (leaves.delay ?? 0);
       if (open === 0 && (laterS <= 0 || expected > until)) break;
@@ -1754,9 +1894,9 @@ export class Timetable extends Schedule {
       const way = wayOf.get(`${this.tripLine[leaves.t]} ${this.stationOf[next]}`);
       if (!way) continue;
       if (!way.departure) {
-        way.departure = this.departureOf(leaves, realtime);
+        way.departure = this.departureOf(leaves, realtime, station);
         open--;
-      } else if (laterS > 0 && expected <= until) (way.later ??= []).push(this.departureOf(leaves, realtime));
+      } else if (laterS > 0 && expected <= until) (way.later ??= []).push(this.departureOf(leaves, realtime, station));
     }
     return lines
       .sort((a, b) => MODES.indexOf(a.mode) - MODES.indexOf(b.mode) || a.name.localeCompare(b.name, undefined, { numeric: true }) || (a.agency ?? '').localeCompare(b.agency ?? ''))
@@ -1772,14 +1912,18 @@ export class Timetable extends Schedule {
    * @returns [{ line, mode, next, to, heading, key, also }], by kind, then by line
    *   as names of lines are sorted, then the busier direction first; null for
    *   an unknown station
+   * @param near the stations close by, nearest first, whose lines are there to choose from too (#428): those of the trips
+   *   listed from there (listedFrom)
    */
-  directions(stationId) {
+  directions(stationId, { near = [] } = {}) {
     const station = this.stopIndex.get(stationId);
     if (station === undefined) return null;
     const found = new Map();
-    for (let visit = this.visitStart[station]; visit < this.visitStart[station + 1]; visit++) {
+    const stations = [station, ...near];
+    for (const [visit, index] of stations.flatMap((at, index) => Array.from({ length: this.visitStart[at + 1] - this.visitStart[at] }, (_, k) => [this.visitStart[at] + k, index]))) {
       const pattern = this.visitPattern[visit];
       const p = this.visitPosition[visit];
+      if (!this.listedFrom(pattern, index, stations, p)) continue;
       const next = this.nextStation(pattern, p);
       if (next < 0) continue; // (its end: nothing leaves)
       const stop = this.patternStops[this.patternStart[pattern] + p];
@@ -1814,6 +1958,53 @@ export class Timetable extends Schedule {
     const here = this.stationOf[this.patternStops[start + p]];
     for (let k = start + p + 1; k < this.patternStart[pattern + 1]; k++) if (this.stationOf[this.patternStops[k]] !== here) return this.patternStops[k];
     return -1;
+  }
+
+  /**
+   * What leaves any of the stations (by their numbers) within `windowS`
+   * seconds of `now`, by when it leaves, each with its station, and without
+   * the trip `leaveOut` ({ t, date }) where one is given (#428). The first
+   * is the station asked for, the others those close by, nearest first
+   * (#428): of theirs only the trips listed from there (listedFrom).
+   * @param sharp whether `now` is the start of a list from a trip's arrival,
+   *   ahead (#428): then only what is shown to leave in its minute or after
+   *   it (leavesAt in public/panel.js, by which the page counts the minutes
+   *   to change), not what a list from now keeps for half a minute once left
+   */
+  #leavingFrom(stations, now, realtime, windowS, keep, leaveOut, sharp = false) {
+    const found = stations.flatMap((station, index) => this.leaving(station, now, realtime, windowS, keep)
+      .filter((leaves) => this.listedFrom(this.tripPattern[leaves.t], index, stations, leaves.p))
+      .map((leaves) => ({ ...leaves, station })));
+    const kept = leaveOut || sharp ? found.filter((leaves) => (!leaveOut || leaves.t !== leaveOut.t || leaves.date !== leaveOut.date) && (!sharp || Math.floor(leavesAt(leaves) / 60) * 60 >= now)) : found;
+    if (stations.length > 1) kept.sort((a, b) => a.planned + (a.delay ?? 0) - (b.planned + (b.delay ?? 0)) || a.day - b.day || a.t - b.t || a.p - b.p || a.station - b.station);
+    return kept;
+  }
+
+  /**
+   * Whether the trips of the pattern are listed from stations[index] as they
+   * leave its stop at position p (#428), where the first of the stations is
+   * the one asked for and the others are those close by, nearest first: from
+   * the first, all; from one close by, those that go on from here to a stop
+   * that is none of them all, as a town bus that loops back to where it
+   * started does, and do so from neither the first nor one nearer, where
+   * they are listed instead. One that only goes on to them is of no use from
+   * there. A trip so is listed once from the stops close by, from where it
+   * needs the shortest walk.
+   */
+  listedFrom(pattern, index, stations, p) {
+    if (index === 0) return true;
+    const start = this.patternStart[pattern];
+    const end = this.patternStart[pattern + 1];
+    // (whether it goes on from position k of its stops to one that is none of the stations)
+    const beyond = (k) => {
+      for (let next = k + 1; next < end; next++) if (!stations.includes(this.stationOf[this.patternStops[next]])) return true;
+      return false;
+    };
+    for (let k = start; k < end; k++) {
+      const at = stations.indexOf(this.stationOf[this.patternStops[k]]);
+      if (at >= 0 && at < index && beyond(k)) return false;
+    }
+    return beyond(start + p);
   }
 
   /**

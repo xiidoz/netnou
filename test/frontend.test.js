@@ -412,6 +412,43 @@ test('every key in use has a text and every text is in use', () => {
   for (const key of Object.keys(en)) assert.ok(used.has(key) || DYNAMIC_KEYS.some((prefix) => key.startsWith(prefix)), `${key} in locales/en.js is not used`);
 });
 
+test('a change of the minutes is a new question at once: an answer asked with the minutes before is not shown, nor its start kept (#428)', () => {
+  const app = withoutComments(read('app.js'));
+  const body = app.slice(app.indexOf('function setChange(change) {'), app.indexOf('changeTimer = setTimeout('));
+  // (+ tapped twice, more than CHANGE_ASK_MS apart: the answer for the first may come after the second, and would put back the start it cleared)
+  assert.match(body, /if \(selection\?\.arrival && !selection\.left\) \{\s*selection\.turn = \(selection\.turn \?\? 0\) \+ 1;\s*delete selection\.arrival\.since;/);
+  assert.match(app, /if \(state\.selection !== selection \|\| selection\.turn !== turn\) return;/);
+});
+
+test('the minutes to change are a spin button behind the gear after the departure times, its − and + out of the Tab order (#428)', () => {
+  const html = read('index.html').replace(/<!--[\s\S]*?-->/g, '');
+  const at = html.indexOf('<span id="change-label"');
+  assert.ok(html.indexOf('id="times-label"') < at && at < html.indexOf('id="clock-label"'), 'after the departure times, before the clock');
+  const row = html.slice(at, html.indexOf('</div>', html.indexOf('<div class="segmented stepper">', at)));
+  assert.match(row, /<button type="button" id="change-less" tabindex="-1" aria-label="1 minute less" data-i18n-aria-label="change\.less">−<\/button>/);
+  assert.match(row, /<input type="text" id="change" inputmode="numeric" autocomplete="off" role="spinbutton" aria-valuemin="1" aria-valuemax="60" aria-labelledby="change-label">/);
+  assert.match(row, /<button type="button" id="change-more" tabindex="-1" aria-label="1 minute more" data-i18n-aria-label="change\.more">\+<\/button>/);
+  const app = withoutComments(read('app.js'));
+  // (kept in the browser, and read back as a figure from 1 to 60 whatever was kept)
+  assert.match(app, /change: readChange\(loadSetting\('change', CHANGE_MIN\)\) \?\? CHANGE_MIN,/);
+  assert.match(app, /if \(!changed\) return;\s*saveSetting\('change', change\);/);
+  // (what the field says to a screen reader, and − and + at the ends, which keep the focus where it is)
+  assert.match(app, /changeField\.setAttribute\('aria-valuetext', t\('change\.said', \{ count: change \}\)\);/);
+  assert.match(app, /changeLess\.setAttribute\('aria-disabled', String\(change <= CHANGE_MIN\)\);/);
+  // a figure typed counts on Enter, when the field is left and when the settings close: the digit pad of an iPhone has no Enter
+  assert.match(app, /changeField\.addEventListener\('change', takeChange\);/);
+  assert.match(app, /if \(event\.key === 'Enter'\) \{\s*takeChange\(\);/);
+  assert.match(app, /function showSettings\(open\) \{\s*if \(!open\) takeChange\(\);/);
+  const css = read('style.css');
+  assert.match(css, /\.bubble \{[^}]*\swidth: 248px;/);
+  assert.match(css, /\.segmented\.stepper \{ display: grid; grid-template-columns: 56px 1fr 56px;/);
+  // (the field's ring over the borders of − and +, and the room of a finger)
+  assert.match(css, /\.stepper \.field:has\(input:focus-visible\) \{ z-index: 1; outline: 2px solid var\(--accent\);/);
+  assert.match(css, /\.stepper \.field::after \{ left: 0; right: 0; top: calc\(50% - 22px\); height: 44px; \}/);
+  // (a phone enlarges the page for a field with letters under 16 px)
+  assert.match(css, /\.stepper input \{[^}]*font-size: 16px;/);
+});
+
 test('what index.html hides from screen readers is no stop for the keyboard either', () => {
   const hidden = read('index.html').match(/<[a-z][^>]*\saria-hidden="true"[^>]*>/g) ?? [];
   // the arrows of the row of filters on a phone
@@ -475,8 +512,8 @@ test('what is opened or closed after a board or a vehicle on the map leaves a st
   // (and where details the page holds, or an address it could not ask about, take its place without a connection)
   assert.deepEqual(app.match(/setBoard\(null\b[^)]*\)/g), ['setBoard(null, false)', 'setBoard(null, false)', 'setBoard(null, false)', 'setBoard(null, false)']);
   // (the next address has a board where one is shown, not where the address before had one; and the lines chosen of a stop that is open, #164)
-  // (with the name of the details it was opened from, where it was, for the way back to them)
-  assert.match(app, /history\[step\]\(from \? \{ from, \.\.\.\(fromStop \? \{ fromStop \} : \{\}\) \} : null, '', new URL\(`\$\{path\}\$\{boardQuery\(location\.search, state\.board, state\.extra, state\.lines\)\}`/);
+  // (with the name of the details it was opened from, where it was, for the way back to them; and of a list from a trip's arrival, that, #428)
+  assert.match(app, /history\[step\]\(from \|\| Object\.keys\(more\)\.length \? \{ \.\.\.\(from \? \{ from \} : \{\}\), \.\.\.\(fromStop \? \{ fromStop \} : \{\}\), \.\.\.more \} : null, '', new URL\(`\$\{path\}\$\{boardQuery\(location\.search, state\.board, state\.extra, state\.lines\)\}`/);
   // (a vehicle chosen on the map goes straight to its trip, not by the map alone)
   const click = app.slice(app.indexOf("map.on('click'"));
   assert.doesNotMatch(click.slice(0, click.indexOf('});')), /showAddress/);
@@ -1181,7 +1218,10 @@ test('a finger finds what it means on every touch screen: vehicles, the names of
   // click with a mouse does what it does
   assert.match(css, /\.search-results li:not\(\.search-heading\) \{ min-height: 44px; \}/);
   assert.match(app, /drop\.style\.maxHeight = `\$\{Math\.floor\(Math\.max\(Math\.min\(3 \* 44, visible - 8\), visible - KEYBOARD_ROOM_PX\)\)\}px`;/);
-  assert.match(app, /if \(!keyboardUp \|\| event\.pointerType === 'mouse' \|\| document\.activeElement !== searchField \|\| !searchBox\.classList\.contains\('open'\) \|\| searchBox\.contains\(event\.target\)\) return;\s*const swallow = \(click\) => \{\s*stop\(\);\s*if \(click\.detail === 0\) return;\s*click\.stopPropagation\(\);\s*click\.preventDefault\(\);/);
+  assert.match(app, /if \(!keyboardUp \|\| event\.pointerType === 'mouse' \|\| document\.activeElement !== searchField \|\| !searchBox\.classList\.contains\('open'\) \|\| searchBox\.contains\(event\.target\)\) return;\s*swallowClick\(true\);/);
+  assert.match(app, /function swallowClick\(blur\) \{\s*const swallow = \(click\) => \{\s*stop\(\);\s*if \(click\.detail === 0\) return;\s*click\.stopPropagation\(\);\s*click\.preventDefault\(\);/);
+  // (so does a finger's press beside the minutes to change, which takes what it typed and leaves the details open, #428)
+  assert.match(app, /if \(document\.activeElement === changeField && event\.pointerType !== 'mouse'\) swallowClick\(false\);\s*showSettings\(false\);/);
   // (not a page zoomed in to read: a keyboard comes with the field's focus, at the page's own scale)
   assert.match(app, /document\.activeElement === searchField && Math\.abs\(view\.scale - 1\) < 0\.01;/);
   // (the map's tap is that click: nothing more to hold back on the map, so the next tap there is its own at once)
@@ -1476,8 +1516,8 @@ test('a start without a connection opens what the page holds for its address, sa
   assert.match(app, /selection\.failing = true;\s*selection\.connecting = false;/);
   // at the map, what was open last, where any of it lies ahead
   assert.match(app, /const fits = held && readBoard\(location\.search\) === null && \(atMap \|\| asked === choiceValue\(held\.lines \?\? \[\]\)\);\s*if \(fits && \(!atMap \|\| stillAhead\(held\)\)\) \{/);
-  // each answer stored, not a board's, with which address is open, the map alone too; the area with the server's clock
-  assert.match(app, /if \(entry\.board === null\) holdDetails\(path, \{ \.\.\.entry, selection: storable\(selection\) \}\);/);
+  // each answer stored, not a board's nor a list from a trip's arrival (#428), with which address is open, the map alone too; the area with the server's clock
+  assert.match(app, /if \(entry\.board === null && !selection\.arrival && !selection\.near\) holdDetails\(path, \{ \.\.\.entry, selection: storable\(selection\) \}\);/);
   assert.match(app, /showAddress\('', null\);\s*holdLast\(''\);/);
   assert.match(app, /holdArea\(area, state\.clockOffset\);/);
   assert.match(app, /const VISITED = HELD;/);

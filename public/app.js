@@ -15,7 +15,7 @@ import { FAVOURITE_NAME_ZOOM, HEART_MIDDLE, NAME_HEIGHT, PLACES_ZOOM, RAIL_MODES
 import { favouritesFrom, isFavourite, lineFavourite, metres, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from './favourites.js';
 import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choice.js';
 import { HELD, heldArea, heldDetails, heldLast, heldPaths, holdArea, holdDetails, holdLast } from './held.js';
-import { DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
+import { CHANGE_MAX, CHANGE_MIN, readChange, stepChange, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
 import { BOARD_MAX, BOARD_SHARE, BOARD_STOPS, boardBlocks, boardQuery, boardShare, displayQuery, ledBy, readBoard, readDisplay, readStops } from './display.js';
 import { mdiAppleKeyboardShift, mdiArrowCollapse, mdiArrowExpand, mdiArrowRight, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiCityVariantOutline, mdiCrosshairs, mdiFullscreen, mdiFullscreenExit, mdiHeart, mdiHeartOutline, mdiMinusCircleOutline, mdiNavigation, mdiPlus } from './vendor/material-design-icons/icons.js';
 import { AttributionControl, MapLibreMap, NavigationControl } from './vendor/maplibre-gl/maplibre-gl.mjs';
@@ -416,6 +416,7 @@ const state = {
   flags: loadSetting('flags', true) !== false, // the vehicles carry their delay as a flag
   theme: 'auto', // one of THEMES, see there
   times: 'both', // one of TIMES, see there
+  change: readChange(loadSetting('change', CHANGE_MIN)) ?? CHANGE_MIN, // the minutes a rider wants at a stop to change, see there
   clock: loadSetting('clock', true) !== false, // the board of a stop has a clock
   board: null, // the share of the screen in percent the open stop takes as a board, or null for its details (see "the board")
   extra: [], // the further stops on the board of the open stop: [{ path, joined }], see "a board of several stops"
@@ -4278,13 +4279,24 @@ window.visualViewport?.addEventListener('scroll', fitSearchDrop);
 // (the press that shuts it: its click goes nowhere, the map's included, whose tap is that very click)
 document.addEventListener('pointerdown', (event) => {
   if (!keyboardUp || event.pointerType === 'mouse' || document.activeElement !== searchField || !searchBox.classList.contains('open') || searchBox.contains(event.target)) return;
+  // (the keyboard goes with the field's focus; nor is it left on what was pressed, which did nothing)
+  swallowClick(true);
+}, true);
+
+/**
+ * The click of the press that has begun goes nowhere, the map's included,
+ * whose tap is that very click: of a press that shuts what a finger types
+ * into, the list of the search or the settings with the minutes to change
+ * (#428), which takes what was typed and is not to do more.
+ * @param blur whether the focus goes from what has it then
+ */
+function swallowClick(blur) {
   const swallow = (click) => {
     stop();
     if (click.detail === 0) return;
     click.stopPropagation();
     click.preventDefault();
-    // (the keyboard goes with the field's focus; nor is it left on what was pressed, which did nothing)
-    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    if (blur && document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   };
   const stop = () => {
     document.removeEventListener('click', swallow, true);
@@ -4298,7 +4310,7 @@ document.addEventListener('pointerdown', (event) => {
     addEventListener('pointerdown', stop, true);
     addEventListener('keydown', stop, true);
   });
-}, true);
+}
 
 /** Shuts the list, and on a narrow screen the field with it. */
 function closeSearch() {
@@ -4978,16 +4990,52 @@ const settings = $('settings');
 const settingsButton = $('settings-open');
 
 function showSettings(open) {
+  // (a figure typed and not yet taken counts as they close: the digit pad of an iPhone has no Enter)
+  if (!open) takeChange();
+  // (opened by the minutes to change of a list from an arrival: the keyboard back to them as they close, #428)
+  const least = () => panel.querySelector('.arrival .least');
+  const back = !open && settingsFromLeast && (settings.contains(document.activeElement) || document.activeElement === document.body);
+  if (!open) settingsFromLeast = false;
   settings.hidden = !open;
   settingsButton.setAttribute('aria-expanded', String(open));
+  least()?.setAttribute('aria-expanded', String(open));
+  if (back) least()?.focus({ preventScroll: true });
   // (the way back after a choice waits for the settings to close, see offerLanguage)
   if (!open && UNDO) offerLanguage();
 }
 settingsButton.addEventListener('click', () => showSettings(settings.hidden));
+// (whether the minutes to change of a list from an arrival opened them, #428)
+let settingsFromLeast = false;
+
+/**
+ * The minutes to change of a list from a trip's arrival open the settings
+ * with their row in view (#428), also where the settings scroll, as on a
+ * phone held sideways; by the keyboard or a mouse, the focus goes into their
+ * field, by a finger to their row, which a screen reader then reads (a
+ * finger does not get the digit pad before it taps the field), and back to
+ * the button as they close. Open, they close.
+ */
+function openSettingsAtChange(event) {
+  if (!settings.hidden) {
+    showSettings(false);
+    return;
+  }
+  settingsFromLeast = true;
+  showSettings(true);
+  const row = changeField.closest('.setting');
+  row.tabIndex = -1;
+  row.scrollIntoView({ block: 'nearest' });
+  (event.detail === 0 || event.pointerType === 'mouse' ? changeField : row).focus({ preventScroll: true });
+}
 // (as it begins, and before anything else hears of it: the map keeps some of what happens on it to itself)
 document.addEventListener('pointerdown', (event) => {
   // (not for the list of languages, which opens over them and goes back to them)
-  if (!settings.hidden && !settings.contains(event.target) && !settingsButton.contains(event.target) && !languagesDialog.contains(event.target)) showSettings(false);
+  // (nor for the minutes to change of a list from an arrival, which open and close them themselves)
+  if (settings.hidden || settings.contains(event.target) || settingsButton.contains(event.target) || languagesDialog.contains(event.target) || event.target.closest?.('.arrival .least')) return;
+  // (a finger typing the minutes to change has no Enter on an iPhone: its press beside them takes them, and does no more,
+  // as the details stay open with the list they are for, #428)
+  if (document.activeElement === changeField && event.pointerType !== 'mouse') swallowClick(false);
+  showSettings(false);
 }, true);
 
 // ---------- the list of languages ----------
@@ -5273,6 +5321,99 @@ async function chooseFromList(code) {
     });
   }
 }
+
+// The minutes a rider wants at a stop to change (#428), from CHANGE_MIN to
+// CHANGE_MAX, CHANGE_MIN unless set: the departures of a stop opened from a
+// trip start at its arrival and these. A spin button in the settings, kept
+// in the browser: − and + count at once, Up and Down by one, Page Up and
+// Page Down by five (stepChange); a figure typed in the digits of any script
+// counts on Enter, when the field is left and when the settings close
+// (readChange); anything else goes back to the figure before. A tap selects
+// the figure, so that typing replaces it. The figure shows as the rows show
+// figures, with the unit before or after it as the language writes it.
+const changeField = $('change');
+// (how long the minutes rest before the list from the arrival is asked for with them)
+const CHANGE_ASK_MS = 300;
+let changeTimer = null;
+const changeLess = $('change-less');
+const changeMore = $('change-more');
+// (the unit read with the figure as its description too: some screen readers read the figure alone, not aria-valuetext)
+const changeBefore = el('span', { class: 'unit', id: 'change-before', 'aria-hidden': 'true' });
+const changeAfter = el('span', { class: 'unit', id: 'change-after', 'aria-hidden': 'true' });
+changeField.before(changeBefore);
+changeField.after(changeAfter);
+changeField.setAttribute('aria-describedby', [changeBefore.id, changeAfter.id].join(' '));
+function showChange() {
+  const change = state.change;
+  const figure = formatNumber(change);
+  const text = withoutIsolates(t('departures.minutes', { count: change }));
+  const at = text.indexOf(figure);
+  changeBefore.textContent = at > 0 ? text.slice(0, at).trim() : '';
+  changeAfter.textContent = at >= 0 ? text.slice(at + figure.length).trim() : '';
+  changeField.value = figure;
+  changeField.setAttribute('aria-valuenow', String(change));
+  changeField.setAttribute('aria-valuetext', t('change.said', { count: change }));
+  changeLess.setAttribute('aria-disabled', String(change <= CHANGE_MIN));
+  changeMore.setAttribute('aria-disabled', String(change >= CHANGE_MAX));
+}
+function setChange(change) {
+  const changed = change !== state.change;
+  state.change = change;
+  showChange();
+  if (!changed) return;
+  saveSetting('change', change);
+  // (an open list from an arrival starts afresh, from the arrival and these, not from the start it had)
+  const selection = state.selection;
+  if (selection?.arrival && !selection.left) {
+    // (and an answer still on its way, asked with the minutes before, is not shown, nor its start kept: a new question
+    // from now, see loadSelection)
+    selection.turn = (selection.turn ?? 0) + 1;
+    delete selection.arrival.since;
+    if (selection.data && here() === selection.data.path) history.replaceState({ ...withoutArrival(history.state), ...arrivalStep(selection) }, '', location.href);
+    showSelection();
+    // (asked once the steps pause: Up held from 1 to 60 is one question, not 59)
+    clearTimeout(changeTimer);
+    changeTimer = setTimeout(() => {
+      if (state.selection === selection && selection.arrival && !selection.left) loadSelection();
+    }, CHANGE_ASK_MS);
+  }
+}
+/** Takes the figure typed into the field, or puts back the one before where it is none. */
+function takeChange() {
+  setChange(readChange(changeField.value) ?? state.change);
+}
+changeField.addEventListener('change', takeChange);
+changeField.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+    takeChange();
+    changeField.select();
+    return;
+  }
+  const change = stepChange(readChange(changeField.value) ?? state.change, event.key);
+  if (change === null) return;
+  event.preventDefault();
+  setChange(change);
+  changeField.select();
+});
+{
+  // (selected as it gets the focus, and kept so by the release of the press that gave it: else that puts the caret at it)
+  let focused = false;
+  changeField.addEventListener('focus', () => {
+    focused = true;
+    changeField.select();
+  });
+  changeField.addEventListener('mouseup', (event) => {
+    if (focused) event.preventDefault();
+    focused = false;
+  });
+}
+for (const [button, step] of [[changeLess, -1], [changeMore, 1]]) {
+  button.addEventListener('click', () => {
+    if (button.getAttribute('aria-disabled') === 'true') return;
+    setChange(Math.min(CHANGE_MAX, Math.max(CHANGE_MIN, state.change + step)));
+  });
+}
+showChange();
 
 // The clock on the board of a stop, or none for a board on a screen that
 // has a clock of its own: chosen in the settings, kept in the browser.
@@ -5662,8 +5803,9 @@ document.addEventListener('keydown', (event) => {
   // Escape closes what is on top: a dialog lies over all else and closes by itself, then the settings, then the details.
   if (aboutDialog.open || notesDialog.open || choiceDialog.open || languagesDialog.open) return;
   if (!settings.hidden) {
+    const fromLeast = settingsFromLeast && panel.querySelector('.arrival .least');
     showSettings(false);
-    settingsButton.focus();
+    if (!fromLeast) settingsButton.focus();
   } else if (state.selection) {
     // (details opened from others: back to those, as their way back goes, see showWayBack; else closed)
     const back = panelHead.querySelector('.panel-back');
@@ -5737,8 +5879,9 @@ const stopPathOf = ({ name, lat, lon }) => stopPathAt(name, Math.round(lat * 1e5
  * and gives the page its title.
  * @param from the name of the details this was opened from (sheetName), kept
  *   with the step for the way back to them (see "the way back")
+ * @param more what else the step keeps: of a list from a trip's arrival, that (arrivalStep)
  */
-function showAddress(path, title, from = null, fromStop = null) {
+function showAddress(path, title, from = null, fromStop = null, more = {}) {
   if (path !== servedAt) {
     document.title = withPlainMarks(title ?? pageTitle);
     servedAt = null;
@@ -5748,7 +5891,7 @@ function showAddress(path, title, from = null, fromStop = null) {
   const step = stepHeld ? 'replaceState' : 'pushState';
   stepHeld = false;
   // (the settings of the page in its address stay; a board, with its further stops, only where one is shown)
-  history[step](from ? { from, ...(fromStop ? { fromStop } : {}) } : null, '', new URL(`${path}${boardQuery(location.search, state.board, state.extra, state.lines)}`, document.baseURI));
+  history[step](from || Object.keys(more).length ? { ...(from ? { from } : {}), ...(fromStop ? { fromStop } : {}), ...more } : null, '', new URL(`${path}${boardQuery(location.search, state.board, state.extra, state.lines)}`, document.baseURI));
 }
 
 /**
@@ -5839,9 +5982,11 @@ function openFound(found, path, loaded, answer = null) {
   // (as from the search: on a narrow screen the details cover the lower half, so the stop goes above the middle; a board does not.
   // A display whose address names a section of the map keeps that section: it was set up so.)
   const kept = loaded && state.viewAsked;
-  if (!kept && !answer) map.easeTo({ center: [found.lon, found.lat], zoom: Math.max(map.getZoom(), SEARCH_ZOOM), offset: board === null ? stopOffset() : [0, 0], duration: 0 });
+  if (!kept && (!answer || history.state?.arrival)) map.easeTo({ center: [found.lon, found.lat], zoom: Math.max(map.getZoom(), SEARCH_ZOOM), offset: board === null ? stopOffset() : [0, 0], duration: 0 });
   // (landing here, not on a board: the one tip may follow, once the departures are there)
-  select('station', null, { at: found, counted: loaded, addressed: true, kept, stops, tip: loaded && board === null, from: history.state?.from, view: history.state?.view, ...(lines ? { lines } : {}), ...sent });
+  // (a list from a trip's arrival as the step has it, #428: asked for as such, not as the page was sent with the list from now)
+  const step = arrivalStep(history.state ?? {});
+  select('station', null, { at: found, counted: loaded, addressed: true, kept, stops, tip: loaded && board === null, from: history.state?.from, view: history.state?.view, ...(lines ? { lines } : {}), ...step, ...(step.arrival ? {} : sent) });
 }
 
 /**
@@ -6161,7 +6306,7 @@ function select(type, id, more = {}) {
  *   opened: the server counts that as a visit of its address, where visits
  *   are counted (#158). A trip has no address.
  */
-function selectionUrl({ type, id, line, at, route, fromTrip }, open = false, first = false, lines = state.lines, later = false) {
+function selectionUrl({ type, id, line, at, route, fromTrip, arrival, near }, open = false, first = false, lines = state.lines, later = false) {
   if (type === 'trip') return `api/trip?id=${encodeURIComponent(id)}${open ? '&open=1' : ''}`;
   // (a line is its name, its mode and its operator together, and its place where lines of the name are in places
   // apart, #152; where it runs is asked for until it is known, #148)
@@ -6170,7 +6315,10 @@ function selectionUrl({ type, id, line, at, route, fromTrip }, open = false, fir
   // lines with their next departures while they are shown, #255, which a board does not)
   // (and now and then those after them, for while the connection is lost, #364; of all lines too, where they can be shown)
   const choice = `${lines.length ? `&lines=${choiceValue(lines)}` : ''}${first ? '&directions=1' : ''}${(state.view === 'lines' || (later && !FIXED)) && state.board === null ? '&list=lines' : ''}${later ? '&later=1' : ''}`;
-  return `${at ? `api/departures?at=${at.lat.toFixed(5)},${at.lon.toFixed(5)}` : `api/departures?station=${encodeURIComponent(id)}`}${open ? '&open=1' : ''}${choice}`;
+  // (from a trip's arrival, #428: the trip, its call there, the minutes to change and the start the list has; and the stops
+  // close by, which stay for the visit from the trip, as after the cross; neither for a board, which is from now)
+  const around = state.board !== null ? '' : `${arrival ? `&${new URLSearchParams({ trip: arrival.trip, call: arrival.call, change: state.change, ...(arrival.since ? { since: arrival.since } : {}) })}` : ''}${arrival || near ? '&near=1' : ''}`;
+  return `${at ? `api/departures?at=${at.lat.toFixed(5)},${at.lon.toFixed(5)}` : `api/departures?station=${encodeURIComponent(id)}`}${open ? '&open=1' : ''}${choice}${around}`;
 }
 
 async function loadSelection(first = false) {
@@ -6304,6 +6452,9 @@ function takeAnswer(selection, data, first, sentAt = null) {
     data.linesDay = data.today ? { date: data.today.date, last: data.today.last } : null;
   }
   selection.data = data;
+  delete selection.fromNow;
+  // (the start of a list from an arrival, which moves only earlier: asked for with it from now on, #428)
+  if (selection.arrival && data.arrival?.start) selection.arrival.since = data.arrival.start;
   // (of the lines chosen when they were asked for: see renderStation)
   selection.linesShown = choiceValue(state.lines);
   if (data.directions) {
@@ -6328,7 +6479,7 @@ function takeAnswer(selection, data, first, sentAt = null) {
     if (kept?.lines !== undefined && sentAt !== null) selection.linesWanted = readChoice(choiceValue(kept.lines));
     const again = kept?.lines !== undefined && sentAt === null;
     if (again) state.lines = readChoice(choiceValue(kept.lines));
-    showAddress(data.path, stopTitle(data.name, data.town), selection.from);
+    showAddress(data.path, stopTitle(data.name, data.town), selection.from, null, arrivalStep(selection));
     shareable(true, true);
     // (a board keeps the stop it shows in the middle of the map, or all of its stops in view, unless the address of a display
     // says where the map is; once the map is there: placeSent)
@@ -6354,12 +6505,47 @@ function takeAnswer(selection, data, first, sentAt = null) {
     showAddress(data.address, tripTitle(data), selection.from, selection.fromStop);
     shareable(true);
   }
+  // (and with the step of the history, for Back, Forward and a reload: never in the address, #428)
+  if (selection.type === 'station' && (selection.arrival || selection.near) && here() === data.path) history.replaceState({ ...withoutArrival(history.state), ...arrivalStep(selection) }, '', location.href);
   showSelection(first);
   draw();
   selection.path ??= here();
   remember(selection);
   return false;
 }
+
+/**
+ * The list from now in place of that from a trip's arrival (#428), as a
+ * step of the history of its own: Back shows that from the arrival again.
+ * The stops close by stay in it. Until it comes, the word that it is on the
+ * way, or without a connection that it comes once that is back: what the
+ * answer from the arrival lists is not from now.
+ */
+function departuresFromNow() {
+  const selection = state.selection;
+  if (!selection?.arrival) return;
+  // (the cross goes with the row: the details keep the keyboard, which the first departure gets once they are there)
+  if (panel.contains(document.activeElement)) {
+    panel.focus({ preventScroll: true });
+    focusFirst = true;
+  }
+  history.pushState({ ...withoutArrival(history.state), near: true }, '', location.href);
+  delete selection.arrival;
+  selection.near = true;
+  selection.fromNow = true;
+  showSelection();
+  loadSelection();
+}
+
+/**
+ * What the step of the history keeps of a list of a stop opened from a trip
+ * (#428): the arrival it is from, with the start it has, and that the stops
+ * close by are in it, which they stay for the visit from the trip.
+ */
+function arrivalStep({ arrival, near }) {
+  return { ...(arrival ? { arrival: { ...arrival } } : {}), ...(arrival || near ? { near: true } : {}) };
+}
+const withoutArrival = (step) => Object.fromEntries(Object.entries(step ?? {}).filter(([key]) => key !== 'arrival' && key !== 'near'));
 
 /**
  * Shows the details of what is chosen, from what the server said of it last.
@@ -6430,6 +6616,9 @@ function fillPanel(head, ...nodes) {
   else if (same) same.focus({ preventScroll: true });
   else if (focused >= 0) panelBody.querySelectorAll(FOCUSED_IN_BODY)[focused]?.focus({ preventScroll: true });
   else if (inHead >= 0) (panelHead.querySelectorAll('button')[inHead] ?? panel).focus({ preventScroll: true });
+  // (the first row, where one was to have it and the details held it meanwhile: not before there is one)
+  else if (focusFirst && document.activeElement === panel) panelBody.querySelector(FOCUSED_IN_BODY)?.focus({ preventScroll: true });
+  if (focusFirst && document.activeElement !== panel) focusFirst = false;
   // (what had it is gone, with nothing in its place: the details keep it, not the page)
   if (hadFocus && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true });
   focusGivenBack = false;
@@ -6444,6 +6633,9 @@ function fillPanel(head, ...nodes) {
 
 // (what is to have the keyboard focus once the panel is filled anew, by its data-focus: see "a board of several stops")
 let focusNext = null;
+// (whether the first row of the lists is to have it then, which the details hold meanwhile: after the cross of a list
+// from an arrival, #428)
+let focusFirst = false;
 // (what the keyboard is to land on once details gone back to are there: the row or link the details left were opened by;
 // not where it has gone elsewhere meanwhile, as into the search)
 let focusBack = null;
@@ -6507,6 +6699,8 @@ panel.addEventListener('click', (event) => {
   else if (way) showWay(Number(way.dataset.way));
   else if (toLine) selectLine(JSON.parse(toLine.dataset.line), { from: sheetName(), fromStop: stopOpen() });
   else if (view) showView(view.dataset.view);
+  else if (event.target.closest('.arrival .least')) openSettingsAtChange(event);
+  else if (event.target.closest('.arrival .clear')) departuresFromNow();
   else if (event.target.closest('.choice-open')) openChoice();
   else if (event.target.closest('.choice-clear')) applyChoice([]);
   else if (event.target.closest('.timetable-key')) {
@@ -6962,7 +7156,8 @@ function remember(selection) {
   const entry = { selection, view: state.view, lines: state.lines, board: state.board, directions: state.directions };
   visited.set(path, entry);
   if (visited.size > VISITED) visited.delete(visited.keys().next().value);
-  if (entry.board === null) holdDetails(path, { ...entry, selection: storable(selection) });
+  // (not a list from a trip's arrival, nor with the stops close by: what the stop shows when it is opened again, #428)
+  if (entry.board === null && !selection.arrival && !selection.near) holdDetails(path, { ...entry, selection: storable(selection) });
   if (state.selection === selection && !selection.left) holdLast(entry.board === null ? path : '');
 }
 
@@ -7587,8 +7782,11 @@ function renderTrip(trip, scrollToNext) {
     const favourite = favouriteStop(stop);
     if (!towns[i] && tallMark(stop.modes, trip.mode)) classes.push('tall');
     const chosen = i === chosenAt;
+    // (a stop it has not reached yet after the stop it was opened from opens with what leaves there after it arrives, #428:
+    // not its first, a stop it skips, nor any of a trip that is cancelled; never on a screen on a wall)
+    const fromArrival = !state.display && !trip.cancelled && !stop.skipped && i > 0 && i > chosenAt && stop.arr + (stop.arrDelay ?? stop.depDelay ?? 0) >= trip.now;
     const said = `${stopSaid(stop.modes, trip.mode, favourite, drawn)}${isNext ? `${commaOf(language)}${t('trip.next')}` : ''}${chosen ? `${commaOf(language)}${t('stop.chosen')}` : ''}`;
-    const row = el('button', { type: 'button', class: classes.join(' '), data: { station: stop.station, call: i }, onclick: () => select('station', stop.station, { from: sheetName(), hint: { name: stop.name }, call: i }) }, [
+    const row = el('button', { type: 'button', class: classes.join(' '), data: { station: stop.station, call: i }, onclick: () => select('station', stop.station, { from: sheetName(), hint: { name: stop.name }, call: i, ...(fromArrival ? { arrival: { trip: trip.id, call: i } } : {}) }) }, [
       el('span', { class: 'rail' }, [toDom(stopSign(stop.modes, trip.mode, favourite)), ...(chosen ? [toDom(stopRing(stop.modes, trip.mode, favourite, `ring-${i}`))] : [])]),
       el('span', { class: 'time', text: formatTime(leavesAt({ planned, delay })) }),
       stop.skipped ? el('span') : delaySum(planned, delay),
@@ -7990,14 +8188,17 @@ function renderStation(board) {
   // (as the server writes them into the page of the stop: panel.js)
   // (its next departures, or all its lines: until they come, a word that they are on the way)
   // (and without a connection, where other lines are chosen than those the departures held are of: not those of the others)
-  const waiting = state.view === 'lines' ? !board.lines : otherLinesHeld();
+  // (and after the cross of a list from an arrival, until the list from now comes: departuresFromNow)
+  const waiting = state.selection?.fromNow || (state.view === 'lines' ? !board.lines : otherLinesHeld());
   const drawn = drawing();
   // (where the connection is lost, that they will come once it is back: see "a connection lost")
   // (without a connection, that they load once it is back, and a button to try at once; quiet: the head says why)
   const notYet = state.selection?.failing
     ? [el('p', { class: 'panel-empty', text: t('panel.loadFailed') }), retryButton(() => state.selection?.asking?.catch(() => {}) ?? loadSelection())]
     : [el('p', { class: 'panel-empty', text: t('panel.loading') })];
-  const listed = waiting ? notYet : (state.view === 'lines' ? lineLists : departureLists)(board, drawn).map((node) => toDom(node));
+  // (from a trip's arrival: with the minutes to change, and whether the settings they open are open, #428)
+  const around = state.selection?.arrival && !FIXED ? { ...drawn, change: state.change, settingsOpen: !settings.hidden } : drawn;
+  const listed = waiting ? notYet : (state.view === 'lines' ? lineLists : departureLists)(board, around).map((node) => toDom(node));
   // (what leaves it today, #289: not on a screen on a wall, which shows its departures alone)
   const today = FIXED ? null : stopToday(board.today, drawn);
   fillPanel([toDom(panelHeadOf(stopHeading(board.name, board.town), today, departuresSub(), notesList(board.notes)))], ...listed);
@@ -8489,11 +8690,14 @@ function setBoard(share, written = true) {
     showSelection();
     const at = state.selection?.data;
     // (all its lines, where the step it is at showed those and they are not there yet: see showView)
-    if (share === null && state.view === 'lines' && at && !at.lines) loadSelection();
+    // (a list from a trip's arrival, or with the stops close by, is not a board's, which is from now, of the stop alone:
+    // asked again either way, #428)
+    const around = state.selection?.type === 'station' && at && (state.selection.arrival || state.selection.near);
+    if (share === null && ((state.view === 'lines' && at && !at.lines) || around)) loadSelection();
     if (share !== null && state.selection?.type === 'station' && at) {
       showBoardStops(at);
       // (the further stops it had before it was made small, with their departures as they are now)
-      if (state.extra.length) loadSelection();
+      if (state.extra.length || around) loadSelection();
     }
   }
   showBoardButton();

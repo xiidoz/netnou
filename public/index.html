@@ -130,6 +130,17 @@
           <button type="button" data-times-choice="both" aria-pressed="true" data-i18n="times.both">Both</button>
         </div>
       </div>
+      <!-- The minutes a rider wants at a stop to change (#428): a spin button,
+           its − and + out of the Tab order as in the usual one; app.js puts
+           the unit around the figure as the language writes it. -->
+      <div class="setting">
+        <span id="change-label" data-i18n="change.label">Minutes to change</span>
+        <div class="segmented stepper">
+          <button type="button" id="change-less" tabindex="-1" aria-label="1 minute less" data-i18n-aria-label="change.less">−</button>
+          <label class="field"><input type="text" id="change" inputmode="numeric" autocomplete="off" role="spinbutton" aria-valuemin="1" aria-valuemax="60" aria-labelledby="change-label"></label>
+          <button type="button" id="change-more" tabindex="-1" aria-label="1 minute more" data-i18n-aria-label="change.more">+</button>
+        </div>
+      </div>
       <div class="setting" role="group" aria-labelledby="clock-label">
         <span id="clock-label" data-i18n="clock.label">Clock on the board</span>
         <div class="segmented">

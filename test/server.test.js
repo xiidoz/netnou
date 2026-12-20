@@ -13,6 +13,7 @@ import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 import { LANGUAGES } from '../public/i18n.js';
+import { leavesAt } from '../public/panel.js';
 import { addDays } from '../server/lib/time.js';
 import { encodeFeed, makeZip, startUpstream } from './helpers.js';
 
@@ -487,6 +488,46 @@ test('/api/departures', async () => {
   assert.deepEqual((await get('/api/nothing')).json, { error: 'not found' });
 });
 
+test('/api/departures from a trip\'s arrival (#428): the arrival, the list from it plus the minutes to change, the trip itself not', async () => {
+  await until(async () => (await get('/api/departures?station=B')).json.departures, 'the timetable');
+  // (the shuttle is at Beta at half past every hour, its calls 1, 3, 5 …: the next one still to come)
+  const nowS = Date.now() / 1000;
+  const midnight = Date.UTC(+today.slice(0, 4), +today.slice(4, 6) - 1, +today.slice(6, 8)) / 1000;
+  const hour = Math.floor((nowS - midnight - 1800) / 3600) + 1;
+  const call = 2 * hour + 1;
+  const asked = (more) => get(`/api/departures?station=B&trip=T1_${today}&call=${call}${more}`);
+  const { json } = await asked('&change=3');
+  const { arrival } = json;
+  assert.deepEqual([arrival.line, arrival.mode, arrival.to, arrival.state], ['U1', 'subway', 'Rundkurs', 'ahead']);
+  assert.equal(arrival.planned, midnight + hour * 3600 + 1800);
+  // (the minute it is shown to arrive in, leavesAt in public/panel.js)
+  const minute = Math.floor(leavesAt(arrival) / 60) * 60;
+  assert.equal(arrival.start, minute + 180);
+  // (not the trip itself, which goes on from Beta; its run of the next day is another trip)
+  assert.ok(!json.departures.some((dep) => dep.trip === `T1_${today}`));
+  assert.ok(json.departures.every((dep) => Math.floor(leavesAt(dep) / 60) * 60 >= arrival.start));
+  // (the minutes to change are 1 to 60, 1 unless they are given as such)
+  for (const [change, minutes] of [['0', 1], ['99', 60], ['x', 1], ['2.6', 3], ['', 1]]) {
+    assert.equal((await asked(`&change=${change}`)).json.arrival.start, minute + minutes * 60, `change=${change}`);
+  }
+  // (a start the list already has, where it is earlier: it moves only earlier)
+  assert.equal((await asked(`&change=3&since=${minute + 60}`)).json.arrival.start, minute + 60);
+  assert.equal((await asked(`&change=3&since=${minute + 600}`)).json.arrival.start, minute + 180);
+});
+
+test('/api/departures from an arrival that has been, or of a trip or stop it does not have: the list from now', async () => {
+  // (yesterday's shuttle got to Beta at 0:30 yesterday)
+  const yesterday = addDays(today, -1);
+  const past = (await get(`/api/departures?station=B&trip=T1_${yesterday}&call=1&change=3`)).json;
+  assert.equal(past.arrival.state, 'arrived');
+  assert.equal(past.arrival.start, null);
+  assert.ok(past.departures[0].planned + (past.departures[0].delay ?? 0) <= past.now + 3600);
+  // (an unknown trip, a call that is not at the stop asked for: no arrival at all)
+  assert.equal((await get('/api/departures?station=B&trip=nope_20261003&call=1')).json.arrival, undefined);
+  assert.equal((await get(`/api/departures?station=A&trip=T1_${today}&call=1`)).json.arrival, undefined);
+  // (and without a trip, as before)
+  assert.equal((await get('/api/departures?station=B')).json.arrival, undefined);
+});
 test('static files: types, revalidation, HEAD, gzip and Brotli', async () => {
   const page = await request('/');
   assert.equal(page.status, 200);

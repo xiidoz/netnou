@@ -699,6 +699,11 @@ going.
 | `directions` | `1`: also list the lines of the station and their directions (`directions` below), for choosing among them |
 | `list` | `lines`: also list every line of the station with the next departure each way (`lines` below), of all lines, whatever `lines` chooses (#255) |
 | `later` | `1`: also the departures after those listed, within the next two hours (`later` below), for while a connection is lost (#364) |
+| `trip` | the id of a trip that calls at the station, as `/api/trip` takes it: the departures from its arrival there (`arrival` below, #428), with `call` |
+| `call` | with `trip`: which of the trip's stops, counted from 0 as the `stops` of [`/api/trip`](#get-apitrip); a stop it calls at twice is two calls |
+| `change` | with `trip`: the minutes to change, whole minutes from 1 to 60; 1 where it is not such a number |
+| `since` | with `trip`: where the list from the arrival started when it was first asked for, in epoch seconds, as `arrival.start` said; a later start is not taken, so the list only ever starts earlier |
+| `near` | `1`: also the departures of the stops close by (below), as with `trip`; the page asks so for as long as a stop is open from a trip |
 
 404 `{ "error": "station not found" }` for an unknown id and for a place
 without a station.
@@ -815,6 +820,45 @@ and then, not with every refresh, and keeps them for while its connection is
 lost, when they move up as others leave (#364). At the busiest stations of
 Germany they are about 400 departures, about 5 KB compressed; with
 `list=lines`, each way's as well, about twice that.
+
+With `trip` and `call` the answer also has `arrival`, where the trip calls
+at the station by that call (#428); not where it does not, or where the trip
+is unknown or does not run that day.
+
+```json
+"arrival": { "line": "U1", "mode": "subway", "to": "Langwasser Süd", "planned": 1794832840, "delay": 120, "platform": "1", "start": 1794833040, "state": "ahead" }
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `planned` | integer | when the trip is to get there by its timetable, epoch seconds |
+| `delay` | integer or null | the delay reported for its arrival there, in seconds, or `null` where none is |
+| `platform` | string | the platform it gets to, as for a stop of [a trip](#get-apitrip) |
+| `start` | integer or null | where the list starts: the minute the arrival is shown in (the planned time moved by the delay in whole minutes) plus `change` minutes, or `since` where that is earlier; `null` unless `state` is `ahead` |
+| `state` | string | `ahead`; `arrived` once the expected arrival has passed; `skipped` where the trip skips the stop, `cancelled` where it is cancelled |
+
+While the arrival is `ahead`, `departures` and `later` start at `start`,
+or at now once that has passed: those shown to leave in its minute or after
+it. Where `since` is the earlier, what leaves before the start the list
+would have without it comes on top of the 40, so a busy station still lists
+as many departures to change to. Each way of `lines` has its next departure
+from that start without `since`. All of them leave out the trip itself
+(its other runs, on other days, are other trips). Otherwise
+they start at now, as without `trip`. Either way they include the
+departures of the stops close by: those that something leaves from with a
+platform within 400 m of one of the station's platforms. All the
+station's own departures are listed. A trip of a stop close by is listed
+only where it goes on from there to a stop that is neither the station nor
+one of them, as a town bus that loops back to where it started does, and only from the nearest of the
+station and those stops where it does so: from where it needs the shortest
+walk. Each departure of
+such a stop has `stop`, the name of its stop. The 40 then count the
+station's own departures, and those of the stops close by in that time come
+on top, up to 120 in all, so a busy station lists as far ahead as it would
+alone. `directions` and `lines`
+then cover their lines too, and `today` counts the lines and times of them
+all, says `"nearby": true`, and has no `all`. `name`, `path` and the
+rest stay those of the station asked for.
 
 `warnings` of a departure are those of the notes of its trip that warn, the
 ones with the `severity` `"warning"` or `"severe"`: what is wrong with it
