@@ -254,6 +254,17 @@ test('the lines of a stop from an arrival: those close by in, the trip itself no
   assert.ok(!timetable.directions('B').some((direction) => direction.line === '9'));
 });
 
+test('what leaves a stop and those close by together: a line and a destination of both keeps what the stop itself says of it', async () => {
+  const { facts } = await import('../server/lib/facts.js');
+  const own = facts(timetable).stop(station('B'), at('12:00'));
+  const together = facts(timetable).stops([station('B'), ...near()], at('12:00'));
+  const nordtor = facts(timetable).stop(station('N'), at('12:00'));
+  // (tram 4 to Campus leaves B all day, and N at 18:00 alone: its first, last and how often are those of B)
+  const shared = [...own.lines].flatMap(([line, ways]) => [...ways.keys()].filter((to) => nordtor.lines.get(line)?.has(to)).map((to) => [line, to]));
+  assert.ok(shared.length > 0, 'a line and a destination of both');
+  for (const [line, to] of shared) assert.deepEqual(together.lines.get(line).get(to), own.lines.get(line).get(to));
+});
+
 test('what leaves a stop and those close by on the service day, together: their lines once each, the first and the last of any', async () => {
   const { facts } = await import('../server/lib/facts.js');
   const own = facts(timetable).stop(station('B'), at('12:00'));

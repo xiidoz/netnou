@@ -606,7 +606,8 @@ export class Facts {
     for (const other of near) {
       const known = this.stop(other, now);
       if (known.date !== own.date) continue;
-      for (const [line, ways] of known.lines) lines.set(line, new Map([...(lines.get(line) ?? []), ...ways]));
+      // (a line and a destination of more than one: as the station itself says it, else the nearest of them)
+      for (const [line, ways] of known.lines) lines.set(line, new Map([...ways, ...(lines.get(line) ?? [])]));
       if (known.first !== null && (first === null || known.first < first)) first = known.first;
       if (known.last !== null && (last === null || known.last > last)) last = known.last;
     }
