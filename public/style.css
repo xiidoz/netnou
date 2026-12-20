@@ -344,11 +344,11 @@ button { font: inherit; color: inherit; }
 }
 /* Where the screen is too short for the settings, as a phone held sideways or a low window, they scroll in their box,
    without the tip, which a box that scrolls would cut off; a small phone upright has room for them. */
-@media (max-height: 520px) {
+@media (max-height: 540px) {
   .bubble { max-height: calc(100dvh - 2 * var(--gap) - var(--safe-top) - var(--safe-bottom) - 46px); overflow-y: auto; overscroll-behavior: contain; }
   .bubble::before { display: none; }
 }
-@media (max-height: 520px) and (min-width: 721px) {
+@media (max-height: 540px) and (min-width: 721px) {
   .bubble { max-height: calc(100dvh - 2 * var(--gap) - var(--safe-top) - var(--safe-bottom)); }
 }
 /* A setting: what it is called, and under it the choice. */
@@ -1260,6 +1260,8 @@ summary.days-head .icon { align-self: center; width: 20px; height: 20px; color: 
    which open the settings at them, and a cross for the list from now. */
 .row.departure.arrival { cursor: default; border-bottom: 1px solid var(--border); padding-block: 8px 9px; margin-bottom: 2px; }
 .row.departure.arrival > .name { font-weight: 650; }
+/* (its time, the delay and the platform go on in a second line where a language needs more room than the row has) */
+.row.departure.arrival > .details { flex-wrap: wrap; row-gap: 0; }
 .row.departure.arrival > .end { grid-column: -2; grid-row: 1 / 3; justify-self: end; display: flex; align-items: center; gap: 2px; margin-inline-end: -10px; }
 .row.departure.arrival .least { display: grid; justify-items: end; min-height: 44px; padding: 6px 4px; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 650; line-height: 1.15; white-space: nowrap; cursor: pointer; }
 .row.departure.arrival .least small { font-size: 12px; font-weight: 400; }

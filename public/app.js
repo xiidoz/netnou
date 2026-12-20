@@ -5371,7 +5371,7 @@ function setChange(change) {
     // (asked once the steps pause: Up held from 1 to 60 is one question, not 59)
     clearTimeout(changeTimer);
     changeTimer = setTimeout(() => {
-      if (state.selection === selection && selection.arrival) loadSelection();
+      if (state.selection === selection && selection.arrival && !selection.left) loadSelection();
     }, CHANGE_ASK_MS);
   }
 }
