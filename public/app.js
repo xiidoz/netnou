@@ -5365,6 +5365,9 @@ function setChange(change) {
   // (an open list from an arrival starts afresh, from the arrival and these, not from the start it had)
   const selection = state.selection;
   if (selection?.arrival && !selection.left) {
+    // (and an answer still on its way, asked with the minutes before, is not shown, nor its start kept: a new question
+    // from now, see loadSelection)
+    selection.turn = (selection.turn ?? 0) + 1;
     delete selection.arrival.since;
     if (selection.data && here() === selection.data.path) history.replaceState({ ...withoutArrival(history.state), ...arrivalStep(selection) }, '', location.href);
     showSelection();

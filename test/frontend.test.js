@@ -412,6 +412,14 @@ test('every key in use has a text and every text is in use', () => {
   for (const key of Object.keys(en)) assert.ok(used.has(key) || DYNAMIC_KEYS.some((prefix) => key.startsWith(prefix)), `${key} in locales/en.js is not used`);
 });
 
+test('a change of the minutes is a new question at once: an answer asked with the minutes before is not shown, nor its start kept (#428)', () => {
+  const app = withoutComments(read('app.js'));
+  const body = app.slice(app.indexOf('function setChange(change) {'), app.indexOf('changeTimer = setTimeout('));
+  // (+ tapped twice, more than CHANGE_ASK_MS apart: the answer for the first may come after the second, and would put back the start it cleared)
+  assert.match(body, /if \(selection\?\.arrival && !selection\.left\) \{\s*selection\.turn = \(selection\.turn \?\? 0\) \+ 1;\s*delete selection\.arrival\.since;/);
+  assert.match(app, /if \(state\.selection !== selection \|\| selection\.turn !== turn\) return;/);
+});
+
 test('the minutes to change are a spin button behind the gear after the departure times, its − and + out of the Tab order (#428)', () => {
   const html = read('index.html').replace(/<!--[\s\S]*?-->/g, '');
   const at = html.indexOf('<span id="change-label"');
