@@ -1984,23 +1984,27 @@ export class Timetable extends Schedule {
    * Whether the trips of the pattern are listed from stations[index] as they
    * leave its stop at position p (#428), where the first of the stations is
    * the one asked for and the others are those close by, nearest first: from
-   * the first, all; from one close by, those that leave neither the first nor
-   * one nearer, where they are listed instead, and that go on from here to a
-   * stop that is none of them all, as a town bus that loops back to where it
-   * started does; one that only goes on to them is of no use. A trip so is
-   * listed once, from where it needs the shortest walk.
+   * the first, all; from one close by, those that go on from here to a stop
+   * that is none of them all, as a town bus that loops back to where it
+   * started does, and do so from neither the first nor one nearer, where
+   * they are listed instead. One that only goes on to them is of no use from
+   * there. A trip so is listed once from the stops close by, from where it
+   * needs the shortest walk.
    */
   listedFrom(pattern, index, stations, p) {
     if (index === 0) return true;
     const start = this.patternStart[pattern];
     const end = this.patternStart[pattern + 1];
-    // (its end is no stop it leaves)
-    for (let k = start; k < end - 1; k++) {
+    // (whether it goes on from position k of its stops to one that is none of the stations)
+    const beyond = (k) => {
+      for (let next = k + 1; next < end; next++) if (!stations.includes(this.stationOf[this.patternStops[next]])) return true;
+      return false;
+    };
+    for (let k = start; k < end; k++) {
       const at = stations.indexOf(this.stationOf[this.patternStops[k]]);
-      if (at >= 0 && at < index) return false;
+      if (at >= 0 && at < index && beyond(k)) return false;
     }
-    for (let k = start + p + 1; k < end; k++) if (!stations.includes(this.stationOf[this.patternStops[k]])) return true;
-    return false;
+    return beyond(start + p);
   }
 
   /**
