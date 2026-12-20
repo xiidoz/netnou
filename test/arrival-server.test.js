@@ -3,7 +3,8 @@
 // whose nearest platforms are close enough to change to on foot
 // (Timetable.nearbyStations).
 //
-//   A —— B —— C —— B   the loop trip, at B twice (13:44 and 13:56)
+//   A —— B —— C —— B   the loop trip, at B twice (13:44 and 13:56); tram 4 from B at 13:46 and 13:50:30
+//   A —— B —— C        the night trip, at B at 24:40 of the Monday; tram 4 from B at 24:45, and 0:50 of the Tuesday
 //   N, 300 m north of B; Z, 342 m away, where a trip only ends;  F, 456 m north of B;  P, a station whose nearest
 //   platform is 362 m east of B, though the station's own point is 435 m away
 import assert from 'node:assert/strict';
@@ -38,15 +39,21 @@ const FEED = {
     'P2,Post,49.42,11.007,0,P,2',
     'Z,Zielhof,49.423,11.001,0,,',
   ].join('\n'),
-  'routes.txt': 'route_id,agency_id,route_short_name,route_type\nU1,1,U1,1\nB9,1,9,3\n',
-  'trips.txt': 'route_id,service_id,trip_id,trip_headsign\nU1,WD,loop,Bahnhof\nB9,WD,from-n,Campus\nB9,WD,from-f,Campus\nB9,WD,from-p,Campus\n',
+  'routes.txt': 'route_id,agency_id,route_short_name,route_type\nU1,1,U1,1\nB9,1,9,3\nT4,1,4,0\n',
+  'trips.txt': 'route_id,service_id,trip_id,trip_headsign\nU1,WD,loop,Bahnhof\nB9,WD,from-n,Campus\nB9,WD,from-f,Campus\nB9,WD,from-p,Campus\nB9,WD,to-z,Zielhof\nT4,WD,b-1,Campus\nT4,WD,b-2,Campus\nU1,WD,night,Campus\nT4,WD,late,Campus\nT4,WD,early,Campus\n',
   'calendar.txt': `service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nWD,1,1,1,1,1,0,0,${MONDAY},20261204\n`,
   'stop_times.txt': [
     'trip_id,arrival_time,departure_time,stop_id,stop_sequence',
     'loop,13:30:00,13:30:00,A,0', 'loop,13:44:00,13:45:00,B,1', 'loop,13:50:00,13:50:00,C,2', 'loop,13:56:00,13:56:00,B,3',
-    'from-n,13:50:00,13:50:00,N,0', 'from-n,13:55:00,13:55:00,Z,1',
+    'from-n,13:50:00,13:50:00,N,0', 'from-n,14:00:00,14:00:00,C,1',
     'from-f,13:52:00,13:52:00,F,0', 'from-f,14:02:00,14:02:00,C,1',
     'from-p,13:54:00,13:54:00,P1,0', 'from-p,14:04:00,14:04:00,C,1',
+    'to-z,13:58:00,13:58:00,P1,0', 'to-z,14:03:00,14:03:00,Z,1',
+    'b-1,13:46:00,13:46:00,B,0', 'b-1,13:56:00,13:56:00,C,1',
+    'b-2,13:50:30,13:50:30,B,0', 'b-2,14:00:00,14:00:00,C,1',
+    'night,24:20:00,24:20:00,A,0', 'night,24:40:00,24:41:00,B,1', 'night,24:50:00,24:50:00,C,2',
+    'late,24:45:00,24:45:00,B,0', 'late,24:55:00,24:55:00,C,1',
+    'early,00:50:00,00:50:00,B,0', 'early,01:00:00,01:00:00,C,1',
   ].join('\n'),
 };
 
@@ -111,4 +118,55 @@ test('the stops close by are those with a platform within 400 m of one of the st
   assert.deepEqual(timetable.nearbyStations(station('B'), 500).map(({ station: s }) => timetable.stops.id.get(s)), ['N', 'P', 'F']);
   // (Z, 342 m away, where trips only end, is no stop to change to)
   assert.ok(!timetable.nearbyStations(station('B'), 3000).some(({ station: s }) => timetable.stops.id.get(s) === 'Z'));
+});
+
+const ids = (list) => list.map((dep) => dep.trip.replace(/_\d{8}$/, ''));
+const near = () => timetable.nearbyStations(station('B')).map(({ station: s }) => s);
+const loop = () => ({ t: timetable.tripIndex.get('loop'), date: MONDAY });
+
+test('from an arrival: what leaves the stop and those close by from the start, the trip itself not, each of another stop with its name', () => {
+  const board = timetable.departures('B', at('13:30'), null, { from: at('13:45'), near: near(), leaveOut: loop() });
+  // (a quiet stop lists at least ten, from further ahead: the first ones are those of the hour)
+  assert.deepEqual(ids(board.departures).slice(0, 4), ['b-1', 'from-n', 'b-2', 'from-p']);
+  assert.deepEqual(board.departures.slice(0, 4).map((dep) => dep.stop ?? null), [null, 'Nordtor', null, 'Post']);
+  // (the stop's own name and place stay those of the stop asked for)
+  assert.equal(board.name, 'Bahnhof');
+  // (once the start has passed, from now: tram 4 at 13:46 has left by 13:47)
+  assert.deepEqual(ids(timetable.departures('B', at('13:47'), null, { from: at('13:45'), near: near(), leaveOut: loop() }).departures).slice(0, 3), ['from-n', 'b-2', 'from-p']);
+  // (without a start, as today: the loop trip itself leaves at 13:45)
+  assert.deepEqual(ids(timetable.departures('B', at('13:30'), null).departures).slice(0, 3), ['loop', 'b-1', 'b-2']);
+});
+
+test('from an arrival after midnight: the departures of the same service day and of the next come in the order they leave', () => {
+  const night = timetable.arrivalAt('night', MONDAY, 1, null);
+  assert.equal(night.planned, at('24:40'));
+  const board = timetable.departures('B', at('24:00'), null, { from: at('24:41'), leaveOut: { t: night.t, date: MONDAY } });
+  assert.deepEqual(ids(board.departures).slice(0, 2), ['late', 'early']);
+});
+
+test('the lines of a stop from an arrival: those close by in, the trip itself no way\'s next departure', () => {
+  const lines = timetable.linesAt('B', at('13:30'), null, { from: at('13:45'), near: near(), leaveOut: loop() });
+  const way = (name) => lines.find((line) => line.name === name).ways[0];
+  assert.equal(way('9').departure.stop, 'Nordtor');
+  assert.equal(way('4').departure.trip.replace(/_\d{8}$/, ''), 'b-1');
+  // (the U1 goes on from B, but its next departure there is the trip itself, or tomorrow's)
+  assert.ok(!(way('U1').departure?.trip === `loop_${MONDAY}`));
+  // (and what there is to choose from in the filter: the lines close by too)
+  assert.ok(timetable.directions('B', { near: near() }).some((direction) => direction.line === '9'));
+  assert.ok(!timetable.directions('B').some((direction) => direction.line === '9'));
+});
+
+test('what leaves a stop and those close by on the service day, together: their lines once each, the first and the last of any', async () => {
+  const { facts } = await import('../server/lib/facts.js');
+  const own = facts(timetable).stop(station('B'), at('12:00'));
+  const together = facts(timetable).stops([station('B'), ...near()], at('12:00'));
+  // (B: U1 and tram 4; N and P: bus 9)
+  assert.deepEqual([own.lines.size, together.lines.size], [2, 3]);
+  // (the first and the last of any of them, as each says it alone)
+  const each = [station('B'), ...near()].map((s) => facts(timetable).stop(s, at('12:00')));
+  assert.deepEqual([together.first, together.last], [Math.min(...each.map((known) => known.first)), Math.max(...each.map((known) => known.last))]);
+  assert.equal(together.first, at('13:45'));
+  // (of how many lines leave them on any day it cannot say)
+  assert.equal(together.all, undefined);
+  assert.equal(together.date, own.date);
 });

@@ -593,6 +593,27 @@ export class Facts {
   }
 
   /**
+   * What leaves a station and the stops close by (#428) on the service day,
+   * together, as stop() says it of one: the lines of them all once each, the
+   * first and the last departure of any, the towns of the station. Of how
+   * many lines leave them on any day it cannot say (`all` is undefined).
+   * @param stations the numbers of the station and of the stops close by
+   */
+  stops([station, ...near], now) {
+    const own = this.stop(station, now);
+    const lines = new Map(own.lines);
+    let { first, last } = own;
+    for (const other of near) {
+      const known = this.stop(other, now);
+      if (known.date !== own.date) continue;
+      for (const [line, ways] of known.lines) lines.set(line, new Map([...(lines.get(line) ?? []), ...ways]));
+      if (known.first !== null && (first === null || known.first < first)) first = known.first;
+      if (known.last !== null && (last === null || known.last > last)) last = known.last;
+    }
+    return { ...own, first, last, lines, all: undefined };
+  }
+
+  /**
    * What leaves a station on a date: the span of all its departures, and of
    * each line its departures each way, named as linesAt names them: a next
    * station by the destination most of its trips have here, on any day.
