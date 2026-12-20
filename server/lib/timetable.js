@@ -1855,8 +1855,8 @@ export class Timetable extends Schedule {
     for (const [visit, index] of stations.flatMap((at, index) => Array.from({ length: this.visitStart[at + 1] - this.visitStart[at] }, (_, k) => [this.visitStart[at] + k, index]))) {
       const pattern = this.visitPattern[visit];
       // (of a stop close by only the trips listed from there, as in its departures: #leavingFrom)
-      if (!this.listedFrom(pattern, index, stations)) continue;
       const p = this.visitPosition[visit];
+      if (!this.listedFrom(pattern, index, stations, p)) continue;
       const next = this.nextStation(pattern, p);
       if (next < 0) continue; // (its end: nothing leaves)
       for (let k = this.patternFirst[pattern]; k < this.patternFirst[pattern + 1]; k++) {
@@ -1922,8 +1922,8 @@ export class Timetable extends Schedule {
     const stations = [station, ...near];
     for (const [visit, index] of stations.flatMap((at, index) => Array.from({ length: this.visitStart[at + 1] - this.visitStart[at] }, (_, k) => [this.visitStart[at] + k, index]))) {
       const pattern = this.visitPattern[visit];
-      if (!this.listedFrom(pattern, index, stations)) continue;
       const p = this.visitPosition[visit];
+      if (!this.listedFrom(pattern, index, stations, p)) continue;
       const next = this.nextStation(pattern, p);
       if (next < 0) continue; // (its end: nothing leaves)
       const stop = this.patternStops[this.patternStart[pattern] + p];
@@ -1973,7 +1973,7 @@ export class Timetable extends Schedule {
    */
   #leavingFrom(stations, now, realtime, windowS, keep, leaveOut, sharp = false) {
     const found = stations.flatMap((station, index) => this.leaving(station, now, realtime, windowS, keep)
-      .filter((leaves) => this.listedFrom(this.tripPattern[leaves.t], index, stations))
+      .filter((leaves) => this.listedFrom(this.tripPattern[leaves.t], index, stations, leaves.p))
       .map((leaves) => ({ ...leaves, station })));
     const kept = leaveOut || sharp ? found.filter((leaves) => (!leaveOut || leaves.t !== leaveOut.t || leaves.date !== leaveOut.date) && (!sharp || Math.floor(leavesAt(leaves) / 60) * 60 >= now)) : found;
     if (stations.length > 1) kept.sort((a, b) => a.planned + (a.delay ?? 0) - (b.planned + (b.delay ?? 0)) || a.day - b.day || a.t - b.t || a.p - b.p || a.station - b.station);
@@ -1981,23 +1981,26 @@ export class Timetable extends Schedule {
   }
 
   /**
-   * Whether the trips of the pattern are listed from stations[index] (#428),
-   * where the first of the stations is the one asked for and the others are
-   * those close by, nearest first: from the first, all; from one close by,
-   * those that call neither at the first nor at one nearer, where they are
-   * listed instead, and that do not end at one of them all, where they are
-   * of no use. A trip so is listed once, from where it needs the shortest
-   * walk.
+   * Whether the trips of the pattern are listed from stations[index] as they
+   * leave its stop at position p (#428), where the first of the stations is
+   * the one asked for and the others are those close by, nearest first: from
+   * the first, all; from one close by, those that leave neither the first nor
+   * one nearer, where they are listed instead, and that go on from here to a
+   * stop that is none of them all, as a town bus that loops back to where it
+   * started does; one that only goes on to them is of no use. A trip so is
+   * listed once, from where it needs the shortest walk.
    */
-  listedFrom(pattern, index, stations) {
+  listedFrom(pattern, index, stations, p) {
     if (index === 0) return true;
     const start = this.patternStart[pattern];
     const end = this.patternStart[pattern + 1];
-    for (let k = start; k < end; k++) {
+    // (its end is no stop it leaves)
+    for (let k = start; k < end - 1; k++) {
       const at = stations.indexOf(this.stationOf[this.patternStops[k]]);
       if (at >= 0 && at < index) return false;
     }
-    return !stations.includes(this.stationOf[this.patternStops[end - 1]]);
+    for (let k = start + p + 1; k < end; k++) if (!stations.includes(this.stationOf[this.patternStops[k]])) return true;
+    return false;
   }
 
   /**

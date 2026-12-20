@@ -848,8 +848,9 @@ they start at now, as without `trip`. Either way they include the
 departures of the stops close by: those that something leaves from with a
 platform within 400 m of one of the station's platforms. A trip is listed
 once, from where it needs the shortest walk: from the station where it
-calls there, else from the nearest stop close by it calls at, and not at
-all where it ends at the station or one of those stops. Each departure of
+leaves there, else from the nearest stop close by it leaves, and from a
+stop close by only where it goes on to a stop beyond them, as a town bus
+that loops back to where it started does. Each departure of
 such a stop has `stop`, the name of its stop. The 40 then count the
 station's own departures, and those of the stops close by in that time come
 on top, up to 120 in all, so a busy station lists as far ahead as it would

@@ -9,7 +9,8 @@
 //   platform is 362 m east of B, though the station's own point is 435 m away;  W, 379 m west of B, a square of the
 //   index further off than one east of B would be (bus 9 from there at 16:30)
 //   at 18:00 from N: tram 4 on to B and C, bus 9 that ends at B, bus 9 to C alone;  at 18:20 bus 9 from P on to N
-//   and C, and bus 9 from P that ends at N
+//   and C, and bus 9 from P that ends at N;  at 19:00 bus 9 from P out to Q, 3.3 km away, and back to P, and to Q
+//   and on to N, and to Q and on to B
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -42,9 +43,10 @@ const FEED = {
     'P2,Post,49.42,11.007,0,P,2',
     'Z,Zielhof,49.423,11.001,0,,',
     'W,Westend,49.42,10.994768,0,,',
+    'Q,Quellweg,49.45,11.00,0,,',
   ].join('\n'),
   'routes.txt': 'route_id,agency_id,route_short_name,route_type\nU1,1,U1,1\nB9,1,9,3\nT4,1,4,0\n',
-  'trips.txt': 'route_id,service_id,trip_id,trip_headsign\nT4,WD,via-n,Campus\nB9,WD,to-b,Bahnhof\nB9,WD,n-only,Campus\nB9,WD,p-n,Campus\nB9,WD,p-n-end,Nordtor\nU1,WD,loop,Bahnhof\nB9,WD,from-n,Campus\nB9,WD,from-f,Campus\nB9,WD,from-p,Campus\nB9,WD,to-z,Zielhof\nB9,WD,from-w,Campus\nT4,WD,b-1,Campus\nT4,WD,b-2,Campus\nU1,WD,night,Campus\nT4,WD,late,Campus\nT4,WD,early,Campus\n',
+  'trips.txt': 'route_id,service_id,trip_id,trip_headsign\nT4,WD,via-n,Campus\nB9,WD,to-b,Bahnhof\nB9,WD,n-only,Campus\nB9,WD,p-n,Campus\nB9,WD,p-n-end,Nordtor\nB9,WD,ring-p,Ring\nB9,WD,ring-n,Ring\nB9,WD,p-q-b,Ring\nU1,WD,loop,Bahnhof\nB9,WD,from-n,Campus\nB9,WD,from-f,Campus\nB9,WD,from-p,Campus\nB9,WD,to-z,Zielhof\nB9,WD,from-w,Campus\nT4,WD,b-1,Campus\nT4,WD,b-2,Campus\nU1,WD,night,Campus\nT4,WD,late,Campus\nT4,WD,early,Campus\n',
   'calendar.txt': `service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nWD,1,1,1,1,1,0,0,${MONDAY},20261204\n`,
   'stop_times.txt': [
     'trip_id,arrival_time,departure_time,stop_id,stop_sequence',
@@ -59,6 +61,9 @@ const FEED = {
     'n-only,18:03:00,18:03:00,N,0', 'n-only,18:12:00,18:12:00,C,1',
     'p-n,18:20:00,18:20:00,P1,0', 'p-n,18:22:00,18:22:00,N,1', 'p-n,18:30:00,18:30:00,C,2',
     'p-n-end,18:21:00,18:21:00,P1,0', 'p-n-end,18:24:00,18:24:00,N,1',
+    'ring-p,19:00:00,19:00:00,P1,0', 'ring-p,19:05:00,19:05:00,Q,1', 'ring-p,19:10:00,19:10:00,P1,2',
+    'ring-n,19:01:00,19:01:00,P1,0', 'ring-n,19:06:00,19:06:00,Q,1', 'ring-n,19:11:00,19:11:00,N,2',
+    'p-q-b,19:02:00,19:02:00,P1,0', 'p-q-b,19:07:00,19:07:00,Q,1', 'p-q-b,19:12:00,19:12:00,B,2',
     'b-1,13:46:00,13:46:00,B,0', 'b-1,13:56:00,13:56:00,C,1',
     'b-2,13:50:30,13:50:30,B,0', 'b-2,14:00:00,14:00:00,C,1',
     'night,24:20:00,24:20:00,A,0', 'night,24:40:00,24:41:00,B,1', 'night,24:50:00,24:50:00,C,2',
@@ -175,11 +180,11 @@ test('a trip that calls at the stop itself is listed from there alone, and not a
   const lines = timetable.linesAt('B', at('17:55'), null, { from: at('17:55'), near: near() });
   const nexts = lines.flatMap((line) => line.ways.map((way) => way.departure)).filter(Boolean).map((dep) => `${dep.trip.replace(/_\d{8}$/, '')} ${dep.stop ?? ''}`);
   assert.ok(!nexts.some((next) => next.startsWith('to-b') || next === 'via-n Nordtor'), nexts.join(', '));
-  assert.deepEqual(lines.find((line) => line.name === '9').ways.map((way) => way.to).sort(), ['Campus', 'Zielhof']);
+  assert.deepEqual(lines.find((line) => line.name === '9').ways.map((way) => way.to).sort(), ['Campus', 'Ring', 'Zielhof']);
   assert.ok(!timetable.directions('B', { near: near() }).some((direction) => direction.next === 'Bahnhof'));
 });
 
-test('a trip that calls at two stops close by is listed from the nearer, and not at all where it ends at one of them', () => {
+test('a trip that calls at two stops close by is listed from the nearer, and not at all where it goes on only to them', () => {
   // (bus 9 from P on to N and C: from N, 300 m away, not again from P, 362 m; bus 9 from P that ends at N goes nowhere
   // that is not close by already)
   const board = timetable.departures('B', at('18:15'), null, { from: at('18:15'), near: near(), limit: 10, least: 1 });
@@ -189,6 +194,18 @@ test('a trip that calls at two stops close by is listed from the nearer, and not
   const lines = timetable.linesAt('B', at('18:15'), null, { from: at('18:15'), near: near() });
   assert.ok(!lines.find((line) => line.name === '9').ways.some((way) => way.to === 'Nordtor'));
   assert.ok(!timetable.directions('B', { near: near() }).some((direction) => direction.line === '9' && direction.next === 'Nordtor'));
+});
+
+test('a trip from a stop close by that goes on beyond the stops close by is listed, though it ends at one of them or the stop itself', () => {
+  // (bus 9 from P out to Q and back to P, as a town bus that loops from beside a station; out to Q and on to N, nearer,
+  // where it only ends; and out to Q and on to B: each goes somewhere a walk does not)
+  const board = timetable.departures('B', at('18:55'), null, { from: at('18:55'), near: near(), limit: 10, least: 1 });
+  const evening = board.departures.filter((dep) => dep.planned >= at('19:00') && dep.planned <= at('19:12'));
+  assert.deepEqual(evening.map((dep) => `${dep.trip.replace(/_\d{8}$/, '')} ${dep.stop}`), ['ring-p Post', 'ring-n Post', 'p-q-b Post']);
+  // (so for all lines and in the filter: bus 9 from P to Q)
+  const lines = timetable.linesAt('B', at('18:55'), null, { from: at('18:55'), near: near() });
+  assert.ok(lines.find((line) => line.name === '9').ways.some((way) => way.departure?.trip === `ring-p_${MONDAY}`));
+  assert.ok(timetable.directions('B', { near: near() }).some((direction) => direction.line === '9' && direction.next === 'Quellweg'));
 });
 
 test('from an arrival that has got later: the limit counts from the start the list would have afresh, what leaves before it comes on top', () => {
