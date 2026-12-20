@@ -133,7 +133,13 @@ export const LITE_AHEAD_S = 60;
 // A stop is close enough to change to on foot where one of its platforms is
 // this near one of the stop's (#428; the connection search of #429 too).
 export const NEARBY_M = 400;
-// The squares of the platforms by place (nearbyStations): about 550 m a side.
+// With the stops close by, a list has as many of a stop's own departures as it
+// would alone and theirs in that time, at most this many times as many in all
+// (#428): at a hub its own 40 departures reach 17 minutes ahead, all 40 of
+// them together 8.
+const NEAR_TIMES = 3;
+// The squares of the platforms by place (nearbyStations): 0.005°, about 550 m
+// north to south and less east to west, 360 m at 49°.
 const NEARBY_CELL = 0.005;
 
 const round5 = (x) => Math.round(x * 1e5) / 1e5;
@@ -1678,12 +1684,14 @@ export class Timetable extends Schedule {
   nearbyStations(station, metres = NEARBY_M) {
     const { cells, platformsOf } = (this.nearbyIndex ??= this.#nearbyIndex());
     const { lat, lon } = this.stops;
-    const reach = Math.ceil(metres / 500);
     const best = new Map(); // station → metres of its nearest platform
     for (const from of platformsOf.get(station) ?? [station]) {
       const [row, col] = [Math.floor(lat[from] / NEARBY_CELL), Math.floor(lon[from] / NEARBY_CELL)];
+      // (how many squares each way: a degree of longitude is the shorter the further north)
+      const reach = Math.ceil(metres / (NEARBY_CELL * 111_320));
+      const across = Math.ceil(metres / (NEARBY_CELL * 111_320 * Math.cos((lat[from] * Math.PI) / 180)));
       for (let r = row - reach; r <= row + reach; r++) {
-        for (let c = col - reach; c <= col + reach; c++) {
+        for (let c = col - across; c <= col + across; c++) {
           for (const to of cells.get(`${r} ${c}`) ?? []) {
             const other = this.stationOf[to];
             if (other === station) continue;
@@ -1737,7 +1745,9 @@ export class Timetable extends Schedule {
    *   then, and what leaves before it, which the trip may now miss and the
    *   page keeps, comes on top
    * @param near the stations close by (nearbyStations) whose departures are in
-   *   the list too, each with the name of its stop (`stop`)
+   *   the list too, each with the name of its stop (`stop`): `limit` then
+   *   counts the station's own, and theirs until the last of them come on top,
+   *   NEAR_TIMES times `limit` at most
    * @param leaveOut the trip that is not listed, { t, date }: the one the
    *   arrival is of
    */
@@ -1762,7 +1772,7 @@ export class Timetable extends Schedule {
     const sharp = from !== null && from > now;
     const within = this.#leavingFrom([station, ...near], start, realtime, windowS, keep, leaveOut, sharp);
     const before = counted === null ? 0 : within.filter((leaves) => Math.floor(leavesAt(leaves) / 60) * 60 < counted).length;
-    let found = within.slice(0, before + limit);
+    let found = within.slice(0, before + (near.length ? this.#nearLimit(within, before, station, limit) : limit));
     // (the longer search only where it is needed: a busy station has enough within the window)
     if (found.length < before + least) found = this.#leavingFrom([station, ...near], start, realtime, furthestS, keep, leaveOut, sharp).slice(0, before + least);
     return {
@@ -1776,6 +1786,25 @@ export class Timetable extends Schedule {
       departures: found.map((leaves) => this.departureOf(leaves, realtime, station)),
       ...(later ? { later: within.slice(found.length).map((leaves) => this.departureOf(leaves, realtime, station)) } : {}),
     };
+  }
+
+  /**
+   * How many departures from `first` on a list with the stops close by has
+   * (#428): up to the `limit`th of the station's own, with those of the
+   * others until then; all, NEAR_TIMES times `limit` at most, where it has
+   * fewer of its own.
+   */
+  #nearLimit(within, first, station, limit) {
+    let own = 0;
+    for (let k = first; k < within.length && k - first < limit * NEAR_TIMES; k++) {
+      if (within[k].station === station && ++own === limit) {
+        // (and those that leave in the same second as it)
+        const until = within[k].planned + (within[k].delay ?? 0);
+        while (k + 1 < within.length && within[k + 1].planned + (within[k + 1].delay ?? 0) === until && k + 1 - first < limit * NEAR_TIMES) k++;
+        return k + 1 - first;
+      }
+    }
+    return limit * NEAR_TIMES;
   }
 
   /**

@@ -847,7 +847,10 @@ from that start without `since`. All of them leave out the trip itself
 they start at now, as without `trip`. Either way they include the
 departures of the stops close by: those that something leaves from with a
 platform within 400 m of one of the station's platforms. Each departure of
-such a stop has `stop`, the name of its stop. `directions` and `lines`
+such a stop has `stop`, the name of its stop. The 40 then count the
+station's own departures, and those of the stops close by in that time come
+on top, up to 120 in all, so a busy station lists as far ahead as it would
+alone. `directions` and `lines`
 then cover their lines too, and `today` counts the lines and times of them
 all, says `"nearby": true`, and has no `all`. `name`, `path` and the
 rest stay those of the station asked for.
