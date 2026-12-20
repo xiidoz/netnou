@@ -4999,19 +4999,22 @@ let settingsFromLeast = false;
 /**
  * The minutes to change of a list from a trip's arrival open the settings
  * with their row in view (#428), also where the settings scroll, as on a
- * phone held sideways; by the keyboard, the focus goes into their field, and
- * back to the button as they close. (A finger does not get the digit pad
- * before it taps the field.) Open, they close.
+ * phone held sideways; by the keyboard or a mouse, the focus goes into their
+ * field, by a finger to their row, which a screen reader then reads (a
+ * finger does not get the digit pad before it taps the field), and back to
+ * the button as they close. Open, they close.
  */
-function openSettingsAtChange(byKeyboard) {
+function openSettingsAtChange(event) {
   if (!settings.hidden) {
     showSettings(false);
     return;
   }
   settingsFromLeast = true;
   showSettings(true);
-  changeField.closest('.setting').scrollIntoView({ block: 'nearest' });
-  if (byKeyboard) changeField.focus({ preventScroll: true });
+  const row = changeField.closest('.setting');
+  row.tabIndex = -1;
+  row.scrollIntoView({ block: 'nearest' });
+  (event.detail === 0 || event.pointerType === 'mouse' ? changeField : row).focus({ preventScroll: true });
 }
 // (as it begins, and before anything else hears of it: the map keeps some of what happens on it to itself)
 document.addEventListener('pointerdown', (event) => {
@@ -5316,10 +5319,12 @@ async function chooseFromList(code) {
 const changeField = $('change');
 const changeLess = $('change-less');
 const changeMore = $('change-more');
-const changeBefore = el('span', { class: 'unit', 'aria-hidden': 'true' });
-const changeAfter = el('span', { class: 'unit', 'aria-hidden': 'true' });
+// (the unit read with the figure as its description too: some screen readers read the figure alone, not aria-valuetext)
+const changeBefore = el('span', { class: 'unit', id: 'change-before', 'aria-hidden': 'true' });
+const changeAfter = el('span', { class: 'unit', id: 'change-after', 'aria-hidden': 'true' });
 changeField.before(changeBefore);
 changeField.after(changeAfter);
+changeField.setAttribute('aria-describedby', [changeBefore.id, changeAfter.id].join(' '));
 function showChange() {
   const change = state.change;
   const figure = formatNumber(change);
@@ -6491,8 +6496,11 @@ function takeAnswer(selection, data, first, sentAt = null) {
 function departuresFromNow() {
   const selection = state.selection;
   if (!selection?.arrival) return;
-  // (the cross goes with the row: the details keep the keyboard)
-  if (panel.contains(document.activeElement)) panel.focus({ preventScroll: true });
+  // (the cross goes with the row: the details keep the keyboard, which the first departure gets once they are there)
+  if (panel.contains(document.activeElement)) {
+    panel.focus({ preventScroll: true });
+    focusFirst = true;
+  }
   history.pushState({ ...withoutArrival(history.state), near: true }, '', location.href);
   delete selection.arrival;
   selection.near = true;
@@ -6559,6 +6567,8 @@ function fillPanel(head, ...nodes) {
   // (a button of a board by what it does, where its place on the board changes: data-focus)
   const keyed = focusNext ?? (panel.contains(document.activeElement) ? document.activeElement.dataset?.focus : undefined);
   focusNext = null;
+  const first = focusFirst;
+  focusFirst = false;
   panelHead.replaceChildren(...head);
   showWayBack();
   panelBody.replaceChildren(...nodes);
@@ -6578,6 +6588,7 @@ function fillPanel(head, ...nodes) {
   else if (same) same.focus({ preventScroll: true });
   else if (focused >= 0) panelBody.querySelectorAll(FOCUSED_IN_BODY)[focused]?.focus({ preventScroll: true });
   else if (inHead >= 0) (panelHead.querySelectorAll('button')[inHead] ?? panel).focus({ preventScroll: true });
+  else if (first && document.activeElement === panel) panelBody.querySelector(FOCUSED_IN_BODY)?.focus({ preventScroll: true });
   // (what had it is gone, with nothing in its place: the details keep it, not the page)
   if (hadFocus && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true });
   focusGivenBack = false;
@@ -6592,6 +6603,9 @@ function fillPanel(head, ...nodes) {
 
 // (what is to have the keyboard focus once the panel is filled anew, by its data-focus: see "a board of several stops")
 let focusNext = null;
+// (whether the first row of the lists is to have it then, which the details hold meanwhile: after the cross of a list
+// from an arrival, #428)
+let focusFirst = false;
 // (what the keyboard is to land on once details gone back to are there: the row or link the details left were opened by;
 // not where it has gone elsewhere meanwhile, as into the search)
 let focusBack = null;
@@ -6655,7 +6669,7 @@ panel.addEventListener('click', (event) => {
   else if (way) showWay(Number(way.dataset.way));
   else if (toLine) selectLine(JSON.parse(toLine.dataset.line), { from: sheetName(), fromStop: stopOpen() });
   else if (view) showView(view.dataset.view);
-  else if (event.target.closest('.arrival .least')) openSettingsAtChange(event.detail === 0);
+  else if (event.target.closest('.arrival .least')) openSettingsAtChange(event);
   else if (event.target.closest('.arrival .clear')) departuresFromNow();
   else if (event.target.closest('.choice-open')) openChoice();
   else if (event.target.closest('.choice-clear')) applyChoice([]);
@@ -8645,11 +8659,14 @@ function setBoard(share, written = true) {
     showSelection();
     const at = state.selection?.data;
     // (all its lines, where the step it is at showed those and they are not there yet: see showView)
-    if (share === null && state.view === 'lines' && at && !at.lines) loadSelection();
+    // (a list from a trip's arrival, or with the stops close by, is not a board's, which is from now, of the stop alone:
+    // asked again either way, #428)
+    const around = state.selection?.type === 'station' && at && (state.selection.arrival || state.selection.near);
+    if (share === null && ((state.view === 'lines' && at && !at.lines) || around)) loadSelection();
     if (share !== null && state.selection?.type === 'station' && at) {
       showBoardStops(at);
       // (the further stops it had before it was made small, with their departures as they are now)
-      if (state.extra.length) loadSelection();
+      if (state.extra.length || around) loadSelection();
     }
   }
   showBoardButton();

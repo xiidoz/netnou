@@ -66,7 +66,7 @@ test('the minutes to change as typed: digits of any script, rounded, from 1 to 6
   assert.equal(readChange('-'), null);
 });
 
-test('the keys of the minutes to change: up and down by 1, page up and page down by 5, within 1 to 60; other keys are not theirs', () => {
+test('the keys of the minutes to change: up and down by 1, page up and page down by 5, home and end to 1 and 60; other keys are not theirs', () => {
   assert.equal(stepChange(13, 'ArrowUp'), 14);
   assert.equal(stepChange(13, 'ArrowDown'), 12);
   assert.equal(stepChange(13, 'PageUp'), 18);
@@ -76,7 +76,8 @@ test('the keys of the minutes to change: up and down by 1, page up and page down
   assert.equal(stepChange(58, 'PageUp'), 60);
   assert.equal(stepChange(60, 'ArrowUp'), 60);
   assert.equal(stepChange(13, 'Enter'), null);
-  assert.equal(stepChange(13, 'Home'), null);
+  assert.equal(stepChange(13, 'Home'), 1);
+  assert.equal(stepChange(13, 'End'), 60);
 });
 
 // ---------- the details of the stop ----------
@@ -101,7 +102,7 @@ test('a list from an arrival begins with the arrival, said as one sentence, its 
   // (its time with the delay as a sum, and its platform)
   assert.ok(said.includes('<span class="details" aria-hidden="true"><span class="time">13:44</span><span class="delay" data-delay="ok"><span class="planned"></span>±0</span><span class="platform">Plat. 1</span></span>'));
   assert.ok(said.includes('<span class="spoken">U1 arrives here at 13:44. Departures from then.</span>'));
-  assert.ok(said.includes('<span class="end"><button type="button" class="least" aria-expanded="false" aria-label="At least 2 minutes to change, change it" data-focus="least"><span>at least 2 min</span><small>to change</small></button>'));
+  assert.ok(said.includes('<span class="end"><button type="button" class="least" aria-expanded="false" aria-controls="settings" aria-label="At least 2 minutes to change, change it" data-focus="least"><span>at least 2 min</span><small>to change</small></button>'));
   assert.ok(said.includes('<button type="button" class="clear" aria-label="Show departures from now" title="Show departures from now" data-focus="clear"><svg class="icon"'));
   // (late: the time it comes, and the planned one in the sum)
   const late = html(departureLists(stopOf([dep('U2', '13:49')], { ...ARRIVAL, delay: 120 }), drawing({ change: 2 })));
@@ -116,6 +117,11 @@ test('each departure from an arrival says on the right the minutes it leaves to 
   // (the time it leaves always, whatever the visitor chose for the times: the minutes on the right are not until it leaves)
   assert.ok(said.includes('<span class="details"><span class="time">13:58</span>'));
   assert.ok(!said.includes('data-leaves'));
+  // (above an hour the figure is left out, as of the minutes until a departure: the time below says it)
+  const far = html(departureLists(stopOf([dep('S2', '14:44'), dep('S3', '14:45')]), drawing({ change: 2 })));
+  assert.ok(far.includes('<span class="minutes change"><span aria-hidden="true">60 min</span>'), far);
+  assert.ok(far.includes('<span class="minutes change"></span>'), far);
+  assert.ok(!far.includes('61 min'));
 });
 
 test('a departure from an arrival that the trip misses says so on one line, by how much, or that it leaves as the trip arrives', () => {

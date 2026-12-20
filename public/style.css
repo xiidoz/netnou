@@ -342,6 +342,15 @@ button { font: inherit; color: inherit; }
   /* (its two edges that show, on the side it points to: turned by 45 degrees they are not the mirror of each other) */
   :root[dir="rtl"] .bubble::before { border-width: 1px 1px 0 0; }
 }
+/* Where the screen is too short for the settings, as a phone held sideways, they scroll in their box, without the
+   tip, which a box that scrolls would cut off. */
+@media (max-height: 600px) {
+  .bubble { max-height: calc(100dvh - 2 * var(--gap) - var(--safe-top) - var(--safe-bottom) - 46px); overflow-y: auto; overscroll-behavior: contain; }
+  .bubble::before { display: none; }
+}
+@media (max-height: 600px) and (min-width: 721px) {
+  .bubble { max-height: calc(100dvh - 2 * var(--gap) - var(--safe-top) - var(--safe-bottom)); }
+}
 /* A setting: what it is called, and under it the choice. */
 .setting { display: grid; gap: 4px; margin-top: 10px; }
 .setting > :first-child { color: var(--text-muted); }
@@ -916,6 +925,8 @@ button:focus-visible, select:focus-visible, .row:focus-visible, .panel:focus-vis
 :root[data-lost] .status[data-state="error"] { display: none; }
 /* Long without an answer, the delays the details show are the last ones known: grey (app.js, staleness). */
 #panel.stale .delay { color: var(--text-muted); }
+/* (and from a trip's arrival the minutes to change, which follow the delays: #428) */
+#panel.stale .minutes.change, #panel li.stale .minutes.change { color: var(--text-muted); }
 /* So a row of those held for while the connection is lost whose answer is that old already (panel.js heldDepartures, #364). */
 #panel li.stale .delay { color: var(--text-muted); }
 /* (what the row a trip was opened by said of it, below the head of the trip that did not load, its delay grey as the
@@ -1226,10 +1237,10 @@ summary.days-head .icon { align-self: center; width: 20px; height: 20px; color: 
 .row.departure > :is(.minutes, .time, .day, .later) { grid-column: -2; grid-row: 1 / 3; justify-self: end; }
 .row.departure > .time { font-weight: 650; }
 /* A departure from a stop close by says from where on a line of its own under where it goes, as on a board of
-   several stops. */
+   several stops, and all of it: where to walk to is the part of the name that matters. */
 .row.departure.merged { grid-template-rows: auto auto auto; }
 .row.departure.merged > :is(.badge, .minutes, .time, .day, .later) { grid-row: 1 / 4; }
-.row.departure.merged > .stop { grid-row: 2; grid-column: 2; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; line-height: 1.3; }
+.row.departure.merged > .stop { grid-row: 2; grid-column: 2; min-width: 0; overflow-wrap: break-word; font-size: 13px; line-height: 1.3; }
 .row.departure.merged > .details { grid-row: 3; }
 /* A list from a trip's arrival at the stop (#428, departureLists in panel.js). On the right of a departure the minutes
    to change over what they are; a departure the trip misses in one line, a finger high, in grey: "missed" over by
@@ -1238,7 +1249,9 @@ summary.days-head .icon { align-self: center; width: 20px; height: 20px; color: 
 .row.departure .minutes.change small { color: var(--text-muted); font-size: 12px; font-weight: 400; }
 .row.departure.missed { grid-template-rows: auto; min-height: 44px; padding-block: 2px; }
 .row.departure.missed > :is(.badge, .name, .minutes) { grid-row: 1; }
-.row.departure.missed > :is(.details, .stop) { display: none; }
+.row.departure.missed > .details { display: none; }
+/* (a missed one from a stop close by still says from where, to a screen reader) */
+.row.departure.missed > .stop { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .row.departure.missed > :is(.name, .minutes) { color: var(--text-muted); }
 .row.departure.missed .minutes { font-weight: 400; }
 /* The arrival as the first row, no button, set off from the departures below it: on the right the minutes to change,
@@ -1252,6 +1265,13 @@ summary.days-head .icon { align-self: center; width: 20px; height: 20px; color: 
 .row.departure.arrival .clear .icon { width: 20px; height: 20px; fill: currentColor; }
 .row.departure.arrival :is(.least, .clear):hover { background: var(--bg-subtle); }
 .rows.departures.arrival-list { padding-bottom: 0; }
+/* Where the list is narrow, as on a small phone or at a large zoom, the minutes to change and the cross take a line of
+   their own under the arrival: in the column of the minutes they would leave the destinations no room. */
+.rows.departures:has(> li.arrival) { container: departures / inline-size; }
+@container departures (max-width: 340px) {
+  .row.departure.arrival { grid-template-rows: auto auto auto; }
+  .row.departure.arrival > .end { grid-column: 2 / -1; grid-row: 3; }
+}
 .row.stop { grid-template-columns: 32px var(--time-width) var(--late-width) 1fr auto; }
 /* (a stop whose mark needs it as high as one with its town below its name) */
 .row.stop.tall { min-height: 44px; }

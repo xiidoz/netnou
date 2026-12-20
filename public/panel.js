@@ -262,9 +262,9 @@ export function readChange(text) {
 }
 
 // (the keys of the field of the minutes, as those of a spin button: up and down by one, a page by five)
-const CHANGE_STEPS = { ArrowUp: 1, ArrowDown: -1, PageUp: 5, PageDown: -5 };
+const CHANGE_STEPS = { ArrowUp: 1, ArrowDown: -1, PageUp: 5, PageDown: -5, Home: -CHANGE_MAX, End: CHANGE_MAX };
 
-/** The minutes to change after a key in their field, from CHANGE_MIN to CHANGE_MAX; null for a key that is not theirs. */
+/** The minutes to change after a key in their field, from CHANGE_MIN to CHANGE_MAX (Home and End go there); null for a key that is not theirs. */
 export function stepChange(change, key) {
   if (!Object.hasOwn(CHANGE_STEPS, key)) return null;
   return Math.min(CHANGE_MAX, Math.max(CHANGE_MIN, change + CHANGE_STEPS[key]));
@@ -456,9 +456,12 @@ const arrivalOf = (board, context) => (context.change && board.arrival && board.
  * On the right of a departure from an arrival (#428): the minutes it leaves
  * to change, over what they are; "only" below the minutes set; one the trip
  * misses by how much, or that it leaves as the trip arrives. Said in words.
+ * Above an hour nothing, as of the minutes until a departure (MINUTES_MAX):
+ * the time it leaves stands below.
  * @param change { kind, minutes, by } of changeRows
  */
 function changeNode({ kind, minutes, by }, { t }) {
+  if (minutes > MINUTES_MAX) return h('span', { class: 'minutes change' });
   const [shown, below, said] = kind === 'missed'
     ? [t('arrival.missed'), by === 0 ? t('arrival.onArrival') : t('arrival.by', { count: by }), by === 0 ? t('arrival.missedOnArrival') : t('arrival.missedSaid', { count: by })]
     : kind === 'short' ? [t('arrival.short', { count: minutes }), t('arrival.change'), t('arrival.shortSaid', { count: minutes })]
@@ -494,7 +497,7 @@ function arrivalRow(arrival, context) {
       h('span', { class: 'platform' }, gone ?? (arrival.platform ? t('stop.platform', { platform: arrival.platform }) : ''))),
     ahead ? h('span', { class: 'spoken' }, t('arrival.rowSaid', { line: lineSaid(arrival.line, arrival.mode, context), time: at })) : null,
     ahead ? h('span', { class: 'end' },
-      h('button', { type: 'button', class: 'least', 'aria-expanded': String(Boolean(context.settingsOpen)), 'aria-label': t('arrival.leastSaid', { count: change }), 'data-focus': 'least' },
+      h('button', { type: 'button', class: 'least', 'aria-expanded': String(Boolean(context.settingsOpen)), 'aria-controls': 'settings', 'aria-label': t('arrival.leastSaid', { count: change }), 'data-focus': 'least' },
         h('span', {}, t('arrival.least', { count: change })), h('small', {}, t('arrival.change'))),
       h('button', { type: 'button', class: 'clear', 'aria-label': t('arrival.fromNow'), title: t('arrival.fromNow'), 'data-focus': 'clear' }, iconOf(mdiClose))) : null);
 }
