@@ -1852,10 +1852,10 @@ export class Timetable extends Schedule {
     const stations = [station, ...near];
     // (each line and its ways by their next station, with how many trips go which way)
     const found = new Map(); // line number → Map(next station → { trips, to })
-    for (const [visit, at] of stations.flatMap((at) => Array.from({ length: this.visitStart[at + 1] - this.visitStart[at] }, (_, k) => [this.visitStart[at] + k, at]))) {
+    for (const [visit, index] of stations.flatMap((at, index) => Array.from({ length: this.visitStart[at + 1] - this.visitStart[at] }, (_, k) => [this.visitStart[at] + k, index]))) {
       const pattern = this.visitPattern[visit];
-      // (of a stop close by not the trips that call at the station itself, as in its departures: #leavingFrom)
-      if (at !== station && this.callsAt(pattern, station)) continue;
+      // (of a stop close by only the trips listed from there, as in its departures: #leavingFrom)
+      if (!this.listedFrom(pattern, index, stations)) continue;
       const p = this.visitPosition[visit];
       const next = this.nextStation(pattern, p);
       if (next < 0) continue; // (its end: nothing leaves)
@@ -1912,16 +1912,17 @@ export class Timetable extends Schedule {
    * @returns [{ line, mode, next, to, heading, key, also }], by kind, then by line
    *   as names of lines are sorted, then the busier direction first; null for
    *   an unknown station
-   * @param near the stations close by whose lines are there to choose from too (#428), not those of their trips that call
-   *   at the station itself (callsAt)
+   * @param near the stations close by, nearest first, whose lines are there to choose from too (#428): those of the trips
+   *   listed from there (listedFrom)
    */
   directions(stationId, { near = [] } = {}) {
     const station = this.stopIndex.get(stationId);
     if (station === undefined) return null;
     const found = new Map();
-    for (const [visit, at] of [station, ...near].flatMap((at) => Array.from({ length: this.visitStart[at + 1] - this.visitStart[at] }, (_, k) => [this.visitStart[at] + k, at]))) {
+    const stations = [station, ...near];
+    for (const [visit, index] of stations.flatMap((at, index) => Array.from({ length: this.visitStart[at + 1] - this.visitStart[at] }, (_, k) => [this.visitStart[at] + k, index]))) {
       const pattern = this.visitPattern[visit];
-      if (at !== station && this.callsAt(pattern, station)) continue;
+      if (!this.listedFrom(pattern, index, stations)) continue;
       const p = this.visitPosition[visit];
       const next = this.nextStation(pattern, p);
       if (next < 0) continue; // (its end: nothing leaves)
@@ -1963,28 +1964,40 @@ export class Timetable extends Schedule {
    * What leaves any of the stations (by their numbers) within `windowS`
    * seconds of `now`, by when it leaves, each with its station, and without
    * the trip `leaveOut` ({ t, date }) where one is given (#428). The first
-   * is the station asked for, the others those close by (#428): of theirs
-   * not a trip that calls at the first, which leaves from there, or ends
-   * there, where it is of no use (callsAt).
+   * is the station asked for, the others those close by, nearest first
+   * (#428): of theirs only the trips listed from there (listedFrom).
    * @param sharp whether `now` is the start of a list from a trip's arrival,
    *   ahead (#428): then only what is shown to leave in its minute or after
    *   it (leavesAt in public/panel.js, by which the page counts the minutes
    *   to change), not what a list from now keeps for half a minute once left
    */
   #leavingFrom(stations, now, realtime, windowS, keep, leaveOut, sharp = false) {
-    const [own] = stations;
-    const found = stations.flatMap((station) => this.leaving(station, now, realtime, windowS, keep)
-      .filter((leaves) => station === own || !this.callsAt(this.tripPattern[leaves.t], own))
+    const found = stations.flatMap((station, index) => this.leaving(station, now, realtime, windowS, keep)
+      .filter((leaves) => this.listedFrom(this.tripPattern[leaves.t], index, stations))
       .map((leaves) => ({ ...leaves, station })));
     const kept = leaveOut || sharp ? found.filter((leaves) => (!leaveOut || leaves.t !== leaveOut.t || leaves.date !== leaveOut.date) && (!sharp || Math.floor(leavesAt(leaves) / 60) * 60 >= now)) : found;
     if (stations.length > 1) kept.sort((a, b) => a.planned + (a.delay ?? 0) - (b.planned + (b.delay ?? 0)) || a.day - b.day || a.t - b.t || a.p - b.p || a.station - b.station);
     return kept;
   }
 
-  /** Whether the trips of the pattern call at the station, at any of its platforms (#428). */
-  callsAt(pattern, station) {
-    for (let k = this.patternStart[pattern]; k < this.patternStart[pattern + 1]; k++) if (this.stationOf[this.patternStops[k]] === station) return true;
-    return false;
+  /**
+   * Whether the trips of the pattern are listed from stations[index] (#428),
+   * where the first of the stations is the one asked for and the others are
+   * those close by, nearest first: from the first, all; from one close by,
+   * those that call neither at the first nor at one nearer, where they are
+   * listed instead, and that do not end at one of them all, where they are
+   * of no use. A trip so is listed once, from where it needs the shortest
+   * walk.
+   */
+  listedFrom(pattern, index, stations) {
+    if (index === 0) return true;
+    const start = this.patternStart[pattern];
+    const end = this.patternStart[pattern + 1];
+    for (let k = start; k < end; k++) {
+      const at = stations.indexOf(this.stationOf[this.patternStops[k]]);
+      if (at >= 0 && at < index) return false;
+    }
+    return !stations.includes(this.stationOf[this.patternStops[end - 1]]);
   }
 
   /**

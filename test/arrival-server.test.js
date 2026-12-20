@@ -8,7 +8,8 @@
 //   N, 300 m north of B; Z, 342 m away, where a trip only ends;  F, 456 m north of B;  P, a station whose nearest
 //   platform is 362 m east of B, though the station's own point is 435 m away;  W, 379 m west of B, a square of the
 //   index further off than one east of B would be (bus 9 from there at 16:30)
-//   at 18:00 from N: tram 4 on to B and C, bus 9 that ends at B, bus 9 to C alone
+//   at 18:00 from N: tram 4 on to B and C, bus 9 that ends at B, bus 9 to C alone;  at 18:20 bus 9 from P on to N
+//   and C, and bus 9 from P that ends at N
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -43,7 +44,7 @@ const FEED = {
     'W,Westend,49.42,10.994768,0,,',
   ].join('\n'),
   'routes.txt': 'route_id,agency_id,route_short_name,route_type\nU1,1,U1,1\nB9,1,9,3\nT4,1,4,0\n',
-  'trips.txt': 'route_id,service_id,trip_id,trip_headsign\nT4,WD,via-n,Campus\nB9,WD,to-b,Bahnhof\nB9,WD,n-only,Campus\nU1,WD,loop,Bahnhof\nB9,WD,from-n,Campus\nB9,WD,from-f,Campus\nB9,WD,from-p,Campus\nB9,WD,to-z,Zielhof\nB9,WD,from-w,Campus\nT4,WD,b-1,Campus\nT4,WD,b-2,Campus\nU1,WD,night,Campus\nT4,WD,late,Campus\nT4,WD,early,Campus\n',
+  'trips.txt': 'route_id,service_id,trip_id,trip_headsign\nT4,WD,via-n,Campus\nB9,WD,to-b,Bahnhof\nB9,WD,n-only,Campus\nB9,WD,p-n,Campus\nB9,WD,p-n-end,Nordtor\nU1,WD,loop,Bahnhof\nB9,WD,from-n,Campus\nB9,WD,from-f,Campus\nB9,WD,from-p,Campus\nB9,WD,to-z,Zielhof\nB9,WD,from-w,Campus\nT4,WD,b-1,Campus\nT4,WD,b-2,Campus\nU1,WD,night,Campus\nT4,WD,late,Campus\nT4,WD,early,Campus\n',
   'calendar.txt': `service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nWD,1,1,1,1,1,0,0,${MONDAY},20261204\n`,
   'stop_times.txt': [
     'trip_id,arrival_time,departure_time,stop_id,stop_sequence',
@@ -56,6 +57,8 @@ const FEED = {
     'via-n,18:00:00,18:00:00,N,0', 'via-n,18:02:00,18:02:00,B,1', 'via-n,18:10:00,18:10:00,C,2',
     'to-b,18:01:00,18:01:00,N,0', 'to-b,18:05:00,18:05:00,B,1',
     'n-only,18:03:00,18:03:00,N,0', 'n-only,18:12:00,18:12:00,C,1',
+    'p-n,18:20:00,18:20:00,P1,0', 'p-n,18:22:00,18:22:00,N,1', 'p-n,18:30:00,18:30:00,C,2',
+    'p-n-end,18:21:00,18:21:00,P1,0', 'p-n-end,18:24:00,18:24:00,N,1',
     'b-1,13:46:00,13:46:00,B,0', 'b-1,13:56:00,13:56:00,C,1',
     'b-2,13:50:30,13:50:30,B,0', 'b-2,14:00:00,14:00:00,C,1',
     'night,24:20:00,24:20:00,A,0', 'night,24:40:00,24:41:00,B,1', 'night,24:50:00,24:50:00,C,2',
@@ -174,6 +177,18 @@ test('a trip that calls at the stop itself is listed from there alone, and not a
   assert.ok(!nexts.some((next) => next.startsWith('to-b') || next === 'via-n Nordtor'), nexts.join(', '));
   assert.deepEqual(lines.find((line) => line.name === '9').ways.map((way) => way.to).sort(), ['Campus', 'Zielhof']);
   assert.ok(!timetable.directions('B', { near: near() }).some((direction) => direction.next === 'Bahnhof'));
+});
+
+test('a trip that calls at two stops close by is listed from the nearer, and not at all where it ends at one of them', () => {
+  // (bus 9 from P on to N and C: from N, 300 m away, not again from P, 362 m; bus 9 from P that ends at N goes nowhere
+  // that is not close by already)
+  const board = timetable.departures('B', at('18:15'), null, { from: at('18:15'), near: near(), limit: 10, least: 1 });
+  const evening = board.departures.filter((dep) => dep.planned >= at('18:20') && dep.planned <= at('18:24'));
+  assert.deepEqual(evening.map((dep) => `${dep.trip.replace(/_\d{8}$/, '')} ${dep.stop}`), ['p-n Nordtor']);
+  // (so for all lines and in the filter: no way of bus 9 to Nordtor, nor from P on to N)
+  const lines = timetable.linesAt('B', at('18:15'), null, { from: at('18:15'), near: near() });
+  assert.ok(!lines.find((line) => line.name === '9').ways.some((way) => way.to === 'Nordtor'));
+  assert.ok(!timetable.directions('B', { near: near() }).some((direction) => direction.line === '9' && direction.next === 'Nordtor'));
 });
 
 test('from an arrival that has got later: the limit counts from the start the list would have afresh, what leaves before it comes on top', () => {
