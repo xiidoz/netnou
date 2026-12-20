@@ -8,6 +8,7 @@
 //   N, 300 m north of B; Z, 342 m away, where a trip only ends;  F, 456 m north of B;  P, a station whose nearest
 //   platform is 362 m east of B, though the station's own point is 435 m away;  W, 379 m west of B, a square of the
 //   index further off than one east of B would be (bus 9 from there at 16:30)
+//   at 18:00 from N: tram 4 on to B and C, bus 9 that ends at B, bus 9 to C alone
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -42,7 +43,7 @@ const FEED = {
     'W,Westend,49.42,10.994768,0,,',
   ].join('\n'),
   'routes.txt': 'route_id,agency_id,route_short_name,route_type\nU1,1,U1,1\nB9,1,9,3\nT4,1,4,0\n',
-  'trips.txt': 'route_id,service_id,trip_id,trip_headsign\nU1,WD,loop,Bahnhof\nB9,WD,from-n,Campus\nB9,WD,from-f,Campus\nB9,WD,from-p,Campus\nB9,WD,to-z,Zielhof\nB9,WD,from-w,Campus\nT4,WD,b-1,Campus\nT4,WD,b-2,Campus\nU1,WD,night,Campus\nT4,WD,late,Campus\nT4,WD,early,Campus\n',
+  'trips.txt': 'route_id,service_id,trip_id,trip_headsign\nT4,WD,via-n,Campus\nB9,WD,to-b,Bahnhof\nB9,WD,n-only,Campus\nU1,WD,loop,Bahnhof\nB9,WD,from-n,Campus\nB9,WD,from-f,Campus\nB9,WD,from-p,Campus\nB9,WD,to-z,Zielhof\nB9,WD,from-w,Campus\nT4,WD,b-1,Campus\nT4,WD,b-2,Campus\nU1,WD,night,Campus\nT4,WD,late,Campus\nT4,WD,early,Campus\n',
   'calendar.txt': `service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nWD,1,1,1,1,1,0,0,${MONDAY},20261204\n`,
   'stop_times.txt': [
     'trip_id,arrival_time,departure_time,stop_id,stop_sequence',
@@ -52,6 +53,9 @@ const FEED = {
     'from-p,13:54:00,13:54:00,P1,0', 'from-p,14:04:00,14:04:00,C,1',
     'to-z,13:58:00,13:58:00,P1,0', 'to-z,14:03:00,14:03:00,Z,1',
     'from-w,16:30:00,16:30:00,W,0', 'from-w,16:40:00,16:40:00,C,1',
+    'via-n,18:00:00,18:00:00,N,0', 'via-n,18:02:00,18:02:00,B,1', 'via-n,18:10:00,18:10:00,C,2',
+    'to-b,18:01:00,18:01:00,N,0', 'to-b,18:05:00,18:05:00,B,1',
+    'n-only,18:03:00,18:03:00,N,0', 'n-only,18:12:00,18:12:00,C,1',
     'b-1,13:46:00,13:46:00,B,0', 'b-1,13:56:00,13:56:00,C,1',
     'b-2,13:50:30,13:50:30,B,0', 'b-2,14:00:00,14:00:00,C,1',
     'night,24:20:00,24:20:00,A,0', 'night,24:40:00,24:41:00,B,1', 'night,24:50:00,24:50:00,C,2',
@@ -155,6 +159,21 @@ test('with the stops close by, the limit counts the stop\'s own departures: thei
   assert.deepEqual(listed(1, { windowS: 6 * 3600 }), ['b-1']);
   // (without the stops close by, as before)
   assert.deepEqual(ids(timetable.departures('B', at('13:30'), null, { from: at('13:45'), leaveOut: loop(), limit: 1, least: 1 }).departures), ['b-1']);
+});
+
+test('a trip that calls at the stop itself is listed from there alone, and not at all where it ends there', () => {
+  // (tram 4 from N on to B: once, from B, where it needs no walk; bus 9 from N that ends at B goes nowhere from B; bus 9
+  // from N to C alone is from N)
+  const board = timetable.departures('B', at('17:55'), null, { from: at('17:55'), near: near(), limit: 10, least: 1 });
+  const evening = board.departures.filter((dep) => dep.planned >= at('18:00') && dep.planned <= at('18:05'));
+  assert.deepEqual(ids(evening), ['via-n', 'n-only']);
+  assert.deepEqual(evening.map((dep) => dep.stop ?? null), [null, 'Nordtor']);
+  // (so for all lines and in the filter: no way of bus 9 to B, the stop itself)
+  const lines = timetable.linesAt('B', at('17:55'), null, { from: at('17:55'), near: near() });
+  const nexts = lines.flatMap((line) => line.ways.map((way) => way.departure)).filter(Boolean).map((dep) => `${dep.trip.replace(/_\d{8}$/, '')} ${dep.stop ?? ''}`);
+  assert.ok(!nexts.some((next) => next.startsWith('to-b') || next === 'via-n Nordtor'), nexts.join(', '));
+  assert.deepEqual(lines.find((line) => line.name === '9').ways.map((way) => way.to).sort(), ['Campus', 'Zielhof']);
+  assert.ok(!timetable.directions('B', { near: near() }).some((direction) => direction.next === 'Bahnhof'));
 });
 
 test('from an arrival that has got later: the limit counts from the start the list would have afresh, what leaves before it comes on top', () => {

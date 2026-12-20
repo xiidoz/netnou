@@ -846,8 +846,10 @@ from that start without `since`. All of them leave out the trip itself
 (its other runs, on other days, are other trips). Otherwise
 they start at now, as without `trip`. Either way they include the
 departures of the stops close by: those that something leaves from with a
-platform within 400 m of one of the station's platforms. Each departure of
-such a stop has `stop`, the name of its stop. The 40 then count the
+platform within 400 m of one of the station's platforms, but not their
+trips that call at the station itself: such a trip is listed from the
+station, or not at all where it ends there. Each departure of such a stop
+has `stop`, the name of its stop. The 40 then count the
 station's own departures, and those of the stops close by in that time come
 on top, up to 120 in all, so a busy station lists as far ahead as it would
 alone. `directions` and `lines`
