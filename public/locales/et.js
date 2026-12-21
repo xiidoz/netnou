@@ -202,6 +202,8 @@ export default {
   'board.mergeTitle': 'Näita koos peatusega {stop}',
   'board.remove': 'Eemalda peatus {stop} tabloolt',
   'board.from': 'peatusest {stop}',
+  'board.fromWalk': 'peatusest {stop} · {count} min jalgsi',
+  'board.fromWalkSaid': { one: 'peatusest {stop}, {count} minut jalgsi', other: 'peatusest {stop}, {count} minutit jalgsi' },
   'board.lines': 'Liinid',
   'board.gone': 'Peatust {stop} pole sõiduplaanis.',
 

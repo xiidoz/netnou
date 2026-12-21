@@ -201,6 +201,8 @@ export default {
   'board.mergeTitle': 'Wys saam met {stop}',
   'board.remove': 'Haal {stop} van die vertrekbord af',
   'board.from': 'vanaf {stop}',
+  'board.fromWalk': 'vanaf {stop} · {count} min te voet',
+  'board.fromWalkSaid': { one: 'vanaf {stop}, {count} minuut te voet', other: 'vanaf {stop}, {count} minute te voet' },
   'board.lines': 'Lyne',
   'board.gone': '{stop} is nie in die rooster nie.',
 
@@ -287,7 +289,7 @@ export default {
   'departures.tomorrow': 'môre',
   'arrival.title': 'Aankoms',
   'arrival.least': 'min. {count} min',
-  'arrival.change': 'oorklim',
+  'arrival.change': 'om oor te klim',
   'arrival.short': 'net {count} min',
   'arrival.missed': 'gemis',
   'arrival.by': 'met {count} min',

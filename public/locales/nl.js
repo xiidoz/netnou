@@ -201,6 +201,8 @@ export default {
   'board.mergeTitle': 'Samen met {stop} tonen',
   'board.remove': '{stop} van het vertrekbord halen',
   'board.from': 'vanaf {stop}',
+  'board.fromWalk': 'vanaf {stop} · {count} min lopen',
+  'board.fromWalkSaid': { one: 'vanaf {stop}, {count} minuut lopen', other: 'vanaf {stop}, {count} minuten lopen' },
   'board.lines': 'Lijnen',
   'board.gone': '{stop} staat niet in de dienstregeling.',
 
@@ -287,7 +289,7 @@ export default {
   'departures.tomorrow': 'morgen',
   'arrival.title': 'Aankomst',
   'arrival.least': 'min. {count} min',
-  'arrival.change': 'overstap',
+  'arrival.change': 'overstaptijd',
   'arrival.short': 'maar {count} min',
   'arrival.missed': 'gemist',
   'arrival.by': 'met {count} min',

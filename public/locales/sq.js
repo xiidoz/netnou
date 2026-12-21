@@ -201,6 +201,8 @@ export default {
   'board.mergeTitle': 'Shfaq bashkë me {stop}',
   'board.remove': 'Hiq {stop} nga tabela',
   'board.from': 'nga {stop}',
+  'board.fromWalk': 'nga {stop} · {count} min në këmbë',
+  'board.fromWalkSaid': { one: 'nga {stop}, {count} minutë në këmbë', other: 'nga {stop}, {count} minuta në këmbë' },
   'board.lines': 'Linjat',
   'board.gone': '{stop} nuk është në orar.',
 

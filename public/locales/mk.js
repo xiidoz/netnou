@@ -202,6 +202,8 @@ export default {
   'board.mergeTitle': 'Прикажи заедно со {stop}',
   'board.remove': 'Отстрани ја постојката {stop} од таблата',
   'board.from': 'од постојката {stop}',
+  'board.fromWalk': 'од постојката {stop} · {count} мин. пеш',
+  'board.fromWalkSaid': { one: 'од постојката {stop}, {count} минута пеш', other: 'од постојката {stop}, {count} минути пеш' },
   'board.lines': 'Линии',
   'board.gone': 'Постојката {stop} ја нема во возниот ред.',
 
@@ -288,7 +290,7 @@ export default {
   'departures.tomorrow': 'утре',
   'arrival.title': 'Пристигнување',
   'arrival.least': 'најм. {count} мин.',
-  'arrival.change': 'прекачување',
+  'arrival.change': 'за прекачување',
   'arrival.short': 'само {count} мин.',
   'arrival.missed': 'пропуштено',
   'arrival.by': 'за {count} мин.',

@@ -202,6 +202,8 @@ export default {
   'board.mergeTitle': 'Паказаць разам з {stop}',
   'board.remove': 'Прыбраць {stop} з табло',
   'board.from': 'ад {stop}',
+  'board.fromWalk': 'ад {stop} · {count} хв пешшу',
+  'board.fromWalkSaid': { one: 'ад {stop}, {count} хвіліна пешшу', few: 'ад {stop}, {count} хвіліны пешшу', many: 'ад {stop}, {count} хвілін пешшу', other: 'ад {stop}, {count} хвіліны пешшу' },
   'board.lines': 'Маршруты',
   'board.gone': 'Прыпынку {stop} няма ў раскладзе.',
 
@@ -288,7 +290,7 @@ export default {
   'departures.tomorrow': 'заўтра',
   'arrival.title': 'Прыбыццё',
   'arrival.least': 'мін. {count} хв',
-  'arrival.change': 'перасадка',
+  'arrival.change': 'на перасадку',
   'arrival.short': 'толькі {count} хв',
   'arrival.missed': 'упушчана',
   'arrival.by': 'на {count} хв',

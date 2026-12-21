@@ -201,6 +201,8 @@ export default {
   'board.mergeTitle': 'Uri flimkien mal-waqfa {stop}',
   'board.remove': 'Neħħi l-waqfa {stop} mill-bord',
   'board.from': 'minn {stop}',
+  'board.fromWalk': 'minn {stop} · {count} min bil-mixi',
+  'board.fromWalkSaid': { one: 'minn {stop}, {count} minuta bil-mixi', two: 'minn {stop}, {count} minuti bil-mixi', few: 'minn {stop}, {count} minuti bil-mixi', many: 'minn {stop}, {count}-il minuta bil-mixi', other: 'minn {stop}, {count} minuta bil-mixi' },
   'board.lines': 'Linji',
   'board.gone': 'Il-waqfa {stop} mhix fl-orarju.',
 

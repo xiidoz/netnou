@@ -202,6 +202,8 @@ export default {
   'board.mergeTitle': 'Εμφάνιση μαζί με τη στάση {stop}',
   'board.remove': 'Αφαίρεση της στάσης {stop} από τον πίνακα',
   'board.from': 'από {stop}',
+  'board.fromWalk': 'από {stop} · {count} λεπ. με τα πόδια',
+  'board.fromWalkSaid': { one: 'από {stop}, {count} λεπτό με τα πόδια', other: 'από {stop}, {count} λεπτά με τα πόδια' },
   'board.lines': 'Γραμμές',
   'board.gone': 'Η στάση {stop} δεν υπάρχει στο ωράριο.',
 
@@ -288,7 +290,7 @@ export default {
   'departures.tomorrow': 'αύριο',
   'arrival.title': 'Άφιξη',
   'arrival.least': 'τουλ. {count} λεπ.',
-  'arrival.change': 'μετεπιβίβαση',
+  'arrival.change': 'για μετεπιβίβαση',
   'arrival.short': 'μόνο {count} λεπ.',
   'arrival.missed': 'χάνεται',
   'arrival.by': 'για {count} λεπ.',

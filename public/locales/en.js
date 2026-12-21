@@ -287,6 +287,9 @@ export default {
   'board.remove': 'Take {stop} off the board',
   // under each departure of a list of several stops: the stop it leaves from
   'board.from': 'from {stop}',
+  // the same with the walk to that stop from the one whose list it is (#430), and spoken, in words
+  'board.fromWalk': 'from {stop} · {count} min walk',
+  'board.fromWalkSaid': { one: 'from {stop}, {count} minute\'s walk', other: 'from {stop}, {count} minutes\' walk' },
   'board.lines': 'Lines',
   // in place of a stop of the board the timetable does not have
   'board.gone': '{stop} is not in the timetable.',

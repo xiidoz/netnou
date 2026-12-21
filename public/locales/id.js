@@ -202,6 +202,8 @@ export default {
   'board.mergeTitle': 'Tampilkan bersama {stop}',
   'board.remove': 'Hapus {stop} dari papan',
   'board.from': 'dari {stop}',
+  'board.fromWalk': 'dari {stop} · {count} mnt jalan kaki',
+  'board.fromWalkSaid': { other: 'dari {stop}, {count} menit jalan kaki' },
   'board.lines': 'Rute',
   'board.gone': '{stop} tidak ada di jadwal.',
 

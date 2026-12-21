@@ -201,6 +201,8 @@ export default {
   'board.mergeTitle': '{stop} நிறுத்தத்துடன் சேர்த்துக் காட்டு',
   'board.remove': '{stop} நிறுத்தத்தைப் பலகையிலிருந்து நீக்கு',
   'board.from': '{stop} நிறுத்தத்திலிருந்து',
+  'board.fromWalk': '{stop} நிறுத்தத்திலிருந்து · நடந்து {count} நிமி.',
+  'board.fromWalkSaid': { one: '{stop} நிறுத்தத்திலிருந்து, நடந்து {count} நிமிடம்', other: '{stop} நிறுத்தத்திலிருந்து, நடந்து {count} நிமிடங்கள்' },
   'board.lines': 'வழித்தடங்கள்',
   'board.gone': '{stop} கால அட்டவணையில் இல்லை.',
 

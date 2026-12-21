@@ -202,6 +202,8 @@ export default {
   'board.mergeTitle': 'Prikaži zajedno sa stajalištem {stop}',
   'board.remove': 'Ukloni stajalište {stop} s ploče',
   'board.from': 'sa stajališta {stop}',
+  'board.fromWalk': 'sa stajališta {stop} · {count} min pješice',
+  'board.fromWalkSaid': { one: 'sa stajališta {stop}, {count} minuta pješice', few: 'sa stajališta {stop}, {count} minute pješice', other: 'sa stajališta {stop}, {count} minuta pješice' },
   'board.lines': 'Linije',
   'board.gone': 'Stajališta {stop} nema u voznom redu.',
 
@@ -288,7 +290,7 @@ export default {
   'departures.tomorrow': 'sutra',
   'arrival.title': 'Dolazak',
   'arrival.least': 'min. {count} min',
-  'arrival.change': 'presjedanje',
+  'arrival.change': 'za presjedanje',
   'arrival.short': 'samo {count} min',
   'arrival.missed': 'propušteno',
   'arrival.by': 'za {count} min',

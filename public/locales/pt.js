@@ -201,6 +201,8 @@ export default {
   'board.mergeTitle': 'Mostrar junto com {stop}',
   'board.remove': 'Retirar {stop} do painel',
   'board.from': 'de {stop}',
+  'board.fromWalk': 'de {stop} · {count} min a pé',
+  'board.fromWalkSaid': { one: 'de {stop}, {count} minuto a pé', many: 'de {stop}, {count} de minutos a pé', other: 'de {stop}, {count} minutos a pé' },
   'board.lines': 'Linhas',
   'board.gone': '{stop} não está no horário.',
 
@@ -287,7 +289,7 @@ export default {
   'departures.tomorrow': 'amanhã',
   'arrival.title': 'Chegada',
   'arrival.least': 'mín. {count} min',
-  'arrival.change': 'transbordo',
+  'arrival.change': 'para transbordo',
   'arrival.short': 'só {count} min',
   'arrival.missed': 'perdido',
   'arrival.by': 'por {count} min',

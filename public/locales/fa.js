@@ -202,6 +202,8 @@ export default {
   'board.mergeTitle': 'نمایش همراه با {stop}',
   'board.remove': 'برداشتن {stop} از تابلو',
   'board.from': 'از {stop}',
+  'board.fromWalk': 'از {stop} · {count} دقیقه پیاده',
+  'board.fromWalkSaid': { one: 'از {stop}، {count} دقیقه پیاده', other: 'از {stop}، {count} دقیقه پیاده' },
   'board.lines': 'خط‌ها',
   'board.gone': '{stop} در برنامهٔ حرکت نیست.',
 

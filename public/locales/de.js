@@ -205,6 +205,8 @@ export default {
   'board.mergeTitle': 'Mit {stop} zusammen zeigen',
   'board.remove': '{stop} von der Tafel nehmen',
   'board.from': 'ab {stop}',
+  'board.fromWalk': 'ab {stop} · {count} min zu Fuß',
+  'board.fromWalkSaid': { one: 'ab {stop}, {count} Minute zu Fuß', other: 'ab {stop}, {count} Minuten zu Fuß' },
   'board.lines': 'Linien',
   'board.gone': '{stop} ist nicht im Fahrplan.',
 
@@ -293,7 +295,7 @@ export default {
   'departures.tomorrow': 'morgen',
   'arrival.title': 'Ankunft',
   'arrival.least': 'mind. {count} min',
-  'arrival.change': 'Umstieg',
+  'arrival.change': 'zum Umsteigen',
   'arrival.short': 'nur {count} min',
   'arrival.missed': 'verpasst',
   'arrival.by': 'um {count} min',

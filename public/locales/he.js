@@ -201,6 +201,8 @@ export default {
   'board.mergeTitle': 'הצגה יחד עם {stop}',
   'board.remove': 'הסרת {stop} מהלוח',
   'board.from': 'מתחנת {stop}',
+  'board.fromWalk': 'מתחנת {stop} · {count} דק׳ הליכה',
+  'board.fromWalkSaid': { one: 'מתחנת {stop}, דקת הליכה אחת', two: 'מתחנת {stop}, שתי דקות הליכה', other: 'מתחנת {stop}, {count} דקות הליכה' },
   'board.lines': 'קווים',
   'board.gone': '{stop} לא מופיעה בלוח הזמנים.',
 

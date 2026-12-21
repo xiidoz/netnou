@@ -201,6 +201,8 @@ export default {
   'board.mergeTitle': 'Rodyti kartu su stotele {stop}',
   'board.remove': 'Pašalinti stotelę {stop} iš švieslentės',
   'board.from': 'iš stotelės {stop}',
+  'board.fromWalk': 'iš stotelės {stop} · {count} min. pėsčiomis',
+  'board.fromWalkSaid': { one: 'iš stotelės {stop}, {count} minutė pėsčiomis', few: 'iš stotelės {stop}, {count} minutės pėsčiomis', many: 'iš stotelės {stop}, {count} minutės pėsčiomis', other: 'iš stotelės {stop}, {count} minučių pėsčiomis' },
   'board.lines': 'Maršrutai',
   'board.gone': 'Stotelės {stop} tvarkaraštyje nėra.',
 

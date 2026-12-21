@@ -202,6 +202,8 @@ export default {
   'board.mergeTitle': 'Покажи заедно с {stop}',
   'board.remove': 'Премахни {stop} от таблото',
   'board.from': 'от спирка {stop}',
+  'board.fromWalk': 'от спирка {stop} · {count} мин. пеша',
+  'board.fromWalkSaid': { one: 'от спирка {stop}, {count} минута пеша', other: 'от спирка {stop}, {count} минути пеша' },
   'board.lines': 'Линии',
   'board.gone': 'Спирка {stop} я няма в разписанието.',
 
@@ -288,7 +290,7 @@ export default {
   'departures.tomorrow': 'утре',
   'arrival.title': 'Пристигане',
   'arrival.least': 'мин. {count} мин.',
-  'arrival.change': 'прекачване',
+  'arrival.change': 'за прекачване',
   'arrival.short': 'само {count} мин.',
   'arrival.missed': 'изпуснат',
   'arrival.by': 'с {count} мин.',

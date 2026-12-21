@@ -202,6 +202,8 @@ export default {
   'board.mergeTitle': '{stop} के साथ दिखाएँ',
   'board.remove': '{stop} को बोर्ड से हटाएँ',
   'board.from': '{stop} से',
+  'board.fromWalk': '{stop} से · पैदल {count} मिनट',
+  'board.fromWalkSaid': { one: '{stop} से, पैदल {count} मिनट', other: '{stop} से, पैदल {count} मिनट' },
   'board.lines': 'लाइनें',
   'board.gone': '{stop} समय-सारणी में नहीं है।',
 

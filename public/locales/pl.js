@@ -202,6 +202,8 @@ export default {
   'board.mergeTitle': 'Pokaż razem z przystankiem {stop}',
   'board.remove': 'Usuń przystanek {stop} z tablicy',
   'board.from': 'z przystanku {stop}',
+  'board.fromWalk': 'z przystanku {stop} · {count} min pieszo',
+  'board.fromWalkSaid': { one: 'z przystanku {stop}, {count} minuta pieszo', few: 'z przystanku {stop}, {count} minuty pieszo', many: 'z przystanku {stop}, {count} minut pieszo', other: 'z przystanku {stop}, {count} minuty pieszo' },
   'board.lines': 'Linie',
   'board.gone': 'Przystanku {stop} nie ma w rozkładzie.',
 
@@ -288,7 +290,7 @@ export default {
   'departures.tomorrow': 'jutro',
   'arrival.title': 'Przyjazd',
   'arrival.least': 'min. {count} min',
-  'arrival.change': 'przesiadka',
+  'arrival.change': 'na przesiadkę',
   'arrival.short': 'tylko {count} min',
   'arrival.missed': 'ucieknie',
   'arrival.by': 'o {count} min',

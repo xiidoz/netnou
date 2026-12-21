@@ -202,6 +202,8 @@ export default {
   'board.mergeTitle': '{stop} सोबत दाखवा',
   'board.remove': '{stop} फलकावरून काढा',
   'board.from': '{stop} येथून',
+  'board.fromWalk': '{stop} येथून · चालत {count} मि.',
+  'board.fromWalkSaid': { one: '{stop} येथून, चालत {count} मिनिट', other: '{stop} येथून, चालत {count} मिनिटे' },
   'board.lines': 'मार्ग',
   'board.gone': '{stop} वेळापत्रकात नाही.',
 

@@ -228,8 +228,9 @@ export const startOf = (arrival, change) => Math.floor(leavesAt(arrival) / 60) *
 /**
  * The departures of a list from a trip's arrival as its rows: each with the
  * minutes it leaves to change, from the minute the arrival is shown in to
- * that it is shown to leave in (leavesAt); `short` below the minutes set, `missed` in the
- * minute of the arrival or before it, by how many minutes. Those that have
+ * that it is shown to leave in (leavesAt), at a stop close by from when the
+ * rider has walked there (#430); `short` below the minutes set, `missed` in
+ * the minute they are there or before it, by how many minutes. Those that have
  * left go (leftAlready); of more than MISSED_KEPT missed, the earliest and
  * the closest stay. In the order they are given, which is the order they
  * leave.
@@ -239,7 +240,8 @@ export const startOf = (arrival, change) => Math.floor(leavesAt(arrival) / 60) *
 export function changeRows(departures, arrival, change, now) {
   const arrives = Math.floor(leavesAt(arrival) / 60);
   const rows = departures.filter((dep) => !leftAlready(dep, now)).map((dep) => {
-    const minutes = Math.floor(leavesAt(dep) / 60) - arrives;
+    // (what is left at the stop it leaves from: from one close by after the walk there, #430)
+    const minutes = Math.floor(leavesAt(dep) / 60) - arrives - (dep.walk?.minutes ?? 0);
     return { dep, kind: minutes <= 0 ? 'missed' : minutes < change ? 'short' : 'change', minutes, by: Math.max(0, -minutes) };
   });
   const missed = rows.filter((row) => row.kind === 'missed');
@@ -441,7 +443,10 @@ export function departureRow(dep, signed, context, byLine = false, resting = fal
     byLine || resting ? null : lineBadge(dep.line, dep.mode, context, context.twoKinds?.has(dep.line)),
     h('span', { class: 'name', title: dep.to }, dep.to),
     // (of a stop close by, which a list from an arrival has, #428: from where, as on a board of several stops)
-    dep.stop ? h('span', { class: 'stop' }, t('board.from', { stop: dep.stop })) : null,
+    // (and how long the walk there is, #430: none to speak of between two stations on one spot)
+    dep.stop ? h('span', { class: 'stop' }, ...(dep.walk?.minutes > 0
+      ? [h('span', { 'aria-hidden': 'true' }, t('board.fromWalk', { stop: dep.stop, count: dep.walk.minutes })), h('span', { class: 'spoken' }, t('board.fromWalkSaid', { stop: dep.stop, count: dep.walk.minutes }))]
+      : [t('board.from', { stop: dep.stop })])) : null,
     h('span', { class: 'details' },
       times === 'both' || later ? leaves() : null,
       delayCell(dep.cancelled ? h('span', { class: 'delay' }) : unknown ? unknownDelay(context, times !== 'minutes') : times === 'minutes' ? delayNode(dep.delay) : delaySum(dep.planned, dep.delay, context), dep.warnings, signed, context),

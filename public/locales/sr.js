@@ -202,6 +202,8 @@ export default {
   'board.mergeTitle': 'Прикажи заједно са стајалиштем {stop}',
   'board.remove': 'Уклони стајалиште {stop} са табле',
   'board.from': 'са стајалишта {stop}',
+  'board.fromWalk': 'са стајалишта {stop} · {count} мин пешке',
+  'board.fromWalkSaid': { one: 'са стајалишта {stop}, {count} минут пешке', few: 'са стајалишта {stop}, {count} минута пешке', other: 'са стајалишта {stop}, {count} минута пешке' },
   'board.lines': 'Линије',
   'board.gone': 'Стајалишта {stop} нема у реду вожње.',
 
@@ -288,7 +290,7 @@ export default {
   'departures.tomorrow': 'сутра',
   'arrival.title': 'Долазак',
   'arrival.least': 'мин. {count} мин',
-  'arrival.change': 'преседање',
+  'arrival.change': 'за преседање',
   'arrival.short': 'само {count} мин',
   'arrival.missed': 'пропуштено',
   'arrival.by': 'за {count} мин',

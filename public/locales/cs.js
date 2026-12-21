@@ -202,6 +202,8 @@ export default {
   'board.mergeTitle': 'Zobrazit spolu se zastávkou {stop}',
   'board.remove': 'Odebrat zastávku {stop} z tabule',
   'board.from': 'ze zastávky {stop}',
+  'board.fromWalk': 'ze zastávky {stop} · {count} min pěšky',
+  'board.fromWalkSaid': { one: 'ze zastávky {stop}, {count} minuta pěšky', few: 'ze zastávky {stop}, {count} minuty pěšky', many: 'ze zastávky {stop}, {count} minuty pěšky', other: 'ze zastávky {stop}, {count} minut pěšky' },
   'board.lines': 'Linky',
   'board.gone': 'Zastávka {stop} není v jízdním řádu.',
 
@@ -288,7 +290,7 @@ export default {
   'departures.tomorrow': 'zítra',
   'arrival.title': 'Příjezd',
   'arrival.least': 'min. {count} min',
-  'arrival.change': 'přestup',
+  'arrival.change': 'na přestup',
   'arrival.short': 'jen {count} min',
   'arrival.missed': 'ujede',
   'arrival.by': 'o {count} min',

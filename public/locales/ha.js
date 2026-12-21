@@ -201,6 +201,8 @@ export default {
   'board.mergeTitle': 'Nuna tare da {stop}',
   'board.remove': 'Cire {stop} daga allo',
   'board.from': 'daga {stop}',
+  'board.fromWalk': 'daga {stop} · minti {count} a ƙafa',
+  'board.fromWalkSaid': { one: 'daga {stop}, minti {count} a ƙafa', other: 'daga {stop}, mintoci {count} a ƙafa' },
   'board.lines': 'Layuka',
   'board.gone': '{stop} ba ta cikin jadawali.',
 

@@ -202,6 +202,8 @@ export default {
   'board.mergeTitle': 'Sýna ásamt {stop}',
   'board.remove': 'Taka {stop} af töflunni',
   'board.from': 'frá {stop}',
+  'board.fromWalk': 'frá {stop} · {count} mín. ganga',
+  'board.fromWalkSaid': { one: 'frá {stop}, {count} mínútu ganga', other: 'frá {stop}, {count} mínútna ganga' },
   'board.lines': 'Leiðir',
   'board.gone': '{stop} er ekki í tímatöflunni.',
 

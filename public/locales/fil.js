@@ -202,6 +202,8 @@ export default {
   'board.mergeTitle': 'Ipakita kasama ng {stop}',
   'board.remove': 'Alisin ang {stop} sa board',
   'board.from': 'mula sa {stop}',
+  'board.fromWalk': 'mula sa {stop} · {count} min lakad',
+  'board.fromWalkSaid': { one: 'mula sa {stop}, {count} minutong lakad', other: 'mula sa {stop}, {count} minutong lakad' },
   'board.lines': 'Mga linya',
   'board.gone': 'Wala ang {stop} sa iskedyul.',
 
@@ -288,7 +290,7 @@ export default {
   'departures.tomorrow': 'bukas',
   'arrival.title': 'Pagdating',
   'arrival.least': 'min. {count} min',
-  'arrival.change': 'paglipat',
+  'arrival.change': 'para lumipat',
   'arrival.short': '{count} min lang',
   'arrival.missed': 'naiwan',
   'arrival.by': 'ng {count} min',

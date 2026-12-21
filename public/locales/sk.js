@@ -202,6 +202,8 @@ export default {
   'board.mergeTitle': 'Zobraziť spolu so zastávkou {stop}',
   'board.remove': 'Odobrať zastávku {stop} z tabule',
   'board.from': 'zo zastávky {stop}',
+  'board.fromWalk': 'zo zastávky {stop} · {count} min pešo',
+  'board.fromWalkSaid': { one: 'zo zastávky {stop}, {count} minúta pešo', few: 'zo zastávky {stop}, {count} minúty pešo', many: 'zo zastávky {stop}, {count} minúty pešo', other: 'zo zastávky {stop}, {count} minút pešo' },
   'board.lines': 'Linky',
   'board.gone': 'Zastávka {stop} nie je v cestovnom poriadku.',
 
@@ -288,7 +290,7 @@ export default {
   'departures.tomorrow': 'zajtra',
   'arrival.title': 'Príchod',
   'arrival.least': 'min. {count} min',
-  'arrival.change': 'prestup',
+  'arrival.change': 'na prestup',
   'arrival.short': 'len {count} min',
   'arrival.missed': 'ujde',
   'arrival.by': 'o {count} min',

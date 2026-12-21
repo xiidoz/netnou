@@ -201,6 +201,8 @@ export default {
   'board.mergeTitle': 'Mostra juntament amb {stop}',
   'board.remove': 'Treu {stop} del panell',
   'board.from': 'des de la parada {stop}',
+  'board.fromWalk': 'des de la parada {stop} · {count} min a peu',
+  'board.fromWalkSaid': { one: 'des de la parada {stop}, {count} minut a peu', many: 'des de la parada {stop}, {count} de minuts a peu', other: 'des de la parada {stop}, {count} minuts a peu' },
   'board.lines': 'Línies',
   'board.gone': 'La parada {stop} no és a l’horari.',
 
@@ -287,7 +289,7 @@ export default {
   'departures.tomorrow': 'demà',
   'arrival.title': 'Arribada',
   'arrival.least': 'mín. {count} min',
-  'arrival.change': 'transbord',
+  'arrival.change': 'per fer transbord',
   'arrival.short': 'només {count} min',
   'arrival.missed': 'perdut',
   'arrival.by': 'per {count} min',

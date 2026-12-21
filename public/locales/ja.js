@@ -202,6 +202,8 @@ export default {
   'board.mergeTitle': '{stop}とまとめて表示',
   'board.remove': '{stop}を発車案内板から外す',
   'board.from': '{stop}発',
+  'board.fromWalk': '{stop}発 · 徒歩{count}分',
+  'board.fromWalkSaid': { other: '{stop}発、徒歩{count}分' },
   'board.lines': '路線',
   'board.gone': '{stop}は時刻表にありません。',
 

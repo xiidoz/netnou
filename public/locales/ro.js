@@ -201,6 +201,8 @@ export default {
   'board.mergeTitle': 'Afișează împreună cu {stop}',
   'board.remove': 'Scoate {stop} de pe panou',
   'board.from': 'din {stop}',
+  'board.fromWalk': 'din {stop} · {count} min pe jos',
+  'board.fromWalkSaid': { one: 'din {stop}, {count} minut pe jos', few: 'din {stop}, {count} minute pe jos', other: 'din {stop}, {count} de minute pe jos' },
   'board.lines': 'Linii',
   'board.gone': '{stop} nu e în orar.',
 
@@ -287,7 +289,7 @@ export default {
   'departures.tomorrow': 'mâine',
   'arrival.title': 'Sosire',
   'arrival.least': 'min. {count} min',
-  'arrival.change': 'transfer',
+  'arrival.change': 'pentru transfer',
   'arrival.short': 'doar {count} min',
   'arrival.missed': 'pierdut',
   'arrival.by': 'cu {count} min',

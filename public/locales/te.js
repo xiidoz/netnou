@@ -201,6 +201,8 @@ export default {
   'board.mergeTitle': '{stop} స్టాప్‌తో కలిపి చూపించు',
   'board.remove': '{stop} స్టాప్‌ను బోర్డు నుంచి తీసివేయి',
   'board.from': '{stop} స్టాప్ నుంచి',
+  'board.fromWalk': '{stop} స్టాప్ నుంచి · నడక {count} నిమి.',
+  'board.fromWalkSaid': { one: '{stop} స్టాప్ నుంచి, కాలినడకన {count} నిమిషం', other: '{stop} స్టాప్ నుంచి, కాలినడకన {count} నిమిషాలు' },
   'board.lines': 'లైన్లు',
   'board.gone': '{stop} టైమ్‌టేబుల్‌లో లేదు.',
 

@@ -202,6 +202,8 @@ export default {
   'board.mergeTitle': 'Показати разом із {stop}',
   'board.remove': 'Прибрати {stop} з табло',
   'board.from': 'від {stop}',
+  'board.fromWalk': 'від {stop} · {count} хв пішки',
+  'board.fromWalkSaid': { one: 'від {stop}, {count} хвилина пішки', few: 'від {stop}, {count} хвилини пішки', many: 'від {stop}, {count} хвилин пішки', other: 'від {stop}, {count} хвилини пішки' },
   'board.lines': 'Маршрути',
   'board.gone': 'Зупинки {stop} немає в розкладі.',
 
@@ -288,7 +290,7 @@ export default {
   'departures.tomorrow': 'завтра',
   'arrival.title': 'Прибуття',
   'arrival.least': 'мін. {count} хв',
-  'arrival.change': 'пересадка',
+  'arrival.change': 'на пересадку',
   'arrival.short': 'лише {count} хв',
   'arrival.missed': 'не встигнути',
   'arrival.by': 'на {count} хв',
