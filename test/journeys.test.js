@@ -341,6 +341,19 @@ test('a connection leaves as late as it can and still arrive as early, not with 
   assert.equal(answer.connections[0].changes, 1);
 });
 
+test('leaving as late as one can counts riding on in the same vehicle: an earlier trip that arrives no sooner is not offered', async () => {
+  const timetable = await network({
+    stops: LINE,
+    trips: [
+      ['Z', 'z1', ['A 09:50', 'C 10:40']],
+      ['4', 'x1', ['A 10:00', 'B 10:20'], { block: 'K' }],
+      ['5', 'y1', ['B 10:25', 'C 10:40'], { block: 'K' }],
+    ],
+  });
+  const answer = connections(timetable, new Journeys(timetable), { from: 'A', to: 'C', since: '09:45' });
+  assert.deepEqual(answer.said, ['4 A 10:00 B 10:20, on 5 B 10:25 C 10:40']);
+});
+
 test('up to five connections in the order they leave, and where to ask for the next ones; fewer where the 24 hours hold no more', async () => {
   const hourly = ['06', '07', '08', '09', '10', '11', '12'].map((hh) => ['4', `h${hh}`, [`A ${hh}:00`, `B ${hh}:10`]]);
   const timetable = await network({ stops: LINE, trips: [...hourly, ['9', 'm1', ['A 06:30', 'C 06:50'], { service: 'MO' }], ['9', 'm2', ['A 09:30', 'C 09:50'], { service: 'MO' }], ['9', 'm3', ['A 12:30', 'C 12:50'], { service: 'MO' }]] });

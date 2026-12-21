@@ -976,6 +976,7 @@ export class Journeys {
     const { patternStart, tripStart, tripProfile, profileStart, profileTimes } = s;
     const { routePattern, patternRouteStart, visitStart, visitPattern, visitPosition, walkStart, walkTo, walkMetres, stationAt } = this;
     const plannedArr = (t, p) => tripStart[t] + profileTimes[profileStart[tripProfile[t]] + 2 * p];
+    const plannedDep = (t, p) => tripStart[t] + profileTimes[profileStart[tripProfile[t]] + 2 * p + 1];
     const first = localDate(since);
     const days = [];
     for (let off = -1; off <= 2; off++) {
@@ -986,10 +987,12 @@ export class Journeys {
     runs.fill(0);
     for (const { index } of days) for (let r = 0; r < this.routeCount; r++) if (index.start[r + 1] > index.start[r]) runs[r] = 1;
     const rowOf = (dayAt, t) => (dayAt.live < 0 ? -1 : realtime.row(dayAt.live, t));
+    const depOf = (dayAt, t, row, p) => dayAt.base + plannedDep(t, p) + (row < 0 ? 0 : realtime.depDelay(row, p) ?? 0);
     const passes = (row, p) => row >= 0 && realtime.skipped(row, p);
     const cancelled = (row) => realtime.cancelled[row] === 1;
     const found = { t: -1, day: 0, row: -1 };
     const { lastTime } = this;
+    const { tripBlock } = s;
     // The trip of route r that gets to position p last by `by`, later than
     // `after`: the mirror of search's firstLeaving.
     const lastArriving = (r, p, by, after) => {
@@ -1085,39 +1088,43 @@ export class Journeys {
         }
       }
       let reachedCount = 0;
+      // (one can get on at station c when a vehicle leaves there then)
+      const getOn = (c, leaves) => {
+        if (leaves <= bk[c] || leaves < least || leaves < soon[c]) return;
+        bk[c] = leaves;
+        if (!reached[c]) {
+          reached[c] = 1;
+          reachedList[reachedCount++] = c;
+        }
+      };
       for (let q = 0; q < queued; q++) {
         const r = queueList[q];
         const last = queue[r];
         queue[r] = -1;
         const base = patternStart[routePattern[r]];
         let t = -1;
+        let dayAt = 0;
         let row = -1;
         // (the start of the trip on its day, from `since`, and where its running times are)
         let tripAt = 0;
         let times = 0;
         for (let p = last; p >= 0; p--) {
           const c = stationAt[base + p];
-          if (t >= 0 && !passes(row, p)) {
-            const leaves = tripAt + profileTimes[times + 2 * p + 1] + (row < 0 ? 0 : realtime.depDelay(row, p) ?? 0);
-            if (leaves > bk[c] && leaves >= least && leaves >= soon[c]) {
-              bk[c] = leaves;
-              if (!reached[c]) {
-                reached[c] = 1;
-                reachedList[reachedCount++] = c;
-              }
-            }
-          }
+          if (t >= 0 && !passes(row, p)) getOn(c, tripAt + profileTimes[times + 2 * p + 1] + (row < 0 ? 0 : realtime.depDelay(row, p) ?? 0));
           if (p === 0 || !alightable[c] || np[c] === NEG) continue;
           const current = t >= 0 ? tripAt + profileTimes[times + 2 * p] + (row < 0 ? 0 : realtime.arrDelay(row, p) ?? 0) : NEG;
           if (np[c] < current) continue;
           lastArriving(r, p, np[c], current);
           if (found.t >= 0) {
             t = found.t;
+            dayAt = found.day;
             row = found.row;
-            tripAt = days[found.day].base + tripStart[t];
+            tripAt = days[dayAt].base + tripStart[t];
             times = profileStart[tripProfile[t]];
           }
         }
+        // (the trip taken from its second stop on, and one could have been on its vehicle before: #rideOn the other way round)
+        if (t >= 0 && tripBlock?.[t] >= 0) this.#rideBack(t, days, dayAt, { rowOf, depOf, passes, cancelled, getOn });
       }
       for (let m = 0; m < previous; m++) alightable[prevList[m]] = 0;
       // Got on at a station: off a vehicle there the minutes to change before,
@@ -1165,6 +1172,26 @@ export class Journeys {
         const c = this.cid[stationOf[stops[p]]];
         if (arrive(c, arrOf(days[dayAt], next, row, p), next, dayAt, 0, p)) rideOns.set(k * this.stationCount + c, { t, board: boardAt });
       }
+    }
+  }
+
+  /**
+   * Riding on the other way round (latestDeparture): where trip t is taken
+   * from its second stop on, one can have got on any trip its vehicle runs
+   * before it (#previousInBlock) and stayed on – as #rideOn takes a rider on
+   * from a trip that gets to its last stop. Gets on (getOn) at their stops.
+   */
+  #rideBack(t, days, dayAt, { rowOf, depOf, passes, cancelled, getOn }) {
+    const { date } = days[dayAt];
+    const { stationOf } = this.schedule;
+    for (let before = this.#previousInBlock(t, date); before >= 0; before = this.#previousInBlock(before, date)) {
+      const row = rowOf(days[dayAt], before);
+      // (a cancelled trip takes nobody on; nor one that passes its last stop, but the trips before it go through)
+      if (row >= 0 && cancelled(row)) return;
+      const stops = this.schedule.stopsOf(before);
+      const last = stops.length - 1;
+      if (passes(row, last)) continue;
+      for (let p = 0; p < last; p++) if (!passes(row, p)) getOn(this.cid[stationOf[stops[p]]], depOf(days[dayAt], before, row, p));
     }
   }
 
