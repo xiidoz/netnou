@@ -625,12 +625,13 @@ one question at a time, answers kept for 30 seconds (`lib/journeys-thread.js`).
   the shortest time of each hop between two stations, as planned or by the
   live data, and the walks at the rider's pace, without the minutes to
   change. A station from which the destination cannot be reached before the
-  best arrival found so far is not looked into. The bounds are kept for four
-  destinations at a time.
+  best arrival found so far is not looked into. The bounds are kept for the
+  last four searches.
 - **Each connection from its latest departure.** A search back from the
-  arrival finds the latest one can leave. It looks only at stations the
-  search forward got to in time, and the search again from that departure
-  is bounded by the arrival it has to match.
+  arrival finds the latest one can leave. It looks only at stations one
+  could get to in time leaving no earlier than the latest departure found so
+  far, by the same lower bounds from the start, and the search again from
+  that departure is bounded by the arrival it has to match.
 - **Time and memory.** For all of Germany (the feed of 14 December 2026) the
   thread adds about 210 MB, 240 MB at most, and gives its first answer about
   3 seconds after it starts. An answer of five connections takes 0.06 to

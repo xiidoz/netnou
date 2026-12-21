@@ -61,8 +61,8 @@ export function walkSeconds(metres, pace) {
 const INF = 0x3fffffff;
 /** How many service days the trips of each route are kept for at once (dayIndex): the four a search looks at, and the one after, where an answer goes on into it. */
 const DAYS_KEPT = 5;
-/** For how many destinations the lower bounds are kept at once (lowerBounds). */
-const BOUNDS_KEPT = 4;
+/** For how many stations the lower bounds are kept at once, to them or from them (lowerBounds): two for each search for connections. */
+const BOUNDS_KEPT = 8;
 
 /** A typed array of the same kind twice as long, with the same beginning. */
 const grow = (array) => {
@@ -107,6 +107,28 @@ const soonestAfterFirst = (n, gets) => {
   for (let p = 1; p < n; p++) soonest = Math.min(soonest, gets(p));
   return soonest;
 };
+
+/**
+ * The hops (#findHops, kept as the hops into each station) as the hops out
+ * of each: to other[e] by hop[e], the place of the hop among those into it,
+ * for start[c] ≤ e < start[c + 1].
+ */
+function hopsOut(n, { start, other }) {
+  const out = new Int32Array(n + 1);
+  for (let e = 0; e < other.length; e++) out[other[e] + 1]++;
+  for (let c = 0; c < n; c++) out[c + 1] += out[c];
+  const next = out.slice(0, n);
+  const to = new Int32Array(other.length);
+  const hop = new Int32Array(other.length);
+  for (let b = 0; b < n; b++) {
+    for (let e = start[b]; e < start[b + 1]; e++) {
+      const i = next[other[e]]++;
+      to[i] = b;
+      hop[i] = e;
+    }
+  }
+  return { start: out, other: to, hop };
+}
 
 /** When a journey leaves: its first ride, less the walk to it. */
 function departureOf(legs) {
@@ -397,23 +419,26 @@ export class Journeys {
 
   /**
    * Lower bounds on the time from every station to the given one, in
-   * seconds. However a rider goes, by trips and walks, it takes at least this
-   * long, also with the live data – but not counting the minutes to change.
-   * A search leaves out what cannot beat a connection it has by them. Kept
-   * for a few destinations.
+   * seconds – or, `outward`, from the given one to every other. However a
+   * rider goes, by trips and walks, it takes at least this long, also with
+   * the live data – but not counting the minutes to change. A search leaves
+   * out what cannot beat a connection it has by them. Kept for a few
+   * stations.
    */
-  lowerBounds(station, pace, realtime = null) {
+  lowerBounds(station, pace, realtime = null, outward = false) {
     const hops = this.#hopsWith(realtime);
     if (this.kept.hops !== hops) {
       this.kept = new Map();
       this.kept.hops = hops;
     }
-    const key = `${station} ${pace}`;
+    const key = `${outward ? 'from' : 'to'} ${station} ${pace}`;
     let time = this.kept.get(key);
     if (time) return time;
     const { start, other, seconds } = hops;
     const { walkStart, walkTo, walkMetres } = this;
     const n = this.stationCount;
+    // (the hops out of each station, for the bounds outward: the same with the live data, but for their seconds)
+    const out = outward ? (this.hopsOut ??= hopsOut(n, this.hops)) : null;
     time = new Int32Array(n).fill(INF);
     // (walkSeconds, here)
     const perMinute = 500 * (PACES.includes(pace) ? pace : PACE);
@@ -464,34 +489,13 @@ export class Journeys {
         at[last] = i;
       }
       const tc = time[c];
-      for (let e = start[c]; e < start[c + 1]; e++) reach(other[e], tc + seconds[e]);
+      if (out) for (let e = out.start[c]; e < out.start[c + 1]; e++) reach(out.other[e], tc + seconds[out.hop[e]]);
+      else for (let e = start[c]; e < start[c + 1]; e++) reach(other[e], tc + seconds[e]);
       for (let w = walkStart[c]; w < walkStart[c + 1]; w++) reach(walkTo[w], tc + Math.ceil((walkMetres[w] * 39) / perMinute) * 60);
     }
     if (this.kept.size >= BOUNDS_KEPT) this.kept.delete(this.kept.keys().next().value);
     this.kept.set(key, time);
     return time;
-  }
-
-  /**
-   * The earliest one can be at each station by the last search, with
-   * `rides` rides at most, in seconds from when it started (a copy). As the
-   * search leaves out only what cannot arrive by the earliest arrival it
-   * found, or by one as early – and in its rounds with more rides only, what
-   * cannot arrive by the next journey it looks for – each station that a
-   * journey which arrives by the one found with `rides` + 1 rides goes
-   * through before its last ride is in it: for latestDeparture.
-   */
-  #reachedBy(rides, i) {
-    const { veh, walk, reach: pool } = this.buffers;
-    // (into the i-th of a few arrays kept for it)
-    const reach = (pool[i] ??= new Int32Array(this.stationCount));
-    for (let c = 0; c < reach.length; c++) reach[c] = Math.min(veh[rides][c], walk[rides][c]);
-    return reach;
-  }
-
-  /** Nothing known of when one can be anywhere: no station is left out by it (latestDeparture). */
-  #anytime() {
-    return (this.zeros ??= new Int32Array(this.stationCount));
   }
 
   /**
@@ -597,8 +601,6 @@ export class Journeys {
       veh: rounds(), walk: rounds(), walkFrom: rounds(),
       // for latestDeparture: by when one has to be at a station off a vehicle
       need: rounds(),
-      // the stations got to by a search, for latestDeparture after it (#reachedBy): as many as it finds journeys at most
-      reach: [],
       // the trip, which of the days searched, where it was got on and where off
       trip: rounds(), day: Array.from({ length: MAX_RIDES + 1 }, () => new Int8Array(n)),
       board: Array.from({ length: MAX_RIDES + 1 }, () => new Int16Array(n)), alight: Array.from({ length: MAX_RIDES + 1 }, () => new Int16Array(n)),
@@ -917,12 +919,10 @@ export class Journeys {
         if (!kept.length || journey.arrival <= kept[kept.length - 1].arrival - MORE_CHANGES_S) kept.push(journey);
       }
       if (!kept.length) break;
-      // (where one can be in time for each of them, before the arrays are used again)
-      const reaches = kept.map((journey, i) => this.#reachedBy(journey.rides - 1, i));
       let next = Infinity;
-      for (const [i, journey] of kept.entries()) {
+      for (const journey of kept) {
         let best = journey;
-        const latest = this.latestDeparture({ ...asked, since: t, arriveBy: journey.arrival, rides: journey.rides, after: journey.departure, reach: reaches[i] });
+        const latest = this.latestDeparture({ ...asked, since: t, arriveBy: journey.arrival, rides: journey.rides, after: journey.departure });
         if (latest !== null) {
           // (the same arrival from that later departure, with as many rides at
           // most – none with fewer arrives as early, as the search from t found)
@@ -950,23 +950,19 @@ export class Journeys {
    * arrive in time. Live data counts as in search.
    * @param after only a departure later than this is of interest (epoch
    *   seconds), or null: where there is none, null
-   * @param reach for each station the earliest one can be there, leaving no
-   *   earlier than `since` with `rides` - 1 rides at most, in seconds from
-   *   `since` – INF where that is too late to arrive by `arriveBy` – or null
-   *   (reachedBy after a search from `since`)
    */
-  latestDeparture({ from, to, since, arriveBy, rides, change, pace, realtime = null, after = null, reach = null }) {
+  latestDeparture({ from, to, since, arriveBy, rides, change, pace, realtime = null, after = null }) {
     const s = this.schedule;
     const origin = this.cid[s.stationOf[from]];
     const target = this.cid[s.stationOf[to]];
     if (origin < 0 || target < 0 || origin === target) return null;
-    // A station is looked into only where one could be there as late as the
-    // latest departure found so far, later than `after`, and no earlier than
-    // `since`: no earlier than `least` (in seconds from `since`, as all
-    // times here).
+    // Of interest are only departures no earlier than `least`: the latest
+    // found so far, later than `after`, and no earlier than `since` (in
+    // seconds from `since`, as all times here). A station is looked into
+    // only where one could be there leaving then: no sooner than `least`
+    // and the lower bound of the time from `from` to it.
     let least = Math.max(0, after === null ? 0 : after - since + 1);
-    // (and only where one can be there by then)
-    const soon = reach ?? this.#anytime();
+    const away = this.lowerBounds(origin, pace, realtime, true);
     const b = this.#buffers();
     // (the arrays of search, the other way round: by when one has to be at a
     // station to get on there, and by when to be there off a vehicle)
@@ -1090,7 +1086,7 @@ export class Journeys {
       let reachedCount = 0;
       // (one can get on at station c when a vehicle leaves there then)
       const getOn = (c, leaves) => {
-        if (leaves <= bk[c] || leaves < least || leaves < soon[c]) return;
+        if (leaves <= bk[c] || leaves < least + away[c]) return;
         bk[c] = leaves;
         if (!reached[c]) {
           reached[c] = 1;
@@ -1134,7 +1130,7 @@ export class Journeys {
         reached[c] = 0;
         if (c === origin && bk[c] >= 0) latest = Math.max(latest, bk[c]);
         least = Math.max(least, latest);
-        if (bk[c] - change > nk[c] && bk[c] - change >= least && bk[c] - change >= soon[c]) {
+        if (bk[c] - change > nk[c] && bk[c] - change >= least + away[c]) {
           nk[c] = bk[c] - change;
           mark(c);
         }
@@ -1143,7 +1139,7 @@ export class Journeys {
           const seconds = walkSeconds(walkMetres[w], pace);
           if (o === origin && bk[c] - seconds >= 0) latest = Math.max(latest, bk[c] - seconds);
           least = Math.max(least, latest);
-          if (bk[c] - change - seconds > nk[o] && bk[c] - change - seconds >= least && bk[c] - change - seconds >= soon[o]) {
+          if (bk[c] - change - seconds > nk[o] && bk[c] - change - seconds >= least + away[o]) {
             nk[o] = bk[c] - change - seconds;
             mark(o);
           }

@@ -354,6 +354,65 @@ test('leaving as late as one can counts riding on in the same vehicle: an earlie
   assert.deepEqual(answer.said, ['4 A 10:00 B 10:20, on 5 B 10:25 C 10:40']);
 });
 
+// Leaving as late as one can, where the search the earliest way there does not
+// see the later departure: no connection is offered that leaves earlier and
+// arrives later than another.
+
+test('leaving as late as one can: by the live data a trip that leaves later gets to the change first', async () => {
+  const timetable = await network({
+    stops: { O: 49.40, M: 49.42, S: 49.44, D: 49.46 },
+    trips: [
+      ['R', 'T1', ['O 08:03', 'M 08:13']],
+      ['R', 'T2', ['O 08:05', 'M 08:15']],
+      ['Q', 'V1', ['M 08:17', 'D 08:40']],
+      ['Q', 'V2', ['M 08:25', 'D 08:55']],
+      ['P1', 'p1', ['O 08:01', 'S 08:20']],
+      ['P2', 'p2', ['S 08:25', 'D 08:50']],
+    ],
+  });
+  // (T1 ten minutes late at M: T2, leaving after it, is there first)
+  const realtime = live(timetable, { T1: { delays: [0, 600] } });
+  const answer = connections(timetable, new Journeys(timetable), { from: 'O', to: 'D', since: '07:58', realtime });
+  assert.deepEqual(answer.said, ['R O 08:05 M 08:15, Q M 08:17 D 08:40']);
+});
+
+test('leaving as late as one can: a walk to a stop where the trip that comes first passes', async () => {
+  const timetable = await network({
+    // (S1 a walk of 8 minutes from O)
+    stops: { O: 49.40, S1: 49.4045, P: 49.43, D: 49.46, Q: 49.50 },
+    trips: [
+      ['R', 'T', ['O 08:00', 'S1 08:10', 'P 08:20']],
+      ['R', 'T2', ['O 08:03', 'S1 08:13', 'P 08:23']],
+      ['W', 'w1', ['P 08:25', 'D 08:40']],
+      ['A1', 'a1', ['O 08:01', 'Q 08:20']],
+      ['A2', 'a2', ['Q 08:25', 'D 08:45']],
+    ],
+  });
+  // (T passes P, T2 passes O)
+  const realtime = live(timetable, { T: { skipped: [0, 0, 1] }, T2: { skipped: [1, 0, 0] } });
+  const answer = connections(timetable, new Journeys(timetable), { from: 'O', to: 'D', since: '07:58', realtime });
+  assert.deepEqual(answer.said, ['walk O S1 8, R S1 08:13 P 08:23, W P 08:25 D 08:40']);
+});
+
+test('leaving as late as one can: riding on in a vehicle that is not the first to get to where it rides on', async () => {
+  const timetable = await network({
+    stops: { A: 49.40, B: 49.42, E: 49.44, X: 49.46, D: 49.48, S: 49.50, Z: 49.52 },
+    trips: [
+      ['r', 'T0', ['A 08:00', 'B 08:05', 'E 08:10'], { block: 'K0' }],
+      ['r', 'T1', ['A 08:10', 'B 08:15', 'E 08:20'], { block: 'K1' }],
+      ['n0', 'N0', ['E 08:12', 'Z 08:30'], { block: 'K0' }],
+      ['n1', 'N1', ['E 08:25', 'X 08:45'], { block: 'K1' }],
+      ['w', 'W', ['A 08:02', 'X 08:50']],
+      ['y', 'Y1', ['X 08:47', 'D 08:52']],
+      ['y', 'Y2', ['X 09:30', 'D 09:35']],
+      ['p1', 'P1', ['A 08:01', 'S 08:20']],
+      ['p2', 'P2', ['S 08:25', 'D 08:55']],
+    ],
+  });
+  const answer = connections(timetable, new Journeys(timetable), { from: 'A', to: 'D', since: '07:58' });
+  assert.deepEqual(answer.said, ['r A 08:10 E 08:20, on n1 E 08:25 X 08:45, y X 08:47 D 08:52']);
+});
+
 test('up to five connections in the order they leave, and where to ask for the next ones; fewer where the 24 hours hold no more', async () => {
   const hourly = ['06', '07', '08', '09', '10', '11', '12'].map((hh) => ['4', `h${hh}`, [`A ${hh}:00`, `B ${hh}:10`]]);
   const timetable = await network({ stops: LINE, trips: [...hourly, ['9', 'm1', ['A 06:30', 'C 06:50'], { service: 'MO' }], ['9', 'm2', ['A 09:30', 'C 09:50'], { service: 'MO' }], ['9', 'm3', ['A 12:30', 'C 12:50'], { service: 'MO' }]] });
