@@ -521,7 +521,11 @@ export class Journeys {
     const end = since + HORIZON_S;
     const found = [];
     const seen = new Set();
-    for (let t = since; t <= end && found.length < COUNT;) {
+    // A connection is sure to be among the first once the searches have
+    // passed the time it leaves: one found further ahead, as the one with the
+    // fewest changes often is, may yet have others leave before it.
+    const sure = (t) => found.reduce((count, connection) => count + (connection.departure < t ? 1 : 0), 0);
+    for (let t = since; t <= end && sure(t) < COUNT;) {
       const kept = [];
       for (const journey of this.search({ ...asked, since: t })) {
         if (!kept.length || journey.arrival <= kept[kept.length - 1].arrival - MORE_CHANGES_S) kept.push(journey);

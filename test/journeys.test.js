@@ -324,6 +324,18 @@ test('up to five connections in the order they leave, and where to ask for the n
   assert.equal(monday.later, null);
 });
 
+test('the five that leave first: one with fewer changes found far ahead does not take the place of earlier ones', async () => {
+  // (the direct bus at 16:00 is found by the first search already, as the one with fewest changes)
+  const trips = [['D', 'direct', ['A 16:00', 'D 18:00']]];
+  for (let hour = 8; hour <= 14; hour++) {
+    trips.push(['4', `a${hour}`, [`A ${hour}:00`, `B ${hour}:10`]], ['9', `b${hour}`, [`B ${hour}:15`, `D ${hour}:45`]]);
+  }
+  const timetable = await network({ stops: LINE, trips: trips.map(([line, id, calls, more]) => [line, id, calls.map((call) => call.replace(/ (\d):/, ' 0$1:')), more]) });
+  const answer = connections(timetable, new Journeys(timetable), { from: 'A', to: 'D', since: '07:55' });
+  assert.deepEqual(answer.connections.map((c) => clock(c.departure)), ['08:00', '09:00', '10:00', '11:00', '12:00']);
+  assert.equal(answer.later, at('12:01'));
+});
+
 test('where the destination is a walk away, the walk is given apart, and the rides as well', async () => {
   // (A2 601 m north of A: 10 minutes at 5 km/h)
   const timetable = await network({ stops: { A: 49.40, A2: 49.4054 }, trips: [['4', 'a1', ['A 08:10', 'A2 08:12']]] });
