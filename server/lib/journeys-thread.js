@@ -7,6 +7,7 @@
 // gets it without another search.
 
 import { Worker } from 'node:worker_threads';
+import { countedMetres } from './journeys.js';
 import { serviceDayStart, timeZone } from './time.js';
 
 /**
@@ -31,7 +32,7 @@ export function answerOf(timetable, { connections, walk, later }, now) {
     return legs.map(({ ride, walk: onFoot }) => {
       if (onFoot) {
         walked += onFoot.seconds / 60;
-        return { kind: 'walk', from: station(onFoot.from), to: station(onFoot.to), metres: onFoot.metres, minutes: onFoot.seconds / 60 };
+        return { kind: 'walk', from: station(onFoot.from), to: station(onFoot.to), metres: countedMetres(onFoot.metres), minutes: onFoot.seconds / 60 };
       }
       const { t, date, board, alight, dep, arr, depDelay, arrDelay, rideOn } = ride;
       const base = serviceDayStart(date);
@@ -50,7 +51,7 @@ export function answerOf(timetable, { connections, walk, later }, now) {
   return {
     now,
     connections: connections.map(({ departure, arrival, changes, legs }) => ({ departure, arrival, changes, legs: legsOf(legs) })),
-    walk: walk && { metres: walk.metres, minutes: walk.seconds / 60 },
+    walk: walk && { metres: countedMetres(walk.metres), minutes: walk.seconds / 60 },
     later,
   };
 }

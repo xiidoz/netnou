@@ -906,7 +906,7 @@ An answer, with the first of its five connections:
           "change": null,
           "rideOn": false
         },
-        { "kind": "walk", "from": { "station": "184578", "name": "Nürnberg Hbf" }, "to": { "station": "9001", "name": "Nürnberg ZOB" }, "metres": 412, "minutes": 7 },
+        { "kind": "walk", "from": { "station": "184578", "name": "Nürnberg Hbf" }, "to": { "station": "9001", "name": "Nürnberg ZOB" }, "metres": 540, "minutes": 7 },
         {
           "kind": "ride",
           "trip": "FLX-063_20261221",
@@ -932,7 +932,7 @@ An answer, with the first of its five connections:
 | `departure`, `arrival` | integer | when the connection leaves the station `from` (with a walk at the start, when that walk begins) and gets to `to` (with a walk at the end, when it ends), as expected with the delays reported, epoch seconds |
 | `changes` | integer | how many times the rider changes; riding on in the same vehicle is none |
 | `legs` | array | the rides and walks in their order |
-| `walk` | object or null | `{ metres, minutes }` where `to` is a walk away: the walk alone, apart from the connections |
+| `walk` | object or null | `{ metres, minutes }` where `to` is a walk away: the walk alone, as long as a walk below says, apart from the connections |
 | `later` | integer or null | `since` for the next connections; `null` where the 24 hours hold no more |
 
 A ride (`"kind": "ride"`):
@@ -946,9 +946,10 @@ A ride (`"kind": "ride"`):
 | `rideOn` | boolean | the vehicle of the ride before goes on as this trip (`block_id` in the timetable): the rider stays on, needing no minutes to change |
 
 A walk (`"kind": "walk"`) from one station to another: `from` and `to` with
-`station` and `name`, `metres` the straight line between their nearest
-platforms, and `minutes` that line 30 % longer at the pace, in whole minutes,
-rounded up.
+`station` and `name`, `metres` how long it is, taken as the straight line
+between their nearest platforms and 30 % on top for the way around buildings
+and across streets, to 10 m, and `minutes` how long that takes at the pace, in
+whole minutes, rounded up.
 
 How the connections are found:
 

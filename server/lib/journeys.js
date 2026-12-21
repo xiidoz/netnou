@@ -57,6 +57,16 @@ export function walkSeconds(metres, pace) {
   return Math.ceil((Math.round(metres) * 39) / (500 * kmh)) * 60;
 }
 
+/**
+ * How long a walk is said to be, in metres: what its minutes are counted from
+ * (walkSeconds), the straight line made 30 % longer, to 10 m, so that the
+ * metres and the minutes agree (#430). At least 10: the platforms of two
+ * stations on one spot are still two platforms.
+ */
+export function countedMetres(metres) {
+  return Math.max(10, Math.round((Math.round(metres) * 13) / 100) * 10);
+}
+
 /** Later than any time of a search, which counts in seconds from the time asked for. */
 const INF = 0x3fffffff;
 /** How many service days the trips of each route are kept for at once (dayIndex): the four a search looks at, and the one after, where an answer goes on into it. */
