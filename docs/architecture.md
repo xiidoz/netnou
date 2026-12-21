@@ -634,10 +634,11 @@ once), answers kept for 30 seconds (`lib/journeys-thread.js`).
   far, by the same lower bounds from the start, and the search again from
   that departure is bounded by the arrival it has to match.
 - **Time and memory.** For all of Germany (the feed of 14 December 2026) the
-  thread adds about 210 MB, 240 MB at most, and gives its first answer about
-  3 seconds after it starts. An answer of five connections takes 0.06 to
-  0.35 seconds within a region or between two cities, and 1.7 to 2.5 seconds
-  from Berlin to the Black Forest.
+  thread adds about 220 MB, 260 MB at most, and gives its first answer 2.5
+  to 3.5 seconds after it starts. An answer of five connections takes 0.05
+  to 0.4 seconds within a region or between two cities, up to 0.7 seconds
+  from a village with few buses, and 1.7 to 2.6 seconds from Berlin to the
+  Black Forest.
 
 ## Failures and retries
 
