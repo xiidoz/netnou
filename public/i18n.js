@@ -119,10 +119,10 @@ const isolated = (value) => `${/[\u2066-\u2068]/.test(value) ? '\u2067' : '\u206
  * the language in it, as Arabic has for AM and PM, is read as they are, the
  * first on the right, each end whole: left to right it would say the last time first.
  */
-export function timeRange(from, to, code, after = '') {
-  if (!RIGHT_TO_LEFT.includes(code)) return `${from}–${to}${after}`;
-  if (/[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(`${from}${to}${after}`)) return `\u2067${isolated(from)}–${isolated(to)}${after}\u2069`;
-  return `\u2066${from}–${to}${after}\u2069`;
+export function timeRange(from, to, code, after = '', dash = '–') {
+  if (!RIGHT_TO_LEFT.includes(code)) return `${from}${dash}${to}${after}`;
+  if (/[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(`${from}${to}${after}`)) return `\u2067${isolated(from)}${dash}${isolated(to)}${after}\u2069`;
+  return `\u2066${from}${dash}${to}${after}\u2069`;
 }
 /**
  * The items of a list, each isolated where the language is written right to

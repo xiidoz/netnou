@@ -1,0 +1,152 @@
+// The list of the connections from a stop to another (#430; public/panel.js):
+// which rides one only catches because they are late, what stays of a list
+// that is asked for again, and how its rows show and say a connection.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { t as translate } from '../public/i18n.js';
+import de from '../public/locales/de.js';
+import en from '../public/locales/en.js';
+import { appendConnections, caughtOnlyLate, connectionsShown, journeyLists, journeysHead, mergeConnections, toHtml } from '../public/panel.js';
+
+const T = (hhmm, day = 16) => Date.parse(`2026-11-${day}T${hhmm}:00Z`) / 1000;
+/** A ride: line, kind, from – to as planned, with the delays in minutes (null: none reported) where it is late. */
+const ride = (line, mode, dep, arr, { late = 0, lateThere = late, day = 16, arrDay = day, ...more } = {}) => ({
+  kind: 'ride', trip: `${line}-${dep}`, line, mode, to: 'Ziel',
+  from: { station: `s-${line}`, name: 'Ab', platform: '', dep: T(dep, day), depDelay: late === null ? null : late * 60 },
+  until: { station: `u-${line}`, name: 'An', platform: '', arr: T(arr, arrDay), arrDelay: lateThere === null ? null : lateThere * 60 },
+  change: null, rideOn: false, ...more,
+});
+const walk = (minutes, metres = minutes * 80) => ({ kind: 'walk', from: { station: 'a', name: 'A' }, to: { station: 'b', name: 'B' }, metres, minutes });
+/** A connection as api/journeys has it, its times those of its legs. */
+function connection(...legs) {
+  const rides = legs.filter((leg) => leg.kind === 'ride');
+  const [first, last] = [rides[0], rides.at(-1)];
+  const before = legs[0].kind === 'walk' ? legs[0].minutes : 0;
+  const after = legs.at(-1).kind === 'walk' ? legs.at(-1).minutes : 0;
+  return { departure: first.from.dep + (first.from.depDelay ?? 0) - before * 60, arrival: last.until.arr + (last.until.arrDelay ?? 0) + after * 60, changes: rides.filter((leg) => !leg.rideOn).length - 1, legs };
+}
+// Plärrer to Erlangen on the saved Monday at 13:37: bus 10 and a minute's walk to the S1, which is 8 minutes late
+const BUS_THEN_S1 = connection(ride('10', 'bus', '13:47', '13:49', { twoKinds: true }), walk(1, 15), ride('S1', 'suburban', '13:43', '14:07', { late: 8 }));
+const WALK_THEN_S1 = connection(walk(10, 790), ride('S1', 'suburban', '14:02', '14:26'));
+const DIRECT = connection(ride('RE 29', 'regional', '14:10', '14:25', { late: null }));
+
+const answer = (connections, more = {}) => ({ now: T('13:37'), from: { id: '1', name: 'Nürnberg Plärrer', town: 'Nürnberg', path: 'stop/a' }, to: { id: '2', name: 'Erlangen', town: 'Erlangen', path: 'stop/b' }, path: 'stop/a/to/b', connections, walk: null, later: T('14:11'), ...more });
+const words = (texts, lang) => ({ t: (key, params) => translate(key, params, texts), lang });
+const drawing = (more = {}) => ({ ...words(en, 'en'), time: (at) => new Date(at * 1000).toISOString().slice(11, 16), day: (at) => new Date(at * 1000).toISOString().slice(0, 10), now: T('13:37'), live: true, change: 1, pace: 5, ...more });
+const html = (nodes) => [nodes].flat().map(toHtml).join('');
+
+test('a ride caught only because it is late: the rider is at its stop after it was planned to leave', () => {
+  // (bus 10 arrives at 13:49, a minute's walk and one to change: 13:51, the S1 was planned for 13:43)
+  assert.deepEqual([...caughtOnlyLate(BUS_THEN_S1, 60)], [2]);
+  // (on time at 14:02, there at 14:02 on foot)
+  assert.deepEqual([...caughtOnlyLate(WALK_THEN_S1, 60)], []);
+  // (a walk at the start, begun so late that it needs the delay as well)
+  assert.deepEqual([...caughtOnlyLate(connection(walk(10), ride('S1', 'suburban', '13:43', '14:07', { late: 8 })), 60)], [1]);
+  // (late, but there before it was planned to leave: in at 13:40, a minute to change, planned for 13:43; with 5 minutes to
+  // change it needs the delay)
+  const early = connection(ride('U1', 'subway', '13:38', '13:40'), ride('S1', 'suburban', '13:43', '14:07', { late: 8 }));
+  assert.deepEqual([[...caughtOnlyLate(early, 60)], [...caughtOnlyLate(early, 300)]], [[], [1]]);
+  // (the ride before late as well: by when it is expected in, not when planned)
+  assert.deepEqual([...caughtOnlyLate(connection(ride('U1', 'subway', '13:38', '13:40', { late: 5 }), ride('S1', 'suburban', '13:43', '14:07', { late: 8 })), 60)], [1]);
+  // (the first ride waits for nobody, and the vehicle one stays in goes with one)
+  assert.deepEqual([...caughtOnlyLate(connection(ride('S1', 'suburban', '13:43', '14:00', { late: 8 }), ride('S2', 'suburban', '14:01', '14:20', { late: 8, rideOn: true })), 60)], []);
+});
+
+test('a list asked for again keeps the later ones shown before, none twice and none missing between', () => {
+  const at = (hhmm) => connection(ride('U1', 'subway', hhmm, '15:00'));
+  const [a, b, c, d, e] = ['13:40', '13:50', '14:00', '14:10', '14:20'].map(at);
+  const first = answer([a, b], { later: T('13:51') });
+  const more = appendConnections(first, answer([c, d], { later: T('14:11') }));
+  assert.deepEqual([more.connections, more.later], [[a, b, c, d], T('14:11')]);
+  // (once more the same page, as after a tap too many: nothing twice)
+  assert.deepEqual(appendConnections(more, answer([d, e], { later: T('14:21') })).connections, [a, b, c, d, e]);
+  // (a while later: 13:40 has gone, the new answer reaches to 14:00, the later ones stay after it)
+  const again = mergeConnections(more, answer([b, c], { later: T('14:01') }));
+  assert.deepEqual([again.connections, again.later], [[b, c, d], T('14:11')]);
+  // (one in both, now late: as the new answer has it, once)
+  const late = connection(ride('U1', 'subway', '14:00', '15:00', { late: 3 }));
+  assert.deepEqual(mergeConnections(more, answer([b, late], { later: T('14:01') })).connections, [b, late, d]);
+  // (it reaches further than what was shown, or there are no more in the 24 hours: the new answer alone)
+  assert.deepEqual(mergeConnections(first, answer([b, c], { later: T('14:01') })).later, T('14:01'));
+  assert.deepEqual(mergeConnections(more, answer([b], { later: null })), answer([b], { later: null }));
+  assert.deepEqual(mergeConnections(null, first), first);
+});
+
+test('a connection goes half a minute after it has left, by the minute it is shown to leave in', () => {
+  const data = answer([BUS_THEN_S1, WALK_THEN_S1]);
+  assert.equal(connectionsShown(data, T('13:47') + 30).length, 2);
+  assert.deepEqual(connectionsShown(data, T('13:47') + 31), [WALK_THEN_S1]);
+  // (one on foot when the walk begins, 13:52)
+  assert.deepEqual(connectionsShown(data, T('13:52') + 31), []);
+});
+
+test('a connection\'s row: the way with the delays as flags and the sign, the times with how long and how many changes, and in how many minutes it leaves', () => {
+  const out = html(journeyLists(answer([BUS_THEN_S1]), drawing()));
+  assert.ok(out.startsWith('<ul class="rows journeys"><li><button type="button" class="row journey"'), out.slice(0, 200));
+  const way = '<span class="way" aria-hidden="true"><span class="ride"><span class="badge" data-mode="bus"><span aria-hidden="true">Bus 10</span><span class="spoken">bus 10</span></span></span>';
+  assert.ok(out.includes(way), out);
+  assert.match(out, /<span class="walk"><svg class="icon"[^>]*><path d="[^"]+"><\/path><\/svg>1 min<\/span>/);
+  assert.match(out, /<span class="badge" data-mode="suburban">S1<\/span><span class="flag" data-delay="severe">\+8<\/span><\/span><svg class="icon sign"[^>]*data-said="you only make it because of the delay"/);
+  assert.ok(out.includes('<span class="when" aria-hidden="true">13:47 – 14:15 · 28 min · 1 change</span>'), out);
+  assert.ok(out.includes('<span class="minutes" aria-hidden="true"><span class="in">in </span>10 min</span>'), out);
+  // (said as one sentence, without shortenings)
+  assert.ok(out.includes('<span class="spoken">Bus 10, then 1 minute&#39;s walk, then S1 running 8 minutes late, you only make it because of the delay. Leaves 13:47, arrives 14:15, 28 minutes, 1 change. In 10 minutes.</span>'), out);
+  // (in German, as approved)
+  const german = html(journeyLists(answer([BUS_THEN_S1]), drawing(words(de, 'de'))));
+  assert.ok(german.includes('13:47 – 14:15 · 28 min · 1 Umstieg'), german);
+  assert.ok(german.includes('Bus 10, dann 1 Minute zu Fuß, dann S1 mit 8 Minuten Verspätung, nur wegen der Verspätung zu schaffen. Ab 13:47, an 14:15, 28 Minuten, 1 Umstieg. In 10 Minuten.'), german);
+});
+
+test('without a delay reported a question mark while others have one, on time and early as they are; direct, now, and beyond the hour no minutes', () => {
+  const live = html(journeyLists(answer([DIRECT]), drawing()));
+  assert.ok(live.includes('<span class="flag" data-delay="none">?</span>'), live);
+  assert.ok(live.includes('RE 29, no delay reported. Leaves 14:10, arrives 14:25, 15 minutes, direct. In 33 minutes.'), live);
+  assert.ok(!html(journeyLists(answer([DIRECT]), drawing({ live: false }))).includes('flag'));
+  assert.ok(html(journeyLists(answer([connection(ride('U1', 'subway', '13:50', '13:58', { late: -2 }))]), drawing())).includes('U1 running 2 minutes early.'));
+  const now = html(journeyLists(answer([DIRECT]), drawing({ now: T('14:10') + 20 })));
+  assert.ok(now.includes('<span class="minutes" aria-hidden="true">now</span>'), now);
+  const far = html(journeyLists(answer([DIRECT]), drawing({ now: T('13:09') })));
+  assert.ok(far.includes('<span class="minutes" aria-hidden="true"></span>'), far);
+  assert.ok(far.includes('15 minutes, direct.</span>'), far);
+});
+
+test('how long a connection takes: by the minutes shown, over an hour in hours, over midnight as well; those of tomorrow under a heading', () => {
+  const said = (one) => /<span class="when" aria-hidden="true">([^<]+)</.exec(html(journeyLists(answer([one]), drawing({ now: T('13:00') }))))[1];
+  assert.equal(said(connection(ride('ICE 5', 'longdistance', '13:10', '15:00'))), '13:10 – 15:00 · 1 h 50 min · direct');
+  assert.equal(said(connection(ride('ICE 5', 'longdistance', '13:10', '15:10'))), '13:10 – 15:10 · 2 h · direct');
+  assert.equal(said(connection(ride('ICE 5', 'longdistance', '13:10', '14:10', { late: 0, lateThere: -1 }))), '13:10 – 14:09 · 59 min · direct');
+  const night = answer([connection(ride('N1', 'bus', '23:40', '00:35', { arrDay: 17 })), connection(ride('N1', 'bus', '00:10', '02:15', { day: 17 }))]);
+  const out = html(journeyLists(night, drawing({ now: T('23:30') })));
+  assert.ok(out.includes('23:40 – 00:35 · 55 min'), out);
+  assert.match(out, /<\/ul><h2 class="rows-head day-head">tomorrow<\/h2><ul class="rows journeys"><li>/);
+  assert.ok(out.includes('Leaves 00:10, arrives 02:15, 2 hours 5 minutes, direct. In 40 minutes.'), out);
+});
+
+test('a destination in walking distance has the walk first; without any connection that is all, and the word that there is none', () => {
+  const near = { walk: { metres: 510, minutes: 7 } };
+  const first = html(journeyLists(answer([DIRECT], near), drawing()));
+  assert.match(first, /^<ul class="rows journeys"><li><div class="row journey walk-only"><svg[^>]*><path[^>]*><\/path><\/svg><span aria-hidden="true"><b>7 min walk<\/b> · 510 m<\/span><span class="spoken">7 minutes&#39; walk, 510 m<\/span><\/div><\/li><li><button/);
+  const only = html(journeyLists(answer([], { ...near, later: null }), drawing()));
+  assert.ok(only.includes('walk-only') && only.includes('<p class="panel-empty">No connections to Erlangen found in the next 24 hours.</p><button type="button" class="retry" data-focus="other">Another destination</button>'), only);
+});
+
+test('the end of the list: the later ones, that they are on their way, that they come once back online, or nothing', () => {
+  const foot = (more, drawn = {}) => html(journeyLists(answer([DIRECT], more), drawing(drawn))).split('</ul>').at(-1);
+  assert.equal(foot({}), '<div class="later-row"><button type="button" class="later" data-focus="later">Later connections</button></div>');
+  assert.equal(foot({}, { loadingLater: true }), '<div class="later-row"><button type="button" class="later" data-focus="later" aria-busy="true">Loading …</button></div>');
+  assert.equal(foot({}, { lost: true }), '<p class="panel-empty when-back">More connections once back online.</p>');
+  assert.equal(foot({ later: null }), '');
+  // (all have left while the connection is lost: that more come, not that there are none)
+  assert.equal(html(journeyLists(answer([DIRECT]), drawing({ lost: true, now: T('15:00') }))), '<p class="panel-empty when-back">More connections once back online.</p>');
+});
+
+test('the head of the list: where to, from where, and the minutes to change and the walking pace as links to their settings', () => {
+  const out = html(journeysHead(answer([]), drawing({ change: 3 })));
+  assert.ok(out.includes('<h1>To Erlangen</h1>'), out);
+  assert.ok(out.includes('from Nürnberg Plärrer · <span id="least-said" hidden>At least 3 minutes to change, change it</span><button type="button" class="link least" aria-expanded="false" aria-controls="settings" aria-describedby="least-said" data-focus="least">at least 3 min to change</button> · <span id="pace-said" hidden>Normal walking pace, change it</span><button type="button" class="link pace" aria-expanded="false" aria-controls="settings" aria-describedby="pace-said" data-focus="pace">normal walking pace</button>'), out);
+  const german = html(journeysHead(answer([]), drawing({ ...words(de, 'de'), change: 3, pace: 3 })));
+  assert.ok(german.includes('ab Nürnberg Plärrer · ') && german.includes('>mind. 3 min zum Umsteigen</button>') && german.includes('>Gehtempo sehr langsam</button>'), german);
+  // (the town below a name that does not say it, as in the heading of a stop)
+  const town = html(journeysHead({ ...answer([]), to: { name: 'Rathaus', town: 'Fürth' } }, drawing()));
+  assert.ok(town.includes('<h1><span class="stop">To Rathaus</span><span class="town">Fürth</span></h1>'), town);
+});

@@ -1290,6 +1290,37 @@ summary.days-head .icon { align-self: center; width: 20px; height: 20px; color: 
   .row.departure.arrival { grid-template-rows: auto auto auto; }
   .row.departure.arrival > .end { grid-column: 2 / -1; grid-row: 3; }
 }
+/* The connections from a stop to another (#430): in two lines the way, each ride with its delay as the flag a vehicle has
+   on the map, each walk in a dashed box, and below it when, how long and how many changes; on the right in how many
+   minutes it leaves. */
+.row.journey { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; row-gap: 4px; column-gap: 10px; padding-block: 10px; }
+.rows.journeys > li + li { border-top: 1px solid var(--border); }
+.row.journey .way { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 4px; min-width: 0; padding-top: 6px; }
+.row.journey .way .icon { width: 18px; height: 18px; flex: none; }
+.row.journey .way .then { width: 12px; height: 12px; color: var(--text-muted); }
+.row.journey .ride { position: relative; display: inline-flex; min-width: 0; }
+/* (the flag at the badge's shoulder, as wide as it needs, and the room for it) */
+.row.journey .ride:has(.flag) { margin-inline-end: 19px; }
+.row.journey .flag { position: absolute; top: -10px; inset-inline-start: calc(100% - 6px); padding: 0 3px; border: 1px solid #fff; border-radius: 5px; background: var(--delay-none); color: #fff; font-size: 12px; font-weight: 700; line-height: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.row.journey .flag[data-delay="early"] { background: var(--delay-early); }
+.row.journey .flag[data-delay="ok"] { background: var(--delay-ok); }
+.row.journey .flag[data-delay="major"] { background: var(--delay-major); }
+.row.journey .flag[data-delay="severe"] { background: var(--delay-severe); }
+#panel.stale .row.journey .flag { background: var(--delay-none); }
+.row.journey .walk { display: inline-flex; align-items: center; padding: 0 4px 0 2px; border: 1px dashed var(--text-muted); border-radius: 5px; font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.row.journey .when { grid-row: 2; grid-column: 1; color: var(--text); font-size: 14px; font-variant-numeric: tabular-nums; }
+.row.journey .minutes { grid-row: 1 / 3; grid-column: 2; align-self: center; text-align: end; }
+.row.journey .minutes .in { color: var(--text-muted); font-size: 14px; font-weight: 400; }
+.row.journey.walk-only { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto; align-items: center; cursor: default; }
+.row.journey.walk-only:hover { background: none; }
+.row.journey.walk-only .icon { width: 22px; height: 22px; }
+.later-row { display: flex; justify-content: center; padding: 10px 14px 18px; }
+.later-row .later { min-height: 44px; padding: 0 18px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+.later-row .later:hover { background: var(--bg-subtle); }
+/* (under the heading, what they are searched with: links to the settings, each whole on one line) */
+.panel-head .journey-facts { color: var(--text-muted); line-height: 1.5; }
+.panel-head .journey-facts .link { position: relative; color: var(--accent); font: inherit; white-space: nowrap; text-underline-offset: 2px; }
+
 .row.stop { grid-template-columns: 32px var(--time-width) var(--late-width) 1fr auto; }
 /* (a stop whose mark needs it as high as one with its town below its name) */
 .row.stop.tall { min-height: 44px; }
@@ -1585,7 +1616,7 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
 .offer-close, .offer-switch, .offer-never, .language-open { position: relative; }
 .settings-open::after, .search-open::after, .search-close::after, .close::after, .share::after, .board-toggle::after, .heart::after,
 .chips-more span::after, .segmented button::after, .wall-start::after, .stepper .field::after, .view-switch button::after,
-.choice-open::after, .choice-clear::after, .panel-back::before, .panel-back::after,
+.choice-open::after, .choice-clear::after, .panel-back::before, .panel-back::after, .journey-facts .link::after,
 .maplibregl-ctrl-group button::after, .maplibregl-ctrl-attrib-button::after,
 .offer-close::after, .offer-switch::after, .offer-never::after, .language-open::after { content: ""; position: absolute; }
 /* (the round buttons of the title row: the gear and the lens; above them the edge of the screen, below them the field of the search or the line that positions are calculated) */
@@ -1607,6 +1638,8 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
 /* (the way back: below it the name or the badge of a trip; above it the bar of the sheet, which keeps its stroke in the middle for a finger) */
 .panel-back::after { left: 0; right: 0; top: 0; bottom: -6px; }
 .panel-back::before { inset-inline-start: 0; top: -16px; width: min(100%, calc(50vw - 40px)); height: 16px; }
+/* (the minutes to change and the walking pace of a list of connections, side by side or one below the other) */
+.journey-facts .link::after { left: -4px; right: -4px; top: calc(50% - 22px); height: 44px; }
 /* (the chips of the lines to choose, in rows 15 px apart and 6 px side by side) */
 .choice-list .chip { position: relative; }
 .choice-list .chip::after { content: ""; position: absolute; top: calc(50% - 22px); left: -3px; right: -3px; height: 44px; }
@@ -2309,7 +2342,7 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
    stay in their corner. Here what those rules cannot say. */
 
 /* The signs that point go the way the page reads; those that do not (gear, lens, heart, share, cross) stay. */
-:root[dir="rtl"] :is(.language-arrow, .chips-more span, .panel-back .icon, .to-line .icon) { transform: scaleX(-1); }
+:root[dir="rtl"] :is(.row.journey .then, .language-arrow, .chips-more span, .panel-back .icon, .to-line .icon) { transform: scaleX(-1); }
 /* (a note keeps the direction it is written in, asWritten in app.js: its arrow goes by that) */
 .note .icon:dir(rtl) { transform: scaleX(-1); }
 

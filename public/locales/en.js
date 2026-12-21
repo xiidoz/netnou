@@ -304,6 +304,8 @@ export default {
   // beside it, how long the walk to that stop is from the one whose list it is (#430), and spoken, in words
   'walk.minutes': '{count} min walk',
   'walk.said': { one: '{count} minute\'s walk', other: '{count} minutes\' walk' },
+  // how long a walk is, after its minutes: "7 min walk · 510 m"
+  'walk.metres': '{metres} m',
   'board.lines': 'Lines',
   // in place of a stop of the board the timetable does not have
   'board.gone': '{stop} is not in the timetable.',
@@ -438,6 +440,32 @@ export default {
   'arrival.fromNow': 'Show departures from now',
   // The connections from a stop to another (#430). The heading of their list, and the way back to it
   'journeys.to': 'To {stop}',
+  // under the heading, after the stop they start from and the minutes to change: the walking pace, {step} one of pace.verySlow to pace.veryFast in small letters; and what a screen reader hears of it as the link it is ({what} the same text)
+  'journeys.pace': '{step} walking pace',
+  'journeys.change': '{what}, change it',
+  // how long a connection takes, from an hour on, and the hours as spoken
+  'journeys.hours': '{hours} h',
+  'journeys.hoursMinutes': '{hours} h {minutes} min',
+  'journeys.hoursSaid': { one: '{count} hour', other: '{count} hours' },
+  // how often one changes on the way
+  'journeys.changes': { 0: 'direct', one: '{count} change', other: '{count} changes' },
+  // on the right of a connection, how long until it leaves (in this list alone: other minutes stand beside it), and spoken
+  'journeys.in': 'in {count} min',
+  'journeys.inSaid': { one: 'in {count} minute', other: 'in {count} minutes' },
+  // spoken: between the steps of the way, a ride that is late or early, and the sign of a ride that can only be caught because it is late
+  'journeys.then': 'then',
+  'journeys.lateSaid': { one: '{line} running {count} minute late', other: '{line} running {count} minutes late' },
+  'journeys.earlySaid': { one: '{line} running {count} minute early', other: '{line} running {count} minutes early' },
+  'journeys.onlyLate': 'you only make it because of the delay',
+  // spoken: a whole connection. {way} is its steps, {when} "in 4 minutes" or "now"
+  'journeys.rowSaid': '{way}. Leaves {dep}, arrives {arr}, {duration}, {changes}. {when}.',
+  // at the end of the list, the next connections
+  'journeys.later': 'Later connections',
+  // in place of the list: none found, with a button to look for another stop; and the server has too many questions just now
+  'journeys.none': 'No connections to {stop} found in the next 24 hours.',
+  'journeys.other': 'Another destination',
+  // in place of journeys.later while the connection is lost
+  'journeys.whenBack': 'More connections once back online.',
 
   // the page of an address of a stop or a line (#37), for search engines and previews
   'address.stopTitle': '{stop} departures live',
