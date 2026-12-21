@@ -613,7 +613,8 @@ be changed without a dependency. `get` has one limit for the whole request,
 
 `/api/journeys` searches in a thread of its own (`lib/journeys-worker.js`),
 started at the first question for a timetable, over the same shared memory;
-one question at a time, answers kept for 30 seconds (`lib/journeys-thread.js`).
+one question at a time, at most 20 waiting (one more is answered 503 at
+once), answers kept for 30 seconds (`lib/journeys-thread.js`).
 
 - **Round by round.** The search (RAPTOR: Delling, Pajor and Werneck, 2012)
   goes round by round, one ride more in each, over routes whose trips keep

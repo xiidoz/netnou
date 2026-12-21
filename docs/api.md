@@ -882,7 +882,7 @@ realtime feed going.
 `{ "error": "from and to are the same" }`; 404 `{ "error": "station not found" }`
 for an id that is no station of the timetable (a platform is none); 503
 while the search cannot be made, as right after a new timetable has been
-loaded. Where somebody goes is theirs: the server logs nothing of it.
+loaded, or while 20 questions wait for it already. Where somebody goes is theirs: the server logs nothing of it.
 
 An answer, with the first of its five connections:
 

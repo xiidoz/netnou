@@ -143,6 +143,26 @@ test('new live data reaches the thread once, before the first question that has 
   }
 });
 
+test('at most 20 questions wait for the thread: one more is turned away at once, one already kept is still answered', async () => {
+  const timetable = load();
+  const { thread, seen } = watched(() => timetable);
+  try {
+    // (the first is searched at once, the 20 after it wait)
+    const clocks = Array.from({ length: 22 }, (_, i) => `08:${String(i).padStart(2, '0')}`);
+    const asked = clocks.slice(0, 21).map((clock) => thread.ask(question(timetable, clock), null));
+    await assert.rejects(thread.ask(question(timetable, clocks[21]), null), /too many/);
+    const again = thread.ask(question(timetable, clocks[0]), null);
+    assert.equal(again, asked[0]);
+    await Promise.all(asked);
+    assert.equal(seen.questions.length, 21);
+    // (once they are answered it is searched)
+    const later = await thread.ask(question(timetable, clocks[21]), null);
+    assert.equal(later.connections[0].departure, at('08:30'));
+  } finally {
+    thread.reset();
+  }
+});
+
 test('reset() rejects the questions waiting; the next question starts another thread', async () => {
   const timetable = load();
   const { thread, seen } = watched(() => timetable);

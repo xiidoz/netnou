@@ -66,6 +66,8 @@ export function stationFor(timetable, id) {
 }
 
 const WORKER = new URL('./journeys-worker.js', import.meta.url);
+/** How many questions may wait for the thread at once: one more is turned away, so that a burst of them cannot pile up work and memory. */
+const MOST_WAITING = 20;
 
 export class JourneyThread {
   /**
@@ -86,7 +88,8 @@ export class JourneyThread {
    *   change: seconds; pace: km/h } as connections() in journeys.js takes them
    * @param snapshot the live data to count (Snapshot), or null
    * @returns a promise of the answer of connections(), with the timetable it
-   *   was searched in; rejected where that timetable is no longer in use
+   *   was searched in; rejected where that timetable is no longer in use, or
+   *   where MOST_WAITING questions wait already
    */
   ask(question, snapshot) {
     try {
@@ -106,6 +109,7 @@ export class JourneyThread {
       }
       const kept = thread.kept.get(key);
       if (kept) return kept.answer;
+      if (thread.waiting.length >= MOST_WAITING) throw new Error('too many questions wait for the search');
       const answer = new Promise((resolve, reject) => {
         thread.waiting.push({ question: { ...question, since }, snapshot, resolve, reject });
       });
