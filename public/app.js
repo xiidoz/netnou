@@ -15,7 +15,7 @@ import { FAVOURITE_NAME_ZOOM, HEART_MIDDLE, NAME_HEIGHT, PLACES_ZOOM, RAIL_MODES
 import { favouritesFrom, isFavourite, lineFavourite, metres, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from './favourites.js';
 import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choice.js';
 import { HELD, heldArea, heldDetails, heldLast, heldPaths, holdArea, holdDetails, holdLast } from './held.js';
-import { CHANGE_MAX, CHANGE_MIN, readChange, stepChange, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
+import { CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
 import { BOARD_MAX, BOARD_SHARE, BOARD_STOPS, boardBlocks, boardQuery, boardShare, displayQuery, ledBy, readBoard, readDisplay, readStops } from './display.js';
 import { mdiAppleKeyboardShift, mdiArrowCollapse, mdiArrowExpand, mdiArrowRight, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiCityVariantOutline, mdiCrosshairs, mdiFullscreen, mdiFullscreenExit, mdiHeart, mdiHeartOutline, mdiMinusCircleOutline, mdiNavigation, mdiPlus } from './vendor/material-design-icons/icons.js';
 import { AttributionControl, MapLibreMap, NavigationControl } from './vendor/maplibre-gl/maplibre-gl.mjs';
@@ -416,7 +416,7 @@ const state = {
   flags: loadSetting('flags', true) !== false, // the vehicles carry their delay as a flag
   theme: 'auto', // one of THEMES, see there
   times: 'both', // one of TIMES, see there
-  change: readChange(loadSetting('change', CHANGE_MIN)) ?? CHANGE_MIN, // the minutes a rider wants at a stop to change, see there
+  change: readChange(loadSetting('change', CHANGE_DEFAULT)) ?? CHANGE_DEFAULT, // the minutes a rider wants at a stop to change, see there
   clock: loadSetting('clock', true) !== false, // the board of a stop has a clock
   board: null, // the share of the screen in percent the open stop takes as a board, or null for its details (see "the board")
   extra: [], // the further stops on the board of the open stop: [{ path, joined }], see "a board of several stops"
@@ -5323,7 +5323,7 @@ async function chooseFromList(code) {
 }
 
 // The minutes a rider wants at a stop to change (#428), from CHANGE_MIN to
-// CHANGE_MAX, CHANGE_MIN unless set: the departures of a stop opened from a
+// CHANGE_MAX, CHANGE_DEFAULT unless set: the departures of a stop opened from a
 // trip start at its arrival and these. A spin button in the settings, kept
 // in the browser: − and + count at once, Up and Down by one, Page Up and
 // Page Down by five (stepChange); a figure typed in the digits of any script

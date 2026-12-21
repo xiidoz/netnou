@@ -429,8 +429,8 @@ test('the minutes to change are a spin button behind the gear after the departur
   assert.match(row, /<input type="text" id="change" inputmode="numeric" autocomplete="off" role="spinbutton" aria-valuemin="1" aria-valuemax="60" aria-labelledby="change-label">/);
   assert.match(row, /<button type="button" id="change-more" tabindex="-1" aria-label="1 minute more" data-i18n-aria-label="change\.more">\+<\/button>/);
   const app = withoutComments(read('app.js'));
-  // (kept in the browser, and read back as a figure from 1 to 60 whatever was kept)
-  assert.match(app, /change: readChange\(loadSetting\('change', CHANGE_MIN\)\) \?\? CHANGE_MIN,/);
+  // (kept in the browser, and read back as a figure from 1 to 60 whatever was kept; 3 only where nothing was, #430)
+  assert.match(app, /change: readChange\(loadSetting\('change', CHANGE_DEFAULT\)\) \?\? CHANGE_DEFAULT,/);
   assert.match(app, /if \(!changed\) return;\s*saveSetting\('change', change\);/);
   // (what the field says to a screen reader, and − and + at the ends, which keep the focus where it is)
   assert.match(app, /changeField\.setAttribute\('aria-valuetext', t\('change\.said', \{ count: change \}\)\);/);

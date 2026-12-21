@@ -506,9 +506,9 @@ test('/api/departures from a trip\'s arrival (#428): the arrival, the list from 
   // (not the trip itself, which goes on from Beta; its run of the next day is another trip)
   assert.ok(!json.departures.some((dep) => dep.trip === `T1_${today}`));
   assert.ok(json.departures.every((dep) => Math.floor(leavesAt(dep) / 60) * 60 >= arrival.start));
-  // (the minutes to change are 1 to 60, 1 unless they are given as such)
-  for (const [change, minutes] of [['0', 1], ['99', 60], ['x', 1], ['2.6', 3], ['', 1]]) {
-    assert.equal((await asked(`&change=${change}`)).json.arrival.start, minute + minutes * 60, `change=${change}`);
+  // (the minutes to change are 1 to 60, 3 unless they are given as such, #430)
+  for (const [more, minutes] of [['&change=0', 1], ['&change=1', 1], ['&change=99', 60], ['&change=2.6', 3], ['&change=x', 3], ['&change=', 3], ['', 3]]) {
+    assert.equal((await asked(more)).json.arrival.start, minute + minutes * 60, more || 'no change');
   }
   // (a start the list already has, where it is earlier: it moves only earlier)
   assert.equal((await asked(`&change=3&since=${minute + 60}`)).json.arrival.start, minute + 60);

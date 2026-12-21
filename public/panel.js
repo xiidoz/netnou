@@ -215,6 +215,9 @@ export const leftAlready = (dep, now) => now !== undefined && leavesAt(dep) < no
 // as no one makes a change of 0 minutes.
 export const CHANGE_MIN = 1;
 export const CHANGE_MAX = 60;
+// (unless set, #430: getting out, to another platform or over a street with
+// its lights takes some minutes, which no walk between two stops counts)
+export const CHANGE_DEFAULT = 3;
 // How many of the departures that a trip now misses its list keeps: the
 // earliest, the first one it offered, and the closest ones.
 const MISSED_KEPT = 3;

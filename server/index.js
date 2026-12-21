@@ -8,7 +8,7 @@ import { readChoice } from '../public/choice.js';
 import { readDisplay, readStops } from '../public/display.js';
 import { t, textsIn } from '../public/i18n.js';
 import { nearby, placesOf } from '../public/nearby.js';
-import { CHANGE_MAX, CHANGE_MIN, startOf } from '../public/panel.js';
+import { CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, startOf } from '../public/panel.js';
 import { kilometres } from '../public/search.js';
 import { townToShow } from '../public/stops.js';
 import { loadConfig, parseBox, parsePlace } from './config.js';
@@ -383,10 +383,11 @@ function arrivalOf({ tripId, date, call, change, since }, station, now) {
   return { ...found, state, start: fresh === null ? null : Math.min(since ?? Infinity, fresh), fresh };
 }
 
-// The minutes to change at a stop (#428): whole minutes as the page lets them be set, the least unless given as such.
+// The minutes to change at a stop (#428): whole minutes as the page lets them be set, and what it has unless they are set where they are not given as such.
 const changeOf = (text) => {
-  const minutes = Math.round(Number(text));
-  return Number.isFinite(minutes) ? Math.min(CHANGE_MAX, Math.max(CHANGE_MIN, minutes)) : CHANGE_MIN;
+  // (none and an empty one are no number either, which Number() reads as 0)
+  const minutes = text === null || text.trim() === '' ? NaN : Math.round(Number(text));
+  return Number.isFinite(minutes) ? Math.min(CHANGE_MAX, Math.max(CHANGE_MIN, minutes)) : CHANGE_DEFAULT;
 };
 
 /** The trip's arrival api/departures is asked for (?trip=<id>_<yyyymmdd>&call=&change=&since=), or null. */

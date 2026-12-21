@@ -701,7 +701,7 @@ going.
 | `later` | `1`: also the departures after those listed, within the next two hours (`later` below), for while a connection is lost (#364) |
 | `trip` | the id of a trip that calls at the station, as `/api/trip` takes it: the departures from its arrival there (`arrival` below, #428), with `call` |
 | `call` | with `trip`: which of the trip's stops, counted from 0 as the `stops` of [`/api/trip`](#get-apitrip); a stop it calls at twice is two calls |
-| `change` | with `trip`: the minutes to change, whole minutes from 1 to 60; 1 where it is not such a number |
+| `change` | with `trip`: the minutes to change, whole minutes from 1 to 60; 3 where it is missing or no number |
 | `since` | with `trip`: where the list from the arrival started when it was first asked for, in epoch seconds, as `arrival.start` said; a later start is not taken, so the list only ever starts earlier |
 | `near` | `1`: also the departures of the stops close by (below), as with `trip`; the page asks so for as long as a stop is open from a trip |
 
@@ -874,7 +874,7 @@ realtime feed going.
 | Parameter | Meaning |
 | --- | --- |
 | `from`, `to` | the ids of the two stations, as [`/api/departures`](#get-apidepartures) takes `station` |
-| `change` | the minutes to change, as `/api/departures` takes them: whole minutes from 1 to 60; 1 where it is not such a number |
+| `change` | the minutes to change, as `/api/departures` takes them: whole minutes from 1 to 60; 3 where it is missing or no number |
 | `pace` | the walking pace in km/h: 3, 4, 5, 6 or 7; 5 where it is another or none |
 | `since` | leaving no earlier than this, in epoch seconds; now where it is earlier, missing or not a number, and a year ahead at the most. To ask for the next connections, `later` of the answer before |
 
