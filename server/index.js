@@ -15,6 +15,8 @@ import { loadConfig, parseBox, parsePlace } from './config.js';
 import { Addresses, KeptNumbers, stopTitle } from './lib/addresses.js';
 import { facts } from './lib/facts.js';
 import { FeedUpdater } from './lib/feed.js';
+import { answerOf, JourneyThread, stationFor } from './lib/journeys-thread.js';
+import { paceOf } from './lib/journeys.js';
 import { RealtimePoller } from './lib/realtime.js';
 import { addressTitle, inlineHashes, LANGUAGE_CODES, languageFor, ownFiles, PAGE_INLINE, pageVersion, panelHtml, pictureSize, renderManifest, renderPage, robotsTxt, securityPolicy, serviceWorker, shellOf, sitemapFiles, titleOf, versionsOfFiles } from './lib/page.js';
 import { localDate, setTimeZone, timeZone } from './lib/time.js';
@@ -51,6 +53,9 @@ const realtime = new RealtimePoller({
   userAgent,
 });
 
+// The search for connections (#429), in a thread of its own.
+const journeys = new JourneyThread({ getTimetable: () => timetable });
+
 const updates = new UpdateChecker({
   current: build.version,
   releases: config.updateCheck ? githubReleases(pkg.repository) : null,
@@ -74,6 +79,7 @@ const feed = new FeedUpdater({
     timetable = next;
     // Trip ids are only valid within one feed version.
     realtime.reset();
+    journeys.reset();
     vehicleCache = null;
     searchCache = null;
     describeArea();
@@ -851,6 +857,9 @@ function describeArea() {
 }
 describeArea();
 
+// How far ahead api/journeys may be asked from (#429).
+const SINCE_MAX_S = 366 * 86_400;
+
 function handleApi(req, res, url) {
   if (url.pathname === '/api/status') return sendJson(req, res, 200, status());
   // (what a browser asks for at every start of the page, as its head says (lib/page.js), or else its script: the visit waits for that, #425)
@@ -1000,6 +1009,30 @@ function handleApi(req, res, url) {
       realtime.touch();
       visitOpened(req, res, url, answer.path, (language, words) => stopTitle(answer.name, words, townToShow(answer.name, answer.town)));
       return sendJson(req, res, 200, answer);
+    }
+
+    case '/api/journeys': {
+      // The connections from one station to another (#429): ?from=&to= their
+      // ids as /api/departures takes them, &change= the rider's minutes to
+      // change as there, &pace= their walking pace in km/h, &since= leaving
+      // no earlier (epoch seconds; now where it is earlier or none). Where a
+      // rider goes is theirs: nothing of it is logged.
+      const params = url.searchParams;
+      const [fromId, toId] = [params.get('from'), params.get('to')];
+      if (!fromId || !toId) return sendJson(req, res, 400, { error: 'from and to are needed' });
+      if (fromId === toId) return sendJson(req, res, 400, { error: 'from and to are the same' });
+      const from = stationFor(timetable, fromId);
+      const to = stationFor(timetable, toId);
+      if (from === null || to === null) return sendJson(req, res, 404, { error: 'station not found' });
+      realtime.touch();
+      // (a year ahead at the most: beyond it no timetable runs, nor can the clock name a day)
+      const since = Math.min(now + SINCE_MAX_S, Math.max(now, Math.floor(Number(params.get('since'))) || 0));
+      // (searched in the thread, which may take a second; the answer in the names of the timetable it was searched in)
+      journeys.ask({ from, to, since, change: changeOf(params.get('change')) * 60, pace: paceOf(params.get('pace')) }, realtime.snapshot).then(
+        (answer) => sendJson(req, res, 200, answerOf(answer.timetable, answer, now)),
+        () => sendJson(req, res, 503, { error: 'the search for connections is not available just now' }),
+      ).catch((err) => log(`Journeys: the answer could not be sent: ${err.message}`));
+      return;
     }
 
     default:

@@ -35,6 +35,12 @@ export const HORIZON_S = 86_400;
 export const PACES = [3, 4, 5, 6, 7];
 export const PACE = 5;
 
+/** The pace a rider asks for (?pace=): one of PACES, the usual one where it is another or none. */
+export function paceOf(text) {
+  const pace = text === null || text === '' ? NaN : Number(text);
+  return PACES.includes(pace) ? pace : PACE;
+}
+
 /** Squares of the grid the walks are found in, in degrees: some 1.1 km north to south. */
 const CELL = 0.01;
 
@@ -279,8 +285,10 @@ export class Journeys {
    * @param pace the rider's walking pace in km/h (walkSeconds)
    * @param realtime a Snapshot (snapshot.js) or null
    * @returns [{ rides, departure, arrival, legs }]: departure and arrival in
-   *   epoch seconds; legs { ride: { t, date, board, alight, dep, arr, rideOn } }
-   *   or { walk: { from, to, metres, seconds } }, from and to stations
+   *   epoch seconds; legs { ride: { t, date, board, alight, dep, arr, rideOn,
+   *   depDelay, arrDelay } } or { walk: { from, to, metres, seconds } }, from
+   *   and to stations; dep and arr as expected, the delays in them apart (null
+   *   where none is reported: the answer tells that from on time)
    */
   search({ from, to, since, change, pace, realtime = null }) {
     const s = this.schedule;
@@ -483,7 +491,7 @@ export class Journeys {
       }
       const arrival = Math.min(vk[target], wk[target]);
       if (arrival < (results.length ? results[results.length - 1].arrival - since : INF)) {
-        const legs = this.#legs(k, origin, target, change, pace, days, { rowOf, arrOf, depOf, rideOns }, since);
+        const legs = this.#legs(k, origin, target, change, pace, days, { rowOf, arrOf, depOf, rideOns, realtime }, since);
         results.push({ rides: k, departure: departureOf(legs), arrival: since + arrival, legs });
       }
     }
@@ -744,7 +752,7 @@ export class Journeys {
    * The legs of the journey that gets to the destination in round k, traced
    * back from there through how each station was got to.
    */
-  #legs(k, origin, target, change, pace, days, { rowOf, arrOf, depOf, rideOns }, since) {
+  #legs(k, origin, target, change, pace, days, { rowOf, arrOf, depOf, rideOns, realtime }, since) {
     const { veh, walk, walkFrom, trip, day, board, alight } = this.buffers;
     const { stationOf } = this.schedule;
     const legs = [];
@@ -786,7 +794,10 @@ export class Journeys {
       for (let i = rides.length - 1; i >= 0; i--) {
         const ride = rides[i];
         const row = rowOf(dayAt, ride.t);
-        legs.push({ ride: { ...ride, date: dayAt.date, dep: since + depOf(dayAt, ride.t, row, ride.board), arr: since + arrOf(dayAt, ride.t, row, ride.alight) } });
+        legs.push({ ride: {
+          ...ride, date: dayAt.date, dep: since + depOf(dayAt, ride.t, row, ride.board), arr: since + arrOf(dayAt, ride.t, row, ride.alight),
+          depDelay: row < 0 ? null : realtime.depDelay(row, ride.board), arrDelay: row < 0 ? null : realtime.arrDelay(row, ride.alight),
+        } });
       }
       c = this.cid[stationOf[this.schedule.stopsOf(rides[0].t)[rides[0].board]]];
       k = j - 1;

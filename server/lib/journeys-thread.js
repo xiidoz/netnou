@@ -7,7 +7,63 @@
 // gets it without another search.
 
 import { Worker } from 'node:worker_threads';
-import { timeZone } from './time.js';
+import { serviceDayStart, timeZone } from './time.js';
+
+/**
+ * The answer of api/journeys: the connections of a search (connections() in
+ * journeys.js) with the names, lines and platforms of the timetable it was
+ * searched in. Times are planned, with the delays apart, as api/trip gives
+ * them; a connection leaves and arrives as expected. `change` is the minutes
+ * a rider has from the minute of an arrival, and the walk after it, to the
+ * minute of the next departure, as the page counts them (changeRows in
+ * public/panel.js): none before the first ride or riding on.
+ */
+export function answerOf(timetable, { connections, walk, later }, now) {
+  const { stops, stationOf } = timetable;
+  const station = (s) => ({ station: stops.id.get(s), name: stops.name[s] });
+  const call = (t, p) => {
+    const s = timetable.stopsOf(t)[p];
+    return { station: stops.id.get(stationOf[s]), name: stops.name[s], platform: stops.platform[s] };
+  };
+  const legsOf = (legs) => {
+    let arrived = null;
+    let walked = 0;
+    return legs.map(({ ride, walk: onFoot }) => {
+      if (onFoot) {
+        walked += onFoot.seconds / 60;
+        return { kind: 'walk', from: station(onFoot.from), to: station(onFoot.to), metres: onFoot.metres, minutes: onFoot.seconds / 60 };
+      }
+      const { t, date, board, alight, dep, arr, depDelay, arrDelay, rideOn } = ride;
+      const base = serviceDayStart(date);
+      const route = timetable.tripRoute[t];
+      const change = arrived === null || rideOn ? null : Math.floor(dep / 60) - Math.floor(arrived / 60) - walked;
+      arrived = arr;
+      walked = 0;
+      return {
+        kind: 'ride', trip: `${timetable.tripId(t)}_${date}`, line: timetable.lineName(route), mode: timetable.routeModes[route], to: timetable.headsignAt(t, board),
+        from: { ...call(t, board), dep: base + timetable.schedDep(t, board), depDelay },
+        until: { ...call(t, alight), arr: base + timetable.schedArr(t, alight), arrDelay },
+        change, rideOn,
+      };
+    });
+  };
+  return {
+    now,
+    connections: connections.map(({ departure, arrival, changes, legs }) => ({ departure, arrival, changes, legs: legsOf(legs) })),
+    walk: walk && { metres: walk.metres, minutes: walk.seconds / 60 },
+    later,
+  };
+}
+
+/**
+ * The station a rider asks for by its id, as api/departures takes it: the
+ * index of a stop that is a station (the timetable has only those something
+ * calls at, and their platforms), or null for a platform or an id it has not.
+ */
+export function stationFor(timetable, id) {
+  const s = timetable.stopIndex.get(id);
+  return s === undefined || timetable.stationOf[s] !== s ? null : s;
+}
 
 const WORKER = new URL('./journeys-worker.js', import.meta.url);
 

@@ -51,11 +51,11 @@ shortened where marked with `…`.
 | --- | --- | --- |
 | 200 | success | see the endpoints |
 | 304 | `/api/area` or `/api/search` with a matching `If-None-Match` | none |
-| 400 | the URL cannot be decoded | none |
+| 400 | the URL cannot be decoded; for `/api/journeys`, what it needs is missing | none; `{ "error": "…" }` for `/api/journeys` |
 | 404 | unknown trip, station, line or path | `{ "error": "…" }` |
 | 405 | any method other than `GET` and `HEAD`; the `Allow` header names them | none |
 | 500 | an error in the server | none |
-| 503 | no timetable is loaded yet | see below |
+| 503 | no timetable is loaded yet; for `/api/journeys` also while its search cannot be made | see below; `{ "error": "…" }` for `/api/journeys` |
 
 While the server has no timetable, right after the first start or when the
 feed cannot be loaded, every `/api/` path except `/api/status` and `/api/area`
@@ -864,6 +864,108 @@ rest stay those of the station asked for.
 ones with the `severity` `"warning"` or `"severe"`: what is wrong with it
 right now, such as the reason for a delay. For most departures there are
 none.
+
+## `GET /api/journeys`
+
+The connections from one station to another (#429): up to five, leaving
+within the next 24 hours, in the order they leave. Keeps the fetching of the
+realtime feed going.
+
+| Parameter | Meaning |
+| --- | --- |
+| `from`, `to` | the ids of the two stations, as [`/api/departures`](#get-apidepartures) takes `station` |
+| `change` | the minutes to change, as `/api/departures` takes them: whole minutes from 1 to 60; 1 where it is not such a number |
+| `pace` | the walking pace in km/h: 3, 4, 5, 6 or 7; 5 where it is another or none |
+| `since` | leaving no earlier than this, in epoch seconds; now where it is earlier, missing or not a number, and a year ahead at the most. To ask for the next connections, `later` of the answer before |
+
+400 `{ "error": "from and to are needed" }` where one is missing, and
+`{ "error": "from and to are the same" }`; 404 `{ "error": "station not found" }`
+for an id that is no station of the timetable (a platform is none); 503
+while the search cannot be made, as right after a new timetable has been
+loaded. Where somebody goes is theirs: the server logs nothing of it.
+
+An answer, with the first of its five connections:
+
+```json
+{
+  "now": 1797840000,
+  "connections": [
+    {
+      "departure": 1797840240,
+      "arrival": 1797843000,
+      "changes": 1,
+      "legs": [
+        {
+          "kind": "ride",
+          "trip": "2716400051_20261221",
+          "line": "U1",
+          "mode": "subway",
+          "to": "Langwasser Süd",
+          "from": { "station": "184577", "name": "Nürnberg Plärrer", "platform": "1", "dep": 1797840240, "depDelay": null },
+          "until": { "station": "184578", "name": "Nürnberg Hbf", "platform": "2", "arr": 1797840480, "arrDelay": 60 },
+          "change": null,
+          "rideOn": false
+        },
+        { "kind": "walk", "from": { "station": "184578", "name": "Nürnberg Hbf" }, "to": { "station": "9001", "name": "Nürnberg ZOB" }, "metres": 412, "minutes": 7 },
+        {
+          "kind": "ride",
+          "trip": "FLX-063_20261221",
+          "line": "063",
+          "mode": "bus",
+          "to": "Warszawa Zachodnia",
+          "from": { "station": "9001", "name": "Nürnberg ZOB", "platform": "", "dep": 1797841200, "depDelay": 0 },
+          "until": { "station": "9002", "name": "Regensburg Hbf", "platform": "", "arr": 1797843000, "arrDelay": null },
+          "change": 4,
+          "rideOn": false
+        }
+      ]
+    }
+  ],
+  "walk": null,
+  "later": 1797844860
+}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `connections` | array | the connections, in the order they leave; none where the 24 hours hold none |
+| `departure`, `arrival` | integer | when the connection leaves the station `from` (with a walk at the start, when that walk begins) and gets to `to` (with a walk at the end, when it ends), as expected with the delays reported, epoch seconds |
+| `changes` | integer | how many times the rider changes; riding on in the same vehicle is none |
+| `legs` | array | the rides and walks in their order |
+| `walk` | object or null | `{ metres, minutes }` where `to` is a walk away: the walk alone, apart from the connections |
+| `later` | integer or null | `since` for the next connections; `null` where the 24 hours hold no more |
+
+A ride (`"kind": "ride"`):
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `trip` | string | the id of the trip, as [`/api/trip`](#get-apitrip) takes it |
+| `line`, `mode`, `to` | string | its line, [mode](#modes) and where it goes, as at a stop of the trip |
+| `from`, `until` | object | where the ride begins and ends: `station`, `name` and `platform` as a stop of a trip has them, and `dep` and `arr` as planned, epoch seconds, with `depDelay` and `arrDelay` the delays reported in seconds, `null` where none is |
+| `change` | integer or null | the minutes from the minute of the arrival before, and the walk after it, to the minute of this departure, as the page counts the minutes to change from an arrival (#428); `null` for the first ride and for riding on |
+| `rideOn` | boolean | the vehicle of the ride before goes on as this trip (`block_id` in the timetable): the rider stays on, needing no minutes to change |
+
+A walk (`"kind": "walk"`) from one station to another: `from` and `to` with
+`station` and `name`, `metres` the straight line between their nearest
+platforms, and `minutes` that line 30 % longer at the pace, in whole minutes,
+rounded up.
+
+How the connections are found:
+
+- **Rides and changes.** The search finds, from a time on, the earliest
+  arrival with one ride, with two and so on, up to eight rides. A connection
+  with one change more is offered only where it arrives at least 10 minutes
+  earlier than each with fewer. Each then leaves as late as it can and still
+  arrives as early, so that none begins with a long wait on the way. The next
+  search starts a minute after the earliest of them.
+- **Changing.** At a station the rider needs `change` minutes from an arrival
+  to a departure; the minute of an arrival is never enough. Stations whose
+  nearest platforms are within 1 km of each other can be walked between: at a
+  change the walk and then `change` minutes, at the start or the end the walk
+  alone.
+- **Live data.** The times are those expected with the delays reported; a
+  cancelled trip is not used, and at a stop a trip skips nobody gets on or
+  off. Answers are kept for 30 seconds, so delays can be that old.
 
 ## `GET /api/address`
 

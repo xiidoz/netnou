@@ -67,6 +67,12 @@ test('a stop or a line the page opens counts where the request is the page\'s ow
   ]) assert.ok(!isOpened(requestOf(headers, { method })), JSON.stringify(headers));
 });
 
+test('where a visit is reported, the stations of a search for connections are not part of its address (#429)', () => {
+  const req = requestOf({ Host: 'karte.example.org' });
+  const query = new URLSearchParams('from=A&to=B&lang=en');
+  assert.equal(factsOf(req, { pathname: '/', query, title: '', publicUrl: null }).path, '/?lang=en');
+});
+
 test('an IP address without its end: the last number of IPv4, all but the first 48 bits of IPv6', () => {
   assert.equal(shortIp('203.0.113.47'), '203.0.113.0');
   assert.equal(shortIp('2001:db8:85a3:8d3:1319:8a2e:370:7348'), '2001:db8:85a3::');

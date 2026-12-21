@@ -28,8 +28,11 @@ flowchart LR
     dataset --> timetable[Timetable<br>in memory]
     dataset --> rt
     rt[realtime thread] --> snapshot[delays per trip]
+    dataset --> js[connections<br>thread]
+    snapshot --> js
     timetable --> api[HTTP API]
     snapshot --> api
+    js --> api
   end
   realtime[(GTFS-Realtime<br>feed)] --> rt
   api --> page[page in the browser]
@@ -40,7 +43,9 @@ One Node.js process does everything. A worker thread cuts the nationwide
 timetable down to the area and computes the route geometry; the result is one
 file. The main thread loads that file into memory and answers the API. While
 somebody is looking, another thread fetches the realtime feed and reads it
-against the same memory. The page asks every ten seconds where the vehicles
+against the same memory. A third searches the connections from one station
+to another there (#429), when somebody asks for them, with the delays the
+realtime thread read. The page asks every ten seconds where the vehicles
 in view will be and animates them in between.
 
 There is no database and there are no npm dependencies at run time: the zip,
@@ -101,6 +106,9 @@ Server (`server/`):
 | `lib/timetable.js` | the loaded dataset and the queries of the API (`Timetable`), and the part of it that realtime data is matched against (`Schedule`); finds the trains that run coupled (`findSharedWays`) |
 | `lib/realtime.js` | says when the realtime feed is fetched (`RealtimePoller`), matches it to the trips and gives the portions of a coupled train the same delays where they share their way |
 | `lib/realtime-worker.js` | the thread that fetches the feed, reads it and matches it |
+| `lib/journeys.js` | the search for connections (`Journeys`): the routes of the timetable with their trips in order, the walks between stations within 1 km, the earliest arrivals by number of rides with live data, and the connections of an answer, each from its latest departure |
+| `lib/journeys-thread.js` | starts the thread that searches connections for the timetable in use, hands it one question at a time and the live data when it has changed, keeps answers 30 s (`JourneyThread`); the answer of `/api/journeys` (`answerOf`) |
+| `lib/journeys-worker.js` | the thread that searches connections over the dataset's shared memory |
 | `lib/snapshot.js` | the realtime data of one fetch in columns: filled while the feed is read (`Gathering`), read by the timetable (`Snapshot`) |
 | `lib/search-list.js` | the list the page searches in, as small as it gets: the stations in an order in which neighbours follow each other, with their places as differences and their towns named once, and the lines by operator (`searchList`); finds the station the list has at a place |
 | `lib/http.js` | the GET the realtime feed is fetched with: patient with a busy server (`get`) |
