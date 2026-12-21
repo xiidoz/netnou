@@ -20,6 +20,7 @@ import { after, before, test } from 'node:test';
 import { Area } from '../server/lib/area.js';
 import { readDataset, writeDataset } from '../server/lib/dataset.js';
 import { buildDataset } from '../server/lib/importer.js';
+import { walksTo } from '../server/lib/journeys.js';
 import { Gathering, Snapshot } from '../server/lib/snapshot.js';
 import { serviceDayStart, setTimeZone } from '../server/lib/time.js';
 import { Timetable } from '../server/lib/timetable.js';
@@ -143,6 +144,8 @@ test('the stops close by are those with a platform within 400 m of one of the st
 const ids = (list) => list.map((dep) => dep.trip.replace(/_\d{8}$/, ''));
 const near = () => timetable.nearbyStations(station('B')).map(({ station: s }) => s);
 const loop = () => ({ t: timetable.tripIndex.get('loop'), date: MONDAY });
+// (the walk from B to each stop close by at a pace: at 5 km/h 5 minutes to N, 6 to P and 6 to W; at 3 km/h 8, 10 and 10)
+const walks = (pace = 5) => walksTo(timetable.nearbyStations(station('B')), pace);
 
 test('from an arrival: what leaves the stop and those close by from the start, the trip itself not, each of another stop with its name', () => {
   const board = timetable.departures('B', at('13:30'), null, { from: at('13:45'), near: near(), leaveOut: loop() });
@@ -158,6 +161,51 @@ test('from an arrival: what leaves the stop and those close by from the start, t
   assert.deepEqual(ids(timetable.departures('B', at('13:30'), null, { from: at('13:51'), near: near(), leaveOut: loop() }).departures).slice(0, 2), ['from-p', 'to-z']);
   // (without a start, as today: the loop trip itself leaves at 13:45)
   assert.deepEqual(ids(timetable.departures('B', at('13:30'), null).departures).slice(0, 3), ['loop', 'b-1', 'b-2']);
+});
+
+test('the walks to the stops close by: as long as their minutes are counted from, and the minutes at the pace', () => {
+  assert.deepEqual([...walks()].map(([s, walk]) => [timetable.stops.id.get(s), walk]), [['N', { metres: 390, minutes: 5 }], ['P', { metres: 470, minutes: 6 }], ['W', { metres: 490, minutes: 6 }]]);
+  assert.deepEqual([...walks(3).values()].map(({ minutes }) => minutes), [8, 10, 10]);
+});
+
+test('from an arrival, a stop close by lists from the start plus the walk there; each of its rows says the walk', () => {
+  const board = (from, pace, now = '13:30') => timetable.departures('B', at(now), null, { from: at(from), near: near(), walks: walks(pace), leaveOut: loop() }).departures;
+  // (from 13:45 on: bus 9 leaves N, 5 minutes on foot, at 13:50, just in time, and P, 6 minutes, at 13:54)
+  const usual = board('13:45', 5);
+  assert.deepEqual(ids(usual).slice(0, 5), ['b-1', 'from-n', 'b-2', 'from-p', 'to-z']);
+  assert.deepEqual(usual.slice(0, 4).map((dep) => dep.walk ?? null), [null, { metres: 390, minutes: 5 }, null, { metres: 470, minutes: 6 }]);
+  // (a slow walker is at N at 13:53 and at P at 13:55: too late for both)
+  const slow = board('13:45', 3);
+  assert.deepEqual(ids(slow).slice(0, 3), ['b-1', 'b-2', 'to-z']);
+  assert.deepEqual(slow[2].walk, { metres: 470, minutes: 10 });
+  // (a minute later there is no time left for the walk to N)
+  assert.deepEqual(ids(board('13:46', 5)).slice(0, 3), ['b-1', 'b-2', 'from-p']);
+  // (once the start has passed, the walk still counts from it, not from now: at 13:47 the rider who could start at 13:45
+  // is at N by 13:50)
+  assert.deepEqual(ids(board('13:45', 5, '13:47')).slice(0, 3), ['from-n', 'b-2', 'from-p']);
+});
+
+test('from an arrival that has got later, what a stop close by has between the walk from the start before and from the one afresh stays in the list', () => {
+  const listed = (more) => ids(timetable.departures('B', at('13:30'), null, { near: near(), walks: walks(), leaveOut: loop(), limit: 1, least: 1, ...more }).departures);
+  // (afresh from 13:47 the walk to N is too long for 13:50; the list from 13:45 has it, and the trip may now miss it)
+  assert.deepEqual(listed({ from: at('13:47') }), ['b-2']);
+  assert.deepEqual(listed({ from: at('13:45'), counted: at('13:47') }), ['b-1', 'from-n', 'b-2']);
+});
+
+test('in a list from now the rows of stops close by say their walk, and none is left out for it', () => {
+  const board = timetable.departures('B', at('13:49'), null, { near: near(), walks: walks(), later: true, limit: 1, least: 1 });
+  assert.deepEqual(ids(board.departures), ['from-n', 'b-2']);
+  assert.deepEqual(board.departures[0].walk, { metres: 390, minutes: 5 });
+  // (those after them too, which the page keeps for while its connection is lost)
+  assert.deepEqual(board.later.find((dep) => dep.stop === 'Post').walk, { metres: 470, minutes: 6 });
+});
+
+test('all lines from an arrival: the next departure each way from a stop close by is one the walk leaves time for', () => {
+  const nine = (pace) => timetable.linesAt('B', at('13:30'), null, { from: at('13:45'), near: near(), walks: walks(pace), leaveOut: loop() }).find((line) => line.name === '9').ways.find((way) => way.to === 'Campus').departure;
+  assert.equal(nine(5).trip, `from-n_${MONDAY}`);
+  assert.deepEqual(nine(5).walk, { metres: 390, minutes: 5 });
+  // (a slow walker misses that and the one from P at 13:54: the next one is from W at 16:30)
+  assert.equal(nine(3).trip, `from-w_${MONDAY}`);
 });
 
 test('with the stops close by, the limit counts the stop\'s own departures: theirs in that time come on top', () => {

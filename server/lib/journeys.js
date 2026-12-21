@@ -67,6 +67,15 @@ export function countedMetres(metres) {
   return Math.max(10, Math.round((Math.round(metres) * 13) / 100) * 10);
 }
 
+/**
+ * The walks to the stations close by (nearbyStations in timetable.js) at a
+ * pace, for the departures of a stop with theirs (#430): station → { metres,
+ * minutes }, as a walk of a connection says them.
+ */
+export function walksTo(near, pace) {
+  return new Map(near.map(({ station, metres }) => [station, { metres: countedMetres(metres), minutes: walkSeconds(metres, pace) / 60 }]));
+}
+
 /** Later than any time of a search, which counts in seconds from the time asked for. */
 const INF = 0x3fffffff;
 /** How many service days the trips of each route are kept for at once (dayIndex): the four a search looks at, and the one after, where an answer goes on into it. */

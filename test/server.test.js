@@ -1178,6 +1178,13 @@ test('a zoomed-out map of a large instance is thinned out', async () => {
     assert.deepEqual((await get(`/api/vehicles?${everywhere}&detail=lite&zoom=9`)).json.thinned, {});
     assert.equal((await ids('zoom=4')).size, at5.size);
 
+    // The walk to a stop close by, 167 m further along the road, at the pace asked for: 3 to 7 km/h, 5 where it is
+    // none of them (#430). One of each day at midnight.
+    const walkAt = async (pace) => (await get(`/api/departures?station=A100&near=1${pace}`)).json.departures.find((dep) => dep.stop === 'Anfang 97')?.walk;
+    for (const [pace, minutes] of [['&pace=3', 5], ['&pace=5', 3], ['&pace=7', 2], ['&pace=5.5', 3], ['&pace=9', 3], ['&pace=x', 3], ['&pace=', 3], ['', 3]]) {
+      assert.deepEqual(await walkAt(pace), { metres: 220, minutes }, pace || 'no pace');
+    }
+
     // A line that a visitor has picked is on the map whole, and so is a vehicle.
     const line = (await get(`/api/vehicles?${everywhere}&detail=lite&zoom=5&line=2&mode=bus&agency=Testbetrieb`)).json;
     assert.ok(ofLine(out.vehicles, '2') < 10);
