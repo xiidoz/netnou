@@ -314,6 +314,7 @@ export default {
   'arrival.rowSaid': '{line} ساعت {time} به اینجا می‌رسد. حرکت‌ها از آن زمان.',
   'arrival.leastSaid': { one: 'دست‌کم {count} دقیقه برای تعویض، تغییر', other: 'دست‌کم {count} دقیقه برای تعویض، تغییر' },
   'arrival.fromNow': 'نمایش حرکت‌ها از اکنون',
+  'journeys.to': 'به {stop}',
 
   'address.stopTitle': 'زمان حرکت از {stop} به‌صورت زنده',
   'address.stopWithTown': '{stop}، {town}',
@@ -344,6 +345,7 @@ export default {
   'address.lineGone': 'این خط در برنامهٔ حرکت نیست.',
   'address.tripTitle': '{line} به مقصد {to} به‌صورت زنده',
   'address.tripDescription': '{line} به مقصد {to}، از {from} ساعت {time} روز {day}: زنده روی نقشه، با تأخیر در هر ایستگاه.',
+  'address.journeysTitle': 'مسیرها از {from} به {to}',
   'address.tripGone': 'این سرویس در برنامهٔ حرکت نیست.',
   'address.gone': 'این صفحه وجود ندارد.',
   'address.kind.subway': 'U-Bahn',

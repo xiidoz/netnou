@@ -314,6 +314,7 @@ export default {
   'arrival.rowSaid': '{line} прибуває сюди о {time}. Відправлення з цього часу.',
   'arrival.leastSaid': { one: 'Мінімум {count} хвилина на пересадку, змінити', few: 'Мінімум {count} хвилини на пересадку, змінити', many: 'Мінімум {count} хвилин на пересадку, змінити', other: 'Мінімум {count} хвилини на пересадку, змінити' },
   'arrival.fromNow': 'Показати відправлення від цього моменту',
+  'journeys.to': 'До {stop}',
 
   'address.stopTitle': '{stop}: відправлення онлайн',
   'address.stopWithTown': '{stop}, {town}',
@@ -344,6 +345,7 @@ export default {
   'address.lineGone': 'Цього маршруту немає в розкладі.',
   'address.tripTitle': '{line} до {to} онлайн',
   'address.tripDescription': '{line} до {to}, відправлення від {from} {day} о {time}: онлайн на мапі, із затримкою на кожній зупинці.',
+  'address.journeysTitle': 'Маршрути {from} – {to}',
   'address.tripGone': 'Цього рейсу немає в розкладі.',
   'address.gone': 'Такої сторінки немає.',
   'address.kind.subway': 'U-Bahn',

@@ -314,6 +314,7 @@ export default {
   'arrival.rowSaid': '{line} пристига тук в {time}. Заминавания оттогава.',
   'arrival.leastSaid': { one: 'Поне {count} минута за прекачване, промяна', other: 'Поне {count} минути за прекачване, промяна' },
   'arrival.fromNow': 'Покажи заминаванията от сега',
+  'journeys.to': 'До {stop}',
 
   'address.stopTitle': '{stop}: заминавания на живо',
   'address.stopWithTown': '{stop}, {town}',
@@ -344,6 +345,7 @@ export default {
   'address.lineGone': 'Тази линия я няма в разписанието.',
   'address.tripTitle': '{line} за {to} на живо',
   'address.tripDescription': '{line} за {to}, от спирка {from} в {time} на {day}: на живо на картата, със закъснението на всяка спирка.',
+  'address.journeysTitle': 'Връзки от {from} до {to}',
   'address.tripGone': 'Този курс го няма в разписанието.',
   'address.gone': 'Тази страница не съществува.',
   'address.kind.subway': 'U-Bahn',

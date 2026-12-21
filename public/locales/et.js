@@ -314,6 +314,7 @@ export default {
   'arrival.rowSaid': '{line} saabub siia kell {time}. Väljumised sellest ajast.',
   'arrival.leastSaid': { one: 'Vähemalt {count} minut ümberistumiseks, muuda', other: 'Vähemalt {count} minutit ümberistumiseks, muuda' },
   'arrival.fromNow': 'Näita väljumisi praegusest',
+  'journeys.to': 'Sihtkoht {stop}',
 
   'address.stopTitle': '{stop}: väljumised reaalajas',
   'address.stopWithTown': '{stop}, {town}',
@@ -344,6 +345,7 @@ export default {
   'address.lineGone': 'Seda liini pole sõiduplaanis.',
   'address.tripTitle': '{line}, suund {to}, reaalajas',
   'address.tripDescription': '{line}, suund {to}, väljub peatusest {from} kell {time} ({day}): reaalajas kaardil, hilinemisega igas peatuses.',
+  'address.journeysTitle': 'Ühendused: {from} – {to}',
   'address.tripGone': 'Seda reisi pole sõiduplaanis.',
   'address.gone': 'Seda lehte pole olemas.',
   'address.kind.subway': 'U-Bahn',

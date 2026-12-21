@@ -313,6 +313,7 @@ export default {
   'arrival.rowSaid': '{line} arriba aquí a les {time}. Sortides a partir d’aleshores.',
   'arrival.leastSaid': { one: 'Almenys {count} minut per fer transbord, canvia-ho', many: 'Almenys {count} de minuts per fer transbord, canvia-ho', other: 'Almenys {count} minuts per fer transbord, canvia-ho' },
   'arrival.fromNow': 'Mostra les sortides des d’ara',
+  'journeys.to': 'A {stop}',
 
   'address.stopTitle': '{stop}: sortides en directe',
   'address.stopWithTown': '{stop}, {town}',
@@ -343,6 +344,7 @@ export default {
   'address.lineGone': 'Aquesta línia no és a l’horari.',
   'address.tripTitle': '{line} cap a {to} en directe',
   'address.tripDescription': '{line} cap a {to}, sortida de la parada {from} ({day}, {time}): en directe al mapa, amb el retard a cada parada.',
+  'address.journeysTitle': 'Connexions de {from} a {to}',
   'address.tripGone': 'Aquest trajecte no és a l’horari.',
   'address.gone': 'Aquesta pàgina no existeix.',
   'address.kind.subway': 'U-Bahn',

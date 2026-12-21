@@ -501,6 +501,15 @@ test('the answer names each ride and walk: stations, platforms, times as planned
   ]);
 });
 
+test('a ride says where its stop has the line\'s name in two kinds, for a badge that says the kind (#430)', async () => {
+  const timetable = await network({ stops: { A: 49.40, B: 49.42, C: 49.45 }, trips: [['4', 'a1', ['A 08:00', 'B 08:10']], ['7', 'b1', ['B 08:20', 'C 08:30']]] });
+  const result = new Journeys(timetable).connections({ from: timetable.stopIndex.get('A'), to: timetable.stopIndex.get('C'), since: at('07:55'), change: 60, pace: 5, realtime: null });
+  const asked = [];
+  const { connections: [first] } = answerOf(timetable, result, at('07:50'), (station, line) => { asked.push([station, line]); return line === '7'; });
+  assert.deepEqual(first.legs.map(({ line, twoKinds }) => [line, twoKinds ?? null]), [['4', null], ['7', true]]);
+  assert.deepEqual(asked, [['A', '4'], ['B', '7']]);
+});
+
 test('where the destination is a walk away, the answer gives the walk in minutes', async () => {
   const timetable = await network({ stops: { A: 49.40, A2: 49.4054 }, trips: [['4', 'a1', ['A 08:10', 'A2 08:12']]] });
   const result = new Journeys(timetable).connections({ from: timetable.stopIndex.get('A2'), to: timetable.stopIndex.get('A'), since: at('08:00'), change: 60, pace: 5, realtime: null });

@@ -314,6 +314,7 @@ export default {
   'arrival.rowSaid': '{line} इथे {time} वाजता पोहोचते. तेव्हापासूनची प्रस्थाने.',
   'arrival.leastSaid': { one: 'बदलण्यासाठी किमान {count} मिनिट, बदला', other: 'बदलण्यासाठी किमान {count} मिनिटे, बदला' },
   'arrival.fromNow': 'आतापासूनची प्रस्थाने दाखवा',
+  'journeys.to': '{stop} पर्यंत',
 
   'address.stopTitle': '{stop} येथून लाइव्ह प्रस्थाने',
   'address.stopWithTown': '{stop}, {town}',
@@ -344,6 +345,7 @@ export default {
   'address.lineGone': 'हा मार्ग वेळापत्रकात नाही.',
   'address.tripTitle': '{line} {to} कडे लाइव्ह',
   'address.tripDescription': '{line} {to} कडे, {from} येथून {day} रोजी {time} ला: नकाशावर लाइव्ह, प्रत्येक थांब्यावरील उशिरासह.',
+  'address.journeysTitle': '{from} ते {to} मार्ग',
   'address.tripGone': 'ही फेरी वेळापत्रकात नाही.',
   'address.gone': 'हे पेज अस्तित्वात नाही.',
   'address.kind.subway': 'U-Bahn',

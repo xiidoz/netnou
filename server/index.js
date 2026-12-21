@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { parseAddress } from '../public/address.js';
+import { journeysPath, parseAddress, stopPath } from '../public/address.js';
 import { readChoice } from '../public/choice.js';
 import { readDisplay, readStops } from '../public/display.js';
 import { t, textsIn } from '../public/i18n.js';
@@ -293,12 +293,19 @@ const stopAddress = (s) => addressesNow().stopAddress(s);
  * What an address of a stop, a line or a trip names in the timetable
  * (lib/addresses.js), or null: { type, found, path }, with the number of the
  * station or line, or the run of the trip ({ trip, date }), and its address
- * now.
+ * now; of the connections between two stops (#430) { from, to }, what each of
+ * their addresses names. To the stop they start from, it is that stop's.
  */
 function addressed(asked) {
   const path = asked.toLowerCase();
   const named = parseAddress(path);
   if (!named || !timetable) return null;
+  if (named.type === 'journeys') {
+    const [from, to] = [named.from, named.to].map(({ name, number }) => addressed(stopPath(name, number)));
+    if (!from || !to) return null;
+    if (from.found === to.found) return from;
+    return { type: 'journeys', found: { from, to }, path: journeysPath(from.path, to.path) };
+  }
   if (named.type === 'trip') {
     const run = addressesNow().trip(named);
     return run && { type: 'trip', found: run, path: addressesNow().tripPath(run.trip, run.date) };
@@ -314,6 +321,13 @@ function addressed(asked) {
  */
 function addressAnswer({ type, found, path }) {
   if (type === 'trip') return { type, id: `${timetable.tripId(found.trip)}_${found.date}`, path };
+  if (type === 'journeys') {
+    const place = (stop) => {
+      const { name, lat, lon } = timetable.stations[stop.found];
+      return { name, lat, lon, path: stop.path };
+    };
+    return { type, from: place(found.from), to: place(found.to), path };
+  }
   if (type === 'stop') {
     const { name, lat, lon } = timetable.stations[found];
     return { type, name, lat, lon, path };
@@ -419,6 +433,24 @@ const stopFacts = (stationId, now) => facts(timetable).stop(timetable.stopIndex.
  */
 const todayOf = (known) => ({ date: known.date, first: known.first, last: known.last, lines: known.lines.size, all: known.all, twoKinds: twoKinds(known.lines.keys()) });
 
+/**
+ * What api/journeys answers (#430): the connections found, with the two
+ * stops as the page names and draws them and the address of their list; and
+ * of each ride whether its stop has the name of its line in two kinds that
+ * day, whose badge then says the kind (todayOf).
+ */
+function journeysAnswer(answer, from, to, now) {
+  const { stops, towns } = timetable;
+  const stop = (s) => ({ id: stops.id.get(s), name: stops.name[s], town: towns[stops.town[s]]?.name ?? null, lat: stops.lat[s], lon: stops.lon[s], path: stopAddress(s) });
+  const names = new Map(); // station id → the names it has in two kinds
+  const twoKindsAt = (id, line) => {
+    if (!names.has(id)) names.set(id, todayOf(stopFacts(id, now)).twoKinds);
+    return names.get(id).includes(line);
+  };
+  const ends = { from: stop(from), to: stop(to) };
+  return { ...answerOf(answer.timetable, answer, now, twoKindsAt), ...ends, path: journeysPath(ends.from.path, ends.to.path) };
+}
+
 /** Of lines by their index, the names that more than one kind of them has. */
 function twoKinds(indexes) {
   const kinds = new Map();
@@ -481,7 +513,7 @@ function serveAddress(req, res, url) {
       return res.end();
     } else {
       const { found } = named;
-      Object.assign(address, named.type === 'stop' ? addressesNow().stationWords(found, language, words) : named.type === 'line' ? addressesNow().lineWords(found, language, words) : addressesNow().tripWords(found.trip, found.date, language, words));
+      Object.assign(address, named.type === 'journeys' ? addressesNow().journeysWords(found.from.found, found.to.found, language, words) : named.type === 'stop' ? addressesNow().stationWords(found, language, words) : named.type === 'line' ? addressesNow().lineWords(found, language, words) : addressesNow().tripWords(found.trip, found.date, language, words));
       // (the departures of a stop and the vehicles of a line as its details show them now, #254; and the answer they are
       // made of, as the page would ask for it, which it takes as its first, #333)
       const at = { language, texts: words, timeZone: timeZone(), now: Math.floor(Date.now() / 1000), fixed: readDisplay(url.search, MODES)?.fixed ?? false };
@@ -506,6 +538,10 @@ function serveAddress(req, res, url) {
         const line = { ...timetable.lineVehicles(found, vehicles().all, stopAddress), facts: facts(timetable).line(found, at.now) };
         address.panel = panelHtml('line', line, at);
         answer = { now: at.now, ...line, path: named.path };
+      } else if (named.type === 'journeys') {
+        // (the connections are searched for once the page asks; the visit is one of the stop they start from: where a
+        // rider goes is theirs, #430)
+        address.visited = { pathname: `/${found.from.path}`, title: addressTitle(addressesNow().stationWords(found.from.found, language, words).title, config.siteName) };
       } else {
         const trip = timetable.trip(timetable.tripId(found.trip), found.date, realtime.snapshot);
         if (trip) answer = { now: at.now, ...trip, address: named.path };
@@ -519,7 +555,7 @@ function serveAddress(req, res, url) {
   // (a trip lives for its day: not for search engines either)
   const headers = { ETag: etag, 'Cache-Control': 'no-cache', ...(askedLanguage ? {} : { Vary: 'Accept-Language' }), ...(status === 200 && !address.unlisted ? {} : NOT_LISTED), ...pageInline().headers };
   // (the page of a stop, a line, or of one no longer in the timetable is a visit as the page is)
-  visits?.seen(req, res, { pathname: url.pathname, query: url.searchParams, title: titleOf(body.toString()) });
+  visits?.seen(req, res, { pathname: url.pathname, title: titleOf(body.toString()), ...address.visited, asked: url.pathname, query: url.searchParams });
   if (status === 200 && etagMatches(req, etag)) {
     res.writeHead(304, { ...headers, Vary: varies(headers) });
     return res.end();
@@ -1022,7 +1058,11 @@ function handleApi(req, res, url) {
       // no earlier (epoch seconds; now where it is earlier or none). Where a
       // rider goes is theirs: nothing of it is logged.
       const params = url.searchParams;
-      const [fromId, toId] = [params.get('from'), params.get('to')];
+      // (a stop of the page's search has no id: by its place, as api/departures takes it)
+      const [fromId, toId] = [params.get('from'), params.get('to')].map((asked) => {
+        const at = parsePlace(asked);
+        return at ? searchList().stationAt(...at) ?? 'none there' : asked;
+      });
       if (!fromId || !toId) return sendJson(req, res, 400, { error: 'from and to are needed' });
       if (fromId === toId) return sendJson(req, res, 400, { error: 'from and to are the same' });
       const from = stationFor(timetable, fromId);
@@ -1033,7 +1073,7 @@ function handleApi(req, res, url) {
       const since = Math.min(now + SINCE_MAX_S, Math.max(now, Math.floor(Number(params.get('since'))) || 0));
       // (searched in the thread, which may take a second; the answer in the names of the timetable it was searched in)
       journeys.ask({ from, to, since, change: changeOf(params.get('change')) * 60, pace: paceOf(params.get('pace')) }, realtime.snapshot).then(
-        (answer) => sendJson(req, res, 200, answerOf(answer.timetable, answer, now)),
+        (answer) => sendJson(req, res, 200, journeysAnswer(answer, from, to, now)),
         () => sendJson(req, res, 503, { error: 'the search for connections is not available just now' }),
       ).catch((err) => log(`Journeys: the answer could not be sent: ${err.message}`));
       return;

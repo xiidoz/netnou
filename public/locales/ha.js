@@ -313,6 +313,7 @@ export default {
   'arrival.rowSaid': '{line} yana isowa nan da {time}. Tashi daga lokacin.',
   'arrival.leastSaid': { one: 'Akalla minti {count} don sauyawa, canza', other: 'Akalla mintoci {count} don sauyawa, canza' },
   'arrival.fromNow': 'Nuna tashi daga yanzu',
+  'journeys.to': 'Zuwa {stop}',
 
   'address.stopTitle': '{stop}: lokutan tashi kai tsaye',
   'address.stopWithTown': '{stop}, {town}',
@@ -343,6 +344,7 @@ export default {
   'address.lineGone': 'Wannan layin ba ya cikin jadawali.',
   'address.tripTitle': '{line} zuwa {to} kai tsaye',
   'address.tripDescription': '{line} zuwa {to}, daga {from} da ƙarfe {time} a ranar {day}: kai tsaye a taswira, tare da jinkirinsa a kowace tasha.',
+  'address.journeysTitle': 'Hanyoyin tafiya daga {from} zuwa {to}',
   'address.tripGone': 'Wannan tafiyar ba ta cikin jadawali.',
   'address.gone': 'Wannan shafin babu shi.',
   'address.kind.subway': 'U-Bahn',

@@ -314,6 +314,7 @@ export default {
   'arrival.rowSaid': '{line} kommer hit {time}. Avgångar från då.',
   'arrival.leastSaid': { one: 'Minst {count} minut för byte, ändra', other: 'Minst {count} minuter för byte, ändra' },
   'arrival.fromNow': 'Visa avgångar från nu',
+  'journeys.to': 'Till {stop}',
 
   'address.stopTitle': 'Avgångar live från {stop}',
   'address.stopWithTown': '{stop}, {town}',
@@ -344,6 +345,7 @@ export default {
   'address.lineGone': 'Den här linjen finns inte i tidtabellen.',
   'address.tripTitle': '{line} mot {to} live',
   'address.tripDescription': '{line} mot {to}, från {from} kl. {time} den {day}: live på kartan, med förseningen vid varje hållplats.',
+  'address.journeysTitle': 'Resor från {from} till {to}',
   'address.tripGone': 'Den här turen finns inte i tidtabellen.',
   'address.gone': 'Den här sidan finns inte.',
   'address.kind.subway': 'U-Bahn',

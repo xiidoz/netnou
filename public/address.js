@@ -72,9 +72,17 @@ export const linePath = ({ agency, mode, name }, place = null) => `line/${slug(a
  */
 export const tripPath = ({ agency, mode, name }, day, time, from) => `trip/${slug(agency)}/${KINDS.includes(mode) ? mode : 'other'}/${slug(name)}/${day}/${time}-${slug(from)}`;
 
+/**
+ * The address of the connections between two stops (#430): that of the one
+ * they start from, and /to/ with the name of the other, each as the stop's
+ * own address has it (stopPath): stop/<name>/to/<name>.
+ */
+export const journeysPath = (from, to) => `${from}/to/${to.slice('stop/'.length)}`;
+
 // (a place in an address: latitude and longitude, each to up to seven decimals)
 const PLACE = String.raw`@(-?\d{1,2}(?:\.\d{1,7})?),(-?\d{1,3}(?:\.\d{1,7})?)`;
 const STOP = new RegExp(String.raw`^stop\/([a-z0-9-]+)(?:\/([1-9]\d{0,2})|${PLACE})?$`);
+const JOURNEYS = /^(stop\/[a-z0-9-]+(?:\/[1-9]\d{0,2})?)\/to\/([a-z0-9-]+(?:\/[1-9]\d{0,2})?)$/;
 const LINE = new RegExp(String.raw`^line\/([a-z0-9-]+)\/([a-z]+)\/([a-z0-9-]+)(?:${PLACE})?$`);
 const TRIP = /^trip\/([a-z0-9-]+)\/([a-z]+)\/([a-z0-9-]+)\/(\d{4}-\d{2}-\d{2})\/((?:[01]\d|2[0-3])[0-5]\d)-([a-z0-9-]+)$/;
 
@@ -82,14 +90,17 @@ const TRIP = /^trip\/([a-z0-9-]+)\/([a-z]+)\/([a-z0-9-]+)\/(\d{4}-\d{2}-\d{2})\/
  * What an address names, given from where the instance is (`stop/…`,
  * `line/…`, `trip/…`): { type: 'stop', name }, with its number where it
  * has one, { type: 'line', agency, mode, name }, each with lat and lon where
- * it has a place, or { type:
- * 'trip', agency, mode, name, day, time, from }; the names as the address
+ * it has a place, { type:
+ * 'trip', agency, mode, name, day, time, from }, or { type: 'journeys', from,
+ * to } of two stops as they are named here; the names as the address
  * writes them; null for any other.
  */
 export function parseAddress(path) {
   const placed = (lat, lon, named) => (lat === undefined ? named : Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { ...named, lat: Number(lat), lon: Number(lon) } : null);
   const stop = STOP.exec(path);
   if (stop) return placed(stop[3], stop[4], { type: 'stop', name: stop[1], ...(stop[2] ? { number: Number(stop[2]) } : {}) });
+  const journeys = JOURNEYS.exec(path);
+  if (journeys) return { type: 'journeys', from: parseAddress(journeys[1]), to: parseAddress(`stop/${journeys[2]}`) };
   const trip = TRIP.exec(path);
   if (trip) return KINDS.includes(trip[2]) ? { type: 'trip', agency: trip[1], mode: trip[2], name: trip[3], day: trip[4], time: trip[5], from: trip[6] } : null;
   const line = LINE.exec(path);

@@ -313,6 +313,7 @@ export default {
   'arrival.rowSaid': 'يصل {line} إلى هنا الساعة {time}. المغادرات من ذلك الحين.',
   'arrival.leastSaid': { zero: 'على الأقل {count} دقيقة للتبديل، تغيير', one: 'على الأقل دقيقة واحدة للتبديل، تغيير', two: 'على الأقل دقيقتان للتبديل، تغيير', few: 'على الأقل {count} دقائق للتبديل، تغيير', many: 'على الأقل {count} دقيقة للتبديل، تغيير', other: 'على الأقل {count} دقيقة للتبديل، تغيير' },
   'arrival.fromNow': 'عرض المغادرات من الآن',
+  'journeys.to': 'إلى {stop}',
 
   'address.stopTitle': 'المغادرات من {stop} مباشرة',
   'address.stopWithTown': '{stop}، {town}',
@@ -343,6 +344,7 @@ export default {
   'address.lineGone': 'هذا الخط غير موجود في جدول المواعيد.',
   'address.tripTitle': '{line} إلى {to} مباشرة',
   'address.tripDescription': '{line} إلى {to}، من {from} الساعة {time} يوم {day}: مباشرة على الخريطة، مع التأخير عند كل محطة.',
+  'address.journeysTitle': 'رحلات من {from} إلى {to}',
   'address.tripGone': 'هذه الرحلة غير موجودة في جدول المواعيد.',
   'address.gone': 'هذه الصفحة غير موجودة.',
   'address.kind.subway': 'U-Bahn',

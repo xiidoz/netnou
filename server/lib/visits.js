@@ -290,7 +290,9 @@ export class Visits {
    * Reports the visit of a request for the page, if it is one, once the
    * answer to it has been written; where the pattern asks whether the page
    * started, once that shows, or START_MS after.
-   * @param page { pathname, query, title } of the page as it was sent
+   * @param page { pathname, query, title } of the page as it was sent; `asked`
+   *   the path it was asked for by, where the visit is reported as one of
+   *   another (that of a stop for the connections from it, #430)
    */
   seen(req, res, page) {
     if (!isVisit(req)) return;
@@ -300,7 +302,7 @@ export class Visits {
       res.once('finish', () => this.report(facts));
       return;
     }
-    const visit = { facts, page: pathWith(page.pathname, page.query), timer: null };
+    const visit = { facts, page: pathWith(page.asked ?? page.pathname, page.query), timer: null };
     // (from now on: the browser asks for what the page needs while the rest of it is still on its way)
     this.waiting.add(visit);
     if (this.waiting.size > MOST_WAITING) this.settle(this.waiting.values().next().value, null);

@@ -314,6 +314,7 @@ export default {
   'arrival.rowSaid': '{line} прибывает сюда в {time}. Отправления с этого времени.',
   'arrival.leastSaid': { one: 'Минимум {count} минута на пересадку, изменить', few: 'Минимум {count} минуты на пересадку, изменить', many: 'Минимум {count} минут на пересадку, изменить', other: 'Минимум {count} минуты на пересадку, изменить' },
   'arrival.fromNow': 'Показать отправления с текущего момента',
+  'journeys.to': 'До {stop}',
 
   'address.stopTitle': '{stop}: отправления онлайн',
   'address.stopWithTown': '{stop}, {town}',
@@ -344,6 +345,7 @@ export default {
   'address.lineGone': 'Этого маршрута нет в расписании.',
   'address.tripTitle': '{line} до {to} онлайн',
   'address.tripDescription': '{line} до {to}, отправление от {from} {day} в {time}: онлайн на карте, с задержкой на каждой остановке.',
+  'address.journeysTitle': 'Маршруты {from} – {to}',
   'address.tripGone': 'Этого рейса нет в расписании.',
   'address.gone': 'Такой страницы нет.',
   'address.kind.subway': 'U-Bahn',

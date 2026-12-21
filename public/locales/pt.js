@@ -313,6 +313,7 @@ export default {
   'arrival.rowSaid': '{line} chega aqui às {time}. Partidas a partir daí.',
   'arrival.leastSaid': { one: 'Pelo menos {count} minuto para o transbordo, alterar', many: 'Pelo menos {count} de minutos para o transbordo, alterar', other: 'Pelo menos {count} minutos para o transbordo, alterar' },
   'arrival.fromNow': 'Mostrar partidas a partir de agora',
+  'journeys.to': 'Para {stop}',
 
   'address.stopTitle': 'Partidas de {stop} em direto',
   'address.stopWithTown': '{stop}, {town}',
@@ -343,6 +344,7 @@ export default {
   'address.lineGone': 'Esta linha não está no horário.',
   'address.tripTitle': '{line} para {to} em direto',
   'address.tripDescription': '{line} para {to}, de {from} às {time} do dia {day}: em direto no mapa, com o atraso em cada paragem.',
+  'address.journeysTitle': 'Ligações de {from} para {to}',
   'address.tripGone': 'Esta viagem não está no horário.',
   'address.gone': 'Esta página não existe.',
   'address.kind.subway': 'U-Bahn',

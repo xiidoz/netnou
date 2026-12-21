@@ -314,6 +314,7 @@ export default {
   'arrival.rowSaid': '{line}이(가) 여기에 {time}에 도착합니다. 그때부터의 출발입니다.',
   'arrival.leastSaid': { other: '환승 최소 {count}분, 변경' },
   'arrival.fromNow': '지금부터 출발 보기',
+  'journeys.to': '도착지 {stop}',
 
   'address.stopTitle': '{stop} 실시간 출발 정보',
   'address.stopWithTown': '{stop}, {town}',
@@ -344,6 +345,7 @@ export default {
   'address.lineGone': '이 노선은 시간표에 없어요.',
   'address.tripTitle': '{line} {to}행 실시간 운행 정보',
   'address.tripDescription': '{line} {to}행, {day} {time} {from} 출발: 지도에서 실시간 확인, 정류장마다 지연 정보 포함.',
+  'address.journeysTitle': '{from}에서 {to}까지 가는 길',
   'address.tripGone': '이 운행은 시간표에 없어요.',
   'address.gone': '이 페이지는 없어요.',
   'address.kind.subway': 'U-Bahn',

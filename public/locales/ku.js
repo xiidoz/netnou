@@ -314,6 +314,7 @@ export default {
   'arrival.rowSaid': '{line} di {time} de digihîje vir. Rêketin ji wê demê.',
   'arrival.leastSaid': { one: 'Herî kêm {count} deqîqe ji bo guhertinê, biguherîne', other: 'Herî kêm {count} deqîqe ji bo guhertinê, biguherîne' },
   'arrival.fromNow': 'Rêketinan ji niha ve nîşan bide',
+  'journeys.to': 'Ber bi {stop}',
 
   'address.stopTitle': 'Rêketinên {stop} bi zindî',
   'address.stopWithTown': '{stop}, {town}',
@@ -344,6 +345,7 @@ export default {
   'address.lineGone': 'Ev xet di demnameyê de tune ye.',
   'address.tripTitle': '{line} ber bi {to} bi zindî',
   'address.tripDescription': '{line} ber bi {to}, ji {from} saet {time}, di {day} de: bi zindî li ser nexşeyê, bi derengiya xwe li her rawestgehê.',
+  'address.journeysTitle': 'Girêdan ji {from} ber bi {to}',
   'address.tripGone': 'Ev sefer di demnameyê de tune ye.',
   'address.gone': 'Ev rûpel tune ye.',
   'address.kind.subway': 'U-Bahn',

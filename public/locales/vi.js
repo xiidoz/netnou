@@ -314,6 +314,7 @@ export default {
   'arrival.rowSaid': '{line} đến đây lúc {time}. Các chuyến từ lúc đó.',
   'arrival.leastSaid': { other: 'Ít nhất {count} phút để chuyển tuyến, thay đổi' },
   'arrival.fromNow': 'Hiện các chuyến từ bây giờ',
+  'journeys.to': 'Đến {stop}',
 
   'address.stopTitle': 'Giờ khởi hành trực tiếp tại {stop}',
   'address.stopWithTown': '{stop}, {town}',
@@ -344,6 +345,7 @@ export default {
   'address.lineGone': 'Tuyến này không có trong lịch trình.',
   'address.tripTitle': '{line} hướng {to} trực tiếp',
   'address.tripDescription': '{line} hướng {to}, khởi hành từ {from} lúc {time} ngày {day}: xem trực tiếp trên bản đồ, kèm thời gian trễ tại mỗi trạm dừng.',
+  'address.journeysTitle': 'Tuyến đi từ {from} đến {to}',
   'address.tripGone': 'Chuyến này không có trong lịch trình.',
   'address.gone': 'Trang này không tồn tại.',
   'address.kind.subway': 'U-Bahn',

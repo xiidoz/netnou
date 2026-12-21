@@ -313,6 +313,7 @@ export default {
   'arrival.rowSaid': '{line} buraya {time} saatinde varıyor. O andan itibaren kalkışlar.',
   'arrival.leastSaid': { one: 'Aktarma için en az {count} dakika, değiştir', other: 'Aktarma için en az {count} dakika, değiştir' },
   'arrival.fromNow': 'Şimdiden itibaren kalkışları göster',
+  'journeys.to': 'Varış: {stop}',
 
   'address.stopTitle': '{stop}: canlı kalkışlar',
   'address.stopWithTown': '{stop}, {town}',
@@ -343,6 +344,7 @@ export default {
   'address.lineGone': 'Bu hat tarifede yok.',
   'address.tripTitle': '{line} {to} yönü canlı',
   'address.tripDescription': '{line}, {to} yönü: {day} saat {time}, {from} kalkışlı. Haritada canlı, her durakta gecikmesiyle.',
+  'address.journeysTitle': '{from} – {to} bağlantıları',
   'address.tripGone': 'Bu sefer tarifede yok.',
   'address.gone': 'Bu sayfa mevcut değil.',
   'address.kind.subway': 'U-Bahn',

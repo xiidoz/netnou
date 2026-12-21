@@ -313,6 +313,7 @@ export default {
   'arrival.rowSaid': '{line} šeit ierodas {time}. Atiešanas no tā brīža.',
   'arrival.leastSaid': { zero: 'Vismaz {count} minūšu, lai pārsēstos, mainīt', one: 'Vismaz {count} minūte, lai pārsēstos, mainīt', other: 'Vismaz {count} minūtes, lai pārsēstos, mainīt' },
   'arrival.fromNow': 'Rādīt atiešanas no šī brīža',
+  'journeys.to': 'Uz pieturu {stop}',
 
   'address.stopTitle': '{stop}: atiešana reāllaikā',
   'address.stopWithTown': '{stop}, {town}',
@@ -343,6 +344,7 @@ export default {
   'address.lineGone': 'Šī maršruta nav kustības sarakstā.',
   'address.tripTitle': '{line} virzienā {to} reāllaikā',
   'address.tripDescription': '{line} virzienā {to}, no pieturas {from} plkst. {time} ({day}): reāllaikā kartē, ar kavējumu katrā pieturā.',
+  'address.journeysTitle': 'Savienojumi: {from} – {to}',
   'address.tripGone': 'Šī reisa nav kustības sarakstā.',
   'address.gone': 'Šādas lapas nav.',
   'address.kind.subway': 'U-Bahn',

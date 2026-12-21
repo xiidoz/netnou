@@ -313,6 +313,7 @@ export default {
   'arrival.rowSaid': '{line} mbërrin këtu në {time}. Nisjet që nga ajo kohë.',
   'arrival.leastSaid': { one: 'Të paktën {count} minutë për ndërrim, ndrysho', other: 'Të paktën {count} minuta për ndërrim, ndrysho' },
   'arrival.fromNow': 'Shfaq nisjet nga tani',
+  'journeys.to': 'Për në {stop}',
 
   'address.stopTitle': '{stop}: nisjet në kohë reale',
   'address.stopWithTown': '{stop}, {town}',
@@ -343,6 +344,7 @@ export default {
   'address.lineGone': 'Kjo linjë nuk është në orar.',
   'address.tripTitle': '{line} për në {to} në kohë reale',
   'address.tripDescription': '{line} për në {to}, nga {from} në orën {time} më {day}: drejtpërdrejt në hartë, me vonesën në çdo stacion.',
+  'address.journeysTitle': 'Lidhjet nga {from} në {to}',
   'address.tripGone': 'Ky udhëtim nuk është në orar.',
   'address.gone': 'Kjo faqe nuk ekziston.',
   'address.kind.subway': 'U-Bahn',

@@ -313,6 +313,7 @@ export default {
   'arrival.rowSaid': '{line} inafika hapa saa {time}. Safari kuanzia wakati huo.',
   'arrival.leastSaid': { one: 'Angalau dakika {count} za kubadilisha, badilisha', other: 'Angalau dakika {count} za kubadilisha, badilisha' },
   'arrival.fromNow': 'Onyesha safari kuanzia sasa',
+  'journeys.to': 'Kwenda {stop}',
 
   'address.stopTitle': '{stop}: kuondoka mubashara',
   'address.stopWithTown': '{stop}, {town}',
@@ -343,6 +344,7 @@ export default {
   'address.lineGone': 'Njia hii haimo kwenye ratiba.',
   'address.tripTitle': '{line} kwenda {to} mubashara',
   'address.tripDescription': '{line} kwenda {to}, kutoka {from} mnamo {time} tarehe {day}: mubashara kwenye ramani, pamoja na kuchelewa kwake katika kila kituo.',
+  'address.journeysTitle': 'Safari kutoka {from} hadi {to}',
   'address.tripGone': 'Safari hii haimo kwenye ratiba.',
   'address.gone': 'Ukurasa huu haupo.',
   'address.kind.subway': 'U-Bahn',

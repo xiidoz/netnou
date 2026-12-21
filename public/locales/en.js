@@ -436,6 +436,8 @@ export default {
   'arrival.rowSaid': '{line} arrives here at {time}. Departures from then.',
   'arrival.leastSaid': { one: 'At least {count} minute to change, change it', other: 'At least {count} minutes to change, change it' },
   'arrival.fromNow': 'Show departures from now',
+  // The connections from a stop to another (#430). The heading of their list, and the way back to it
+  'journeys.to': 'To {stop}',
 
   // the page of an address of a stop or a line (#37), for search engines and previews
   'address.stopTitle': '{stop} departures live',
@@ -469,6 +471,8 @@ export default {
   // a trip (#178): its line and where it goes, where and when it starts (the time and the day as the language writes them)
   'address.tripTitle': '{line} to {to} live',
   'address.tripDescription': '{line} to {to}, from {from} at {time} on {day}: live on the map, with its delay at every stop.',
+  // the title of the page of the connections between two stops (#430)
+  'address.journeysTitle': 'Connections from {from} to {to}',
   'address.tripGone': 'This trip is not in the timetable.',
   'address.gone': 'This page does not exist.',
   // (the kinds of transport within a sentence)

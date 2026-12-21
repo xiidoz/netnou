@@ -314,6 +314,7 @@ export default {
   'arrival.rowSaid': 'Darating dito ang {line} nang {time}. Mga alis mula noon.',
   'arrival.leastSaid': { one: 'Hindi bababa sa {count} minuto para lumipat, baguhin', other: 'Hindi bababa sa {count} minuto para lumipat, baguhin' },
   'arrival.fromNow': 'Ipakita ang mga alis mula ngayon',
+  'journeys.to': 'Papuntang {stop}',
 
   'address.stopTitle': 'Live na mga alis sa {stop}',
   'address.stopWithTown': '{stop}, {town}',
@@ -344,6 +345,7 @@ export default {
   'address.lineGone': 'Wala ang linyang ito sa iskedyul.',
   'address.tripTitle': '{line} papuntang {to} live',
   'address.tripDescription': '{line} papuntang {to}, aalis sa {from} nang {time} sa {day}: live sa mapa, kasama ang antala nito sa bawat hintuan.',
+  'address.journeysTitle': 'Mga biyahe mula {from} papuntang {to}',
   'address.tripGone': 'Wala ang biyaheng ito sa iskedyul.',
   'address.gone': 'Walang ganitong pahina.',
   'address.kind.subway': 'U-Bahn',

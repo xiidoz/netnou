@@ -314,6 +314,7 @@ export default {
   'arrival.rowSaid': '{line} sem prichádza o {time}. Odchody odvtedy.',
   'arrival.leastSaid': { one: 'Najmenej {count} minúta na prestup, zmeniť', few: 'Najmenej {count} minúty na prestup, zmeniť', many: 'Najmenej {count} minúty na prestup, zmeniť', other: 'Najmenej {count} minút na prestup, zmeniť' },
   'arrival.fromNow': 'Zobraziť odchody odteraz',
+  'journeys.to': 'Do {stop}',
 
   'address.stopTitle': '{stop}: odchody naživo',
   'address.stopWithTown': '{stop}, {town}',
@@ -344,6 +345,7 @@ export default {
   'address.lineGone': 'Táto linka nie je v cestovnom poriadku.',
   'address.tripTitle': '{line} smer {to} naživo',
   'address.tripDescription': '{line} smer {to}, odchod zo zastávky {from} {day} o {time}: naživo na mape, s meškaním na každej zastávke.',
+  'address.journeysTitle': 'Spojenia z {from} do {to}',
   'address.tripGone': 'Tento spoj nie je v cestovnom poriadku.',
   'address.gone': 'Táto stránka neexistuje.',
   'address.kind.subway': 'U-Bahn',

@@ -597,6 +597,22 @@ export class Addresses {
   }
 
   /**
+   * What the page of the connections between two stations, by their numbers,
+   * says of them (#430). Of this very minute, and as many as there are pairs
+   * of stops: not for search engines (unlisted).
+   */
+  journeysWords(from, to, language, texts) {
+    const { stations, stationTown, towns } = this.timetable;
+    const said = (i) => {
+      const stop = stations[i].name;
+      const town = townToShow(stop, towns[stationTown[i]]?.name ?? null);
+      return town ? t('address.stopWithTown', { stop, town }, texts) : stop;
+    };
+    const title = t('address.journeysTitle', { from: said(from), to: said(to) }, texts);
+    return { title, description: title, heading: t('journeys.to', { stop: stations[to].name }, texts), sub: t('board.from', { stop: stations[from].name }, texts), unlisted: true };
+  }
+
+  /**
    * What the page of line number i says of it, in a language (see
    * stationWords). Its description says what the timetable says of its
    * working days, as each of them has it (#289): how often it runs in the

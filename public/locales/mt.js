@@ -313,6 +313,7 @@ export default {
   'arrival.rowSaid': '{line} jasal hawn fil-{time}. It-tluq minn dakinhar.',
   'arrival.leastSaid': { one: 'Mill-inqas {count} minuta biex tibdel, ibdel', two: 'Mill-inqas {count} minuti biex tibdel, ibdel', few: 'Mill-inqas {count} minuti biex tibdel, ibdel', many: 'Mill-inqas {count}-il minuta biex tibdel, ibdel', other: 'Mill-inqas {count} minuta biex tibdel, ibdel' },
   'arrival.fromNow': 'Uri t-tluq minn issa',
+  'journeys.to': 'Lejn {stop}',
 
   'address.stopTitle': 'Tluq minn {stop} fid-dirett',
   'address.stopWithTown': '{stop}, {town}',
@@ -343,6 +344,7 @@ export default {
   'address.lineGone': 'Din il-linja mhix fl-orarju.',
   'address.tripTitle': '{line} lejn {to} fid-dirett',
   'address.tripDescription': '{line} lejn {to}, minn {from} ({day}, {time}): fid-dirett fuq il-mappa, bid-dewmien f’kull waqfa.',
+  'address.journeysTitle': 'Konnessjonijiet minn {from} sa {to}',
   'address.tripGone': 'Dan il-vjaġġ mhuwiex fl-orarju.',
   'address.gone': 'Din il-paġna ma teżistix.',
   'address.kind.subway': 'U-Bahn',

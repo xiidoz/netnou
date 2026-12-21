@@ -313,6 +313,7 @@ export default {
   'arrival.rowSaid': 'Tagann {line} anseo ag {time}. Imeachtaí as sin amach.',
   'arrival.leastSaid': { one: '{count} nóiméad ar a laghad le hathrú, athraigh', two: '{count} nóiméad ar a laghad le hathrú, athraigh', few: '{count} nóiméad ar a laghad le hathrú, athraigh', many: '{count} nóiméad ar a laghad le hathrú, athraigh', other: '{count} nóiméad ar a laghad le hathrú, athraigh' },
   'arrival.fromNow': 'Taispeáin imeachtaí as seo amach',
+  'journeys.to': 'Go {stop}',
 
   'address.stopTitle': '{stop}: imeachtaí beo',
   'address.stopWithTown': '{stop}, {town}',
@@ -343,6 +344,7 @@ export default {
   'address.lineGone': 'Níl an líne seo san amchlár.',
   'address.tripTitle': '{line} go dtí {to} beo',
   'address.tripDescription': '{line} go dtí {to}, ó stad {from} ag {time} ar an {day}: beo ar an léarscáil, lena mhoill ag gach stad.',
+  'address.journeysTitle': 'Naisc ó {from} go {to}',
   'address.tripGone': 'Níl an turas seo san amchlár.',
   'address.gone': 'Níl an leathanach seo ann.',
   'address.kind.subway': 'U-Bahn',

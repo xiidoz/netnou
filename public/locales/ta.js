@@ -313,6 +313,7 @@ export default {
   'arrival.rowSaid': '{line} இங்கு {time} மணிக்கு வருகிறது. அப்போதிலிருந்து புறப்பாடுகள்.',
   'arrival.leastSaid': { one: 'மாறுவதற்கு குறைந்தது {count} நிமிடம், மாற்று', other: 'மாறுவதற்கு குறைந்தது {count} நிமிடங்கள், மாற்று' },
   'arrival.fromNow': 'இப்போதிலிருந்து புறப்பாடுகளைக் காட்டு',
+  'journeys.to': '{stop} நோக்கி',
 
   'address.stopTitle': '{stop}: நேரலைப் புறப்பாடுகள்',
   'address.stopWithTown': '{stop}, {town}',
@@ -343,6 +344,7 @@ export default {
   'address.lineGone': 'இந்த வழித்தடம் கால அட்டவணையில் இல்லை.',
   'address.tripTitle': '{line} {to} நோக்கி, நேரலை',
   'address.tripDescription': '{line} {to} நோக்கி, {from} நிறுத்தத்திலிருந்து {day} {time} புறப்பாடு: வரைபடத்தில் நேரலையாக, ஒவ்வொரு நிறுத்தத்திலும் அதன் தாமதத்துடன்.',
+  'address.journeysTitle': '{from} முதல் {to} வரை செல்லும் வழிகள்',
   'address.tripGone': 'இந்தப் பயணம் கால அட்டவணையில் இல்லை.',
   'address.gone': 'இந்தப் பக்கம் இல்லை.',
   'address.kind.subway': 'U-Bahn',

@@ -314,6 +314,7 @@ export default {
   'arrival.rowSaid': '{line} kemur hingað kl. {time}. Brottfarir frá þeim tíma.',
   'arrival.leastSaid': { one: 'Minnst {count} mínúta til að skipta, breyta', other: 'Minnst {count} mínútur til að skipta, breyta' },
   'arrival.fromNow': 'Sýna brottfarir frá núna',
+  'journeys.to': 'Til {stop}',
 
   'address.stopTitle': '{stop}: brottfarir í rauntíma',
   'address.stopWithTown': '{stop}, {town}',
@@ -344,6 +345,7 @@ export default {
   'address.lineGone': 'Þessi leið er ekki í tímatöflunni.',
   'address.tripTitle': '{line} til {to} í rauntíma',
   'address.tripDescription': '{line} til {to}, frá {from} kl. {time} þann {day}: í rauntíma á kortinu, með seinkun á hverri biðstöð.',
+  'address.journeysTitle': 'Ferðir frá {from} til {to}',
   'address.tripGone': 'Þessi ferð er ekki í tímatöflunni.',
   'address.gone': 'Þessi síða er ekki til.',
   'address.kind.subway': 'U-Bahn',

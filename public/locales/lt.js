@@ -313,6 +313,7 @@ export default {
   'arrival.rowSaid': '{line} čia atvyksta {time}. Išvykimai nuo tada.',
   'arrival.leastSaid': { one: 'Mažiausiai {count} minutė persėsti, keisti', few: 'Mažiausiai {count} minutės persėsti, keisti', many: 'Mažiausiai {count} minutės persėsti, keisti', other: 'Mažiausiai {count} minučių persėsti, keisti' },
   'arrival.fromNow': 'Rodyti išvykimus nuo dabar',
+  'journeys.to': 'Į stotelę {stop}',
 
   'address.stopTitle': '{stop}: išvykimai realiuoju laiku',
   'address.stopWithTown': '{stop}, {town}',
@@ -343,6 +344,7 @@ export default {
   'address.lineGone': 'Šio maršruto tvarkaraštyje nėra.',
   'address.tripTitle': '{line} kryptimi {to} realiuoju laiku',
   'address.tripDescription': '{line} kryptimi {to}, išvyksta iš stotelės {from} {day} {time}: tiesiogiai žemėlapyje, su vėlavimu kiekvienoje stotelėje.',
+  'address.journeysTitle': 'Maršrutai: {from} – {to}',
   'address.tripGone': 'Šio reiso tvarkaraštyje nėra.',
   'address.gone': 'Tokio puslapio nėra.',
   'address.kind.subway': 'U-Bahn',

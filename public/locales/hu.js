@@ -314,6 +314,7 @@ export default {
   'arrival.rowSaid': 'A(z) {line} {time}-kor érkezik ide. Indulások attól kezdve.',
   'arrival.leastSaid': { one: 'Legalább {count} perc átszállásra, módosítás', other: 'Legalább {count} perc átszállásra, módosítás' },
   'arrival.fromNow': 'Indulások mostantól',
+  'journeys.to': 'Úti cél: {stop}',
 
   'address.stopTitle': '{stop}: indulások élőben',
   'address.stopWithTown': '{stop}, {town}',
@@ -344,6 +345,7 @@ export default {
   'address.lineGone': 'Ez a vonal nem szerepel a menetrendben.',
   'address.tripTitle': '{line} {to} felé élőben',
   'address.tripDescription': '{line} {to} felé, indulás: {from}, {day} {time} – élőben a térképen, minden megállóban a késésével.',
+  'address.journeysTitle': 'Kapcsolatok: {from} – {to}',
   'address.tripGone': 'Ez a járat nem szerepel a menetrendben.',
   'address.gone': 'Ez az oldal nem létezik.',
   'address.kind.subway': 'U-Bahn',

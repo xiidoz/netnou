@@ -313,6 +313,7 @@ export default {
   'arrival.rowSaid': '{line} ఇక్కడికి {time}కి చేరుతుంది. అప్పటి నుంచి బయలుదేరేవి.',
   'arrival.leastSaid': { one: 'మారడానికి కనీసం {count} నిమిషం, మార్చండి', other: 'మారడానికి కనీసం {count} నిమిషాలు, మార్చండి' },
   'arrival.fromNow': 'ఇప్పటి నుంచి బయలుదేరేవి చూపించు',
+  'journeys.to': '{stop} వైపు',
 
   'address.stopTitle': '{stop}: బయలుదేరే సమయాలు లైవ్',
   'address.stopWithTown': '{stop}, {town}',
@@ -343,6 +344,7 @@ export default {
   'address.lineGone': 'ఈ లైన్ టైమ్‌టేబుల్‌లో లేదు.',
   'address.tripTitle': '{line} {to} వైపు, లైవ్',
   'address.tripDescription': '{line} {to} వైపు, {from} నుంచి బయలుదేరే సమయం {day}, {time}: మ్యాప్‌లో లైవ్‌గా, ప్రతి స్టాప్‌లో దాని ఆలస్యంతో.',
+  'address.journeysTitle': '{from} నుంచి {to} వరకు మార్గాలు',
   'address.tripGone': 'ఈ ట్రిప్ టైమ్‌టేబుల్‌లో లేదు.',
   'address.gone': 'ఈ పేజీ లేదు.',
   'address.kind.subway': 'U-Bahn',

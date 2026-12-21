@@ -19,7 +19,7 @@ import { serviceDayStart, timeZone } from './time.js';
  * minute of the next departure, as the page counts them (changeRows in
  * public/panel.js): none before the first ride or riding on.
  */
-export function answerOf(timetable, { connections, walk, later }, now) {
+export function answerOf(timetable, { connections, walk, later }, now, twoKinds = () => false) {
   const { stops, stationOf } = timetable;
   const station = (s) => ({ station: stops.id.get(s), name: stops.name[s] });
   const call = (t, p) => {
@@ -45,6 +45,7 @@ export function answerOf(timetable, { connections, walk, later }, now) {
         from: { ...call(t, board), dep: base + timetable.schedDep(t, board), depDelay },
         until: { ...call(t, alight), arr: base + timetable.schedArr(t, alight), arrDelay },
         change, rideOn,
+        ...(twoKinds(call(t, board).station, timetable.lineName(route)) ? { twoKinds: true } : {}),
       };
     });
   };

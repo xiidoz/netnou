@@ -314,6 +314,7 @@ export default {
   'arrival.rowSaid': '{line} tiba di sini pukul {time}. Keberangkatan sejak saat itu.',
   'arrival.leastSaid': { other: 'Minimal {count} menit untuk pindah, ubah' },
   'arrival.fromNow': 'Tampilkan keberangkatan mulai sekarang',
+  'journeys.to': 'Ke {stop}',
 
   'address.stopTitle': 'Keberangkatan {stop} real-time',
   'address.stopWithTown': '{stop}, {town}',
@@ -344,6 +345,7 @@ export default {
   'address.lineGone': 'Rute ini tidak ada di jadwal.',
   'address.tripTitle': '{line} ke {to} real-time',
   'address.tripDescription': '{line} ke {to}, berangkat dari {from} pukul {time} pada {day}: tampil langsung di peta, dengan keterlambatannya di setiap halte.',
+  'address.journeysTitle': 'Rute dari {from} ke {to}',
   'address.tripGone': 'Perjalanan ini tidak ada di jadwal.',
   'address.gone': 'Halaman ini tidak ada.',
   'address.kind.subway': 'U-Bahn',

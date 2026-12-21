@@ -314,6 +314,7 @@ export default {
   'arrival.rowSaid': '{line}はここに{time}に到着します。その時刻からの発車です。',
   'arrival.leastSaid': { other: '乗り換え最低{count}分、変更' },
   'arrival.fromNow': '今からの発車を表示',
+  'journeys.to': '{stop}へ',
 
   'address.stopTitle': '{stop}のリアルタイム発車情報',
   'address.stopWithTown': '{stop}（{town}）',
@@ -344,6 +345,7 @@ export default {
   'address.lineGone': 'この路線は時刻表にありません。',
   'address.tripTitle': '{line}（{to}行き）リアルタイム運行情報',
   'address.tripDescription': '{line}（{to}行き）、{from}を{day}{time}に発車：地図上でライブ表示、各停留所での遅延つき。',
+  'address.journeysTitle': '{from}から{to}への経路',
   'address.tripGone': 'この便は時刻表にありません。',
   'address.gone': 'このページは存在しません。',
   'address.kind.subway': 'U-Bahn',

@@ -314,6 +314,7 @@ export default {
   'arrival.rowSaid': 'Το {line} φτάνει εδώ στις {time}. Αναχωρήσεις από τότε.',
   'arrival.leastSaid': { one: 'Τουλάχιστον {count} λεπτό για μετεπιβίβαση, αλλαγή', other: 'Τουλάχιστον {count} λεπτά για μετεπιβίβαση, αλλαγή' },
   'arrival.fromNow': 'Εμφάνιση αναχωρήσεων από τώρα',
+  'journeys.to': 'Προς {stop}',
 
   'address.stopTitle': '{stop}: αναχωρήσεις ζωντανά',
   'address.stopWithTown': '{stop}, {town}',
@@ -344,6 +345,7 @@ export default {
   'address.lineGone': 'Αυτή η γραμμή δεν υπάρχει στο ωράριο.',
   'address.tripTitle': '{line} προς {to} ζωντανά',
   'address.tripDescription': '{line} προς {to}, αναχώρηση από {from} στις {day}, ώρα {time}: ζωντανά στον χάρτη, με την καθυστέρηση σε κάθε στάση.',
+  'address.journeysTitle': 'Συνδέσεις από {from} προς {to}',
   'address.tripGone': 'Αυτό το δρομολόγιο δεν υπάρχει στο ωράριο.',
   'address.gone': 'Αυτή η σελίδα δεν υπάρχει.',
   'address.kind.subway': 'U-Bahn',

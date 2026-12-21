@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { linePath, operatorName, parseAddress, slug, stopName, stopPath, stopPathAt, tripPath, wordsOf } from '../public/address.js';
+import { journeysPath, linePath, operatorName, parseAddress, slug, stopName, stopPath, stopPathAt, tripPath, wordsOf } from '../public/address.js';
 import { Addresses, KeptNumbers } from '../server/lib/addresses.js';
 import { sitemapFiles } from '../server/lib/page.js';
 import { LANGUAGES } from '../public/i18n.js';
@@ -56,6 +56,17 @@ test('what an address names, and what is not an address', () => {
   }
   // its name, as the search takes it
   assert.equal(wordsOf('nuernberg-plaerrer'), 'nuernberg plaerrer');
+});
+
+test('the address of the connections between two stops is that of the one with the other after it (#430)', () => {
+  assert.equal(journeysPath('stop/nuernberg-plaerrer', 'stop/erlangen'), 'stop/nuernberg-plaerrer/to/erlangen');
+  assert.deepEqual(parseAddress('stop/nuernberg-plaerrer/to/erlangen'), { type: 'journeys', from: { type: 'stop', name: 'nuernberg-plaerrer' }, to: { type: 'stop', name: 'erlangen' } });
+  // (each with its number, where it has one; and stops of odd names)
+  const path = journeysPath('stop/sarstedt/2', 'stop/ried/3');
+  assert.equal(path, 'stop/sarstedt/2/to/ried/3');
+  assert.deepEqual(parseAddress(path), { type: 'journeys', from: { type: 'stop', name: 'sarstedt', number: 2 }, to: { type: 'stop', name: 'ried', number: 3 } });
+  assert.deepEqual(parseAddress('stop/to/to/2/3'), { type: 'journeys', from: { type: 'stop', name: 'to' }, to: { type: 'stop', name: '2', number: 3 } });
+  for (const none of ['stop/a/to', 'stop/a/to/', 'stop/to/b', 'stop/a/to/b/to/c', 'stop/a@49.4,11.0/to/b', 'stop/a/to/b@49.4,11.0', 'stop/a/to/b/0', 'line/a/to/b', 'stop/A/to/b']) assert.equal(parseAddress(none), null, none);
 });
 
 test('the address of a trip is its line, its day, and when and where it starts (#178)', () => {

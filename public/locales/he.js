@@ -313,6 +313,7 @@ export default {
   'arrival.rowSaid': '{line} מגיע לכאן ב־{time}. יציאות מאז.',
   'arrival.leastSaid': { one: 'לפחות דקה אחת להחלפה, שינוי', two: 'לפחות שתי דקות להחלפה, שינוי', other: 'לפחות {count} דקות להחלפה, שינוי' },
   'arrival.fromNow': 'הצגת יציאות מעכשיו',
+  'journeys.to': 'אל {stop}',
 
   'address.stopTitle': 'יציאות מתחנת {stop} בזמן אמת',
   'address.stopWithTown': '{stop}, {town}',
@@ -343,6 +344,7 @@ export default {
   'address.lineGone': 'הקו הזה לא מופיע בלוח הזמנים.',
   'address.tripTitle': '{line} לכיוון {to} בזמן אמת',
   'address.tripDescription': '{line} לכיוון {to}, מ-{from} בשעה {time} ב-{day}: בזמן אמת על המפה, עם העיכוב בכל תחנה.',
+  'address.journeysTitle': 'מסלולים מ־{from} אל {to}',
   'address.tripGone': 'הנסיעה הזו לא מופיעה בלוח הזמנים.',
   'address.gone': 'הדף הזה לא קיים.',
   'address.kind.subway': 'U-Bahn',

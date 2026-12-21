@@ -313,6 +313,7 @@ export default {
   'arrival.rowSaid': '{line} sosește aici la {time}. Plecări de atunci.',
   'arrival.leastSaid': { one: 'Cel puțin {count} minut pentru transfer, modifică', few: 'Cel puțin {count} minute pentru transfer, modifică', other: 'Cel puțin {count} de minute pentru transfer, modifică' },
   'arrival.fromNow': 'Arată plecările de acum',
+  'journeys.to': 'Spre {stop}',
 
   'address.stopTitle': 'Plecări din {stop} în timp real',
   'address.stopWithTown': '{stop}, {town}',
@@ -343,6 +344,7 @@ export default {
   'address.lineGone': 'Această linie nu e în orar.',
   'address.tripTitle': '{line} spre {to} în timp real',
   'address.tripDescription': '{line} spre {to}, din {from} la {time}, pe {day}: în direct pe hartă, cu întârzierea în fiecare stație.',
+  'address.journeysTitle': 'Legături de la {from} la {to}',
   'address.tripGone': 'Această cursă nu e în orar.',
   'address.gone': 'Această pagină nu există.',
   'address.kind.subway': 'U-Bahn',

@@ -314,6 +314,7 @@ export default {
   'arrival.rowSaid': '{line} stiže ovdje u {time}. Polasci od tada.',
   'arrival.leastSaid': { one: 'Najmanje {count} minuta za presjedanje, promijeni', few: 'Najmanje {count} minute za presjedanje, promijeni', other: 'Najmanje {count} minuta za presjedanje, promijeni' },
   'arrival.fromNow': 'Prikaži polaske od sada',
+  'journeys.to': 'Do {stop}',
 
   'address.stopTitle': '{stop}: polasci uživo',
   'address.stopWithTown': '{stop}, {town}',
@@ -344,6 +345,7 @@ export default {
   'address.lineGone': 'Ove linije nema u voznom redu.',
   'address.tripTitle': '{line} za {to} uživo',
   'address.tripDescription': '{line} za {to}, polazak sa stajališta {from} {day} u {time}: uživo na karti, s kašnjenjem na svakom stajalištu.',
+  'address.journeysTitle': 'Veze od {from} do {to}',
   'address.tripGone': 'Ove vožnje nema u voznom redu.',
   'address.gone': 'Ova stranica ne postoji.',
   'address.kind.subway': 'U-Bahn',

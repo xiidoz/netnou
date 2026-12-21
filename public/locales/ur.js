@@ -314,6 +314,7 @@ export default {
   'arrival.rowSaid': '{line} یہاں {time} پر پہنچتی ہے۔ تب سے روانگیاں۔',
   'arrival.leastSaid': { one: 'بدلنے کے لیے کم از کم {count} منٹ، بدلیں', other: 'بدلنے کے لیے کم از کم {count} منٹ، بدلیں' },
   'arrival.fromNow': 'اب سے روانگیاں دکھائیں',
+  'journeys.to': '{stop} تک',
 
   'address.stopTitle': '{stop} سے لائیو روانگیاں',
   'address.stopWithTown': '{stop}، {town}',
@@ -344,6 +345,7 @@ export default {
   'address.lineGone': 'یہ لائن ٹائم ٹیبل میں نہیں ہے۔',
   'address.tripTitle': '{line} {to} کی طرف لائیو',
   'address.tripDescription': '{line} {to} کی طرف، {from} سے {day} کو {time} پر: نقشے پر لائیو، ہر اسٹاپ پر اپنی تاخیر کے ساتھ۔',
+  'address.journeysTitle': '{from} سے {to} تک کے راستے',
   'address.tripGone': 'یہ ٹرپ ٹائم ٹیبل میں نہیں ہے۔',
   'address.gone': 'یہ صفحہ موجود نہیں۔',
   'address.kind.subway': 'U-Bahn',

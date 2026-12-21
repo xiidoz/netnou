@@ -314,6 +314,7 @@ export default {
   'arrival.rowSaid': '{line} sem přijíždí v {time}. Odjezdy od té doby.',
   'arrival.leastSaid': { one: 'Nejméně {count} minuta na přestup, změnit', few: 'Nejméně {count} minuty na přestup, změnit', many: 'Nejméně {count} minuty na přestup, změnit', other: 'Nejméně {count} minut na přestup, změnit' },
   'arrival.fromNow': 'Zobrazit odjezdy od teď',
+  'journeys.to': 'Do {stop}',
 
   'address.stopTitle': '{stop}: odjezdy živě',
   'address.stopWithTown': '{stop}, {town}',
@@ -344,6 +345,7 @@ export default {
   'address.lineGone': 'Tato linka není v jízdním řádu.',
   'address.tripTitle': '{line} směr {to} živě',
   'address.tripDescription': '{line} směr {to}, odjezd ze zastávky {from} {day} v {time}: živě na mapě, se zpožděním na každé zastávce.',
+  'address.journeysTitle': 'Spojení z {from} do {to}',
   'address.tripGone': 'Tento spoj není v jízdním řádu.',
   'address.gone': 'Tato stránka neexistuje.',
   'address.kind.subway': 'U-Bahn',

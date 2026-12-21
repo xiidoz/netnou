@@ -313,6 +313,7 @@ export default {
   'arrival.rowSaid': '{line} komt hier om {time} aan. Vertrekken vanaf dan.',
   'arrival.leastSaid': { one: 'Minstens {count} minuut om over te stappen, wijzigen', other: 'Minstens {count} minuten om over te stappen, wijzigen' },
   'arrival.fromNow': 'Vertrekken vanaf nu tonen',
+  'journeys.to': 'Naar {stop}',
 
   'address.stopTitle': '{stop}: live vertrektijden',
   'address.stopWithTown': '{stop}, {town}',
@@ -343,6 +344,7 @@ export default {
   'address.lineGone': 'Deze lijn staat niet in de dienstregeling.',
   'address.tripTitle': '{line} naar {to} live',
   'address.tripDescription': '{line} naar {to}, vanaf {from} om {time} op {day}: live op de kaart, met de vertraging bij elke halte.',
+  'address.journeysTitle': 'Verbindingen van {from} naar {to}',
   'address.tripGone': 'Deze rit staat niet in de dienstregeling.',
   'address.gone': 'Deze pagina bestaat niet.',
   'address.kind.subway': 'U-Bahn',

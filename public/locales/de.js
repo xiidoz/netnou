@@ -319,6 +319,7 @@ export default {
   'arrival.rowSaid': '{line} kommt hier um {time} an. Abfahrten ab da.',
   'arrival.leastSaid': { one: 'Mindestens {count} Minute zum Umsteigen, ändern', other: 'Mindestens {count} Minuten zum Umsteigen, ändern' },
   'arrival.fromNow': 'Abfahrten ab jetzt zeigen',
+  'journeys.to': 'Nach {stop}',
 
   // the page of an address of a stop or a line (#37), for search engines and previews
   'address.stopTitle': 'Abfahrten {stop} live',
@@ -351,6 +352,7 @@ export default {
   'address.lineGone': 'Diese Linie ist nicht im Fahrplan.',
   'address.tripTitle': '{line} nach {to} live',
   'address.tripDescription': '{line} nach {to}, ab {from} um {time} am {day}: live auf der Karte, mit der Verspätung an jedem Halt.',
+  'address.journeysTitle': 'Verbindungen von {from} nach {to}',
   'address.tripGone': 'Diese Fahrt ist nicht im Fahrplan.',
   'address.gone': 'Diese Seite gibt es nicht.',
   // (the kinds of transport within a sentence)

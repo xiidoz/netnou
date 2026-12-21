@@ -314,6 +314,7 @@ export default {
   'arrival.rowSaid': '{line} এখানে {time}-এ পৌঁছায়। তখন থেকে প্রস্থান।',
   'arrival.leastSaid': { one: 'বদলের জন্য কমপক্ষে {count} মিনিট, পরিবর্তন করুন', other: 'বদলের জন্য কমপক্ষে {count} মিনিট, পরিবর্তন করুন' },
   'arrival.fromNow': 'এখন থেকে প্রস্থান দেখান',
+  'journeys.to': 'গন্তব্য {stop}',
 
   'address.stopTitle': '{stop} থেকে লাইভ প্রস্থান',
   'address.stopWithTown': '{stop}, {town}',
@@ -344,6 +345,7 @@ export default {
   'address.lineGone': 'এই লাইনটি সময়সূচিতে নেই।',
   'address.tripTitle': '{line} {to} অভিমুখে লাইভ',
   'address.tripDescription': '{line} {to} অভিমুখে, {from} থেকে {day} {time}-এ: ম্যাপে লাইভ, প্রতিটি স্টপে দেরিসহ।',
+  'address.journeysTitle': '{from} থেকে {to} যাওয়ার উপায়',
   'address.tripGone': 'এই ট্রিপটি সময়সূচিতে নেই।',
   'address.gone': 'এই পেজটি নেই।',
   'address.kind.subway': 'U-Bahn',

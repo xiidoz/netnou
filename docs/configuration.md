@@ -664,7 +664,7 @@ with a line that names the setting.
 
 | Placeholder | Stands for |
 | --- | --- |
-| `{address}` | the address of the page as the visitor opened it: `https://transit.example.org/?lang=en` |
+| `{address}` | the address of the page as the visitor opened it: `https://transit.example.org/?lang=en`; of the connections between two stops that of the stop they start from alone, as where a visitor goes is theirs (#430) |
 | `{host}` | its host: `transit.example.org` |
 | `{path}` | its path and query: `/?lang=en`, or `/stop/nuernberg-plaerrer` for the page of a stop |
 | `{source}` | where the visitor came from: the `Referer` of the request, where it names another host than the instance |

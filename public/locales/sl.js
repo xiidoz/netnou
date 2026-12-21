@@ -314,6 +314,7 @@ export default {
   'arrival.rowSaid': '{line} prispe sem ob {time}. Odhodi od takrat.',
   'arrival.leastSaid': { one: 'Vsaj {count} minuta za prestop, spremeni', two: 'Vsaj {count} minuti za prestop, spremeni', few: 'Vsaj {count} minute za prestop, spremeni', other: 'Vsaj {count} minut za prestop, spremeni' },
   'arrival.fromNow': 'Prikaži odhode od zdaj',
+  'journeys.to': 'Do {stop}',
 
   'address.stopTitle': '{stop}: odhodi v živo',
   'address.stopWithTown': '{stop}, {town}',
@@ -344,6 +345,7 @@ export default {
   'address.lineGone': 'Te linije ni v voznem redu.',
   'address.tripTitle': '{line} smer {to} v živo',
   'address.tripDescription': '{line} smer {to}, odhod s postajališča {from} {day} ob {time}: v živo na zemljevidu, z zamudo na vsakem postajališču.',
+  'address.journeysTitle': 'Povezave {from} – {to}',
   'address.tripGone': 'Te vožnje ni v voznem redu.',
   'address.gone': 'Ta stran ne obstaja.',
   'address.kind.subway': 'U-Bahn',

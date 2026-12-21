@@ -314,6 +314,7 @@ export default {
   'arrival.rowSaid': '{line} saapuu tänne klo {time}. Lähdöt siitä alkaen.',
   'arrival.leastSaid': { one: 'Vähintään {count} minuutti vaihtoon, muuta', other: 'Vähintään {count} minuuttia vaihtoon, muuta' },
   'arrival.fromNow': 'Näytä lähdöt nyt alkaen',
+  'journeys.to': 'Määränpää {stop}',
 
   'address.stopTitle': '{stop}: lähdöt reaaliajassa',
   'address.stopWithTown': '{stop}, {town}',
@@ -344,6 +345,7 @@ export default {
   'address.lineGone': 'Tätä linjaa ei ole aikataulussa.',
   'address.tripTitle': '{line} suuntaan {to} reaaliajassa',
   'address.tripDescription': '{line} suuntaan {to}, lähtö pysäkiltä {from} {day} klo {time}: reaaliajassa kartalla, viive jokaisella pysäkillä.',
+  'address.journeysTitle': 'Yhteydet: {from} – {to}',
   'address.tripGone': 'Tätä vuoroa ei ole aikataulussa.',
   'address.gone': 'Tätä sivua ei ole olemassa.',
   'address.kind.subway': 'U-Bahn',

@@ -314,6 +314,7 @@ export default {
   'arrival.rowSaid': '{line}于{time}到达此处。显示此后的发车。',
   'arrival.leastSaid': { other: '换乘至少{count}分钟，更改' },
   'arrival.fromNow': '显示从现在起的发车',
+  'journeys.to': '前往{stop}',
 
   'address.stopTitle': '{stop}实时发车',
   'address.stopWithTown': '{stop}（{town}）',
@@ -344,6 +345,7 @@ export default {
   'address.lineGone': '时刻表中没有这条线路。',
   'address.tripTitle': '{line}（开往{to}）实时动态',
   'address.tripDescription': '{line}开往{to}，{day}{time}从{from}发车：在地图上实时查看，附每一站的晚点信息。',
+  'address.journeysTitle': '从{from}到{to}的路线',
   'address.tripGone': '时刻表中没有这个班次。',
   'address.gone': '此页面不存在。',
   'address.kind.subway': 'U-Bahn',

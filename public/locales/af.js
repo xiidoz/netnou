@@ -313,6 +313,7 @@ export default {
   'arrival.rowSaid': '{line} kom hier om {time} aan. Vertrekke van dan af.',
   'arrival.leastSaid': { one: 'Minstens {count} minuut om oor te klim, verander', other: 'Minstens {count} minute om oor te klim, verander' },
   'arrival.fromNow': 'Wys vertrekke van nou af',
+  'journeys.to': 'Na {stop}',
 
   'address.stopTitle': '{stop}: regstreekse vertrekke',
   'address.stopWithTown': '{stop}, {town}',
@@ -343,6 +344,7 @@ export default {
   'address.lineGone': 'Hierdie lyn is nie in die rooster nie.',
   'address.tripTitle': '{line} na {to} regstreeks',
   'address.tripDescription': '{line} na {to}, vanaf {from} om {time} op {day}: regstreeks op die kaart, met sy vertraging by elke halte.',
+  'address.journeysTitle': 'Verbindings van {from} na {to}',
   'address.tripGone': 'Hierdie rit is nie in die rooster nie.',
   'address.gone': 'Hierdie bladsy bestaan nie.',
   'address.kind.subway': 'U-Bahn',

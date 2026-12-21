@@ -314,6 +314,7 @@ export default {
   'arrival.rowSaid': '{line} ankommer her kl. {time}. Afgange fra da.',
   'arrival.leastSaid': { one: 'Mindst {count} minuts skiftetid, ændr', other: 'Mindst {count} minutters skiftetid, ændr' },
   'arrival.fromNow': 'Vis afgange fra nu',
+  'journeys.to': 'Til {stop}',
 
   'address.stopTitle': 'Afgange live fra {stop}',
   'address.stopWithTown': '{stop}, {town}',
@@ -344,6 +345,7 @@ export default {
   'address.lineGone': 'Denne linje findes ikke i køreplanen.',
   'address.tripTitle': '{line} mod {to} live',
   'address.tripDescription': '{line} mod {to}, fra {from} kl. {time} den {day}: live på kortet med forsinkelsen ved hvert stoppested.',
+  'address.journeysTitle': 'Forbindelser fra {from} til {to}',
   'address.tripGone': 'Denne tur findes ikke i køreplanen.',
   'address.gone': 'Denne side findes ikke.',
   'address.kind.subway': 'U-Bahn',
