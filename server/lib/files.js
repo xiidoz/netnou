@@ -29,6 +29,13 @@ export function publicUrl(url) {
 }
 
 /**
+ * The address of a request to the server as it may appear in the log: its
+ * path without the query, which can hold what a rider asks – where they go,
+ * for api/journeys.
+ */
+export const publicPath = (requestUrl) => requestUrl.split('?')[0];
+
+/**
  * Downloads `url` into `file`.
  * @returns {Promise<{size: number, headers: Headers}>} bytes written and the response headers
  */

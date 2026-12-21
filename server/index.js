@@ -15,6 +15,7 @@ import { loadConfig, parseBox, parsePlace } from './config.js';
 import { Addresses, KeptNumbers, stopTitle } from './lib/addresses.js';
 import { facts } from './lib/facts.js';
 import { FeedUpdater } from './lib/feed.js';
+import { publicPath } from './lib/files.js';
 import { answerOf, JourneyThread, stationFor } from './lib/journeys-thread.js';
 import { paceOf } from './lib/journeys.js';
 import { RealtimePoller } from './lib/realtime.js';
@@ -1079,7 +1080,7 @@ const server = http.createServer((req, res) => {
     // A URL that cannot be decoded is the client's mistake and not worth a log
     // line: any scanner could fill the log with them.
     const malformed = err instanceof URIError || err.code === 'ERR_INVALID_URL';
-    if (!malformed) log(`Error handling ${req.method} ${req.url}: ${err.stack ?? err}`);
+    if (!malformed) log(`Error handling ${req.method} ${publicPath(req.url)}: ${err.stack ?? err}`);
     if (!res.headersSent) res.writeHead(malformed ? 400 : 500);
     res.end();
   }

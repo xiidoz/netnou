@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { Area } from '../server/lib/area.js';
 import { FeedUpdater } from '../server/lib/feed.js';
 import { readDataset, writeDataset } from '../server/lib/dataset.js';
-import { download, publicUrl, reason } from '../server/lib/files.js';
+import { download, publicPath, publicUrl, reason } from '../server/lib/files.js';
 import { NETWORKS_VERSION } from '../server/lib/network.js';
 import { makePbf, makeZip, startUpstream } from './helpers.js';
 
@@ -482,6 +482,9 @@ test('download reports HTTP errors, reason adds what fetch hides', async (t) => 
   // an access key in the URL stays out of the error text
   await assert.rejects(download(`${url}/missing.zip?key=secret`, path.join(dir, 'missing.zip'), 10_000), /^Error: GET http:\S+\/missing\.zip: HTTP 404$/);
   assert.equal(publicUrl('https://user:secret@feed.example/v1/latest.zip?key=secret#x'), 'https://feed.example/v1/latest.zip');
+  // and of a request to the server, where a rider goes stays out of the log (api/journeys)
+  assert.equal(publicPath('/api/journeys?from=de:09564:510&to=de:09162:6'), '/api/journeys');
+  assert.equal(publicPath('/stop/nuernberg-plaerrer'), '/stop/nuernberg-plaerrer');
 
   assert.equal(reason(new Error('plain')), 'plain');
   assert.equal(reason('text'), 'text');
