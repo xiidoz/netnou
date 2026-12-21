@@ -216,8 +216,8 @@ export default {
   'board.mergeTitle': 'Mit {stop} zusammen zeigen',
   'board.remove': '{stop} von der Tafel nehmen',
   'board.from': 'ab {stop}',
-  'board.fromWalk': 'ab {stop} · {count} min zu Fuß',
-  'board.fromWalkSaid': { one: 'ab {stop}, {count} Minute zu Fuß', other: 'ab {stop}, {count} Minuten zu Fuß' },
+  'walk.minutes': '{count} min zu Fuß',
+  'walk.said': { one: '{count} Minute zu Fuß', other: '{count} Minuten zu Fuß' },
   'board.lines': 'Linien',
   'board.gone': '{stop} ist nicht im Fahrplan.',
 

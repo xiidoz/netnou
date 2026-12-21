@@ -213,8 +213,8 @@ export default {
   'board.mergeTitle': 'Zobraziť spolu so zastávkou {stop}',
   'board.remove': 'Odobrať zastávku {stop} z tabule',
   'board.from': 'zo zastávky {stop}',
-  'board.fromWalk': 'zo zastávky {stop} · {count} min pešo',
-  'board.fromWalkSaid': { one: 'zo zastávky {stop}, {count} minúta pešo', few: 'zo zastávky {stop}, {count} minúty pešo', many: 'zo zastávky {stop}, {count} minúty pešo', other: 'zo zastávky {stop}, {count} minút pešo' },
+  'walk.minutes': '{count} min pešo',
+  'walk.said': { one: '{count} minúta pešo', few: '{count} minúty pešo', many: '{count} minúty pešo', other: '{count} minút pešo' },
   'board.lines': 'Linky',
   'board.gone': 'Zastávka {stop} nie je v cestovnom poriadku.',
 

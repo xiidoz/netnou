@@ -157,7 +157,7 @@ test('a departure from a stop close by says from where and how long the walk the
   const said = listed({ walk: { metres: 150, minutes: 2 } });
   assert.ok(said.includes('<button type="button" class="row departure times-both merged" data-trip="S1">'), said);
   // (said in words, #430)
-  const line = '<span class="stop"><span aria-hidden="true">from Nürnberg Hbf · 2 min walk</span><span class="spoken">from Nürnberg Hbf, 2 minutes&#39; walk</span></span>';
+  const line = '<span class="stop"><span aria-hidden="true">from Nürnberg Hbf\u00a0· <span class="walk">2 min walk</span></span><span class="spoken">from Nürnberg Hbf, 2 minutes&#39; walk</span></span>';
   assert.ok(said.includes(`<span class="name" title=""></span>${line}<span class="details">`), said);
   // (14 minutes from the arrival at 13:44, 2 of them on foot)
   assert.ok(said.includes('<span class="minutes change"><span aria-hidden="true">12 min</span><small aria-hidden="true">to change</small>'), said);

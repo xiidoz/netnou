@@ -213,8 +213,8 @@ export default {
   'board.mergeTitle': 'Näytä yhdessä pysäkin {stop} kanssa',
   'board.remove': 'Poista pysäkki {stop} taulusta',
   'board.from': 'pysäkiltä {stop}',
-  'board.fromWalk': 'pysäkiltä {stop} · {count} min kävellen',
-  'board.fromWalkSaid': { one: 'pysäkiltä {stop}, {count} minuutti kävellen', other: 'pysäkiltä {stop}, {count} minuuttia kävellen' },
+  'walk.minutes': '{count} min kävellen',
+  'walk.said': { one: '{count} minuutti kävellen', other: '{count} minuuttia kävellen' },
   'board.lines': 'Linjat',
   'board.gone': 'Pysäkkiä {stop} ei ole aikataulussa.',
 

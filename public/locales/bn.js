@@ -213,8 +213,8 @@ export default {
   'board.mergeTitle': '{stop}-এর সঙ্গে দেখান',
   'board.remove': '{stop} বোর্ড থেকে সরান',
   'board.from': '{stop} থেকে',
-  'board.fromWalk': '{stop} থেকে · হেঁটে {count} মিনিট',
-  'board.fromWalkSaid': { one: '{stop} থেকে, হেঁটে {count} মিনিট', other: '{stop} থেকে, হেঁটে {count} মিনিট' },
+  'walk.minutes': 'হেঁটে {count} মিনিট',
+  'walk.said': { one: 'হেঁটে {count} মিনিট', other: 'হেঁটে {count} মিনিট' },
   'board.lines': 'লাইন',
   'board.gone': '{stop} সময়সূচিতে নেই।',
 

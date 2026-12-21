@@ -213,8 +213,8 @@ export default {
   'board.mergeTitle': 'Паказаць разам з {stop}',
   'board.remove': 'Прыбраць {stop} з табло',
   'board.from': 'ад {stop}',
-  'board.fromWalk': 'ад {stop} · {count} хв пешшу',
-  'board.fromWalkSaid': { one: 'ад {stop}, {count} хвіліна пешшу', few: 'ад {stop}, {count} хвіліны пешшу', many: 'ад {stop}, {count} хвілін пешшу', other: 'ад {stop}, {count} хвіліны пешшу' },
+  'walk.minutes': '{count} хв пешшу',
+  'walk.said': { one: '{count} хвіліна пешшу', few: '{count} хвіліны пешшу', many: '{count} хвілін пешшу', other: '{count} хвіліны пешшу' },
   'board.lines': 'Маршруты',
   'board.gone': 'Прыпынку {stop} няма ў раскладзе.',
 

@@ -213,8 +213,8 @@ export default {
   'board.mergeTitle': 'Покажи заедно с {stop}',
   'board.remove': 'Премахни {stop} от таблото',
   'board.from': 'от спирка {stop}',
-  'board.fromWalk': 'от спирка {stop} · {count} мин. пеша',
-  'board.fromWalkSaid': { one: 'от спирка {stop}, {count} минута пеша', other: 'от спирка {stop}, {count} минути пеша' },
+  'walk.minutes': '{count} мин. пеша',
+  'walk.said': { one: '{count} минута пеша', other: '{count} минути пеша' },
   'board.lines': 'Линии',
   'board.gone': 'Спирка {stop} я няма в разписанието.',
 

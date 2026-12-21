@@ -455,6 +455,10 @@ test('the minutes to change are a spin button behind the gear after the departur
   assert.match(css, /\.stepper input \{[^}]*font-size: 16px;/);
 });
 
+test('the walk to a stop close by stays on one line where it fits on one (#430)', () => {
+  assert.match(read('style.css'), /\.row\.departure\.merged > \.stop \.walk \{ display: inline-block; \}/);
+});
+
 test('the walking pace is a spin button of five steps after the minutes to change, with what a step means beneath it, sent for the stops close by (#430)', () => {
   const html = read('index.html').replace(/<!--[\s\S]*?-->/g, '');
   const at = html.indexOf('<span id="pace-label" data-i18n="pace.label">Walking pace</span>');

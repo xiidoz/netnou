@@ -468,7 +468,8 @@ export function departureRow(dep, signed, context, byLine = false, resting = fal
     // (of a stop close by, which a list from an arrival has, #428: from where, as on a board of several stops)
     // (and how long the walk there is, #430: none to speak of between two stations on one spot)
     dep.stop ? h('span', { class: 'stop' }, ...(dep.walk?.minutes > 0
-      ? [h('span', { 'aria-hidden': 'true' }, t('board.fromWalk', { stop: dep.stop, count: dep.walk.minutes })), h('span', { class: 'spoken' }, t('board.fromWalkSaid', { stop: dep.stop, count: dep.walk.minutes }))]
+      ? [h('span', { 'aria-hidden': 'true' }, t('board.from', { stop: dep.stop }), '\u00a0· ', h('span', { class: 'walk' }, t('walk.minutes', { count: dep.walk.minutes }))),
+        h('span', { class: 'spoken' }, t('board.from', { stop: dep.stop }), commaOf(context.lang), t('walk.said', { count: dep.walk.minutes }))]
       : [t('board.from', { stop: dep.stop })])) : null,
     h('span', { class: 'details' },
       times === 'both' || later ? leaves() : null,

@@ -212,8 +212,8 @@ export default {
   'board.mergeTitle': '{stop} ile birlikte göster',
   'board.remove': '{stop} durağını panodan kaldır',
   'board.from': '{stop} durağından',
-  'board.fromWalk': '{stop} durağından · yürüyerek {count} dk',
-  'board.fromWalkSaid': { one: '{stop} durağından, yürüyerek {count} dakika', other: '{stop} durağından, yürüyerek {count} dakika' },
+  'walk.minutes': 'yürüyerek {count} dk',
+  'walk.said': { one: 'yürüyerek {count} dakika', other: 'yürüyerek {count} dakika' },
   'board.lines': 'Hatlar',
   'board.gone': '{stop} tarifede yok.',
 

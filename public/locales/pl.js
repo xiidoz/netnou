@@ -213,8 +213,8 @@ export default {
   'board.mergeTitle': 'Pokaż razem z przystankiem {stop}',
   'board.remove': 'Usuń przystanek {stop} z tablicy',
   'board.from': 'z przystanku {stop}',
-  'board.fromWalk': 'z przystanku {stop} · {count} min pieszo',
-  'board.fromWalkSaid': { one: 'z przystanku {stop}, {count} minuta pieszo', few: 'z przystanku {stop}, {count} minuty pieszo', many: 'z przystanku {stop}, {count} minut pieszo', other: 'z przystanku {stop}, {count} minuty pieszo' },
+  'walk.minutes': '{count} min pieszo',
+  'walk.said': { one: '{count} minuta pieszo', few: '{count} minuty pieszo', many: '{count} minut pieszo', other: '{count} minuty pieszo' },
   'board.lines': 'Linie',
   'board.gone': 'Przystanku {stop} nie ma w rozkładzie.',
 

@@ -213,8 +213,8 @@ export default {
   'board.mergeTitle': 'Прикажи заедно со {stop}',
   'board.remove': 'Отстрани ја постојката {stop} од таблата',
   'board.from': 'од постојката {stop}',
-  'board.fromWalk': 'од постојката {stop} · {count} мин. пеш',
-  'board.fromWalkSaid': { one: 'од постојката {stop}, {count} минута пеш', other: 'од постојката {stop}, {count} минути пеш' },
+  'walk.minutes': '{count} мин. пеш',
+  'walk.said': { one: '{count} минута пеш', other: '{count} минути пеш' },
   'board.lines': 'Линии',
   'board.gone': 'Постојката {stop} ја нема во возниот ред.',
 

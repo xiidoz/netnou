@@ -213,8 +213,8 @@ export default {
   'board.mergeTitle': 'Vis sammen med {stop}',
   'board.remove': 'Fjern {stop} fra tavlen',
   'board.from': 'fra {stop}',
-  'board.fromWalk': 'fra {stop} · {count} min til fots',
-  'board.fromWalkSaid': { one: 'fra {stop}, {count} minutt til fots', other: 'fra {stop}, {count} minutter til fots' },
+  'walk.minutes': '{count} min til fots',
+  'walk.said': { one: '{count} minutt til fots', other: '{count} minutter til fots' },
   'board.lines': 'Linjer',
   'board.gone': '{stop} finnes ikke i rutetabellen.',
 

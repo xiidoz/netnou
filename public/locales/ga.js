@@ -212,8 +212,8 @@ export default {
   'board.mergeTitle': 'Taispeáin in éineacht le stad {stop}',
   'board.remove': 'Bain stad {stop} den chlár',
   'board.from': 'ó stad {stop}',
-  'board.fromWalk': 'ó stad {stop} · siúl {count} nóim.',
-  'board.fromWalkSaid': { one: 'ó stad {stop}, siúl {count} nóiméad', two: 'ó stad {stop}, siúl {count} nóiméad', few: 'ó stad {stop}, siúl {count} nóiméad', many: 'ó stad {stop}, siúl {count} nóiméad', other: 'ó stad {stop}, siúl {count} nóiméad' },
+  'walk.minutes': 'siúl {count} nóim.',
+  'walk.said': { one: 'siúl {count} nóiméad', two: 'siúl {count} nóiméad', few: 'siúl {count} nóiméad', many: 'siúl {count} nóiméad', other: 'siúl {count} nóiméad' },
   'board.lines': 'Línte',
   'board.gone': 'Níl stad {stop} san amchlár.',
 

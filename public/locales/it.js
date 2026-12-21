@@ -212,8 +212,8 @@ export default {
   'board.mergeTitle': 'Mostra insieme a {stop}',
   'board.remove': 'Togli {stop} dal tabellone',
   'board.from': 'da {stop}',
-  'board.fromWalk': 'da {stop} · {count} min a piedi',
-  'board.fromWalkSaid': { one: 'da {stop}, {count} minuto a piedi', many: 'da {stop}, {count} di minuti a piedi', other: 'da {stop}, {count} minuti a piedi' },
+  'walk.minutes': '{count} min a piedi',
+  'walk.said': { one: '{count} minuto a piedi', many: '{count} di minuti a piedi', other: '{count} minuti a piedi' },
   'board.lines': 'Linee',
   'board.gone': '{stop} non è nell’orario.',
 

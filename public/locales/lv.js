@@ -212,8 +212,8 @@ export default {
   'board.mergeTitle': 'Rādīt kopā ar pieturu {stop}',
   'board.remove': 'Noņemt pieturu {stop} no tablo',
   'board.from': 'no pieturas {stop}',
-  'board.fromWalk': 'no pieturas {stop} · {count} min kājām',
-  'board.fromWalkSaid': { zero: 'no pieturas {stop}, {count} minūšu kājām', one: 'no pieturas {stop}, {count} minūte kājām', other: 'no pieturas {stop}, {count} minūtes kājām' },
+  'walk.minutes': '{count} min kājām',
+  'walk.said': { zero: '{count} minūšu kājām', one: '{count} minūte kājām', other: '{count} minūtes kājām' },
   'board.lines': 'Maršruti',
   'board.gone': 'Pieturas {stop} nav kustības sarakstā.',
 

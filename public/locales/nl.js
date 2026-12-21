@@ -212,8 +212,8 @@ export default {
   'board.mergeTitle': 'Samen met {stop} tonen',
   'board.remove': '{stop} van het vertrekbord halen',
   'board.from': 'vanaf {stop}',
-  'board.fromWalk': 'vanaf {stop} · {count} min lopen',
-  'board.fromWalkSaid': { one: 'vanaf {stop}, {count} minuut lopen', other: 'vanaf {stop}, {count} minuten lopen' },
+  'walk.minutes': '{count} min lopen',
+  'walk.said': { one: '{count} minuut lopen', other: '{count} minuten lopen' },
   'board.lines': 'Lijnen',
   'board.gone': '{stop} staat niet in de dienstregeling.',
 

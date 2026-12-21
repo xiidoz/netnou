@@ -213,8 +213,8 @@ export default {
   'board.mergeTitle': '{stop} 정류장과 함께 보기',
   'board.remove': '전광판에서 {stop} 빼기',
   'board.from': '{stop} 출발',
-  'board.fromWalk': '{stop} 출발 · 도보 {count}분',
-  'board.fromWalkSaid': { other: '{stop} 출발, 도보 {count}분' },
+  'walk.minutes': '도보 {count}분',
+  'walk.said': { other: '도보 {count}분' },
   'board.lines': '노선',
   'board.gone': '{stop} 정류장은 시간표에 없어요.',
 

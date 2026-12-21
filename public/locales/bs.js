@@ -213,8 +213,8 @@ export default {
   'board.mergeTitle': 'Prikaži zajedno sa stajalištem {stop}',
   'board.remove': 'Ukloni stajalište {stop} s table',
   'board.from': 'sa stajališta {stop}',
-  'board.fromWalk': 'sa stajališta {stop} · {count} min pješice',
-  'board.fromWalkSaid': { one: 'sa stajališta {stop}, {count} minuta pješice', few: 'sa stajališta {stop}, {count} minute pješice', other: 'sa stajališta {stop}, {count} minuta pješice' },
+  'walk.minutes': '{count} min pješice',
+  'walk.said': { one: '{count} minuta pješice', few: '{count} minute pješice', other: '{count} minuta pješice' },
   'board.lines': 'Linije',
   'board.gone': 'Stajališta {stop} nema u redu vožnje.',
 

@@ -213,8 +213,8 @@ export default {
   'board.mergeTitle': 'Ipakita kasama ng {stop}',
   'board.remove': 'Alisin ang {stop} sa board',
   'board.from': 'mula sa {stop}',
-  'board.fromWalk': 'mula sa {stop} · {count} min lakad',
-  'board.fromWalkSaid': { one: 'mula sa {stop}, {count} minutong lakad', other: 'mula sa {stop}, {count} minutong lakad' },
+  'walk.minutes': '{count} min lakad',
+  'walk.said': { one: '{count} minutong lakad', other: '{count} minutong lakad' },
   'board.lines': 'Mga linya',
   'board.gone': 'Wala ang {stop} sa iskedyul.',
 

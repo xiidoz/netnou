@@ -213,8 +213,8 @@ export default {
   'board.mergeTitle': '与{stop}合并显示',
   'board.remove': '从电子站牌移除{stop}',
   'board.from': '从{stop}发车',
-  'board.fromWalk': '从{stop}发车 · 步行{count}分钟',
-  'board.fromWalkSaid': { other: '从{stop}发车，步行{count}分钟' },
+  'walk.minutes': '步行{count}分钟',
+  'walk.said': { other: '步行{count}分钟' },
   'board.lines': '线路',
   'board.gone': '{stop}不在时刻表中。',
 

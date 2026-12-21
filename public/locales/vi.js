@@ -213,8 +213,8 @@ export default {
   'board.mergeTitle': 'Hiển thị chung với {stop}',
   'board.remove': 'Bỏ {stop} khỏi bảng',
   'board.from': 'từ {stop}',
-  'board.fromWalk': 'từ {stop} · đi bộ {count} phút',
-  'board.fromWalkSaid': { other: 'từ {stop}, đi bộ {count} phút' },
+  'walk.minutes': 'đi bộ {count} phút',
+  'walk.said': { other: 'đi bộ {count} phút' },
   'board.lines': 'Tuyến',
   'board.gone': '{stop} không có trong lịch trình.',
 

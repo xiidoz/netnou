@@ -212,8 +212,8 @@ export default {
   'board.mergeTitle': 'Onyesha pamoja na {stop}',
   'board.remove': 'Ondoa {stop} kwenye ubao',
   'board.from': 'kutoka {stop}',
-  'board.fromWalk': 'kutoka {stop} · dak {count} kwa miguu',
-  'board.fromWalkSaid': { one: 'kutoka {stop}, dakika {count} kwa miguu', other: 'kutoka {stop}, dakika {count} kwa miguu' },
+  'walk.minutes': 'dak {count} kwa miguu',
+  'walk.said': { one: 'dakika {count} kwa miguu', other: 'dakika {count} kwa miguu' },
   'board.lines': 'Njia',
   'board.gone': '{stop} hakimo kwenye ratiba.',
 

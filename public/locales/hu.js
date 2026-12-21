@@ -213,8 +213,8 @@ export default {
   'board.mergeTitle': 'Megjelenítés {stop} megállóval együtt',
   'board.remove': '{stop} levétele a tábláról',
   'board.from': '{stop} megállóból',
-  'board.fromWalk': '{stop} megállóból · {count} perc gyalog',
-  'board.fromWalkSaid': { one: '{stop} megállóból, {count} perc gyalog', other: '{stop} megállóból, {count} perc gyalog' },
+  'walk.minutes': '{count} perc gyalog',
+  'walk.said': { one: '{count} perc gyalog', other: '{count} perc gyalog' },
   'board.lines': 'Vonalak',
   'board.gone': '{stop} nem szerepel a menetrendben.',
 

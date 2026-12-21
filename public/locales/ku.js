@@ -213,8 +213,8 @@ export default {
   'board.mergeTitle': 'Bi {stop} re bi hev re nîşan bide',
   'board.remove': '{stop} ji tabloyê rake',
   'board.from': 'ji {stop}',
-  'board.fromWalk': 'ji {stop} · {count} deq bi peyatî',
-  'board.fromWalkSaid': { one: 'ji {stop}, {count} deqîqe bi peyatî', other: 'ji {stop}, {count} deqîqe bi peyatî' },
+  'walk.minutes': '{count} deq bi peyatî',
+  'walk.said': { one: '{count} deqîqe bi peyatî', other: '{count} deqîqe bi peyatî' },
   'board.lines': 'Xet',
   'board.gone': '{stop} di demnameyê de tune ye.',
 

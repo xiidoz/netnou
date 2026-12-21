@@ -212,8 +212,8 @@ export default {
   'board.mergeTitle': 'العرض مع {stop}',
   'board.remove': 'إزالة {stop} من اللوحة',
   'board.from': 'من {stop}',
-  'board.fromWalk': 'من {stop} · {count} د سيرًا',
-  'board.fromWalkSaid': { zero: 'من {stop}، {count} دقيقة سيرًا على الأقدام', one: 'من {stop}، دقيقة واحدة سيرًا على الأقدام', two: 'من {stop}، دقيقتان سيرًا على الأقدام', few: 'من {stop}، {count} دقائق سيرًا على الأقدام', many: 'من {stop}، {count} دقيقة سيرًا على الأقدام', other: 'من {stop}، {count} دقيقة سيرًا على الأقدام' },
+  'walk.minutes': '{count} د سيرًا',
+  'walk.said': { zero: '{count} دقيقة سيرًا على الأقدام', one: 'دقيقة واحدة سيرًا على الأقدام', two: 'دقيقتان سيرًا على الأقدام', few: '{count} دقائق سيرًا على الأقدام', many: '{count} دقيقة سيرًا على الأقدام', other: '{count} دقيقة سيرًا على الأقدام' },
   'board.lines': 'الخطوط',
   'board.gone': '{stop} غير موجودة في جدول المواعيد.',
 

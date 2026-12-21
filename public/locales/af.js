@@ -212,8 +212,8 @@ export default {
   'board.mergeTitle': 'Wys saam met {stop}',
   'board.remove': 'Haal {stop} van die vertrekbord af',
   'board.from': 'vanaf {stop}',
-  'board.fromWalk': 'vanaf {stop} · {count} min te voet',
-  'board.fromWalkSaid': { one: 'vanaf {stop}, {count} minuut te voet', other: 'vanaf {stop}, {count} minute te voet' },
+  'walk.minutes': '{count} min te voet',
+  'walk.said': { one: '{count} minuut te voet', other: '{count} minute te voet' },
   'board.lines': 'Lyne',
   'board.gone': '{stop} is nie in die rooster nie.',
 

@@ -213,8 +213,8 @@ export default {
   'board.mergeTitle': 'Показать вместе с {stop}',
   'board.remove': 'Убрать {stop} с табло',
   'board.from': 'от {stop}',
-  'board.fromWalk': 'от {stop} · {count} мин пешком',
-  'board.fromWalkSaid': { one: 'от {stop}, {count} минута пешком', few: 'от {stop}, {count} минуты пешком', many: 'от {stop}, {count} минут пешком', other: 'от {stop}, {count} минуты пешком' },
+  'walk.minutes': '{count} мин пешком',
+  'walk.said': { one: '{count} минута пешком', few: '{count} минуты пешком', many: '{count} минут пешком', other: '{count} минуты пешком' },
   'board.lines': 'Маршруты',
   'board.gone': 'Остановки {stop} нет в расписании.',
 

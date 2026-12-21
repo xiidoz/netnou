@@ -212,8 +212,8 @@ export default {
   'board.mergeTitle': 'Afficher avec {stop}',
   'board.remove': 'Retirer {stop} du tableau',
   'board.from': 'depuis {stop}',
-  'board.fromWalk': 'depuis {stop} · {count} min à pied',
-  'board.fromWalkSaid': { one: 'depuis {stop}, {count} minute à pied', many: 'depuis {stop}, {count} de minutes à pied', other: 'depuis {stop}, {count} minutes à pied' },
+  'walk.minutes': '{count} min à pied',
+  'walk.said': { one: '{count} minute à pied', many: '{count} de minutes à pied', other: '{count} minutes à pied' },
   'board.lines': 'Lignes',
   'board.gone': '{stop} ne figure pas dans les horaires.',
 

@@ -213,8 +213,8 @@ export default {
   'board.mergeTitle': 'Visa tillsammans med {stop}',
   'board.remove': 'Ta bort {stop} från tavlan',
   'board.from': 'från {stop}',
-  'board.fromWalk': 'från {stop} · {count} min gång',
-  'board.fromWalkSaid': { one: 'från {stop}, {count} minuts gång', other: 'från {stop}, {count} minuters gång' },
+  'walk.minutes': '{count} min gång',
+  'walk.said': { one: '{count} minuts gång', other: '{count} minuters gång' },
   'board.lines': 'Linjer',
   'board.gone': '{stop} finns inte i tidtabellen.',
 
