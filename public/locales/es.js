@@ -318,6 +318,7 @@ export default {
   'where.title': '¿Adónde?',
   'where.from': 'Trayectos desde aquí',
   'where.mode': '¿Adónde desde {stop}?',
+  'where.none': 'No hay ninguna otra parada con ese nombre.',
   'journeys.to': 'A {stop}',
   'journeys.pace': 'Ritmo al caminar {step}',
   'journeys.change': '{what}, cambiar',

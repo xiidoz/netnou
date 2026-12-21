@@ -319,6 +319,7 @@ export default {
   'where.title': 'Kam?',
   'where.from': 'Spojenia odtiaľto',
   'where.mode': 'Kam zo zastávky {stop}?',
+  'where.none': 'Žiadna iná zastávka s týmto názvom.',
   'journeys.to': 'Do {stop}',
   'journeys.pace': 'Tempo chôdze: {step}',
   'journeys.change': '{what}, zmeniť',

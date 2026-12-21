@@ -444,6 +444,8 @@ export default {
   'where.title': 'Where to?',
   'where.from': 'Connections from here',
   'where.mode': 'Where to from {stop}?',
+  // where the search for that stop finds none: "other", as the stop one starts from and those around it are left out
+  'where.none': 'No other stop of that name.',
   // The connections from a stop to another (#430). The heading of their list, and the way back to it
   'journeys.to': 'To {stop}',
   // under the heading, after the stop they start from and the minutes to change: the walking pace, {step} one of pace.verySlow to pace.veryFast in small letters; and what a screen reader hears of it as the link it is ({what} the same text)

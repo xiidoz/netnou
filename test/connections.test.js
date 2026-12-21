@@ -39,9 +39,11 @@ test('a ride caught only because it is late: the rider is at its stop after it w
   // (bus 10 arrives at 13:49, a minute's walk and one to change: 13:51, the S1 was planned for 13:43)
   assert.deepEqual([...caughtOnlyLate(BUS_THEN_S1, 60)], [2]);
   // (on time at 14:02, there at 14:02 on foot)
-  assert.deepEqual([...caughtOnlyLate(WALK_THEN_S1, 60)], []);
-  // (a walk at the start, begun so late that it needs the delay as well)
-  assert.deepEqual([...caughtOnlyLate(connection(walk(10), ride('S1', 'suburban', '13:43', '14:07', { late: 8 })), 60)], [1]);
+  assert.deepEqual([...caughtOnlyLate(WALK_THEN_S1, 60, T('13:37'))], []);
+  // (a walk at the start may begin at once: at 13:37 it gets there at 13:47, after 13:43, and needs the delay; at 13:33 it
+  // does not, though the list says to go at 13:41, for the train as late as it is)
+  const onFoot = connection(walk(10), ride('S1', 'suburban', '13:43', '14:07', { late: 8 }));
+  assert.deepEqual([[...caughtOnlyLate(onFoot, 60, T('13:37'))], [...caughtOnlyLate(onFoot, 60, T('13:33') + 40)], [...caughtOnlyLate(onFoot, 60, T('13:34'))]], [[1], [], [1]]);
   // (late, but there before it was planned to leave: in at 13:40, a minute to change, planned for 13:43; with 5 minutes to
   // change it needs the delay)
   const early = connection(ride('U1', 'subway', '13:38', '13:40'), ride('S1', 'suburban', '13:43', '14:07', { late: 8 }));
@@ -83,7 +85,9 @@ test('a connection goes half a minute after it has left, by the minute it is sho
 test('a connection\'s row: the way with the delays as flags and the sign, the times with how long and how many changes, and in how many minutes it leaves', () => {
   const out = html(journeyLists(answer([BUS_THEN_S1]), drawing()));
   assert.ok(out.startsWith('<ul class="rows journeys"><li><button type="button" class="row journey"'), out.slice(0, 200));
-  const way = '<span class="way" aria-hidden="true"><span class="ride"><span class="badge" data-mode="bus"><span aria-hidden="true">Bus 10</span><span class="spoken">bus 10</span></span></span>';
+  // (each arrow with what follows it, so that none is left at the end of a line)
+  assert.match(out, /<span class="step"><svg class="icon then"[^>]*><path[^>]*><\/path><\/svg><span class="walk">/);
+  const way = '<span class="way" aria-hidden="true"><span class="step"><span class="ride"><span class="badge" data-mode="bus"><span aria-hidden="true">Bus 10</span><span class="spoken">bus 10</span></span></span>';
   assert.ok(out.includes(way), out);
   assert.match(out, /<span class="walk"><svg class="icon"[^>]*><path d="[^"]+"><\/path><\/svg>1 min<\/span>/);
   assert.match(out, /<span class="badge" data-mode="suburban">S1<\/span><span class="flag" data-delay="severe">\+8<\/span><\/span><svg class="icon sign"[^>]*data-said="you only make it because of the delay"/);
@@ -143,6 +147,17 @@ test('the end of the list: the later ones, that they are on their way, that they
 test('the band at the foot of a stop\'s details that leads to the connections from it', () => {
   const out = html(whereBand(drawing()));
   assert.match(out, /^<div class="timetable-head where-foot"><button type="button" class="to-timetable" data-focus="where"><span class="what"><span class="title">Where to\?<\/span><span class="from">Connections from here<\/span><\/span><svg class="icon"/);
+});
+
+test('a list asked for with other minutes or another pace is not shown as what the head says: quiet while the new one comes, not at all without a connection; and where the server has too many questions, that', () => {
+  const waiting = html(journeyLists(answer([DIRECT]), drawing({ waiting: true })));
+  assert.ok(waiting.startsWith('<ul class="rows journeys waiting" aria-busy="true"><li>'), waiting.slice(0, 80));
+  const busy = html(journeyLists(answer([DIRECT]), drawing({ waiting: true, busy: 'again' })));
+  assert.ok(busy.startsWith('<p class="panel-empty busy">Lots of people are searching right now. Trying again shortly …</p><ul'), busy.slice(0, 160));
+  assert.deepEqual(journeyLists(answer([DIRECT]), drawing({ waiting: true, lost: true })), []);
+  // (the later ones asked for by hand: said above the button)
+  const later = html(journeyLists(answer([DIRECT]), drawing({ laterBusy: true })));
+  assert.ok(later.endsWith('<p class="panel-empty busy">Lots of people are searching right now.</p><div class="later-row"><button type="button" class="later" data-focus="later">Later connections</button></div>'), later.slice(-260));
 });
 
 test('the head of the list: where to, from where, and the minutes to change and the walking pace as links to their settings', () => {

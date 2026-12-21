@@ -569,12 +569,15 @@ export function connectionArrives({ legs }) {
  * catches because they leave late: who gets to their stop, after the ride
  * and the walk before and the minutes to change, is there later than they
  * were planned to leave. Not the first ride where the connection begins with
- * it, nor one in the vehicle the rider is in already (rideOn).
+ * it, nor one in the vehicle the rider is in already (rideOn). To the first
+ * ride a rider may set out on foot at once, not only when the list says to go
+ * for it as late as it is.
  * @param change the minutes to change, in seconds
+ * @param now the time it is, in epoch seconds
  */
-export function caughtOnlyLate(connection, change) {
+export function caughtOnlyLate(connection, change, now) {
   const late = new Set();
-  let there = connectionLeaves(connection);
+  let there = connection.legs[0].kind === 'walk' ? minutesOf(now) * 60 : connectionLeaves(connection);
   let ridden = false;
   connection.legs.forEach((leg, k) => {
     if (leg.kind === 'walk') {
@@ -647,7 +650,7 @@ function until(leaves, { t, now }) {
  */
 function journeyRow(connection, context) {
   const { t, time, lang, live, change } = context;
-  const late = caughtOnlyLate(connection, change * 60);
+  const late = caughtOnlyLate(connection, change * 60, context.now);
   const steps = connection.legs.map((leg, k) => {
     if (leg.kind === 'walk') return { shown: h('span', { class: 'walk' }, iconOf(mdiWalk), t('departures.minutes', { count: leg.minutes })), said: t('walk.said', { count: leg.minutes }) };
     const both = leg.twoKinds || Boolean(context.twoKinds?.has(leg.line));
@@ -669,11 +672,14 @@ function journeyRow(connection, context) {
   // (above an hour without when it leaves, which the time says)
   const sentence = t('journeys.rowSaid', { way, dep: time(leaves), arr: time(arrives), duration: long.said, changes, when: firstUp(when.said, lang) });
   return h('button', { type: 'button', class: 'row journey', 'data-journey': connectionKey(connection), 'data-focus': `journey ${connectionKey(connection)}` },
-    h('span', { class: 'way', 'aria-hidden': 'true' }, steps.map(({ shown }, k) => [k ? iconOf(mdiChevronRight, { class: 'icon then' }) : null, shown])),
+    h('span', { class: 'way', 'aria-hidden': 'true' }, steps.map(({ shown }, k) => h('span', { class: 'step' }, k ? iconOf(mdiChevronRight, { class: 'icon then' }) : null, shown))),
     h('span', { class: 'when', 'aria-hidden': 'true' }, [timeRange(time(leaves), time(arrives), lang, '', ' – '), long.shown, changes].join(' · ')),
     h('span', { class: 'minutes', 'aria-hidden': 'true' }, when.shown),
     h('span', { class: 'spoken' }, when.said ? sentence : sentence.replace(/([.。।۔])\s*[.。।۔]$/, '$1')));
 }
+
+/** That the server has too many questions for connections just now, and that the page asks again by itself, where it does. */
+export const busyText = (again, { t }) => (again ? `${t('journeys.busy')} ${t('journeys.again')}` : t('journeys.busy'));
 
 /**
  * The connections from a stop to another as their details list them: first
@@ -681,12 +687,18 @@ function journeyRow(connection, context) {
  * have not left, in the order they leave, those of tomorrow under a heading,
  * as of departures; and at the end the way to the later ones.
  * @param data as api/journeys answers, with later ones after them (appendConnections)
- * @param context { change, loadingLater, lost } beside what departures take:
- *   the rider's minutes to change; whether the later ones are on their way;
- *   whether the connection is lost
+ * @param context { change, waiting, busy, loadingLater, laterBusy, lost }
+ *   beside what departures take: the rider's minutes to change; whether they
+ *   or the walking pace are others now than the list was asked for with, and
+ *   the server has too many questions to answer the new one, 'again' while
+ *   the page asks by itself; whether the later ones are on their way, or the
+ *   server has too many questions for them; whether the connection is lost
  */
 export function journeyLists(data, context) {
   const { t } = context;
+  // (not what the head does not say: until the new list comes the old one quietly, and without a connection none)
+  if (context.waiting && context.lost) return [];
+  const crowded = (again) => h('p', { class: 'panel-empty busy' }, busyText(again, context));
   const shown = connectionsShown(data, context.now);
   // (the badges of a name that the list has in two kinds say their kind, as those of a stop that has it in two)
   const rides = shown.flatMap(({ legs }) => legs.filter((leg) => leg.kind === 'ride'));
@@ -696,17 +708,17 @@ export function journeyLists(data, context) {
   const onFoot = walk ? h('li', {}, h('div', { class: 'row journey walk-only' }, iconOf(mdiWalk),
     h('span', { 'aria-hidden': 'true' }, h('b', {}, t('walk.minutes', { count: walk.minutes })), ' · ', t('walk.metres', { metres: walk.metres })),
     h('span', { class: 'spoken' }, [t('walk.said', { count: walk.minutes }), t('walk.metres', { metres: walk.metres })].join(commaOf(context.lang))))) : null;
-  const list = (part) => h('ul', { class: 'rows journeys' }, part);
+  const list = (part) => h('ul', context.waiting ? { class: 'rows journeys waiting', 'aria-busy': 'true' } : { class: 'rows journeys' }, part);
   const today = context.day(context.now);
   const split = shown.findIndex((connection) => context.day(connectionLeaves(connection)) > today);
   const top = [onFoot, ...(split < 0 ? rows : rows.slice(0, split))].filter(Boolean);
-  const lists = [top.length ? list(top) : null, ...(split < 0 ? [] : [h('h2', { class: 'rows-head day-head' }, t('departures.tomorrow')), list(rows.slice(split))])].filter(Boolean);
+  const lists = [context.waiting && context.busy ? crowded(context.busy === 'again') : null, top.length ? list(top) : null, ...(split < 0 ? [] : [h('h2', { class: 'rows-head day-head' }, t('departures.tomorrow')), list(rows.slice(split))])].filter(Boolean);
   if (context.lost) return [...lists, h('p', { class: 'panel-empty when-back' }, t('journeys.whenBack'))];
   if (!rows.length && data.later === null) {
     return [...lists, h('p', { class: 'panel-empty' }, t('journeys.none', { stop: data.to.name })), h('button', { type: 'button', class: 'retry', 'data-focus': 'other' }, t('journeys.other'))];
   }
   if (data.later === null) return lists;
-  return [...lists, h('div', { class: 'later-row' }, h('button', { type: 'button', class: 'later', 'data-focus': 'later', 'aria-busy': context.loadingLater ? 'true' : null }, context.loadingLater ? t('panel.loading') : t('journeys.later')))];
+  return [...lists, ...(context.laterBusy ? [crowded(false)] : []), h('div', { class: 'later-row' }, h('button', { type: 'button', class: 'later', 'data-focus': 'later', 'aria-busy': context.loadingLater ? 'true' : null }, context.loadingLater ? t('panel.loading') : t('journeys.later')))];
 }
 
 /**

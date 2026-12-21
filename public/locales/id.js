@@ -319,6 +319,7 @@ export default {
   'where.title': 'Mau ke mana?',
   'where.from': 'Rute dari sini',
   'where.mode': 'Ke mana dari {stop}?',
+  'where.none': 'Tidak ada halte lain dengan nama itu.',
   'journeys.to': 'Ke {stop}',
   'journeys.pace': 'Kecepatan jalan kaki: {step}',
   'journeys.change': '{what}, ubah',

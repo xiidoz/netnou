@@ -324,6 +324,7 @@ export default {
   'where.title': 'Wohin?',
   'where.from': 'Verbindungen ab hier',
   'where.mode': 'Wohin ab {stop}?',
+  'where.none': 'Keine andere Haltestelle mit diesem Namen.',
   'journeys.to': 'Nach {stop}',
   'journeys.pace': 'Gehtempo {step}',
   'journeys.change': '{what}, ändern',

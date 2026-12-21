@@ -318,6 +318,7 @@ export default {
   'where.title': 'ఎక్కడికి?',
   'where.from': 'ఇక్కడి నుంచి మార్గాలు',
   'where.mode': '{stop} నుంచి ఎక్కడికి?',
+  'where.none': 'ఆ పేరుతో మరో స్టాప్ లేదు.',
   'journeys.to': '{stop} వైపు',
   'journeys.pace': 'నడక వేగం: {step}',
   'journeys.change': '{what}, మార్చండి',

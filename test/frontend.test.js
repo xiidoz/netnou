@@ -195,7 +195,7 @@ test('a stop asks for its departures after those listed now and then, keeps them
   assert.match(app, /const LATER_MS = 5 \* 60_000;/);
   assert.match(app, /return selection\.type === 'station' && !first && \(selection\.laterLines !== choiceValue\(lines\) \|\| !\(Date\.now\(\) - selection\.laterAt < LATER_MS\)\);/);
   // (not with the first question, which comes as small as before; right after its answer; of all lines where they can be shown)
-  assert.match(app, /const pause = selection\.busy \? BUSY_MS\[selection\.busy - 1\] : selection\.failing && selection\.unanswered \? retryIn\(begun, \+\+detailTries\) : selection\.laterSoon \? LATER_FIRST_MS : selection\.type === 'journeys' \? JOURNEYS_REFRESH_MS : PANEL_REFRESH_MS;/);
+  assert.match(app, /const pause = selection\.busy \? [^;]* : selection\.failing && selection\.unanswered \? retryIn\(begun, \+\+detailTries\) : selection\.laterSoon \? LATER_FIRST_MS : selection\.type === 'journeys' \? JOURNEYS_REFRESH_MS : PANEL_REFRESH_MS;/);
   assert.match(app, /\(state\.view === 'lines' \|\| \(later && !FIXED\)\) && state\.board === null \? '&list=lines' : ''/);
   assert.match(app, /\$\{later \? '&later=1' : ''\}`;/);
   assert.match(app, /connected\(selection\);\s*if \(selection\.type === 'station'\) keepLater\(selection, data\);/);
@@ -497,13 +497,22 @@ test('the list of connections asks again by itself, with its own minutes and pac
 test('while the server has too many questions for connections, the page asks again after 5, 10 and 20 s, and then waits for the button (#430)', () => {
   const app = withoutComments(read('app.js'));
   assert.match(app, /const BUSY_MS = \[5000, 10_000, 20_000\];/);
-  assert.match(app, /else if \(first && selection\.type === 'journeys' && res\.status === 503\) showBusy\(selection\);\s*else if \(first\) \{/);
+  assert.match(app, /else if \(first && selection\.type === 'journeys' && res\.status === 503\) showBusy\(selection\);\s*else if \(selection\.type === 'journeys' && res\.status === 503\) \{[\s\S]*?\}\s*else if \(first\) \{/);
   // (that it asks again only while it does)
   assert.match(app, /const again = \(selection\.busy = \(selection\.busy \?\? 0\) \+ 1\) <= BUSY_MS\.length;/);
-  assert.match(app, /again \? `\$\{t\('journeys\.busy'\)\} \$\{t\('journeys\.again'\)\}` : t\('journeys\.busy'\)/);
-  assert.match(app, /const pause = selection\.busy \? BUSY_MS\[selection\.busy - 1\] : /);
+  assert.match(app, /const text = busyText\(again, \{ t \}\);\s*say\(text\);/);
+  // (a list that is there goes on being asked for as ever after that)
+  assert.match(app, /const pause = selection\.busy \? BUSY_MS\[selection\.busy - 1\] \?\? \(selection\.data \? JOURNEYS_REFRESH_MS : undefined\) : /);
   // (an answer ends it, and the button begins anew)
   assert.match(app, /selection\.loaded = true;\s*delete selection\.busy;/);
+});
+
+test('what a search for connections comes to is heard, once: that it takes a while, the first of them, that there are none (#430)', () => {
+  const app = withoutComments(read('app.js'));
+  assert.match(app, /if \(first\) say\(panelBody\.querySelector\('\.row\.journey > \.spoken'\)\?\.textContent \?\? \(shown\.connections\.length \? '' : t\('journeys\.none', \{ stop: shown\.to\.name \}\)\)\);/);
+  assert.match(app, /said\.textContent = t\('panel\.loading'\);\s*say\(t\('panel\.loading'\)\);/);
+  // (back from the trip of a connection by the keyboard: on that connection)
+  assert.match(app, /if \(selection\.journey\) return \(\) => \[\.\.\.panelBody\.querySelectorAll\('\[data-journey\]'\)\]\.find\(\(node\) => node\.dataset\.journey === selection\.journey\);/);
 });
 
 test('the page says "offline" of its own connection, not a word that connections to travel have as well (#430)', async () => {

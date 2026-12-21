@@ -319,6 +319,7 @@ export default {
   'where.title': 'Dokąd?',
   'where.from': 'Połączenia stąd',
   'where.mode': 'Dokąd z przystanku {stop}?',
+  'where.none': 'Brak innego przystanku o tej nazwie.',
   'journeys.to': 'Do {stop}',
   'journeys.pace': 'Tempo marszu: {step}',
   'journeys.change': '{what}, zmień',

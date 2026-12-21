@@ -319,6 +319,7 @@ export default {
   'where.title': 'به کجا؟',
   'where.from': 'مسیرها از اینجا',
   'where.mode': 'از {stop} به کجا؟',
+  'where.none': 'ایستگاه دیگری با این نام نیست.',
   'journeys.to': 'به {stop}',
   'journeys.pace': 'سرعت پیاده‌روی: {step}',
   'journeys.change': '{what}، تغییر',

@@ -15,7 +15,7 @@ import { FAVOURITE_NAME_ZOOM, HEART_MIDDLE, NAME_HEIGHT, PLACES_ZOOM, RAIL_MODES
 import { favouritesFrom, isFavourite, lineFavourite, metres, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from './favourites.js';
 import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choice.js';
 import { HELD, heldArea, heldDetails, heldLast, heldPaths, holdArea, holdDetails, holdLast } from './held.js';
-import { appendConnections, connectionKey, connectionsShown, journeyLists, journeysHead, mergeConnections, whereBand, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
+import { appendConnections, busyText, connectionKey, connectionsShown, journeyLists, journeysHead, mergeConnections, whereBand, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
 import { BOARD_MAX, BOARD_SHARE, BOARD_STOPS, boardBlocks, boardQuery, boardShare, displayQuery, ledBy, readBoard, readDisplay, readStops } from './display.js';
 import { mdiAppleKeyboardShift, mdiArrowCollapse, mdiArrowExpand, mdiArrowRight, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiCityVariantOutline, mdiCrosshairs, mdiFullscreen, mdiFullscreenExit, mdiHeart, mdiHeartOutline, mdiMinusCircleOutline, mdiNavigation, mdiPlus } from './vendor/material-design-icons/icons.js';
 import { AttributionControl, MapLibreMap, NavigationControl } from './vendor/maplibre-gl/maplibre-gl.mjs';
@@ -4266,7 +4266,7 @@ function answered({ turn: of, failed = false, towns = [], lines, stops, nearby =
   if (of !== turn) return;
   const typed = searchField.value.trim() !== '';
   if (failed) listResults([], [], [], typed ? t('search.failed') : '');
-  else listResults(towns, lines, stops, !typed || towns.length || lines.length || stops.length ? '' : t('search.none'), nearby);
+  else listResults(towns, lines, stops, !typed || towns.length || lines.length || stops.length ? '' : state.adding?.where ? t('where.none') : t('search.none'), nearby);
 }
 
 // While the keyboard of a screen is up, the list of the search reaches down to
@@ -5421,6 +5421,7 @@ function askAfresh() {
   // see loadSelection; nor the departures after those listed, see keepLater)
   selection.turn = (selection.turn ?? 0) + 1;
   delete selection.laterAt;
+  delete selection.busy;
   if (selection.arrival) {
     delete selection.arrival.since;
     if (selection.data && here() === selection.data.path) history.replaceState({ ...withoutArrival(history.state), ...arrivalStep(selection) }, '', location.href);
@@ -6460,7 +6461,9 @@ function waitForList(selection) {
   const said = el('p', { class: 'panel-empty' });
   panelBody.replaceChildren(el('div', { class: 'list-room' }, [said]));
   setTimeout(() => {
-    if (state.selection === selection && said.isConnected) said.textContent = t('panel.loading');
+    if (state.selection !== selection || !said.isConnected) return;
+    said.textContent = t('panel.loading');
+    say(t('panel.loading'));
   }, SLOW_MS);
 }
 
@@ -6471,8 +6474,9 @@ function waitForList(selection) {
  */
 function showBusy(selection) {
   const again = (selection.busy = (selection.busy ?? 0) + 1) <= BUSY_MS.length;
-  const said = el('p', { class: 'panel-empty', role: 'status', text: again ? `${t('journeys.busy')} ${t('journeys.again')}` : t('journeys.busy') });
-  fillPanel([failedHead(selection)], el('div', { class: 'list-room' }, [said, retryButton(() => {
+  const text = busyText(again, { t });
+  say(text);
+  fillPanel([failedHead(selection)], el('div', { class: 'list-room' }, [el('p', { class: 'panel-empty busy', text }), retryButton(() => {
     selection.busy = 0;
     return loadSelection(true);
   })]));
@@ -6551,6 +6555,14 @@ async function loadSelection(first = false) {
       }
       if (takeAnswer(selection, data, first)) return;
     } else if (first && selection.type === 'journeys' && res.status === 503) showBusy(selection);
+    // (a list for other minutes or another pace that the server has no room for: said above the one there is, which is quiet)
+    else if (selection.type === 'journeys' && res.status === 503) {
+      selection.busy = (selection.busy ?? 0) + 1;
+      if (journeysContext().waiting) {
+        showSelection();
+        say(busyText(selection.busy <= BUSY_MS.length, { t }));
+      }
+    }
     else if (first) {
       panelBody.replaceChildren(el('p', { class: 'panel-empty', text: t('panel.noData') }));
       // (no station where the search has one: its list is of another timetable than the server's)
@@ -6576,7 +6588,7 @@ async function loadSelection(first = false) {
   }
   // (a stop's departures for while the connection is lost soon after its first answer, which came without them; while
   // no answer comes at all, sooner, #365)
-  const pause = selection.busy ? BUSY_MS[selection.busy - 1] : selection.failing && selection.unanswered ? retryIn(begun, ++detailTries) : selection.laterSoon ? LATER_FIRST_MS : selection.type === 'journeys' ? JOURNEYS_REFRESH_MS : PANEL_REFRESH_MS;
+  const pause = selection.busy ? BUSY_MS[selection.busy - 1] ?? (selection.data ? JOURNEYS_REFRESH_MS : undefined) : selection.failing && selection.unanswered ? retryIn(begun, ++detailTries) : selection.laterSoon ? LATER_FIRST_MS : selection.type === 'journeys' ? JOURNEYS_REFRESH_MS : PANEL_REFRESH_MS;
   if (state.selection === selection && selection.turn === turn && !document.hidden && pause !== undefined) panelTimer = setTimeout(loadSelection, pause);
   delete selection.laterSoon;
 }
@@ -6724,10 +6736,14 @@ async function loadLaterConnections(byKeyboard) {
   if (selection?.type !== 'journeys' || !selection.data?.later || selection.loadingLater) return;
   const { askedWith } = selection;
   selection.loadingLater = true;
+  selection.laterBusy = false;
   showSelection();
-  const more = await askServer(selectionUrl({ ...selection, since: selection.data.later })).then((res) => (res.ok ? res.json() : null), () => null);
+  const res = await askServer(selectionUrl({ ...selection, since: selection.data.later })).catch(() => null);
+  const more = res?.ok ? await res.json().catch(() => null) : null;
   selection.loadingLater = false;
   if (selection.askedWith !== askedWith) return;
+  // (too many questions: said above the button, which asks again)
+  selection.laterBusy = res?.status === 503;
   if (more) {
     const had = new Set(selection.data.connections.map(connectionKey));
     selection.data = appendConnections(selection.data, more);
@@ -6736,8 +6752,10 @@ async function loadLaterConnections(byKeyboard) {
   }
   if (state.selection !== selection || selection.left) return;
   showSelection();
+  if (byKeyboard && more) showFocused(document.activeElement);
+  if (selection.laterBusy) say(t('journeys.busy'));
   // (no answer: whether the connection is lost, the list's own question tells)
-  if (!more) loadSelection();
+  else if (!more) loadSelection();
 }
 
 /**
@@ -6749,7 +6767,7 @@ function openConnection(key) {
   const ride = data.connections.find((one) => connectionKey(one) === key)?.legs.find((leg) => leg.kind === 'ride');
   if (!ride) return;
   const { id, name, lat, lon } = data.from;
-  select('trip', ride.trip, { fit: 'unseen', from: sheetName(), fromStop: ride.from.station === id ? { id, name, lat, lon } : null, hint: { line: ride.line, mode: ride.mode, to: ride.to } });
+  select('trip', ride.trip, { fit: 'unseen', from: sheetName(), fromStop: ride.from.station === id ? { id, name, lat, lon } : null, hint: { line: ride.line, mode: ride.mode, to: ride.to }, journey: key });
 }
 
 /**
@@ -6808,7 +6826,7 @@ function showSelection(first = false) {
   if (heldShown(state.selection) && type === 'trip') shown = { ...shown, now: now() };
   if (heldShown(state.selection) && type === 'line') shown = { ...shown, counted: false };
   if (type === 'trip') renderTrip(shown, first);
-  else if (type === 'journeys') renderJourneys(shown);
+  else if (type === 'journeys') renderJourneys(shown, first);
   // (a line the page was sent with is put on the map once the map is there: placeSent)
   else if (type === 'line') renderLine(shown, first && !state.selection.unplaced);
   else renderStation(shown);
@@ -6900,6 +6918,8 @@ function openedBy(selection) {
     });
   }
   if (selection.type === 'journeys') return () => panelBody.querySelector('[data-focus="where"]');
+  // (the trip of a connection by that connection)
+  if (selection.journey) return () => [...panelBody.querySelectorAll('[data-journey]')].find((node) => node.dataset.journey === selection.journey);
   const id = selection.type === 'trip' ? selection.id : selection.id ?? selection.data?.id;
   if (id === null || id === undefined) return null;
   const call = selection.call === undefined ? '' : `[data-call="${selection.call}"]`;
@@ -7516,8 +7536,9 @@ function restore(back, path = here(), lostNow = false, connecting = false) {
   if (type !== 'trip') panelBody.scrollTop = 0;
   panel.hidden = false;
   showAddress(path, detailsTitle(back.selection), back.selection.from, back.selection.fromStop);
-  // (a stop on the map, as opening it puts it: above the sheet)
-  if (type === 'station' && data.lat !== undefined) map.easeTo({ center: [data.lon, data.lat], zoom: Math.max(map.getZoom(), SEARCH_ZOOM), offset: stopOffset(), duration: 0 });
+  // (a stop on the map, as opening it puts it: above the sheet; of connections the one they start from)
+  const place = type === 'station' ? data : type === 'journeys' ? data.from : {};
+  if (place.lat !== undefined) map.easeTo({ center: [place.lon, place.lat], zoom: Math.max(map.getZoom(), SEARCH_ZOOM), offset: stopOffset(), duration: 0 });
   askDraw();
   pickedChanged(picked);
   shareable(true, type === 'station');
@@ -8437,15 +8458,26 @@ function otherLinesHeld() {
   return Boolean(selection?.failing) && selection.linesShown !== undefined && selection.linesShown !== choiceValue(state.lines);
 }
 
-/** What the list of connections is drawn with, beside what all details are: what it was asked for with. */
-const journeysContext = () => ({ ...drawing(), change: state.change, pace: state.pace, settingsOpen: !settings.hidden, loadingLater: state.selection?.loadingLater });
+/**
+ * What the list of connections is drawn with, beside what all details are:
+ * the minutes to change and the walking pace as they are set, and whether the
+ * list was asked for with others and the new one is still to come.
+ */
+function journeysContext() {
+  const { askedWith, busy, loadingLater, laterBusy } = state.selection ?? {};
+  const waiting = askedWith !== undefined && askedWith !== `${state.change} ${state.pace}`;
+  return { ...drawing(), change: state.change, pace: state.pace, settingsOpen: !settings.hidden, waiting, busy: busy ? (busy <= BUSY_MS.length ? 'again' : 'last') : null, loadingLater, laterBusy };
+}
 
-/** The connections from a stop to another (#430), as panel.js draws them. */
-function renderJourneys(data) {
+/** The connections from a stop to another (#430), as panel.js draws them; as they come, a screen reader hears the first of them, or that there are none. */
+function renderJourneys(shown, first) {
   const { scrollTop } = panelBody;
   const context = journeysContext();
-  fillPanel([toDom(journeysHead(data, context, notesList([])))], ...journeyLists(data, context).map((node) => toDom(node)));
+  // (without a connection, not those for other minutes or another pace than the head says: as other lines of a stop, see renderStation)
+  const notYet = context.waiting && context.lost ? [el('p', { class: 'panel-empty', text: t('panel.loadFailed') }), retryButton(() => state.selection?.asking?.catch(() => {}) ?? loadSelection())] : [];
+  fillPanel([toDom(journeysHead(shown, context, notesList([])))], ...notYet, ...journeyLists(shown, context).map((node) => toDom(node)));
   panelBody.scrollTop = scrollTop;
+  if (first) say(panelBody.querySelector('.row.journey > .spoken')?.textContent ?? (shown.connections.length ? '' : t('journeys.none', { stop: shown.to.name })));
 }
 
 /** The open stop as the start of connections: as the map has it, with its kinds for its ring. */

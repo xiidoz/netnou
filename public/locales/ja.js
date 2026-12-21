@@ -319,6 +319,7 @@ export default {
   'where.title': 'どこへ？',
   'where.from': 'ここからの経路',
   'where.mode': '{stop}からどこへ？',
+  'where.none': 'その名前の停留所はほかにありません。',
   'journeys.to': '{stop}へ',
   'journeys.pace': '歩く速さ：{step}',
   'journeys.change': '{what}、変更',

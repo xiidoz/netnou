@@ -582,12 +582,16 @@ const TRAINS = ['suburban', 'regional', 'longdistance'];
  * trams and buses run far more often than its trains: first where it has the
  * town's name alone, "Erlangen", then as its main station by name, with
  * long-distance trains before others, "München Hbf" before the stop of the
- * trams there, then with long-distance trains, then any other.
+ * trams there, then with long-distance trains, then any other. A station of
+ * exactly the name typed also where the list knows no town of it, as beyond
+ * the area; no stop without trains then, as a "Rathaus" is.
+ * @param town whether what was typed is the name of a town the list knows
  */
-function stationOfTown(index, i, query) {
+function stationOfTown(index, i, query, town) {
   const name = nameOf(index, i);
-  if (name.toLowerCase() === query.trim().toLowerCase()) return 4;
   const has = (mode) => index.modes.includes(mode) && Boolean(index.kinds[i] & (1 << index.modes.indexOf(mode)));
+  if (name.toLowerCase() === query.trim().toLowerCase() && (town || TRAINS.some(has))) return 4;
+  if (!town) return 0;
   const far = has('longdistance');
   if (wordsOf(name).some((word) => word === 'hbf' || word === 'hauptbahnhof') && TRAINS.some(has)) return far ? 3 : 2;
   return far ? 1 : 0;
@@ -743,8 +747,8 @@ export function search(index, query, { near = null, view = null, limit = 8, favo
   const typed = away ? wordsOf(query).join(' ') : '';
   const town = away !== null && index.towns.names.some((name) => wordsOf(name).join(' ') === typed);
   const matching = (level) => {
-    const found = find(index, forms, level, near, town ? TOWN_STOPS : limit + left.size).filter(({ i }) => !left.has(i));
-    if (town) found.sort((a, b) => stationOfTown(index, b.i, query) - stationOfTown(index, a.i, query));
+    const found = find(index, forms, level, near, away ? TOWN_STOPS : limit).filter(({ i }) => !left.has(i));
+    if (away) found.sort((a, b) => stationOfTown(index, b.i, query, town) - stationOfTown(index, a.i, query, town));
     return found.slice(0, limit);
   };
   const result = (i) => ({ ...stopOf(index, i), ...(favourites.includes(i) ? { favourite: true } : {}) });

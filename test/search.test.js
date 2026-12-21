@@ -607,6 +607,9 @@ test('to go to, the station of a town comes first once the town is typed in full
   assert.deepEqual(found('erlang', { away })[0], 'Erlangen Arcaden');
   assert.deepEqual(found('Erlangen')[0], 'Erlangen Arcaden');
   assert.deepEqual(found('Rathaus', { away })[0], 'Nürnberg Rathaus');
+  // (a station whose town the list does not know, as one beyond the area's own towns)
+  const beyond = buildIndex(listOf([['Bamberg', 49.9, 10.9, 90, ['regional']], ['Nürnberg Bamberger Str.', 49.47, 11.05, 900, ['bus'], 'Nürnberg'], ['Bamberg ZOB', 49.89, 10.89, 500, ['bus']]]));
+  assert.deepEqual(search(beyond, 'Bamberg', { away }).map((stop) => stop.name)[0], 'Bamberg');
   // (its main station, where the trains go far before where they do not, then the others with long-distance trains, then the rest as ever)
   assert.deepEqual(found('münchen', { away }).slice(0, 4), ['München Hbf', 'Hauptbahnhof (U, Tram)', 'Ostbahnhof', 'Platz 0']);
   assert.equal(found('münchen', { away }).length, 8);

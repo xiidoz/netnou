@@ -318,6 +318,7 @@ export default {
   'where.title': 'Waarheen?',
   'where.from': 'Verbindingen vanaf hier',
   'where.mode': 'Waarheen vanaf {stop}?',
+  'where.none': 'Geen andere halte met deze naam.',
   'journeys.to': 'Naar {stop}',
   'journeys.pace': 'Looptempo {step}',
   'journeys.change': '{what}, wijzigen',

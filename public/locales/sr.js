@@ -319,6 +319,7 @@ export default {
   'where.title': 'Куда?',
   'where.from': 'Везе одавде',
   'where.mode': 'Куда са стајалишта {stop}?',
+  'where.none': 'Нема другог стајалишта са тим називом.',
   'journeys.to': 'До {stop}',
   'journeys.pace': 'Темпо хода: {step}',
   'journeys.change': '{what}, промени',

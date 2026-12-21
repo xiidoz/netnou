@@ -1299,12 +1299,17 @@ summary.days-head .icon { align-self: center; width: 20px; height: 20px; color: 
 .row.journey { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; row-gap: 4px; column-gap: 10px; padding-block: 10px; }
 .rows.journeys > li + li { border-top: 1px solid var(--border); }
 .row.journey .way { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 4px; min-width: 0; padding-top: 6px; }
+/* (each arrow with the step it leads to) */
+.row.journey .step { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+/* (while the list for other minutes or another pace is on its way) */
+.rows.journeys.waiting { opacity: 0.55; }
+.panel-empty.busy { color: var(--text); }
 .row.journey .way .icon { width: 18px; height: 18px; flex: none; }
 .row.journey .way .then { width: 12px; height: 12px; color: var(--text-muted); }
 .row.journey .ride { position: relative; display: inline-flex; min-width: 0; }
 /* (the flag at the badge's shoulder, as wide as it needs, and the room for it) */
 .row.journey .ride:has(.flag) { margin-inline-end: 19px; }
-.row.journey .flag { position: absolute; top: -10px; inset-inline-start: calc(100% - 6px); padding: 0 3px; border: 1px solid #fff; border-radius: 5px; background: var(--delay-none); color: #fff; font-size: 12px; font-weight: 700; line-height: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.row.journey .flag { position: absolute; top: -10px; inset-inline-start: calc(100% - 6px); padding: 0 3px; border: 1px solid var(--letters); border-radius: 5px; background: var(--delay-none); color: var(--letters); font-size: 12px; font-weight: 700; line-height: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .row.journey .flag[data-delay="early"] { background: var(--delay-early); }
 .row.journey .flag[data-delay="ok"] { background: var(--delay-ok); }
 .row.journey .flag[data-delay="major"] { background: var(--delay-major); }
@@ -1318,12 +1323,14 @@ summary.days-head .icon { align-self: center; width: 20px; height: 20px; color: 
 .row.journey.walk-only:hover { background: none; }
 .row.journey.walk-only .icon { width: 22px; height: 22px; }
 /* (its room while it is on its way: that of five of them, so that the sheet does not grow under a finger) */
-.list-room { min-height: 340px; }
+.list-room { min-height: 440px; }
 .later-row { display: flex; justify-content: center; padding: 10px 14px 18px; }
 .later-row .later { min-height: 44px; padding: 0 18px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
 .later-row .later:hover { background: var(--bg-subtle); }
 /* (under the heading, what they are searched with: links to the settings, each whole on one line) */
 .panel-head .journey-facts { color: var(--text-muted); line-height: 1.5; }
+/* (without a way back above the heading the corner's buttons reach down to this line: clear of them) */
+.panel-head:not(:has(.panel-back)) .journey-facts { margin-top: 14px; }
 .panel-head .journey-facts .link { position: relative; color: var(--accent); font: inherit; white-space: nowrap; text-underline-offset: 2px; }
 
 .row.stop { grid-template-columns: 32px var(--time-width) var(--late-width) 1fr auto; }
@@ -2354,7 +2361,8 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
 
 /* Numbers and what is written with them keep their order: "+2", "13:39+2", 05:13–23:40. */
 :root[dir="rtl"] .delay { direction: ltr; unicode-bidi: isolate; }
-:root[dir="rtl"] .row.journey .flag { direction: ltr; unicode-bidi: isolate; }
+/* (which turns its own sides about as well: at the shoulder on the left, where the room for it is) */
+:root[dir="rtl"] .row.journey .flag { direction: ltr; unicode-bidi: isolate; inset-inline-start: auto; inset-inline-end: calc(100% - 6px); }
 /* (a time by its own first letter: "1:36 PM" stays so in Urdu, "1:36 م" reads from the right in Arabic) */
 :root[dir="rtl"] :is(.row .time, .row .minutes, .board-rows .at, .board-rows .minutes, .board-clock, .platform, .hour-lines .hh) { unicode-bidi: plaintext; }
 :root[dir="rtl"] :is(.row .time, .row .minutes, .platform) { text-align: right; }

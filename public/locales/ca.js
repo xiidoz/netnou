@@ -318,6 +318,7 @@ export default {
   'where.title': 'Cap a on?',
   'where.from': 'Trajectes des d’aquí',
   'where.mode': 'Cap a on des de {stop}?',
+  'where.none': 'No hi ha cap altra parada amb aquest nom.',
   'journeys.to': 'A {stop}',
   'journeys.pace': 'Ritme a peu {step}',
   'journeys.change': '{what}, canvia-ho',

@@ -318,6 +318,7 @@ export default {
   'where.title': 'إلى أين؟',
   'where.from': 'رحلات من هنا',
   'where.mode': 'إلى أين من {stop}؟',
+  'where.none': 'لا توجد محطة أخرى بهذا الاسم.',
   'journeys.to': 'إلى {stop}',
   'journeys.pace': 'سرعة المشي: {step}',
   'journeys.change': '{what}، تغيير',

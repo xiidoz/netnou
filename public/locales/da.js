@@ -319,6 +319,7 @@ export default {
   'where.title': 'Hvorhen?',
   'where.from': 'Forbindelser herfra',
   'where.mode': 'Hvorhen fra {stop}?',
+  'where.none': 'Intet andet stoppested med det navn.',
   'journeys.to': 'Til {stop}',
   'journeys.pace': 'Gangtempo: {step}',
   'journeys.change': '{what}, ændr',
