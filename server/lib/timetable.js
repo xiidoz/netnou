@@ -556,6 +556,8 @@ export class Schedule {
     this.tripRoute = trips.route;
     this.tripService = trips.service;
     this.tripHeadsign = trips.headsign;
+    // (the same number for the trips one vehicle runs in a row, -1 for none: #429)
+    this.tripBlock = trips.block;
     this.patternStart = patterns.start;
     this.patternStops = patterns.stops;
     this.profileStart = profiles.start;
