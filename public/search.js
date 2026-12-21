@@ -708,7 +708,9 @@ export function stopOf(index, i) {
  * @param view what the map shows, [south, west, north, east], null if not known
  * @param favourites the numbers of the stops that are favourites (favouritesIn)
  * @param away a place whose stops are left out, { lat, lon, m }: those within
- *   `m` metres of it, as where one looks for a stop to go to from there (#430)
+ *   `m` metres of it, as where one looks for a stop to go to from there
+ *   (#430): then the stop named as its town, its station, comes first once
+ *   that name is typed in full, as whoever goes to Erlangen means it
  * @returns up to `limit` of { name, lat, lon, modes, town, favourite } (stopOf),
  *   and more where more favourites match; `favourite` only where it is one
  */
@@ -743,7 +745,10 @@ export function search(index, query, { near = null, view = null, limit = 8, favo
     if (match !== NOT) first.push({ i, match, weight: weigh(index.service[i], index.lat[i], index.lon[i], near) });
   }
   first.sort(inOrder(index));
+  const typed = wordsOf(query).join(' ');
+  const station = ({ i }) => nameOf(index, i) === index.towns.names[index.townOf[i]] && wordsOf(nameOf(index, i)).join(' ') === typed;
   const rest = best.filter(({ i }) => !favourites.includes(i));
+  if (away) rest.sort((a, b) => station(b) - station(a));
   return [...first, ...rest].slice(0, Math.max(limit, first.length)).map(({ i }) => result(i));
 }
 

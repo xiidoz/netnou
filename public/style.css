@@ -1317,6 +1317,8 @@ summary.days-head .icon { align-self: center; width: 20px; height: 20px; color: 
 .row.journey.walk-only { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto; align-items: center; cursor: default; }
 .row.journey.walk-only:hover { background: none; }
 .row.journey.walk-only .icon { width: 22px; height: 22px; }
+/* (its room while it is on its way: that of five of them, so that the sheet does not grow under a finger) */
+.list-room { min-height: 340px; }
 .later-row { display: flex; justify-content: center; padding: 10px 14px 18px; }
 .later-row .later { min-height: 44px; padding: 0 18px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
 .later-row .later:hover { background: var(--bg-subtle); }

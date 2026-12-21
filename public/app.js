@@ -54,6 +54,8 @@ const QUICK_RETRIES = 5; // so often in a row; the realtime feed may also be dow
 const PANEL_REFRESH_MS = 15_000;
 // (the connections from a stop to another: as long as the server keeps an answer for whoever asks the same, #430)
 const JOURNEYS_REFRESH_MS = 30_000;
+// (and where its search has too many questions already, after these, and then no more by itself)
+const BUSY_MS = [5000, 10_000, 20_000];
 // How often a stop asks also for its departures after those it lists, which the page keeps for while its connection is
 // lost (#364): not with every refresh, as they are many more.
 const LATER_MS = 5 * 60_000;
@@ -5227,7 +5229,7 @@ let choosing = null;
  * Chooses a language from the list. The one in use closes the list, and is
  * kept where it came only from the address. Another one: its texts loaded
  * first, after a second with "Loading …" on its row, and without an answer
- * in time "No connection right now", and nothing changes. Then it is kept,
+ * in time "Offline right now", and nothing changes. Then it is kept,
  * or where it is the browser's own the choice goes (the page follows the
  * browser again), and the page loads again in it. Where the browser asks for
  * no language like it, the way back goes with it: the bubble on the next
@@ -6461,6 +6463,21 @@ function waitForList(selection) {
   }, SLOW_MS);
 }
 
+/**
+ * In place of a list of connections (#430) that the search of the server had
+ * no room for: that the page asks again by itself, as long as it does
+ * (BUSY_MS), and a button to ask at once, which begins that anew.
+ */
+function showBusy(selection) {
+  const again = (selection.busy = (selection.busy ?? 0) + 1) <= BUSY_MS.length;
+  const said = el('p', { class: 'panel-empty', role: 'status', text: again ? `${t('journeys.busy')} ${t('journeys.again')}` : t('journeys.busy') });
+  fillPanel([failedHead(selection)], el('div', { class: 'list-room' }, [said, retryButton(() => {
+    selection.busy = 0;
+    return loadSelection(true);
+  })]));
+  focusRetry();
+}
+
 /** A stop as api/journeys is asked for it: by its place, as the search has it, which holds for as long as the timetable does. */
 const placeAsked = ({ lat, lon }) => `${lat.toFixed(5)},${lon.toFixed(5)}`;
 
@@ -6532,7 +6549,8 @@ async function loadSelection(first = false) {
         if (choiceDialog.open) renderChoice();
       }
       if (takeAnswer(selection, data, first)) return;
-    } else if (first) {
+    } else if (first && selection.type === 'journeys' && res.status === 503) showBusy(selection);
+    else if (first) {
       panelBody.replaceChildren(el('p', { class: 'panel-empty', text: t('panel.noData') }));
       // (no station where the search has one: its list is of another timetable than the server's)
       if (selection.at) forgetSearchList();
@@ -6557,7 +6575,8 @@ async function loadSelection(first = false) {
   }
   // (a stop's departures for while the connection is lost soon after its first answer, which came without them; while
   // no answer comes at all, sooner, #365)
-  if (state.selection === selection && selection.turn === turn && !document.hidden) panelTimer = setTimeout(loadSelection, selection.failing && selection.unanswered ? retryIn(begun, ++detailTries) : selection.laterSoon ? LATER_FIRST_MS : selection.type === 'journeys' ? JOURNEYS_REFRESH_MS : PANEL_REFRESH_MS);
+  const pause = selection.busy ? BUSY_MS[selection.busy - 1] : selection.failing && selection.unanswered ? retryIn(begun, ++detailTries) : selection.laterSoon ? LATER_FIRST_MS : selection.type === 'journeys' ? JOURNEYS_REFRESH_MS : PANEL_REFRESH_MS;
+  if (state.selection === selection && selection.turn === turn && !document.hidden && pause !== undefined) panelTimer = setTimeout(loadSelection, pause);
   delete selection.laterSoon;
 }
 
@@ -6602,6 +6621,7 @@ function keepLater(selection, data) {
  */
 function takeAnswer(selection, data, first, sentAt = null) {
   selection.loaded = true;
+  delete selection.busy;
   delete selection.back;
   connected(selection);
   if (selection.type === 'station') keepLater(selection, data);
@@ -7184,7 +7204,7 @@ function showsDelays(selection) {
  * (shownAt), and what that means for them: the delays they show not current
  * any more (staleness). Where the page shows what it held at a start without
  * a connection and has not had an answer or a failure yet, that it connects
- * (#362): "keine Verbindung" only once it could not. Null while it is neither.
+ * (#362): "offline" only once it could not. Null while it is neither.
  */
 function lostSince() {
   const selection = state.selection;
@@ -7530,7 +7550,7 @@ function backFromFailed() {
 // it holds for its address (held.js) opens at once, as Back without a
 // connection opens it (restore), saying how old it is and that the page
 // connects: its own first question decides, its answer taking the place of
-// what was held, its failing making the note "keine Verbindung". The installed
+// what was held, its failing making the note "offline". The installed
 // app, which starts at the map, opens again what was open when it went away,
 // if any of it lies ahead, in a step of its own. Where nothing is held, the
 // address asks for itself, and says that it loads once the connection is back
@@ -7780,7 +7800,7 @@ function notesList(notes, own = [], alert = null) {
     return item;
   };
   // (first that the connection is lost, with the dot of the status line in the card: see "a connection lost". Never cut:
-  // where it does not fit, it goes on in a second line, broken between its parts only, "Stand 13:37 · keine Verbindung")
+  // where it does not fit, it goes on in a second line, broken between its parts only, "Stand 13:37 · offline")
   const lostNote = lostSince();
   const connecting = Boolean(state.selection?.connecting) && !state.selection?.failing;
   const connection = lostNote ? el('li', { class: `connection warning${connecting ? ' connecting' : ''}` }, [el('span', {}, [

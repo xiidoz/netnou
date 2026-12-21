@@ -105,7 +105,7 @@ export default {
   // Without realtime data, once it is clear that there is none:
   'status.outage': 'No delay data right now, all by timetable',
   'status.noTimetable': 'No timetable data',
-  'status.noConnection': 'No connection to the server',
+  'status.noConnection': 'Offline right now',
 
   // While the server has no timetable yet: what it is doing, by the state and step it reports.
   'loading.starting': 'The server is starting …',
@@ -236,7 +236,7 @@ export default {
   // The one tip, once, on landing at the address of a stop, above its departures; with a mouse the second.
   'tip.departure': 'Tap a departure to see its vehicle on the map',
   'tip.departureMouse': 'Click a departure to see its vehicle on the map',
-  'map.vehiclesLoad': 'Vehicles load once the connection is back.',
+  'map.vehiclesLoad': 'Vehicles load once back online.',
   // Where the address asks for another language than the visitor's browser (#287): written in this language, offering it
   // on a page in another one. The switch does what choosing the language in the settings does; the other ends the offer.
   'offer.text': 'This page is also available in English.',
@@ -250,7 +250,7 @@ export default {
   'languages.none': 'Not in the list.',
   'languages.count': { one: '{count} language', other: '{count} languages' },
   // on the row of a language chosen without a connection, and in the bubble below
-  'languages.offline': 'No connection right now',
+  'languages.offline': 'Offline right now',
   // under the language in use where the browser keeps nothing a page stores (all its site data blocked)
   'languages.notKept': 'Not kept in this browser',
   // After a language was chosen that the browser asks for none like: the bubble with the way back, written in the
@@ -267,13 +267,13 @@ export default {
   'panel.loading': 'Loading …',
   'panel.noData': 'There is no data on this right now.',
   // in place of details that did not load for want of a connection, with panel.retry below it: the page tries again by itself as well
-  'panel.loadFailed': 'No connection right now – loads once it’s back.',
+  'panel.loadFailed': 'Offline right now – loads once back online.',
   // the first note under the name of a stop, a trip or a line while their answers do not come: how old what they show is,
   // the time of their last answer ("as of"), whether or not the page saw the connection go
-  'panel.offline': 'As of {time} · no connection',
+  'panel.offline': 'As of {time} · offline',
   // panel.offline a while after the last answer, once the delays the details show are grey: the last ones known, for as
   // long as the connection stays away
-  'panel.offlineStale': 'As of {time} · no connection · delays not current',
+  'panel.offlineStale': 'As of {time} · offline · delays not current',
   // in place of panel.offline where the page shows what it held at a start without a connection and has not yet asked
   // the server itself: whether there is a connection is not known yet
   'panel.connecting': 'As of {time} · connecting …',
@@ -408,7 +408,7 @@ export default {
   'choice.direction': '{line} to {to}',
   'departures.none': 'No departures in the next 24 hours.',
   // after the last departure the page holds while the connection is lost, or alone where all have left: it holds only those of its last answer
-  'departures.whenBack': 'More departures once the connection is back.',
+  'departures.whenBack': 'More departures once back online.',
   'departures.cancelled': 'cancelled',
   // how long until a departure leaves: under a minute, and in whole minutes
   'departures.now': 'now',
@@ -467,9 +467,12 @@ export default {
   'journeys.rowSaid': '{way}. Leaves {dep}, arrives {arr}, {duration}, {changes}. {when}.',
   // at the end of the list, the next connections
   'journeys.later': 'Later connections',
-  // in place of the list: none found, with a button to look for another stop; and the server has too many questions just now
+  // in place of the list: none found, with a button to look for another stop
   'journeys.none': 'No connections to {stop} found in the next 24 hours.',
   'journeys.other': 'Another destination',
+  // in place of the list: the server has too many questions for connections just now, and that the page asks again by itself, as long as it does
+  'journeys.busy': 'Lots of people are searching right now.',
+  'journeys.again': 'Trying again shortly …',
   // in place of journeys.later while the connection is lost
   'journeys.whenBack': 'More connections once back online.',
 

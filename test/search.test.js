@@ -586,6 +586,23 @@ test('stops around a place are left out, favourites too, and others take their p
   assert.deepEqual(found('plärrer', { favourites, away: around('nürnberg plärrer') })[0], 'Hersbruck Plärrer');
 });
 
+test('to go to, the stop named as its town comes first once its name is typed in full, though others there have more service (#430)', () => {
+  const small = buildIndex(listOf([
+    ['Erlangen', 49.59589, 11.00201, 100, ['regional'], 'Erlangen'],
+    ['Erlangen Arcaden', 49.594, 11.0035, 900, ['bus'], 'Erlangen'],
+    ['Rathaus', 49.8, 11.3, 10, ['bus'], 'Ried'],
+    ['Nürnberg Rathaus', 49.455, 11.077, 500, ['bus'], 'Nürnberg'],
+  ]));
+  const found = (query, more) => search(small, query, more).map((stop) => stop.name);
+  const away = { lat: 49.44809, lon: 11.0648, m: 400 };
+  assert.deepEqual(found('Erlangen', { away }), ['Erlangen', 'Erlangen Arcaden']);
+  assert.deepEqual(found(' erlangen ', { away })[0], 'Erlangen');
+  // (not yet while it is typed, nor in the search for anything, where the town itself is found; nor a name that is no town's)
+  assert.deepEqual(found('erlang', { away })[0], 'Erlangen Arcaden');
+  assert.deepEqual(found('Erlangen')[0], 'Erlangen Arcaden');
+  assert.deepEqual(found('Rathaus', { away })[0], 'Nürnberg Rathaus');
+});
+
 test('a favourite that matches comes first among the stops, the others after it in their order (#245)', () => {
   const before = names('nürnberg', { limit: 4 });
   assert.notEqual(before[0], 'Nürnberg Hauptmarkt');

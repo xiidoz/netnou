@@ -195,7 +195,7 @@ test('a stop asks for its departures after those listed now and then, keeps them
   assert.match(app, /const LATER_MS = 5 \* 60_000;/);
   assert.match(app, /return selection\.type === 'station' && !first && \(selection\.laterLines !== choiceValue\(lines\) \|\| !\(Date\.now\(\) - selection\.laterAt < LATER_MS\)\);/);
   // (not with the first question, which comes as small as before; right after its answer; of all lines where they can be shown)
-  assert.match(app, /panelTimer = setTimeout\(loadSelection, selection\.failing && selection\.unanswered \? retryIn\(begun, \+\+detailTries\) : selection\.laterSoon \? LATER_FIRST_MS : selection\.type === 'journeys' \? JOURNEYS_REFRESH_MS : PANEL_REFRESH_MS\);/);
+  assert.match(app, /const pause = selection\.busy \? BUSY_MS\[selection\.busy - 1\] : selection\.failing && selection\.unanswered \? retryIn\(begun, \+\+detailTries\) : selection\.laterSoon \? LATER_FIRST_MS : selection\.type === 'journeys' \? JOURNEYS_REFRESH_MS : PANEL_REFRESH_MS;/);
   assert.match(app, /\(state\.view === 'lines' \|\| \(later && !FIXED\)\) && state\.board === null \? '&list=lines' : ''/);
   assert.match(app, /\$\{later \? '&later=1' : ''\}`;/);
   assert.match(app, /connected\(selection\);\s*if \(selection\.type === 'station'\) keepLater\(selection, data\);/);
@@ -492,6 +492,25 @@ test('the list of connections asks again by itself, with its own minutes and pac
   // (where a rider goes is kept in the page alone: not in the browser for a start without a connection)
   assert.match(app, /if \(entry\.board === null && selection\.type !== 'journeys' && !selection\.arrival && !selection\.near\) holdDetails\(/);
   assert.match(app, /holdLast\(entry\.board === null && selection\.type !== 'journeys' \? path : ''\)/);
+});
+
+test('while the server has too many questions for connections, the page asks again after 5, 10 and 20 s, and then waits for the button (#430)', () => {
+  const app = withoutComments(read('app.js'));
+  assert.match(app, /const BUSY_MS = \[5000, 10_000, 20_000\];/);
+  assert.match(app, /else if \(first && selection\.type === 'journeys' && res\.status === 503\) showBusy\(selection\);\s*else if \(first\) \{/);
+  // (that it asks again only while it does)
+  assert.match(app, /const again = \(selection\.busy = \(selection\.busy \?\? 0\) \+ 1\) <= BUSY_MS\.length;/);
+  assert.match(app, /again \? `\$\{t\('journeys\.busy'\)\} \$\{t\('journeys\.again'\)\}` : t\('journeys\.busy'\)/);
+  assert.match(app, /const pause = selection\.busy \? BUSY_MS\[selection\.busy - 1\] : /);
+  // (an answer ends it, and the button begins anew)
+  assert.match(app, /selection\.loaded = true;\s*delete selection\.busy;/);
+});
+
+test('the page says "offline" of its own connection, not a word that connections to travel have as well (#430)', async () => {
+  for (const key of ['panel.offline', 'panel.offlineStale', 'panel.loadFailed', 'departures.whenBack', 'languages.offline', 'status.noConnection', 'map.vehiclesLoad']) {
+    assert.doesNotMatch(en[key], /connection/i, key);
+    assert.doesNotMatch((await import('../public/locales/de.js')).default[key], /Verbindung/, key);
+  }
 });
 
 test('the walk to a stop close by stays on one line where it fits on one (#430)', () => {
@@ -1124,7 +1143,7 @@ test('a time of another day than now is said with its day: yesterday, a weekday 
   // a time ahead of the page's clock, where the server's runs ahead: the time alone
   assert.equal(formatWhen(at('2026-11-17T15:37:00Z'), now), '16:37');
   // the note as it reads
-  assert.equal(t('panel.offline', { time: formatWhen(at('2026-11-16T12:37:00Z'), now) }), 'Stand gestern 13:37 · keine Verbindung');
+  assert.equal(t('panel.offline', { time: formatWhen(at('2026-11-16T12:37:00Z'), now) }), 'Stand gestern 13:37 · offline');
   // in English, in the visitor's regional variant
   await loadLanguage('en', ['en-US']);
   assert.equal(plain(formatWhen(at('2026-11-16T12:37:00Z'), now)), 'yesterday, 1:37 PM');
@@ -1516,8 +1535,8 @@ test('long without an answer, the details show their delays grey for as long as 
   // the note is never cut: it goes on in a second line, between its parts, with its dot
   assert.match(app, /if \(!item\.classList\.contains\('connection'\)\) open\(item\);/);
   assert.match(css, /\.panel-head \.notes \.connection \.part \{ display: inline; padding: 0; white-space: nowrap; overflow: visible; \}/);
-  assert.match(read('locales/de.js'), /'panel\.offline': 'Stand \{time\} · keine Verbindung',\s*'panel\.offlineStale': 'Stand \{time\} · keine Verbindung · Verspätungen veraltet',/);
-  assert.match(read('locales/en.js'), /'panel\.offline': 'As of \{time\} · no connection',[^]*'panel\.offlineStale': 'As of \{time\} · no connection · delays not current',/);
+  assert.match(read('locales/de.js'), /'panel\.offline': 'Stand \{time\} · offline',\s*'panel\.offlineStale': 'Stand \{time\} · offline · Verspätungen veraltet',/);
+  assert.match(read('locales/en.js'), /'panel\.offline': 'As of \{time\} · offline',[^]*'panel\.offlineStale': 'As of \{time\} · offline · delays not current',/);
   assert.match(css, /#panel\.stale \.delay \{ color: var\(--text-muted\); \}/);
   // the folded card does not say what the head says, and a sheet up to it stays below it as it grows
   assert.match(css, /:root\[data-lost\] \.status\[data-state="error"\] \{ display: none; \}/);
