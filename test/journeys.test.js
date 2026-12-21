@@ -221,6 +221,23 @@ test('live data: a late feeder misses its change; a late trip is taken though it
   assert.equal(ask(live(timetable, { b1: { delays: [900, 900] } })), '4 A 08:00 B 08:10, 9 B 08:20 D 08:40');
 });
 
+test('live data: a trip running early is taken though no trip as planned gets there that fast', async () => {
+  // (X → D is planned to take 30 minutes; the direct bus is planned to be quicker)
+  const timetable = await network({
+    stops: { A: 49.40, X: 49.42, M: 49.44, D: 49.46 },
+    trips: [
+      ['Z', 'z1', ['A 07:50', 'D 08:12']],
+      ['4', 'a1', ['A 07:50', 'X 08:00']],
+      ['9', 't2', ['X 08:01', 'M 08:16', 'D 08:31']],
+    ],
+  });
+  const journeys = new Journeys(timetable);
+  const ask = (realtime) => fastest(timetable, journeys, { from: 'A', to: 'D', since: '07:45', realtime });
+  assert.equal(ask(null), 'Z A 07:50 D 08:12');
+  // (t2 ten minutes early at M and 22 at D: there at 08:09)
+  assert.equal(ask(live(timetable, { t2: { delays: [0, -600, -1320] } })), '4 A 07:50 X 08:00, 9 X 08:01 D 08:09');
+});
+
 test('a cancelled trip is not taken, nor is anybody let on or off at a stop a trip passes', async () => {
   const timetable = await network({
     // (the buses come from F, south of A, where the trams do not go)

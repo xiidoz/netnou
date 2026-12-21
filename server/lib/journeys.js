@@ -59,8 +59,17 @@ export function walkSeconds(metres, pace) {
 
 /** Later than any time of a search, which counts in seconds from the time asked for. */
 const INF = 0x3fffffff;
-/** How many service days the trips of each route are kept for at once (dayIndex). */
-const DAYS_KEPT = 4;
+/** How many service days the trips of each route are kept for at once (dayIndex): the four a search looks at, and the one after, where an answer goes on into it. */
+const DAYS_KEPT = 5;
+/** For how many destinations the lower bounds are kept at once (lowerBounds). */
+const BOUNDS_KEPT = 4;
+
+/** A typed array of the same kind twice as long, with the same beginning. */
+const grow = (array) => {
+  const longer = new array.constructor(2 * array.length);
+  longer.set(array);
+  return longer;
+};
 
 const metresApart = (lat1, lon1, lat2, lon2) => Math.hypot((lon2 - lon1) * Math.cos((((lat1 + lat2) / 2) * Math.PI) / 180), lat2 - lat1) * 111_320;
 const cellKey = (row, col) => (row + 10_000) * 40_000 + col + 20_000;
@@ -101,6 +110,9 @@ export class Journeys {
     }
     this.station = Int32Array.from(stations);
     this.stationCount = stations.length;
+    // (and the station of each stop of a pattern, side by side with patternStops)
+    this.stationAt = new Int32Array(patternStops.length);
+    for (let k = 0; k < patternStops.length; k++) this.stationAt[k] = this.cid[stationOf[patternStops[k]]];
 
     // The trips of each pattern in the order of their first departures.
     const first = new Int32Array(patternCount + 1);
@@ -125,36 +137,35 @@ export class Journeys {
       return true;
     };
     this.patternRouteStart = new Int32Array(patternCount + 1);
-    const routePattern = [];
-    const routeTripStart = [];
-    this.routeTrips = new Int32Array(tripCount);
-    this.routeOfTrip = new Int32Array(tripCount).fill(-1);
-    let filled = 0;
+    const routeOfTrip = new Int32Array(tripCount);
+    let routeCount = 0;
+    const lastOf = []; // (the last trip of each route of the pattern so far)
     for (let p = 0; p < patternCount; p++) {
-      this.patternRouteStart[p] = routePattern.length;
+      this.patternRouteStart[p] = routeCount;
       const n = patternStart[p + 1] - patternStart[p];
-      const routes = [];
+      lastOf.length = 0;
       for (let k = first[p]; k < first[p + 1]; k++) {
         const t = ofPattern[k];
-        const route = routes.find((trips) => keepsBehind(trips[trips.length - 1], t, n));
-        if (route) route.push(t);
-        else routes.push([t]);
+        let r = 0;
+        while (r < lastOf.length && !keepsBehind(lastOf[r], t, n)) r++;
+        lastOf[r] = t;
+        routeOfTrip[t] = routeCount + r;
       }
-      for (const trips of routes) {
-        const r = routePattern.length;
-        routePattern.push(p);
-        routeTripStart.push(filled);
-        for (const t of trips) {
-          this.routeTrips[filled++] = t;
-          this.routeOfTrip[t] = r;
-        }
-      }
+      routeCount += lastOf.length;
     }
-    this.patternRouteStart[patternCount] = routePattern.length;
-    routeTripStart.push(filled);
-    this.routePattern = Int32Array.from(routePattern);
-    this.routeTripStart = Int32Array.from(routeTripStart);
-    this.routeCount = routePattern.length;
+    this.patternRouteStart[patternCount] = routeCount;
+    this.routeCount = routeCount;
+    this.routePattern = new Int32Array(routeCount);
+    for (let p = 0; p < patternCount; p++) this.routePattern.fill(p, this.patternRouteStart[p], this.patternRouteStart[p + 1]);
+    // (the trips of each route in the order they joined it)
+    this.routeTripStart = new Int32Array(routeCount + 1);
+    for (let t = 0; t < tripCount; t++) this.routeTripStart[routeOfTrip[t] + 1]++;
+    for (let r = 0; r < routeCount; r++) this.routeTripStart[r + 1] += this.routeTripStart[r];
+    this.routeTrips = new Int32Array(tripCount);
+    {
+      const next = this.routeTripStart.slice(0, routeCount);
+      for (let k = 0; k < tripCount; k++) this.routeTrips[next[routeOfTrip[ofPattern[k]]]++] = ofPattern[k];
+    }
 
     // Each station's visits: the patterns that call at it and where.
     const visits = new Int32Array(this.stationCount + 1);
@@ -162,7 +173,7 @@ export class Journeys {
     for (let c = 0; c < this.stationCount; c++) visits[c + 1] += visits[c];
     this.visitStart = visits;
     this.visitPattern = new Int32Array(patternStops.length);
-    this.visitPosition = new Int32Array(patternStops.length);
+    this.visitPosition = new Uint16Array(patternStops.length);
     {
       const next = visits.slice(0, this.stationCount);
       for (let p = 0; p < patternCount; p++) {
@@ -185,9 +196,261 @@ export class Journeys {
       this.blockTrips.get(block[t]).push(t);
     }
     for (const trips of this.blockTrips.values()) trips.sort((a, b) => tripStart[a] - tripStart[b] || a - b);
+    this.hops = this.#findHops(first, ofPattern);
+    // (the latest any trip calls anywhere, in seconds from the start of its service day; none calls before it starts)
+    this.lastTime = 0;
+    for (let t = 0; t < tripCount; t++) {
+      const n = patternStart[tripPattern[t] + 1] - patternStart[tripPattern[t]];
+      this.lastTime = Math.max(this.lastTime, tripStart[t] + profileTimes[profileStart[tripProfile[t]] + 2 * n - 1]);
+    }
+    this.liveHops = { realtime: null, hops: this.hops };
+    this.kept = new Map();
     this.days = new Map();
     this.live = { realtime: null, late: new Int32Array(this.routeCount), early: new Int32Array(this.routeCount) };
     this.noDelays = this.live;
+  }
+
+  /**
+   * The hops of trips between stations, for the lower bounds of a search
+   * (lowerBounds): for every two stations that a trip calls at one right
+   * after the other, the least time any trip takes from the one to the
+   * other as planned – from its departure to its arrival at the next stop,
+   * or to its departure there where that is earlier. Riding on (#rideOn) is
+   * a hop as well: from where a trip ends to the second stop of any trip its
+   * vehicle runs later, from the arrival to the departure there (none where
+   * that is earlier). In seconds, up to 65535; as the hops into each station.
+   */
+  #findHops(first, ofPattern) {
+    const { patternStart, patternStops, stationOf, tripProfile, profileStart, profileTimes } = this.schedule;
+    const patternCount = patternStart.length - 1;
+    const { cid } = this;
+    // The least time of each hop of each pattern, over the running times of its trips.
+    const least = new Int32Array(patternStops.length).fill(INF);
+    const seen = new Int32Array(profileStart.length).fill(-1);
+    for (let p = 0; p < patternCount; p++) {
+      const base = patternStart[p];
+      const n = patternStart[p + 1] - base;
+      for (let k = first[p]; k < first[p + 1]; k++) {
+        const profile = tripProfile[ofPattern[k]];
+        if (seen[profile] === p) continue;
+        seen[profile] = p;
+        const at = profileStart[profile];
+        for (let i = 0; i + 1 < n; i++) {
+          const hop = Math.min(profileTimes[at + 2 * i + 2], profileTimes[at + 2 * i + 3]) - profileTimes[at + 2 * i + 1];
+          if (hop < least[base + i]) least[base + i] = hop;
+        }
+      }
+    }
+    // Riding on: from the last stop of a trip to the second of each one after it in its block.
+    const ridesOn = new Map(); // station → [the station a vehicle comes from, seconds]
+    const ends = (t) => {
+      const p = this.schedule.stopCount(t) - 1;
+      return { station: cid[stationOf[this.schedule.stopsOf(t)[p]]], at: Math.min(this.schedule.schedArr(t, p), this.schedule.schedDep(t, p)) };
+    };
+    for (const trips of this.blockTrips.values()) {
+      const latest = new Map(); // station where an earlier trip ends → the latest it gets there
+      const pairs = new Map();
+      for (const t of trips) {
+        if (this.schedule.stopCount(t) > 1) {
+          const to = cid[stationOf[this.schedule.stopsOf(t)[1]]];
+          const leaves = Math.min(this.schedule.schedArr(t, 1), this.schedule.schedDep(t, 1));
+          for (const [from, arrives] of latest) {
+            if (from === to) continue;
+            const key = from * this.stationCount + to;
+            pairs.set(key, Math.min(pairs.get(key) ?? INF, Math.max(0, leaves - arrives)));
+          }
+        }
+        const end = ends(t);
+        latest.set(end.station, Math.max(latest.get(end.station) ?? -INF, end.at));
+      }
+      for (const [key, seconds] of pairs) {
+        const to = key % this.stationCount;
+        if (!ridesOn.has(to)) ridesOn.set(to, []);
+        ridesOn.get(to).push([Math.floor(key / this.stationCount), seconds]);
+      }
+    }
+    // Into each station, by its visits: from the station before, once each, the least time.
+    const n = this.stationCount;
+    const { visitStart, visitPattern, visitPosition, stationAt } = this;
+    const start = new Int32Array(n + 1);
+    let other = new Int32Array(1 << 20);
+    let seconds = new Int32Array(1 << 20);
+    let kept = 0;
+    const slot = new Int32Array(n).fill(-1); // (where a station is among those into the one at hand, or -1)
+    const add = (a, hop) => {
+      if (slot[a] >= 0) {
+        if (hop < seconds[slot[a]]) seconds[slot[a]] = hop;
+        return;
+      }
+      if (kept === other.length) {
+        other = grow(other);
+        seconds = grow(seconds);
+      }
+      slot[a] = kept;
+      other[kept] = a;
+      seconds[kept++] = hop;
+    };
+    for (let b = 0; b < n; b++) {
+      start[b] = kept;
+      for (let v = visitStart[b]; v < visitStart[b + 1]; v++) {
+        if (visitPosition[v] === 0) continue;
+        const k = patternStart[visitPattern[v]] + visitPosition[v] - 1;
+        if (stationAt[k] !== b) add(stationAt[k], least[k]);
+      }
+      for (const [a, hop] of ridesOn.get(b) ?? []) add(a, hop);
+      for (let e = start[b]; e < kept; e++) slot[other[e]] = -1;
+    }
+    start[n] = kept;
+    return { start, other: other.subarray(0, kept), seconds: Uint16Array.from(seconds.subarray(0, kept), (hop) => Math.min(hop, 65_535)) };
+  }
+
+  /**
+   * The hops with the live data: where a trip, by its delays, gets from one
+   * stop to the next quicker than any as planned, or a vehicle from the end
+   * of one trip to the second stop of its next one (riding on), that hop
+   * takes as long as it does then. A trip that by the live data gets to a
+   * stop before it left the one before counts as taking no time there: a
+   * connection that went back in time with it is not looked for.
+   */
+  #hopsWith(realtime) {
+    if (!realtime) return this.hops;
+    if (this.liveHops.realtime === realtime) return this.liveHops.hops;
+    const hops = { ...this.hops, seconds: this.hops.seconds.slice() };
+    const lower = (a, b, seconds) => {
+      if (a === b) return;
+      const s = Math.max(0, seconds);
+      for (let e = hops.start[b]; e < hops.start[b + 1]; e++) {
+        if (hops.other[e] === a) {
+          if (s < hops.seconds[e]) hops.seconds[e] = s;
+          break;
+        }
+      }
+    };
+    const s = this.schedule;
+    const stationAt = (t, p) => this.cid[s.stationOf[s.stopsOf(t)[p]]];
+    // (when trip t calls at position p by the live data of its row: arrival, departure)
+    const arr = (t, row, p) => s.schedArr(t, p) + (row < 0 ? 0 : realtime.arrDelay(row, p) ?? 0);
+    const dep = (t, row, p) => s.schedDep(t, p) + (row < 0 ? 0 : realtime.depDelay(row, p) ?? 0);
+    const reaches = (t, row, p) => Math.min(arr(t, row, p), dep(t, row, p));
+    const ridingOn = (t, row, next, nextRow) => {
+      if (s.stopCount(next) < 2) return;
+      const end = s.stopCount(t) - 1;
+      lower(stationAt(t, end), stationAt(next, 1), reaches(next, nextRow, 1) - reaches(t, row, end));
+    };
+    for (let d = 0; d < realtime.dates.length; d++) {
+      const date = realtime.dates[d];
+      for (let row = realtime.dayStart[d]; row < realtime.dayStart[d + 1]; row++) {
+        if (realtime.cancelled[row] === 1) continue;
+        const t = realtime.trip[row];
+        const n = s.stopCount(t);
+        for (let p = 0; p + 1 < n; p++) lower(stationAt(t, p), stationAt(t, p + 1), reaches(t, row, p + 1) - dep(t, row, p));
+        const next = this.#nextInBlock(t, date);
+        if (next >= 0) ridingOn(t, row, next, realtime.row(d, next));
+        const before = this.#previousInBlock(t, date);
+        if (before >= 0) ridingOn(before, realtime.row(d, before), t, row);
+      }
+    }
+    this.liveHops = { realtime, hops };
+    return hops;
+  }
+
+  /**
+   * Lower bounds on the time from every station to the given one, in
+   * seconds. However a rider goes, by trips and walks, it takes at least this
+   * long, also with the live data – but not counting the minutes to change.
+   * A search leaves out what cannot beat a connection it has by them. Kept
+   * for a few destinations.
+   */
+  lowerBounds(station, pace, realtime = null) {
+    const hops = this.#hopsWith(realtime);
+    if (this.kept.hops !== hops) {
+      this.kept = new Map();
+      this.kept.hops = hops;
+    }
+    const key = `${station} ${pace}`;
+    let time = this.kept.get(key);
+    if (time) return time;
+    const { start, other, seconds } = hops;
+    const { walkStart, walkTo, walkMetres } = this;
+    const n = this.stationCount;
+    time = new Int32Array(n).fill(INF);
+    // (walkSeconds, here)
+    const perMinute = 500 * (PACES.includes(pace) ? pace : PACE);
+    // A heap of the stations to go on from, the nearest first; where each is in it, -1 where it is not.
+    const heap = (this.heap ??= new Int32Array(n));
+    const at = (this.heapAt ??= new Int32Array(n).fill(-1));
+    let size = 0;
+    const up = (i, c) => {
+      const tc = time[c];
+      while (i > 0) {
+        const parent = (i - 1) >> 1;
+        const above = heap[parent];
+        if (time[above] <= tc) break;
+        heap[i] = above;
+        at[above] = i;
+        i = parent;
+      }
+      heap[i] = c;
+      at[c] = i;
+    };
+    const reach = (c, t) => {
+      if (t >= time[c]) return;
+      time[c] = t;
+      if (at[c] < 0) {
+        at[c] = size;
+        up(size++, c);
+      } else up(at[c], c);
+    };
+    reach(station, 0);
+    while (size) {
+      const c = heap[0];
+      at[c] = -1;
+      const last = heap[--size];
+      if (size) {
+        // (the last one down from the top)
+        let i = 0;
+        const tl = time[last];
+        for (;;) {
+          let child = 2 * i + 1;
+          if (child >= size) break;
+          if (child + 1 < size && time[heap[child + 1]] < time[heap[child]]) child++;
+          if (time[heap[child]] >= tl) break;
+          heap[i] = heap[child];
+          at[heap[i]] = i;
+          i = child;
+        }
+        heap[i] = last;
+        at[last] = i;
+      }
+      const tc = time[c];
+      for (let e = start[c]; e < start[c + 1]; e++) reach(other[e], tc + seconds[e]);
+      for (let w = walkStart[c]; w < walkStart[c + 1]; w++) reach(walkTo[w], tc + Math.ceil((walkMetres[w] * 39) / perMinute) * 60);
+    }
+    if (this.kept.size >= BOUNDS_KEPT) this.kept.delete(this.kept.keys().next().value);
+    this.kept.set(key, time);
+    return time;
+  }
+
+  /**
+   * The earliest one can be at each station by the last search, with
+   * `rides` rides at most, in seconds from when it started (a copy). As the
+   * search leaves out only what cannot arrive by the earliest arrival it
+   * found, or by one as early – and in its rounds with more rides only, what
+   * cannot arrive by the next journey it looks for – each station that a
+   * journey which arrives by the one found with `rides` + 1 rides goes
+   * through before its last ride is in it: for latestDeparture.
+   */
+  #reachedBy(rides, i) {
+    const { veh, walk, reach: pool } = this.buffers;
+    // (into the i-th of a few arrays kept for it)
+    const reach = (pool[i] ??= new Int32Array(this.stationCount));
+    for (let c = 0; c < reach.length; c++) reach[c] = Math.min(veh[rides][c], walk[rides][c]);
+    return reach;
+  }
+
+  /** Nothing known of when one can be anywhere: no station is left out by it (latestDeparture). */
+  #anytime() {
+    return (this.zeros ??= new Int32Array(this.stationCount));
   }
 
   /**
@@ -233,7 +496,7 @@ export class Journeys {
     const early = new Int32Array(this.routeCount);
     const { at, arr, dep } = realtime.columns;
     for (let row = 0; row < realtime.trip.length; row++) {
-      const r = this.routeOfTrip[realtime.trip[row]];
+      const r = this.#routeOf(realtime.trip[row]);
       for (let k = at[row]; k < at[row + 1]; k++) {
         for (const delay of [arr[k], dep[k]]) {
           // (NONE, nothing known, is far below any delay)
@@ -247,12 +510,39 @@ export class Journeys {
     return this.live;
   }
 
+  /** For each trip its route: made when first asked for, as a search needs it not (routeOf). */
+  get routeOfTrip() {
+    if (!this.routeOfTripMade) {
+      this.routeOfTripMade = new Int32Array(this.schedule.tripPattern.length);
+      for (let r = 0; r < this.routeCount; r++) for (let k = this.routeTripStart[r]; k < this.routeTripStart[r + 1]; k++) this.routeOfTripMade[this.routeTrips[k]] = r;
+    }
+    return this.routeOfTripMade;
+  }
+
+  /** The route of trip t: of those of its pattern, the one it is in. */
+  #routeOf(t) {
+    const pattern = this.schedule.tripPattern[t];
+    for (let r = this.patternRouteStart[pattern]; r < this.patternRouteStart[pattern + 1] - 1; r++) {
+      if (this.routeTrips.subarray(this.routeTripStart[r], this.routeTripStart[r + 1]).includes(t)) return r;
+    }
+    return this.patternRouteStart[pattern + 1] - 1;
+  }
+
   /** The trip the vehicle of trip t runs next on service day `date` (by its block_id), or -1. */
   #nextInBlock(t, date) {
     const block = this.schedule.tripBlock?.[t] ?? -1;
     if (block < 0) return -1;
     const trips = this.blockTrips.get(block);
     for (let k = trips.indexOf(t) + 1; k < trips.length; k++) if (this.schedule.runsOn(trips[k], date)) return trips[k];
+    return -1;
+  }
+
+  /** The trip the vehicle of trip t runs before it on service day `date`, or -1: whose next trip (#nextInBlock) it is. */
+  #previousInBlock(t, date) {
+    const block = this.schedule.tripBlock?.[t] ?? -1;
+    if (block < 0) return -1;
+    const trips = this.blockTrips.get(block);
+    for (let k = trips.indexOf(t) - 1; k >= 0; k--) if (this.schedule.runsOn(trips[k], date)) return trips[k];
     return -1;
   }
 
@@ -264,6 +554,10 @@ export class Journeys {
     this.buffers = {
       // by a vehicle, and on foot; for the latter where from (-1: the start)
       veh: rounds(), walk: rounds(), walkFrom: rounds(),
+      // for latestDeparture: by when one has to be at a station off a vehicle
+      need: rounds(),
+      // the stations got to by a search, for latestDeparture after it (#reachedBy): as many as it finds journeys at most
+      reach: [],
       // the trip, which of the days searched, where it was got on and where off
       trip: rounds(), day: Array.from({ length: MAX_RIDES + 1 }, () => new Int8Array(n)),
       board: Array.from({ length: MAX_RIDES + 1 }, () => new Int16Array(n)), alight: Array.from({ length: MAX_RIDES + 1 }, () => new Int16Array(n)),
@@ -289,18 +583,29 @@ export class Journeys {
    *   depDelay, arrDelay } } or { walk: { from, to, metres, seconds } }, from
    *   and to stations; dep and arr as expected, the delays in them apart (null
    *   where none is reported: the answer tells that from on time)
+   * @param arriveBy only journeys that arrive by then are looked for (epoch
+   *   seconds), or null
+   * @param rides the most rides to look for
+   * @param apart a journey with more rides is looked for only where it
+   *   arrives this many seconds earlier than the last one found, at least
    */
-  search({ from, to, since, change, pace, realtime = null }) {
+  search({ from, to, since, change, pace, realtime = null, arriveBy = null, rides = MAX_RIDES, apart = 0 }) {
     const s = this.schedule;
     const origin = this.cid[s.stationOf[from]];
     const target = this.cid[s.stationOf[to]];
     if (origin === undefined || target === undefined || origin < 0 || target < 0 || origin === target) return [];
+    // A station is looked into only where one could still get from it to the
+    // destination in time, by the lower bounds of the time to get there: before
+    // the earliest arrival found so far, and by `arriveBy` (A*, with RAPTOR's
+    // rounds: what is left out could not have become a connection).
+    const toTarget = this.lowerBounds(target, pace, realtime);
+    const { lastTime } = this;
+    const { tripBlock } = s;
     const b = this.#buffers();
-    const { veh, walk, walkFrom, trip: viaTrip, day: viaDay, board: viaBoard, alight: viaAlight, marked, boardable, reached, reachedList, queue, queueList, runs } = b;
-    let { markList, prevList } = b;
+    const { veh, walk, walkFrom, trip: viaTrip, day: viaDay, board: viaBoard, alight: viaAlight, marked, markList, prevList, boardable, reached, reachedList, queue, queueList, runs } = b;
     const { late, early } = this.#liveBounds(realtime);
-    const { patternStart, patternStops, stationOf, tripStart, tripProfile, profileStart, profileTimes } = s;
-    const { routePattern, patternRouteStart, visitStart, visitPattern, visitPosition, walkStart, walkTo, walkMetres, cid } = this;
+    const { patternStart, tripStart, tripProfile, profileStart, profileTimes } = s;
+    const { routePattern, patternRouteStart, visitStart, visitPattern, visitPosition, walkStart, walkTo, walkMetres, stationAt } = this;
     const plannedArr = (t, p) => tripStart[t] + profileTimes[profileStart[tripProfile[t]] + 2 * p];
     const plannedDep = (t, p) => tripStart[t] + profileTimes[profileStart[tripProfile[t]] + 2 * p + 1];
 
@@ -326,42 +631,60 @@ export class Journeys {
     // position `serves` as well where that is given: looked for from the
     // planned departure that might, late as trips of the route run, leave
     // then, until one planned so much later that, early as they run, it
-    // cannot leave sooner. Sets found (trip, day, row) and returns its
-    // departure, or `before` where there is none.
-    const found = { t: -1, day: 0, row: -1 };
-    const firstLeaving = (r, p, ready, before, serves = -1) => {
+    // cannot leave sooner. Sets found (trip, day, row, and its place in the
+    // day's list) and returns its departure, or `before` where there is none.
+    // Where `before` is when the trip the rider is on leaves (at place `on`
+    // of the list of day `onDay`), of that day's trips only one before it can
+    // be the first after `ready` as planned.
+    const found = { t: -1, day: 0, row: -1, at: 0 };
+    const firstLeaving = (r, p, ready, before, serves = -1, onDay = -1, on = 0) => {
       found.t = -1;
       let best = before;
       for (let d = 0; d < days.length; d++) {
         const { index, base: dayBase } = days[d];
+        // (no trip of the day leaves that late; none of it or the days after leaves earlier than the best)
+        if (dayBase + lastTime + late[r] < ready) continue;
+        if (dayBase - early[r] >= best) break;
         const list = index.trips;
         let low = index.start[r];
         let high = index.start[r + 1];
         const end = high;
         const want = ready - dayBase - late[r];
+        // (the route's trips that day keep their order: the last leaves too early, or the first too late)
+        if (low === end || plannedDep(list[end - 1], p) < want || dayBase + plannedDep(list[low], p) - early[r] >= best) continue;
+        if (d === onDay) {
+          // (the one the rider is on is planned to leave no earlier than `want`; the one before it, sooner)
+          high = on;
+          if (low === on || plannedDep(list[on - 1], p) < want) low = on;
+        }
         while (low < high) {
           const middle = (low + high) >> 1;
           if (plannedDep(list[middle], p) < want) low = middle + 1;
           else high = middle;
         }
         for (let i = low; i < end; i++) {
+          const planned = dayBase + plannedDep(list[i], p);
+          if (planned - early[r] >= best) break;
           const other = list[i];
-          if (dayBase + plannedDep(other, p) - early[r] >= best) break;
           const row = rowOf(days[d], other);
           if (row >= 0 && (cancelled(row) || passes(row, p) || (serves >= 0 && passes(row, serves)))) continue;
-          const leaves = depOf(days[d], other, row, p);
+          const leaves = row < 0 ? planned : planned + (realtime.depDelay(row, p) ?? 0);
           if (leaves >= ready && leaves < best) {
             best = leaves;
             found.t = other;
             found.day = d;
             found.row = row;
+            found.at = i;
           }
         }
       }
       return best;
     };
 
-    for (let k = 0; k <= MAX_RIDES; k++) {
+    // (what a journey has to arrive by, in seconds from `since`)
+    const atMost = arriveBy === null ? INF : arriveBy - since;
+
+    for (let k = 0; k <= rides; k++) {
       veh[k].fill(INF);
       walk[k].fill(INF);
     }
@@ -387,9 +710,10 @@ export class Journeys {
     }
 
     let bound = INF; // the earliest arrival at the destination so far
+    let wanted = INF; // what a journey with more rides has to arrive by: apart before the last one found
     const rideOns = new Map(); // round * stations + station → the ride a vehicle went on from: { t, board, day }
     const results = [];
-    for (let k = 1; k <= MAX_RIDES && marks; k++) {
+    for (let k = 1; k <= rides && marks; k++) {
       veh[k].set(veh[k - 1]);
       walk[k].set(walk[k - 1]);
       const vk = veh[k];
@@ -398,13 +722,27 @@ export class Journeys {
       const wp = walk[k - 1];
       // (how soon one can get on at a station reached in the round before: after the minutes to change, but at the start at once)
       const readyAt = (c) => Math.min(vp[c] === INF ? INF : vp[c] + change, wp[c] === INF ? INF : wp[c] + (k === 1 ? 0 : change));
-      { const swap = prevList; prevList = markList; markList = swap; }
-      const previous = marks;
+      // (whether one at station c at a could still get to the destination by
+      // the earliest arrival so far – earlier, at the destination itself – and
+      // by `arriveBy`; another way to an arrival as early is looked into, for
+      // latestDeparture)
+      const inTime = (c, a) => {
+        const by = a + toTarget[c];
+        return by <= atMost && by <= wanted && (by < bound || (by === bound && c !== target));
+      };
+      // (the stations got to in the round before, but not those of no use any
+      // more: got to before the destination was, or one as early as now)
+      const useless = (c) => !inTime(c, Math.min(vp[c], wp[c]));
+      let previous = 0;
+      for (let m = 0; m < marks; m++) {
+        const c = markList[m];
+        marked[c] = 0;
+        if (!useless(c)) prevList[previous++] = c;
+      }
       marks = 0;
       let queued = 0;
       for (let m = 0; m < previous; m++) {
         const c = prevList[m];
-        marked[c] = 0;
         boardable[c] = 1;
         for (let v = visitStart[c]; v < visitStart[c + 1]; v++) {
           const pattern = visitPattern[v];
@@ -421,7 +759,7 @@ export class Journeys {
       }
       let reachedCount = 0;
       const arrive = (c, a, t, dayAt, boardAt, alightAt) => {
-        if (a >= vk[c] || a >= bound) return false;
+        if (a >= vk[c] || !inTime(c, a)) return false;
         vk[c] = a;
         rideOns.delete(k * this.stationCount + c);
         viaTrip[k][c] = t;
@@ -448,27 +786,34 @@ export class Journeys {
         let row = -1;
         let boardAt = -1;
         let boardReady = INF;
+        // (the start of the trip on its day, from `since`, where its running times are, and its place in the day's list)
+        let tripAt = 0;
+        let times = 0;
+        let on = 0;
         for (let p = firstPosition; p < n; p++) {
-          const c = cid[stationOf[patternStops[base + p]]];
+          const c = stationAt[base + p];
           if (t >= 0 && !passes(row, p)) {
-            arrive(c, arrOf(days[dayAt], t, row, p), t, dayAt, boardAt, p);
-            if (p === n - 1) this.#rideOn(k, t, days, dayAt, boardAt, { rowOf, arrOf, passes, cancelled, arrive, rideOns });
+            arrive(c, tripAt + profileTimes[times + 2 * p] + (row < 0 ? 0 : realtime.arrDelay(row, p) ?? 0), t, dayAt, boardAt, p);
+            if (p === n - 1 && tripBlock?.[t] >= 0) this.#rideOn(k, t, days, dayAt, boardAt, { rowOf, arrOf, passes, cancelled, arrive, rideOns });
           } else if (t >= 0 && laterCallingAt(r, boardAt, boardReady, p)) {
             // (the trip passes this stop: the first one after it from where the rider got on that calls here)
             arrive(c, arrOf(days[found.day], found.t, found.row, p), found.t, found.day, boardAt, p);
           }
-          if (p === n - 1 || !boardable[c]) continue;
+          if (p === n - 1 || !boardable[c] || useless(c)) continue;
           const ready = readyAt(c);
           if (ready >= INF) continue;
-          const current = t >= 0 ? depOf(days[dayAt], t, row, p) : INF;
+          const current = t >= 0 ? tripAt + profileTimes[times + 2 * p + 1] + (row < 0 ? 0 : realtime.depDelay(row, p) ?? 0) : INF;
           if (ready > current) continue;
-          firstLeaving(r, p, ready, current);
+          firstLeaving(r, p, ready, current, -1, t >= 0 ? dayAt : -1, on);
           if (found.t >= 0) {
             t = found.t;
             dayAt = found.day;
             row = found.row;
+            on = found.at;
             boardAt = p;
             boardReady = ready;
+            tripAt = days[dayAt].base + tripStart[t];
+            times = profileStart[tripProfile[t]];
           }
         }
       }
@@ -481,7 +826,7 @@ export class Journeys {
         for (let w = walkStart[c]; w < walkStart[c + 1]; w++) {
           const o = walkTo[w];
           const a = vk[c] + walkSeconds(walkMetres[w], pace);
-          if (a < wk[o] && a < vk[o] && a < bound) {
+          if (a < wk[o] && a < vk[o] && inTime(o, a)) {
             wk[o] = a;
             walkFrom[k][o] = c;
             mark(o);
@@ -493,11 +838,10 @@ export class Journeys {
       if (arrival < (results.length ? results[results.length - 1].arrival - since : INF)) {
         const legs = this.#legs(k, origin, target, change, pace, days, { rowOf, arrOf, depOf, rideOns, realtime }, since);
         results.push({ rides: k, departure: departureOf(legs), arrival: since + arrival, legs });
+        wanted = arrival - apart;
       }
     }
     for (let m = 0; m < marks; m++) marked[markList[m]] = 0;
-    b.markList = markList;
-    b.prevList = prevList;
     return results;
   }
 
@@ -527,17 +871,21 @@ export class Journeys {
     const sure = (t) => found.reduce((count, connection) => count + (connection.departure < t ? 1 : 0), 0);
     for (let t = since; t <= end && sure(t) < COUNT;) {
       const kept = [];
-      for (const journey of this.search({ ...asked, since: t })) {
+      // (one with a change more is looked for only where it arrives MORE_CHANGES_S earlier)
+      for (const journey of this.search({ ...asked, since: t, apart: MORE_CHANGES_S })) {
         if (!kept.length || journey.arrival <= kept[kept.length - 1].arrival - MORE_CHANGES_S) kept.push(journey);
       }
       if (!kept.length) break;
+      // (where one can be in time for each of them, before the arrays are used again)
+      const reaches = kept.map((journey, i) => this.#reachedBy(journey.rides - 1, i));
       let next = Infinity;
-      for (const journey of kept) {
+      for (const [i, journey] of kept.entries()) {
         let best = journey;
-        const latest = this.latestDeparture({ ...asked, since: t, arriveBy: journey.arrival, rides: journey.rides });
-        if (latest !== null && latest > journey.departure) {
-          // (the same arrival from that later departure, with as many rides at most)
-          const again = this.search({ ...asked, since: latest }).find((other) => other.rides <= journey.rides && other.arrival <= journey.arrival);
+        const latest = this.latestDeparture({ ...asked, since: t, arriveBy: journey.arrival, rides: journey.rides, after: journey.departure, reach: reaches[i] });
+        if (latest !== null) {
+          // (the same arrival from that later departure, with as many rides at
+          // most – none with fewer arrives as early, as the search from t found)
+          const again = this.search({ ...asked, since: latest, arriveBy: journey.arrival, rides: journey.rides }).find((other) => other.rides <= journey.rides && other.arrival <= journey.arrival);
           if (again) best = again;
         }
         next = Math.min(next, best.departure);
@@ -559,22 +907,34 @@ export class Journeys {
    * with `rides` rides at most, in epoch seconds, or null: the search the
    * other way round, from the destination back, the latest trips that still
    * arrive in time. Live data counts as in search.
+   * @param after only a departure later than this is of interest (epoch
+   *   seconds), or null: where there is none, null
+   * @param reach for each station the earliest one can be there, leaving no
+   *   earlier than `since` with `rides` - 1 rides at most, in seconds from
+   *   `since` – INF where that is too late to arrive by `arriveBy` – or null
+   *   (reachedBy after a search from `since`)
    */
-  latestDeparture({ from, to, since, arriveBy, rides, change, pace, realtime = null }) {
+  latestDeparture({ from, to, since, arriveBy, rides, change, pace, realtime = null, after = null, reach = null }) {
     const s = this.schedule;
     const origin = this.cid[s.stationOf[from]];
     const target = this.cid[s.stationOf[to]];
     if (origin < 0 || target < 0 || origin === target) return null;
+    // A station is looked into only where one could be there as late as the
+    // latest departure found so far, later than `after`, and no earlier than
+    // `since`: no earlier than `least` (in seconds from `since`, as all
+    // times here).
+    let least = Math.max(0, after === null ? 0 : after - since + 1);
+    // (and only where one can be there by then)
+    const soon = reach ?? this.#anytime();
     const b = this.#buffers();
     // (the arrays of search, the other way round: by when one has to be at a
     // station to get on there, and by when to be there off a vehicle)
-    const { veh: boardBy, walk: need, marked, boardable: alightable, reached, reachedList, queue, queueList, runs } = b;
+    const { veh: boardBy, need, marked, boardable: alightable, reached, reachedList, queue, queueList, runs } = b;
     let { markList, prevList } = b;
     const { late, early } = this.#liveBounds(realtime);
-    const { patternStart, patternStops, stationOf, tripStart, tripProfile, profileStart, profileTimes } = s;
-    const { routePattern, patternRouteStart, visitStart, visitPattern, visitPosition, walkStart, walkTo, walkMetres, cid } = this;
+    const { patternStart, tripStart, tripProfile, profileStart, profileTimes } = s;
+    const { routePattern, patternRouteStart, visitStart, visitPattern, visitPosition, walkStart, walkTo, walkMetres, stationAt } = this;
     const plannedArr = (t, p) => tripStart[t] + profileTimes[profileStart[tripProfile[t]] + 2 * p];
-    const plannedDep = (t, p) => tripStart[t] + profileTimes[profileStart[tripProfile[t]] + 2 * p + 1];
     const first = localDate(since);
     const days = [];
     for (let off = -1; off <= 2; off++) {
@@ -585,34 +945,39 @@ export class Journeys {
     runs.fill(0);
     for (const { index } of days) for (let r = 0; r < this.routeCount; r++) if (index.start[r + 1] > index.start[r]) runs[r] = 1;
     const rowOf = (dayAt, t) => (dayAt.live < 0 ? -1 : realtime.row(dayAt.live, t));
-    const arrOf = (dayAt, t, row, p) => dayAt.base + plannedArr(t, p) + (row < 0 ? 0 : realtime.arrDelay(row, p) ?? 0);
-    const depOf = (dayAt, t, row, p) => dayAt.base + plannedDep(t, p) + (row < 0 ? 0 : realtime.depDelay(row, p) ?? 0);
     const passes = (row, p) => row >= 0 && realtime.skipped(row, p);
     const cancelled = (row) => realtime.cancelled[row] === 1;
     const found = { t: -1, day: 0, row: -1 };
+    const { lastTime } = this;
     // The trip of route r that gets to position p last by `by`, later than
     // `after`: the mirror of search's firstLeaving.
     const lastArriving = (r, p, by, after) => {
       found.t = -1;
       let best = after;
-      for (let d = 0; d < days.length; d++) {
+      for (let d = days.length - 1; d >= 0; d--) {
         const { index, base: dayBase } = days[d];
+        // (every trip of the day gets there too late; none of it or the days before later than the best)
+        if (dayBase - early[r] > by) continue;
+        if (dayBase + lastTime + late[r] <= best) break;
         const list = index.trips;
         let low = index.start[r];
         let high = index.start[r + 1];
         const start = low;
         const want = by - dayBase + early[r];
+        // (the route's trips that day keep their order: the first gets there too late, or the last too early)
+        if (low === high || plannedArr(list[low], p) > want || dayBase + plannedArr(list[high - 1], p) + late[r] <= best) continue;
         while (low < high) {
           const middle = (low + high) >> 1;
           if (plannedArr(list[middle], p) <= want) low = middle + 1;
           else high = middle;
         }
         for (let i = low - 1; i >= start; i--) {
+          const planned = dayBase + plannedArr(list[i], p);
+          if (planned + late[r] <= best) break;
           const other = list[i];
-          if (dayBase + plannedArr(other, p) + late[r] <= best) break;
           const row = rowOf(days[d], other);
           if (row >= 0 && (cancelled(row) || passes(row, p))) continue;
-          const gets = arrOf(days[d], other, row, p);
+          const gets = row < 0 ? planned : planned + (realtime.arrDelay(row, p) ?? 0);
           if (gets <= by && gets > best) {
             best = gets;
             found.t = other;
@@ -638,15 +1003,20 @@ export class Journeys {
     };
     // Round 0: at the destination, or a walk from it, by the arrival asked for.
     const by = arriveBy - since;
+    if (by < least) return null;
     need[0][target] = by;
     mark(target);
     for (let w = walkStart[target]; w < walkStart[target + 1]; w++) {
-      if (walkTo[w] === origin) continue;
-      need[0][walkTo[w]] = by - walkSeconds(walkMetres[w], pace);
-      mark(walkTo[w]);
+      const o = walkTo[w];
+      if (o === origin) continue;
+      const at = by - walkSeconds(walkMetres[w], pace);
+      if (at < least) continue;
+      need[0][o] = at;
+      mark(o);
     }
     let latest = NEG;
-    for (let k = 1; k <= rides && marks; k++) {
+    let k = 1;
+    for (; k <= rides && marks; k++) {
       boardBy[k].set(boardBy[k - 1]);
       need[k].set(need[k - 1]);
       const bk = boardBy[k];
@@ -680,13 +1050,15 @@ export class Journeys {
         queue[r] = -1;
         const base = patternStart[routePattern[r]];
         let t = -1;
-        let dayAt = 0;
         let row = -1;
+        // (the start of the trip on its day, from `since`, and where its running times are)
+        let tripAt = 0;
+        let times = 0;
         for (let p = last; p >= 0; p--) {
-          const c = cid[stationOf[patternStops[base + p]]];
+          const c = stationAt[base + p];
           if (t >= 0 && !passes(row, p)) {
-            const leaves = depOf(days[dayAt], t, row, p);
-            if (leaves > bk[c]) {
+            const leaves = tripAt + profileTimes[times + 2 * p + 1] + (row < 0 ? 0 : realtime.depDelay(row, p) ?? 0);
+            if (leaves > bk[c] && leaves >= least && leaves >= soon[c]) {
               bk[c] = leaves;
               if (!reached[c]) {
                 reached[c] = 1;
@@ -695,13 +1067,14 @@ export class Journeys {
             }
           }
           if (p === 0 || !alightable[c] || np[c] === NEG) continue;
-          const current = t >= 0 ? arrOf(days[dayAt], t, row, p) : NEG;
+          const current = t >= 0 ? tripAt + profileTimes[times + 2 * p] + (row < 0 ? 0 : realtime.arrDelay(row, p) ?? 0) : NEG;
           if (np[c] < current) continue;
           lastArriving(r, p, np[c], current);
           if (found.t >= 0) {
             t = found.t;
-            dayAt = found.day;
             row = found.row;
+            tripAt = days[found.day].base + tripStart[t];
+            times = profileStart[tripProfile[t]];
           }
         }
       }
@@ -712,7 +1085,8 @@ export class Journeys {
         const c = reachedList[i];
         reached[c] = 0;
         if (c === origin && bk[c] >= 0) latest = Math.max(latest, bk[c]);
-        if (bk[c] - change > nk[c]) {
+        least = Math.max(least, latest);
+        if (bk[c] - change > nk[c] && bk[c] - change >= least && bk[c] - change >= soon[c]) {
           nk[c] = bk[c] - change;
           mark(c);
         }
@@ -720,7 +1094,8 @@ export class Journeys {
           const o = walkTo[w];
           const seconds = walkSeconds(walkMetres[w], pace);
           if (o === origin && bk[c] - seconds >= 0) latest = Math.max(latest, bk[c] - seconds);
-          if (bk[c] - change - seconds > nk[o]) {
+          least = Math.max(least, latest);
+          if (bk[c] - change - seconds > nk[o] && bk[c] - change - seconds >= least && bk[c] - change - seconds >= soon[o]) {
             nk[o] = bk[c] - change - seconds;
             mark(o);
           }
@@ -730,7 +1105,7 @@ export class Journeys {
     for (let m = 0; m < marks; m++) marked[markList[m]] = 0;
     b.markList = markList;
     b.prevList = prevList;
-    return latest === NEG ? null : since + latest;
+    return latest === NEG || (after !== null && since + latest <= after) ? null : since + latest;
   }
 
   /**
@@ -834,48 +1209,95 @@ export class Journeys {
   #findWalks() {
     const { patternStops, stationOf, stops } = this.schedule;
     const { lat, lon } = stops;
-    const platformsOf = Array.from({ length: this.stationCount }, () => []);
-    const cells = new Map();
+    const n = this.stationCount;
+    // The platforms trips call at, in the order they are first met.
     const seen = new Uint8Array(stationOf.length);
-    for (const stop of patternStops) {
+    let platforms = new Int32Array(Math.min(patternStops.length, stationOf.length));
+    let count = 0;
+    for (let k = 0; k < patternStops.length; k++) {
+      const stop = patternStops[k];
       if (seen[stop]) continue;
       seen[stop] = 1;
-      platformsOf[this.cid[stationOf[stop]]].push(stop);
-      const key = cellKey(Math.floor(lat[stop] / CELL), Math.floor(lon[stop] / CELL));
-      if (!cells.has(key)) cells.set(key, []);
-      cells.get(key).push(stop);
+      platforms[count++] = stop;
     }
-    const count = new Int32Array(this.stationCount + 1);
-    const to = [];
-    const metres = [];
+    platforms = platforms.subarray(0, count);
+    // Those of each station, and those in each square (by its key: row after
+    // row, west to east in a row), each in that order.
+    const ofStation = new Int32Array(n + 1);
+    for (const stop of platforms) ofStation[this.cid[stationOf[stop]] + 1]++;
+    for (let c = 0; c < n; c++) ofStation[c + 1] += ofStation[c];
+    const byStation = new Int32Array(count);
+    {
+      const next = ofStation.slice(0, n);
+      for (const stop of platforms) byStation[next[this.cid[stationOf[stop]]]++] = stop;
+    }
+    const keyOf = new Int32Array(count);
+    for (let i = 0; i < count; i++) keyOf[i] = cellKey(Math.floor(lat[platforms[i]] / CELL), Math.floor(lon[platforms[i]] / CELL));
+    const inCells = new Int32Array(count).map((_, i) => i).sort((a, b) => keyOf[a] - keyOf[b] || a - b);
+    const cellKeys = inCells.map((i) => keyOf[i]);
+    const cellStops = inCells.map((i) => platforms[i]);
+    // (the first of the squares from `key` on)
+    const firstFrom = (key) => {
+      let low = 0;
+      let high = count;
+      while (low < high) {
+        const middle = (low + high) >> 1;
+        if (cellKeys[middle] < key) low = middle + 1;
+        else high = middle;
+      }
+      return low;
+    };
+    // For each station, the other stations in the order first met, each with
+    // the least distance (slot: where it is among them, -1 where it is not;
+    // far: the distances of those of the station at hand).
+    let to = new Int32Array(1 << 21);
+    let metres = new Uint16Array(1 << 21);
+    let far = new Float64Array(1 << 10);
+    let kept = 0;
+    const slot = new Int32Array(n).fill(-1);
+    const walkStart = new Int32Array(n + 1);
     const reach = Math.ceil(WALK_M / (CELL * 111_320));
-    for (let c = 0; c < this.stationCount; c++) {
-      const best = new Map();
-      for (const from of platformsOf[c]) {
+    for (let c = 0; c < n; c++) {
+      walkStart[c] = kept;
+      for (let p = ofStation[c]; p < ofStation[c + 1]; p++) {
+        const from = byStation[p];
         const row = Math.floor(lat[from] / CELL);
         const col = Math.floor(lon[from] / CELL);
         // (a degree of longitude is the shorter the further north)
         const across = Math.ceil(WALK_M / (CELL * 111_320 * Math.cos((lat[from] * Math.PI) / 180)));
         for (let r = row - reach; r <= row + reach; r++) {
-          for (let k = col - across; k <= col + across; k++) {
-            for (const other of cells.get(cellKey(r, k)) ?? []) {
-              const o = this.cid[stationOf[other]];
-              if (o === c) continue;
-              const far = metresApart(lat[from], lon[from], lat[other], lon[other]);
-              if (far <= WALK_M && !(best.get(o) <= far)) best.set(o, far);
-            }
+          const last = cellKey(r, col + across);
+          for (let i = firstFrom(cellKey(r, col - across)); i < count && cellKeys[i] <= last; i++) {
+            const other = cellStops[i];
+            const o = this.cid[stationOf[other]];
+            if (o === c) continue;
+            // (as far north or south alone as a walk goes at most: further away)
+            if (Math.abs(lat[other] - lat[from]) * 111_320 > WALK_M) continue;
+            const apart = metresApart(lat[from], lon[from], lat[other], lon[other]);
+            if (apart > WALK_M) continue;
+            if (slot[o] < 0) {
+              if (kept === to.length) {
+                to = grow(to);
+                metres = grow(metres);
+              }
+              if (kept - walkStart[c] === far.length) far = grow(far);
+              slot[o] = kept;
+              to[kept] = o;
+              far[kept++ - walkStart[c]] = apart;
+            } else if (apart < far[slot[o] - walkStart[c]]) far[slot[o] - walkStart[c]] = apart;
           }
         }
       }
-      count[c + 1] = best.size;
-      for (const [o, far] of best) {
-        to.push(o);
-        metres.push(Math.round(far));
+      for (let w = walkStart[c]; w < kept; w++) {
+        slot[to[w]] = -1;
+        metres[w] = Math.round(far[w - walkStart[c]]);
       }
     }
-    for (let c = 0; c < this.stationCount; c++) count[c + 1] += count[c];
-    this.walkStart = count;
-    this.walkTo = Int32Array.from(to);
-    this.walkMetres = Uint16Array.from(metres);
+    walkStart[n] = kept;
+    this.walkStart = walkStart;
+    // (no copies: the arrays are a little longer than needed)
+    this.walkTo = to.subarray(0, kept);
+    this.walkMetres = metres.subarray(0, kept);
   }
+
 }
