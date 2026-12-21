@@ -40,6 +40,20 @@ export default {
   'change.said': { one: '{count} minute', other: '{count} minutes' },
   'change.less': '1 minute less',
   'change.more': '1 minute more',
+  // under it, what these minutes are not: the walk to another stop, which the page counts beside them (#430)
+  'change.hint': 'on top of any walk',
+  // the pace a rider walks at from stop to stop (#430): what the setting is called, its five steps, each no more than slower
+  // or faster than the usual one, its − and + as said, what a step means under it, and the step as a screen reader says it
+  'pace.label': 'Walking pace',
+  'pace.verySlow': 'Very slow',
+  'pace.slow': 'Slow',
+  'pace.normal': 'Normal',
+  'pace.fast': 'Fast',
+  'pace.veryFast': 'Very fast',
+  'pace.less': 'Slower',
+  'pace.more': 'Faster',
+  'pace.speed': '{kmh} km/h · 1 km in {count} min',
+  'pace.said': '{step}, {kmh} km/h',
   // the time of day at the top of the board of a stop, which a screen with a clock of its own can do without
   'clock.label': 'Clock on the board',
   'clock.on': 'Show',
@@ -287,6 +301,9 @@ export default {
   'board.remove': 'Take {stop} off the board',
   // under each departure of a list of several stops: the stop it leaves from
   'board.from': 'from {stop}',
+  // beside it, how long the walk to that stop is from the one whose list it is (#430), and spoken, in words
+  'walk.minutes': '{count} min walk',
+  'walk.said': { one: '{count} minute\'s walk', other: '{count} minutes\' walk' },
   'board.lines': 'Lines',
   // in place of a stop of the board the timetable does not have
   'board.gone': '{stop} is not in the timetable.',

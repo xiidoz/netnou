@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { t as translate } from '../public/i18n.js';
 import en from '../public/locales/en.js';
-import { changeRows, departureLists, lineLists, readChange, startOf, stepChange, stopToday, toHtml } from '../public/panel.js';
+import { changeRows, departureLists, kmMinutes, lineLists, PACE, paceOf, PACES, readChange, startOf, stepChange, stepPace, stopToday, toHtml } from '../public/panel.js';
 
 const T = (hhmm, seconds = 0) => Date.parse(`2026-11-16T${hhmm}:00Z`) / 1000 + seconds;
 const dep = (trip, hhmm, delay = 0) => ({ trip, planned: T(hhmm), delay, line: trip, mode: 'tram', to: '', platform: '', cancelled: false, warnings: [] });
@@ -34,6 +34,12 @@ test('each departure the minutes it leaves to change; below the minutes set "sho
   assert.deepEqual(said(changeRows([dep('S4', '13:45'), dep('S3', '13:46')], { planned: T('13:44'), delay: 40 }, 1, T('13:37'))), ['S4 missed by 0', 'S3 change 1']);
 });
 
+test('a departure from a stop close by leaves the minutes that are left after the walk there; below the minutes set "short", with none left missed (#430)', () => {
+  const arrival = { planned: T('13:40'), delay: 0 };
+  const walked = (minutes) => said(changeRows([{ ...dep('S1', '13:49'), stop: 'Nordtor', walk: { metres: 390, minutes } }], arrival, 3, T('13:37')));
+  assert.deepEqual([5, 6, 7, 9, 11, 0].map((minutes) => walked(minutes)[0]), ['S1 change 4', 'S1 change 3', 'S1 short 2', 'S1 missed by 0', 'S1 missed by 2', 'S1 change 9']);
+});
+
 test('of more than three missed, the earliest stays, the first one offered, and the two closest; in the order they leave', () => {
   const arrival = { planned: T('13:44'), delay: 600 };
   const missed = ['13:45', '13:46', '13:47', '13:48', '13:49', '13:50', '13:52', '13:53'].map((hhmm, k) => dep(`m${k}`, hhmm));
@@ -41,6 +47,13 @@ test('of more than three missed, the earliest stays, the first one offered, and 
   assert.deepEqual(said(rows), ['m0 missed by 9', 'm6 missed by 2', 'm7 missed by 1', 'S1 change 6']);
   // (three or fewer: all of them)
   assert.deepEqual(said(changeRows(missed.slice(5), arrival, 1, T('13:37'))), ['m5 missed by 4', 'm6 missed by 2', 'm7 missed by 1']);
+});
+
+test('of more than three missed, the two closest are those missed by the least, after a walk not always the last to leave (#430)', () => {
+  // (arrival at 13:54: three of the stop's own, and two that leave later from a stop 6 minutes away on foot)
+  const away = (trip, hhmm) => ({ ...dep(trip, hhmm), stop: 'Nordtor', walk: { metres: 450, minutes: 6 } });
+  const rows = changeRows([dep('own-46', '13:46'), dep('own-53', '13:53'), dep('own-54', '13:54'), away('far-57', '13:57'), away('far-58', '13:58'), dep('S1', '14:00')], { planned: T('13:54'), delay: 0 }, 1, T('13:37'));
+  assert.deepEqual(said(rows), ['own-46 missed by 8', 'own-53 missed by 1', 'own-54 missed by 0', 'S1 change 6']);
 });
 
 test('a departure that has left goes, as departed rows do; the one after it is then the earliest missed', () => {
@@ -95,6 +108,19 @@ const drawing = (more = {}) => ({
 const ARRIVAL = { line: 'U1', mode: 'subway', to: 'Fürth Hardhöhe', planned: T('13:44'), delay: 0, platform: '1', start: T('13:46'), state: 'ahead' };
 const stopOf = (departures, arrival = ARRIVAL) => ({ name: 'Hauptbahnhof', departures, arrival });
 
+test('the walking pace: 3 to 7 km/h, 5 unless one of those is kept; up and down a step, home and end to the slowest and the fastest (#430)', () => {
+  assert.deepEqual([PACES, PACE], [[3, 4, 5, 6, 7], 5]);
+  // (as kept in the browser, or as asked for in an address)
+  assert.deepEqual([3, 7, '4', 5.5, 0, 'x', '', null, undefined].map(paceOf), [3, 7, 4, 5, 5, 5, 5, 5, 5]);
+  assert.deepEqual(['ArrowUp', 'ArrowDown', 'Home', 'End'].map((key) => stepPace(5, key)), [6, 4, 3, 7]);
+  assert.deepEqual([stepPace(7, 'ArrowUp'), stepPace(3, 'ArrowDown')], [7, 3]);
+  // (a page is a step too, rather than a scroll of the settings that takes the pace out of sight)
+  assert.deepEqual([stepPace(5, 'PageUp'), stepPace(5, 'PageDown')], [6, 4]);
+  assert.deepEqual(['a', 'Enter', 'Tab', 'ArrowLeft', 'toString'].map((key) => stepPace(5, key)), [null, null, null, null, null]);
+  // (what a step means: how long 1 km takes)
+  assert.deepEqual(PACES.map(kmMinutes), [20, 15, 12, 10, 9]);
+});
+
 test('a list from an arrival begins with the arrival, in a list of its own, said as one sentence, its minutes to change a button and a cross for the list from now', () => {
   const said = html(departureLists(stopOf([dep('U2', '13:47')]), drawing({ change: 2 })));
   // (its own, as with all lines: its buttons leave the column of the minutes below as narrow as their figures)
@@ -134,13 +160,29 @@ test('a departure from an arrival that the trip misses says so on one line, by h
   assert.ok(said.includes('<span class="minutes change"><span aria-hidden="true">missed</span><small aria-hidden="true">on arrival</small><span class="spoken">missed, leaves on arrival</span></span>'));
 });
 
-test('a departure from a stop close by says from where, on a line of its own under its destination', () => {
-  const said = html(departureLists(stopOf([{ ...dep('S1', '13:58'), stop: 'Nürnberg Hbf' }]), drawing({ change: 2 })));
+test('a departure that leaves a stop close by as the rider gets there on foot is missed, and does not say that it leaves on arrival (#430)', () => {
+  const walked = (hhmm) => html(departureLists(stopOf([{ ...dep('S1', hhmm), stop: 'Nürnberg Hbf', walk: { metres: 150, minutes: 2 } }]), drawing({ change: 2 })));
+  // (arrival at 13:44, at Nürnberg Hbf at 13:46: the trip is long there, and it is the walk that misses it)
+  assert.ok(walked('13:46').includes('<span class="minutes change"><span aria-hidden="true">missed</span><span class="spoken">missed</span></span>'), walked('13:46'));
+  assert.ok(walked('13:45').includes('<span class="minutes change"><span aria-hidden="true">missed</span><small aria-hidden="true">by 1 min</small><span class="spoken">missed by 1 minute</span></span>'));
+});
+
+test('a departure from a stop close by says from where and how long the walk there is, on a line of its own under its destination', () => {
+  const from = (walk) => ({ ...dep('S1', '13:58'), stop: 'Nürnberg Hbf', ...walk });
+  const listed = (walk) => html(departureLists(stopOf([from(walk)]), drawing({ change: 2 })));
+  const said = listed({ walk: { metres: 150, minutes: 2 } });
   assert.ok(said.includes('<button type="button" class="row departure times-both merged" data-trip="S1">'), said);
-  assert.ok(said.includes('<span class="name" title=""></span><span class="stop">from Nürnberg Hbf</span><span class="details">'), said);
+  // (said in words, #430)
+  const line = '<span class="stop"><span aria-hidden="true">from Nürnberg Hbf\u00a0· <span class="walk">2 min walk</span></span><span class="spoken">from Nürnberg Hbf, 2 minutes&#39; walk</span></span>';
+  assert.ok(said.includes(`<span class="name" title=""></span>${line}<span class="details">`), said);
+  // (14 minutes from the arrival at 13:44, 2 of them on foot)
+  assert.ok(said.includes('<span class="minutes change"><span aria-hidden="true">12 min</span><small aria-hidden="true">to change</small>'), said);
+  assert.ok(listed({ walk: { metres: 50, minutes: 1 } }).includes('<span class="spoken">from Nürnberg Hbf, 1 minute&#39;s walk</span>'));
+  // (two stations on one spot, as of two operators: no walk to speak of; and an answer kept from before #430)
+  for (const none of [{ walk: { metres: 10, minutes: 0 } }, {}]) assert.ok(listed(none).includes('</span><span class="stop">from Nürnberg Hbf</span><span class="details">'));
   // (as in the list from now, where the stops close by stay after the cross)
-  const now = html(departureLists({ name: 'Hauptbahnhof', departures: [{ ...dep('S1', '13:58'), stop: 'Nürnberg Hbf' }] }, drawing()));
-  assert.ok(now.includes('<span class="stop">from Nürnberg Hbf</span>'));
+  const now = html(departureLists({ name: 'Hauptbahnhof', departures: [from({ walk: { metres: 150, minutes: 2 } })] }, drawing()));
+  assert.ok(now.includes(line));
 });
 
 test('a list from an arrival without departures says so after the arrival; once the trip has arrived it is the list from now, and a stop skipped or a trip cancelled say so in its first row', () => {

@@ -215,9 +215,35 @@ export const leftAlready = (dep, now) => now !== undefined && leavesAt(dep) < no
 // as no one makes a change of 0 minutes.
 export const CHANGE_MIN = 1;
 export const CHANGE_MAX = 60;
+// (unless set, #430: getting out, to another platform or over a street with
+// its lights takes some minutes, which no walk between two stops counts)
+export const CHANGE_DEFAULT = 3;
 // How many of the departures that a trip now misses its list keeps: the
 // earliest, the first one it offered, and the closest ones.
 const MISSED_KEPT = 3;
+
+// The walking paces a rider can set (#430), in km/h, and the one unless set:
+// what the minutes of a walk to another stop are counted at.
+export const PACES = [3, 4, 5, 6, 7];
+export const PACE = 5;
+
+/** The walking pace as kept in the browser or asked for (?pace=): one of PACES, the usual one where it is another or none. */
+export function paceOf(value) {
+  const pace = value === null || value === '' ? NaN : Number(value);
+  return PACES.includes(pace) ? pace : PACE;
+}
+
+// (the keys of its setting, as those of a spin button of five steps: a page is a step as well, or it would scroll the settings)
+const PACE_KEYS = { ArrowUp: 1, ArrowDown: -1, PageUp: 1, PageDown: -1, Home: -PACES.length, End: PACES.length };
+
+/** The walking pace after a key in its setting; null for a key that is not its own. */
+export function stepPace(pace, key) {
+  if (!Object.hasOwn(PACE_KEYS, key)) return null;
+  return PACES[Math.min(PACES.length - 1, Math.max(0, PACES.indexOf(pace) + PACE_KEYS[key]))];
+}
+
+/** How many minutes a pace takes for 1 km, as a figure to compare it by: the way itself, nothing on top. */
+export const kmMinutes = (pace) => Math.round(60 / pace);
 
 /** Where the list from a trip's arrival starts: the minute it is shown to arrive in (leavesAt), plus the minutes to change. */
 export const startOf = (arrival, change) => Math.floor(leavesAt(arrival) / 60) * 60 + change * 60;
@@ -225,8 +251,9 @@ export const startOf = (arrival, change) => Math.floor(leavesAt(arrival) / 60) *
 /**
  * The departures of a list from a trip's arrival as its rows: each with the
  * minutes it leaves to change, from the minute the arrival is shown in to
- * that it is shown to leave in (leavesAt); `short` below the minutes set, `missed` in the
- * minute of the arrival or before it, by how many minutes. Those that have
+ * that it is shown to leave in (leavesAt), at a stop close by from when the
+ * rider has walked there (#430); `short` below the minutes set, `missed` in
+ * the minute they are there or before it, by how many minutes. Those that have
  * left go (leftAlready); of more than MISSED_KEPT missed, the earliest and
  * the closest stay. In the order they are given, which is the order they
  * leave.
@@ -236,12 +263,15 @@ export const startOf = (arrival, change) => Math.floor(leavesAt(arrival) / 60) *
 export function changeRows(departures, arrival, change, now) {
   const arrives = Math.floor(leavesAt(arrival) / 60);
   const rows = departures.filter((dep) => !leftAlready(dep, now)).map((dep) => {
-    const minutes = Math.floor(leavesAt(dep) / 60) - arrives;
+    // (what is left at the stop it leaves from: from one close by after the walk there, #430)
+    const minutes = Math.floor(leavesAt(dep) / 60) - arrives - (dep.walk?.minutes ?? 0);
     return { dep, kind: minutes <= 0 ? 'missed' : minutes < change ? 'short' : 'change', minutes, by: Math.max(0, -minutes) };
   });
   const missed = rows.filter((row) => row.kind === 'missed');
   if (missed.length <= MISSED_KEPT) return rows;
-  const kept = new Set([missed[0], ...missed.slice(1 - MISSED_KEPT)]);
+  // (the closest by how much they are missed by, the later of two alike: after a walk they need not be the last to leave, #430)
+  const closest = missed.slice(1).reverse().sort((a, b) => a.by - b.by).slice(0, MISSED_KEPT - 1);
+  const kept = new Set([missed[0], ...closest]);
   return rows.filter((row) => row.kind !== 'missed' || kept.has(row));
 }
 
@@ -429,7 +459,7 @@ export function departureRow(dep, signed, context, byLine = false, resting = fal
   const leaves = () => h('span', { class: 'time' }, time(leavesAt(dep)));
   // (on the right: one of another day says so, also from an arrival beyond the hour; with both, beyond the hour nothing, as
   // the time is below)
-  const when = change && !(later && change.minutes > MINUTES_MAX) ? changeNode(change, context)
+  const when = change && !(later && change.minutes > MINUTES_MAX) ? changeNode(change, context, dep.walk?.minutes > 0)
     : later ? h('span', { class: 'day' }, t('departures.tomorrow'))
       : times === 'time' ? leaves()
         : minutesNode(dep, times === 'minutes' ? 'time' : 'none', context);
@@ -438,7 +468,11 @@ export function departureRow(dep, signed, context, byLine = false, resting = fal
     byLine || resting ? null : lineBadge(dep.line, dep.mode, context, context.twoKinds?.has(dep.line)),
     h('span', { class: 'name', title: dep.to }, dep.to),
     // (of a stop close by, which a list from an arrival has, #428: from where, as on a board of several stops)
-    dep.stop ? h('span', { class: 'stop' }, t('board.from', { stop: dep.stop })) : null,
+    // (and how long the walk there is, #430: none to speak of between two stations on one spot)
+    dep.stop ? h('span', { class: 'stop' }, ...(dep.walk?.minutes > 0
+      ? [h('span', { 'aria-hidden': 'true' }, t('board.from', { stop: dep.stop }), '\u00a0· ', h('span', { class: 'walk' }, t('walk.minutes', { count: dep.walk.minutes }))),
+        h('span', { class: 'spoken' }, t('board.from', { stop: dep.stop }), commaOf(context.lang), t('walk.said', { count: dep.walk.minutes }))]
+      : [t('board.from', { stop: dep.stop })])) : null,
     h('span', { class: 'details' },
       times === 'both' || later ? leaves() : null,
       delayCell(dep.cancelled ? h('span', { class: 'delay' }) : unknown ? unknownDelay(context, times !== 'minutes') : times === 'minutes' ? delayNode(dep.delay) : delaySum(dep.planned, dep.delay, context), dep.warnings, signed, context),
@@ -460,15 +494,18 @@ const arrivalOf = (board, context) => (context.change && board.arrival && board.
  * misses by how much, or that it leaves as the trip arrives. Said in words.
  * Above an hour nothing, as of the minutes until a departure (MINUTES_MAX):
  * the time it leaves stands below.
+ * One that leaves a stop close by as the rider gets there on foot is missed,
+ * and no more: it does not leave as the trip arrives (#430).
  * @param change { kind, minutes, by } of changeRows
+ * @param walked whether it leaves a stop the rider walks to
  */
-function changeNode({ kind, minutes, by }, { t }) {
+function changeNode({ kind, minutes, by }, { t }, walked) {
   if (minutes > MINUTES_MAX) return h('span', { class: 'minutes change' });
-  const [shown, below, said] = kind === 'missed'
+  const [shown, below, said] = kind === 'missed' && by === 0 && walked ? [t('arrival.missed'), null, t('arrival.missed')] : kind === 'missed'
     ? [t('arrival.missed'), by === 0 ? t('arrival.onArrival') : t('arrival.by', { count: by }), by === 0 ? t('arrival.missedOnArrival') : t('arrival.missedSaid', { count: by })]
     : kind === 'short' ? [t('arrival.short', { count: minutes }), t('arrival.change'), t('arrival.shortSaid', { count: minutes })]
       : [t('departures.minutes', { count: minutes }), t('arrival.change'), t('arrival.said', { count: minutes })];
-  return h('span', { class: 'minutes change' }, h('span', { 'aria-hidden': 'true' }, shown), h('small', { 'aria-hidden': 'true' }, below), h('span', { class: 'spoken' }, said));
+  return h('span', { class: 'minutes change' }, h('span', { 'aria-hidden': 'true' }, shown), below === null ? null : h('small', { 'aria-hidden': 'true' }, below), h('span', { class: 'spoken' }, said));
 }
 
 /**

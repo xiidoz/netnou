@@ -15,7 +15,7 @@ import { FAVOURITE_NAME_ZOOM, HEART_MIDDLE, NAME_HEIGHT, PLACES_ZOOM, RAIL_MODES
 import { favouritesFrom, isFavourite, lineFavourite, metres, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from './favourites.js';
 import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choice.js';
 import { HELD, heldArea, heldDetails, heldLast, heldPaths, holdArea, holdDetails, holdLast } from './held.js';
-import { CHANGE_MAX, CHANGE_MIN, readChange, stepChange, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
+import { CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
 import { BOARD_MAX, BOARD_SHARE, BOARD_STOPS, boardBlocks, boardQuery, boardShare, displayQuery, ledBy, readBoard, readDisplay, readStops } from './display.js';
 import { mdiAppleKeyboardShift, mdiArrowCollapse, mdiArrowExpand, mdiArrowRight, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiCityVariantOutline, mdiCrosshairs, mdiFullscreen, mdiFullscreenExit, mdiHeart, mdiHeartOutline, mdiMinusCircleOutline, mdiNavigation, mdiPlus } from './vendor/material-design-icons/icons.js';
 import { AttributionControl, MapLibreMap, NavigationControl } from './vendor/maplibre-gl/maplibre-gl.mjs';
@@ -416,7 +416,8 @@ const state = {
   flags: loadSetting('flags', true) !== false, // the vehicles carry their delay as a flag
   theme: 'auto', // one of THEMES, see there
   times: 'both', // one of TIMES, see there
-  change: readChange(loadSetting('change', CHANGE_MIN)) ?? CHANGE_MIN, // the minutes a rider wants at a stop to change, see there
+  change: readChange(loadSetting('change', CHANGE_DEFAULT)) ?? CHANGE_DEFAULT, // the minutes a rider wants at a stop to change, see there
+  pace: paceOf(loadSetting('pace', PACE)), // the pace a rider walks at, in km/h, see there
   clock: loadSetting('clock', true) !== false, // the board of a stop has a clock
   board: null, // the share of the screen in percent the open stop takes as a board, or null for its details (see "the board")
   extra: [], // the further stops on the board of the open stop: [{ path, joined }], see "a board of several stops"
@@ -4988,6 +4989,8 @@ function closesByClick(dialog, button) {
 // and so does Escape (see the detail panel for the key).
 const settings = $('settings');
 const settingsButton = $('settings-open');
+// (what a step by − or + has set, for a screen reader: they keep the focus, and say only what they do)
+const settingsSaid = $('settings-said');
 
 function showSettings(open) {
   // (a figure typed and not yet taken counts as they close: the digit pad of an iPhone has no Enter)
@@ -4997,6 +5000,7 @@ function showSettings(open) {
   const back = !open && settingsFromLeast && (settings.contains(document.activeElement) || document.activeElement === document.body);
   if (!open) settingsFromLeast = false;
   settings.hidden = !open;
+  settingsSaid.textContent = '';
   settingsButton.setAttribute('aria-expanded', String(open));
   least()?.setAttribute('aria-expanded', String(open));
   if (back) least()?.focus({ preventScroll: true });
@@ -5323,7 +5327,7 @@ async function chooseFromList(code) {
 }
 
 // The minutes a rider wants at a stop to change (#428), from CHANGE_MIN to
-// CHANGE_MAX, CHANGE_MIN unless set: the departures of a stop opened from a
+// CHANGE_MAX, CHANGE_DEFAULT unless set: the departures of a stop opened from a
 // trip start at its arrival and these. A spin button in the settings, kept
 // in the browser: − and + count at once, Up and Down by one, Page Up and
 // Page Down by five (stepChange); a figure typed in the digits of any script
@@ -5332,9 +5336,9 @@ async function chooseFromList(code) {
 // the figure, so that typing replaces it. The figure shows as the rows show
 // figures, with the unit before or after it as the language writes it.
 const changeField = $('change');
-// (how long the minutes rest before the list from the arrival is asked for with them)
-const CHANGE_ASK_MS = 300;
-let changeTimer = null;
+// (how long they, or the walking pace, rest before the list from the arrival is asked for with them)
+const ASK_MS = 300;
+let askTimer = null;
 const changeLess = $('change-less');
 const changeMore = $('change-more');
 // (the unit read with the figure as its description too: some screen readers read the figure alone, not aria-valuetext)
@@ -5342,7 +5346,7 @@ const changeBefore = el('span', { class: 'unit', id: 'change-before', 'aria-hidd
 const changeAfter = el('span', { class: 'unit', id: 'change-after', 'aria-hidden': 'true' });
 changeField.before(changeBefore);
 changeField.after(changeAfter);
-changeField.setAttribute('aria-describedby', [changeBefore.id, changeAfter.id].join(' '));
+changeField.setAttribute('aria-describedby', [changeBefore.id, changeAfter.id, 'change-hint'].join(' '));
 function showChange() {
   const change = state.change;
   const figure = formatNumber(change);
@@ -5362,21 +5366,30 @@ function setChange(change) {
   showChange();
   if (!changed) return;
   saveSetting('change', change);
-  // (an open list from an arrival starts afresh, from the arrival and these, not from the start it had)
+  if (state.selection?.arrival) askAfresh();
+}
+/**
+ * Asks for the open list of a stop with the stops close by again, once the
+ * minutes to change or the walking pace are set anew: one from an arrival
+ * starts afresh, from the arrival and these, not from the start it had.
+ */
+function askAfresh() {
   const selection = state.selection;
-  if (selection?.arrival && !selection.left) {
-    // (and an answer still on its way, asked with the minutes before, is not shown, nor its start kept: a new question
-    // from now, see loadSelection)
-    selection.turn = (selection.turn ?? 0) + 1;
+  if (selection.left) return;
+  // (and an answer still on its way, asked with those before, is not shown, nor its start kept: a new question from now,
+  // see loadSelection; nor the departures after those listed, see keepLater)
+  selection.turn = (selection.turn ?? 0) + 1;
+  delete selection.laterAt;
+  if (selection.arrival) {
     delete selection.arrival.since;
     if (selection.data && here() === selection.data.path) history.replaceState({ ...withoutArrival(history.state), ...arrivalStep(selection) }, '', location.href);
-    showSelection();
-    // (asked once the steps pause: Up held from 1 to 60 is one question, not 59)
-    clearTimeout(changeTimer);
-    changeTimer = setTimeout(() => {
-      if (state.selection === selection && selection.arrival && !selection.left) loadSelection();
-    }, CHANGE_ASK_MS);
   }
+  showSelection();
+  // (asked once the steps pause: Up held from 1 to 60 is one question, not 59)
+  clearTimeout(askTimer);
+  askTimer = setTimeout(() => {
+    if (state.selection === selection && (selection.arrival || selection.near) && !selection.left) loadSelection();
+  }, ASK_MS);
 }
 /** Takes the figure typed into the field, or puts back the one before where it is none. */
 function takeChange() {
@@ -5411,9 +5424,50 @@ for (const [button, step] of [[changeLess, -1], [changeMore, 1]]) {
   button.addEventListener('click', () => {
     if (button.getAttribute('aria-disabled') === 'true') return;
     setChange(Math.min(CHANGE_MAX, Math.max(CHANGE_MIN, state.change + step)));
+    settingsSaid.textContent = t('change.said', { count: state.change });
   });
 }
 showChange();
+
+// The pace a rider walks at from stop to stop (#430): five steps by name,
+// each no more than slower or faster than the usual one, with its speed and
+// the time it takes for 1 km beneath. A spin button in the settings, kept in
+// the browser: − and +, Up and Down go a step, Home and End to the slowest and
+// the fastest (stepPace).
+const paceField = $('pace');
+const paceLess = $('pace-less');
+const paceMore = $('pace-more');
+function showPace() {
+  const names = [...paceField.children];
+  const step = PACES.indexOf(state.pace);
+  names.forEach((name, k) => name.toggleAttribute('data-current', k === step));
+  paceField.setAttribute('aria-valuenow', String(state.pace));
+  paceField.setAttribute('aria-valuetext', t('pace.said', { step: names[step].textContent, kmh: state.pace }));
+  $('pace-speed').textContent = t('pace.speed', { kmh: state.pace, count: kmMinutes(state.pace) });
+  paceLess.setAttribute('aria-disabled', String(step === 0));
+  paceMore.setAttribute('aria-disabled', String(step === PACES.length - 1));
+}
+function setPace(pace) {
+  if (pace === state.pace) return;
+  state.pace = pace;
+  showPace();
+  saveSetting('pace', pace);
+  if (state.selection?.arrival || state.selection?.near) askAfresh();
+}
+paceField.addEventListener('keydown', (event) => {
+  const pace = stepPace(state.pace, event.key);
+  if (pace === null) return;
+  event.preventDefault();
+  setPace(pace);
+});
+for (const [button, key] of [[paceLess, 'ArrowDown'], [paceMore, 'ArrowUp']]) {
+  button.addEventListener('click', () => {
+    if (button.getAttribute('aria-disabled') === 'true') return;
+    setPace(stepPace(state.pace, key));
+    settingsSaid.textContent = paceField.getAttribute('aria-valuetext');
+  });
+}
+showPace();
 
 // The clock on the board of a stop, or none for a board on a screen that
 // has a clock of its own: chosen in the settings, kept in the browser.
@@ -6317,7 +6371,7 @@ function selectionUrl({ type, id, line, at, route, fromTrip, arrival, near }, op
   const choice = `${lines.length ? `&lines=${choiceValue(lines)}` : ''}${first ? '&directions=1' : ''}${(state.view === 'lines' || (later && !FIXED)) && state.board === null ? '&list=lines' : ''}${later ? '&later=1' : ''}`;
   // (from a trip's arrival, #428: the trip, its call there, the minutes to change and the start the list has; and the stops
   // close by, which stay for the visit from the trip, as after the cross; neither for a board, which is from now)
-  const around = state.board !== null ? '' : `${arrival ? `&${new URLSearchParams({ trip: arrival.trip, call: arrival.call, change: state.change, ...(arrival.since ? { since: arrival.since } : {}) })}` : ''}${arrival || near ? '&near=1' : ''}`;
+  const around = state.board !== null ? '' : `${arrival ? `&${new URLSearchParams({ trip: arrival.trip, call: arrival.call, change: state.change, ...(arrival.since ? { since: arrival.since } : {}) })}` : ''}${arrival || near ? `&near=1&pace=${state.pace}` : ''}`;
   return `${at ? `api/departures?at=${at.lat.toFixed(5)},${at.lon.toFixed(5)}` : `api/departures?station=${encodeURIComponent(id)}`}${open ? '&open=1' : ''}${choice}${around}`;
 }
 

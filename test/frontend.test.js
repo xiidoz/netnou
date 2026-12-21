@@ -414,9 +414,15 @@ test('every key in use has a text and every text is in use', () => {
 
 test('a change of the minutes is a new question at once: an answer asked with the minutes before is not shown, nor its start kept (#428)', () => {
   const app = withoutComments(read('app.js'));
-  const body = app.slice(app.indexOf('function setChange(change) {'), app.indexOf('changeTimer = setTimeout('));
-  // (+ tapped twice, more than CHANGE_ASK_MS apart: the answer for the first may come after the second, and would put back the start it cleared)
-  assert.match(body, /if \(selection\?\.arrival && !selection\.left\) \{\s*selection\.turn = \(selection\.turn \?\? 0\) \+ 1;\s*delete selection\.arrival\.since;/);
+  // (the minutes only where the list is from an arrival; the walking pace also after the cross, where the stops close by stay, #430)
+  assert.match(app, /saveSetting\('change', change\);\s*if \(state\.selection\?\.arrival\) askAfresh\(\);/);
+  assert.match(app, /saveSetting\('pace', pace\);\s*if \(state\.selection\?\.arrival \|\| state\.selection\?\.near\) askAfresh\(\);/);
+  const body = app.slice(app.indexOf('function askAfresh() {'), app.indexOf('askTimer = setTimeout('));
+  // (+ tapped twice, more than ASK_MS apart: the answer for the first may come after the second, and would put back the start it cleared)
+  assert.match(body, /if \(selection\.left\) return;\s*selection\.turn = \(selection\.turn \?\? 0\) \+ 1;/);
+  assert.match(body, /delete selection\.arrival\.since;/);
+  // (nor are the departures after those listed kept, which have the walks at the pace before)
+  assert.match(body, /delete selection\.laterAt;/);
   assert.match(app, /if \(state\.selection !== selection \|\| selection\.turn !== turn\) return;/);
 });
 
@@ -429,8 +435,8 @@ test('the minutes to change are a spin button behind the gear after the departur
   assert.match(row, /<input type="text" id="change" inputmode="numeric" autocomplete="off" role="spinbutton" aria-valuemin="1" aria-valuemax="60" aria-labelledby="change-label">/);
   assert.match(row, /<button type="button" id="change-more" tabindex="-1" aria-label="1 minute more" data-i18n-aria-label="change\.more">\+<\/button>/);
   const app = withoutComments(read('app.js'));
-  // (kept in the browser, and read back as a figure from 1 to 60 whatever was kept)
-  assert.match(app, /change: readChange\(loadSetting\('change', CHANGE_MIN\)\) \?\? CHANGE_MIN,/);
+  // (kept in the browser, and read back as a figure from 1 to 60 whatever was kept; 3 only where nothing was, #430)
+  assert.match(app, /change: readChange\(loadSetting\('change', CHANGE_DEFAULT\)\) \?\? CHANGE_DEFAULT,/);
   assert.match(app, /if \(!changed\) return;\s*saveSetting\('change', change\);/);
   // (what the field says to a screen reader, and − and + at the ends, which keep the focus where it is)
   assert.match(app, /changeField\.setAttribute\('aria-valuetext', t\('change\.said', \{ count: change \}\)\);/);
@@ -443,10 +449,57 @@ test('the minutes to change are a spin button behind the gear after the departur
   assert.match(css, /\.bubble \{[^}]*\swidth: 248px;/);
   assert.match(css, /\.segmented\.stepper \{ display: grid; grid-template-columns: 56px 1fr 56px;/);
   // (the field's ring over the borders of − and +, and the room of a finger)
-  assert.match(css, /\.stepper \.field:has\(input:focus-visible\) \{ z-index: 1; outline: 2px solid var\(--accent\);/);
+  assert.match(css, /\.stepper \.field:has\(input:focus-visible\)[^{]*\{ z-index: 1; outline: 2px solid var\(--accent\);/);
   assert.match(css, /\.stepper \.field::after \{ left: 0; right: 0; top: calc\(50% - 22px\); height: 44px; \}/);
   // (a phone enlarges the page for a field with letters under 16 px)
   assert.match(css, /\.stepper input \{[^}]*font-size: 16px;/);
+});
+
+test('the documentation names everything the page keeps in the browser, and how many settings that is', () => {
+  const kept = [...withoutComments(read('app.js')).matchAll(/saveSetting\('(\w+)'/g)].map((match) => match[1]);
+  const doc = fs.readFileSync(new URL('../docs/deployment.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  for (const key of kept) assert.ok(doc.includes(`\`netnou.${key}\``), `netnou.${key} is not in docs/deployment.md`);
+  const [, number, list] = /The page stores (\w+) settings in the browser's `localStorage` \(([^)]*)\)/.exec(doc);
+  assert.equal(list.split(',').length, ['eight', 'nine', 'ten', 'eleven', 'twelve'].indexOf(number) + 8, `${number}: ${list}`);
+});
+
+test('the walk to a stop close by stays on one line where it fits on one (#430)', () => {
+  assert.match(read('style.css'), /\.row\.departure\.merged > \.stop \.walk \{ display: inline-block; \}/);
+});
+
+test('the walking pace is a spin button of five steps after the minutes to change, with what a step means beneath it, sent for the stops close by (#430)', () => {
+  const html = read('index.html').replace(/<!--[\s\S]*?-->/g, '');
+  const at = html.indexOf('<span id="pace-label" data-i18n="pace.label">Walking pace</span>');
+  assert.ok(html.indexOf('id="change-label"') < at && at < html.indexOf('id="clock-label"'), 'after the minutes to change, before the clock');
+  const row = html.slice(at, html.indexOf('<div class="setting"', at));
+  assert.match(row, /<button type="button" id="pace-less" tabindex="-1" aria-label="Slower" data-i18n-aria-label="pace\.less">−<\/button>/);
+  assert.match(html, /<div class="setting" role="group" aria-labelledby="pace-label">\s*<span id="pace-label"/);
+  assert.match(row, /<span class="field steps" id="pace" role="spinbutton" tabindex="0" aria-valuemin="3" aria-valuemax="7" aria-labelledby="pace-label" aria-describedby="pace-speed">/);
+  assert.match(row, /<button type="button" id="pace-more" tabindex="-1" aria-label="Faster" data-i18n-aria-label="pace\.more">\+<\/button>/);
+  assert.deepEqual([...row.matchAll(/<span data-i18n="(pace\.\w+)">([^<]+)<\/span>/g)].map((match) => match.slice(1)), [['pace.verySlow', 'Very slow'], ['pace.slow', 'Slow'], ['pace.normal', 'Normal'], ['pace.fast', 'Fast'], ['pace.veryFast', 'Very fast']]);
+  assert.match(row, /<span class="under" id="pace-speed"><\/span>/);
+  // (and under the minutes to change that they come on top of a walk, which their field says too)
+  assert.match(html.slice(html.indexOf('id="change-more"'), at), /<span class="under" id="change-hint" data-i18n="change\.hint">on top of any walk<\/span>/);
+  const app = withoutComments(read('app.js'));
+  assert.match(app, /changeField\.setAttribute\('aria-describedby', \[changeBefore\.id, changeAfter\.id, 'change-hint'\]\.join\(' '\)\);/);
+  // (kept in the browser, and read back as one of the five whatever was kept)
+  assert.match(app, /pace: paceOf\(loadSetting\('pace', PACE\)\),/);
+  assert.match(app, /paceField\.setAttribute\('aria-valuetext', t\('pace\.said', \{ step: names\[step\]\.textContent, kmh: state\.pace \}\)\);/);
+  assert.match(app, /paceLess\.setAttribute\('aria-disabled', String\(step === 0\)\);/);
+  assert.match(app, /paceMore\.setAttribute\('aria-disabled', String\(step === PACES\.length - 1\)\);/);
+  assert.match(app, /arrival \|\| near \? `&near=1&pace=\$\{state\.pace\}` : ''/);
+  // (the names share one cell, so that − and + stay where they are from step to step)
+  const css = read('style.css');
+  // (the settings are taller with it: where the screen, or the visitor's letters, leave them no room, what is in their box
+  // scrolls, with a shade at the foot while more follows)
+  assert.match(css, /\.bubble-body \{[^}]*max-height: calc\(100dvh - [^}]*overflow-y: auto;[^}]*local,[^}]*scroll;/);
+  // (− and + keep the focus, so a screen reader is told what they set, of the minutes to change as well)
+  assert.match(html, /<p class="spoken" id="settings-said" role="status"><\/p>/);
+  assert.match(app, /setChange\(Math\.min\([^;]+;\s*settingsSaid\.textContent = t\('change\.said', \{ count: state\.change \}\);/);
+  assert.match(app, /setPace\(stepPace\(state\.pace, key\)\);\s*settingsSaid\.textContent = paceField\.getAttribute\('aria-valuetext'\);/);
+  assert.match(css, /\.stepper \.steps > span \{ grid-area: 1 \/ 1; visibility: hidden; \}/);
+  assert.match(css, /\.stepper \.steps > \[data-current\] \{ visibility: visible; \}/);
+  assert.match(css, /\.stepper \.field:has\(input:focus-visible\), \.stepper \.field:focus-visible \{ z-index: 1; outline: 2px solid var\(--accent\);/);
 });
 
 test('what index.html hides from screen readers is no stop for the keyboard either', () => {

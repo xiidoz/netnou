@@ -8,7 +8,7 @@ import { readChoice } from '../public/choice.js';
 import { readDisplay, readStops } from '../public/display.js';
 import { t, textsIn } from '../public/i18n.js';
 import { nearby, placesOf } from '../public/nearby.js';
-import { CHANGE_MAX, CHANGE_MIN, startOf } from '../public/panel.js';
+import { CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, startOf } from '../public/panel.js';
 import { kilometres } from '../public/search.js';
 import { townToShow } from '../public/stops.js';
 import { loadConfig, parseBox, parsePlace } from './config.js';
@@ -17,7 +17,7 @@ import { facts } from './lib/facts.js';
 import { FeedUpdater } from './lib/feed.js';
 import { publicPath } from './lib/files.js';
 import { answerOf, JourneyThread, stationFor } from './lib/journeys-thread.js';
-import { paceOf } from './lib/journeys.js';
+import { PACE, paceOf, walksTo } from './lib/journeys.js';
 import { RealtimePoller } from './lib/realtime.js';
 import { addressTitle, inlineHashes, LANGUAGE_CODES, languageFor, ownFiles, PAGE_INLINE, pageVersion, panelHtml, pictureSize, renderManifest, renderPage, robotsTxt, securityPolicy, serviceWorker, shellOf, sitemapFiles, titleOf, versionsOfFiles } from './lib/page.js';
 import { localDate, setTimeZone, timeZone } from './lib/time.js';
@@ -342,12 +342,14 @@ function addressAnswer({ type, found, path }) {
  *   at this stop by that call.
  * @param near with the departures of the stops close by too (#428), each
  *   with the name of its stop, as for the whole visit from a trip
+ * @param pace the rider's walking pace in km/h, for the walks to those (#430)
  */
-function departuresAnswer(stationId, now, { chosen = [], directions = false, lines = false, later = false, arrival: asked = null, near: nearAsked = false } = {}) {
+function departuresAnswer(stationId, now, { chosen = [], directions = false, lines = false, later = false, arrival: asked = null, near: nearAsked = false, pace = PACE } = {}) {
   const station = timetable.stopIndex.get(stationId);
   const arrival = asked && station !== undefined ? arrivalOf(asked, station, now) : null;
-  const near = (arrival || nearAsked) && station !== undefined ? timetable.nearbyStations(station).map((found) => found.station) : [];
-  const around = { from: arrival?.start ?? null, near, leaveOut: arrival ? { t: arrival.t, date: asked.date } : null };
+  const walks = walksTo((arrival || nearAsked) && station !== undefined ? timetable.nearbyStations(station) : [], pace);
+  const near = [...walks.keys()];
+  const around = { from: arrival?.start ?? null, near, walks, leaveOut: arrival ? { t: arrival.t, date: asked.date } : null };
   // (where the trip has got later since the list was opened, what it may now miss comes on top of the limit; the
   // lines of the stop have each way's next departure from the start afresh, as missed ones stay only in the list)
   const board = timetable.departures(stationId, now, realtime.snapshot, { lines: chosen, windowS: LATER_S, later, ...around, counted: arrival?.fresh ?? null });
@@ -383,10 +385,11 @@ function arrivalOf({ tripId, date, call, change, since }, station, now) {
   return { ...found, state, start: fresh === null ? null : Math.min(since ?? Infinity, fresh), fresh };
 }
 
-// The minutes to change at a stop (#428): whole minutes as the page lets them be set, the least unless given as such.
+// The minutes to change at a stop (#428): whole minutes as the page lets them be set, and what it has unless they are set where they are not given as such.
 const changeOf = (text) => {
-  const minutes = Math.round(Number(text));
-  return Number.isFinite(minutes) ? Math.min(CHANGE_MAX, Math.max(CHANGE_MIN, minutes)) : CHANGE_MIN;
+  // (none and an empty one are no number either, which Number() reads as 0)
+  const minutes = text === null || text.trim() === '' ? NaN : Math.round(Number(text));
+  return Number.isFinite(minutes) ? Math.min(CHANGE_MAX, Math.max(CHANGE_MIN, minutes)) : CHANGE_DEFAULT;
 };
 
 /** The trip's arrival api/departures is asked for (?trip=<id>_<yyyymmdd>&call=&change=&since=), or null. */
@@ -1005,7 +1008,7 @@ function handleApi(req, res, url) {
       const station = at ? searchList().stationAt(...at) : url.searchParams.get('station');
       // (only the lines and directions chosen, where some are: public/choice.js, #164)
       // (opened from a trip, from its arrival there, with the stops close by: #428)
-      const answer = departuresAnswer(station ?? '', now, { chosen: readChoice(url.searchParams.get('lines')), directions: url.searchParams.get('directions') === '1', lines: url.searchParams.get('list') === 'lines', later: url.searchParams.get('later') === '1', arrival: askedArrival(url.searchParams), near: url.searchParams.get('near') === '1' });
+      const answer = departuresAnswer(station ?? '', now, { chosen: readChoice(url.searchParams.get('lines')), directions: url.searchParams.get('directions') === '1', lines: url.searchParams.get('list') === 'lines', later: url.searchParams.get('later') === '1', arrival: askedArrival(url.searchParams), near: url.searchParams.get('near') === '1', pace: paceOf(url.searchParams.get('pace')) });
       if (!answer) return sendJson(req, res, 404, { error: 'station not found' });
       realtime.touch();
       visitOpened(req, res, url, answer.path, (language, words) => stopTitle(answer.name, words, townToShow(answer.name, answer.town)));

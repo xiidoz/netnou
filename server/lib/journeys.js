@@ -18,6 +18,7 @@
 // It is meant to run in a thread of its own (journeys-worker.js), which lays
 // a Schedule over the bytes of the dataset the server already has.
 
+import { PACE, PACES, paceOf } from '../../public/panel.js';
 import { addDays, localDate, serviceDayStart } from './time.js';
 
 /** How far apart the nearest platforms of two stations may be for a walk between them, in metres. */
@@ -31,15 +32,8 @@ export const MORE_CHANGES_S = 600;
 /** How far ahead of the time asked for connections may leave, in seconds. */
 export const HORIZON_S = 86_400;
 
-/** The walking paces a rider can set, in km/h, and the one where none is set (#430). */
-export const PACES = [3, 4, 5, 6, 7];
-export const PACE = 5;
-
-/** The pace a rider asks for (?pace=): one of PACES, the usual one where it is another or none. */
-export function paceOf(text) {
-  const pace = text === null || text === '' ? NaN : Number(text);
-  return PACES.includes(pace) ? pace : PACE;
-}
+// (the walking paces are those the page has in its settings)
+export { PACE, PACES, paceOf };
 
 /** Squares of the grid the walks are found in, in degrees: some 1.1 km north to south. */
 const CELL = 0.01;
@@ -55,6 +49,25 @@ export function walkSeconds(metres, pace) {
   // (metres × 1.3 / (km/h ÷ 3.6) seconds is metres × 39 / (500 × km/h) minutes:
   // in whole numbers, so that 26 minutes do not come out as 26.0000001)
   return Math.ceil((Math.round(metres) * 39) / (500 * kmh)) * 60;
+}
+
+/**
+ * How long a walk is said to be, in metres: what its minutes are counted from
+ * (walkSeconds), the straight line made 30 % longer, to 10 m, so that the
+ * metres and the minutes agree (#430). At least 10: the platforms of two
+ * stations on one spot are still two platforms.
+ */
+export function countedMetres(metres) {
+  return Math.max(10, Math.round((Math.round(metres) * 13) / 100) * 10);
+}
+
+/**
+ * The walks to the stations close by (nearbyStations in timetable.js) at a
+ * pace, for the departures of a stop with theirs (#430): station → { metres,
+ * minutes }, as a walk of a connection says them.
+ */
+export function walksTo(near, pace) {
+  return new Map(near.map(({ station, metres }) => [station, { metres: countedMetres(metres), minutes: walkSeconds(metres, pace) / 60 }]));
 }
 
 /** Later than any time of a search, which counts in seconds from the time asked for. */

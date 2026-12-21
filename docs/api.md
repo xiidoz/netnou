@@ -701,9 +701,10 @@ going.
 | `later` | `1`: also the departures after those listed, within the next two hours (`later` below), for while a connection is lost (#364) |
 | `trip` | the id of a trip that calls at the station, as `/api/trip` takes it: the departures from its arrival there (`arrival` below, #428), with `call` |
 | `call` | with `trip`: which of the trip's stops, counted from 0 as the `stops` of [`/api/trip`](#get-apitrip); a stop it calls at twice is two calls |
-| `change` | with `trip`: the minutes to change, whole minutes from 1 to 60; 1 where it is not such a number |
+| `change` | with `trip`: the minutes to change, whole minutes from 1 to 60, the nearest of them for less or more; 3 where it is missing or no number |
 | `since` | with `trip`: where the list from the arrival started when it was first asked for, in epoch seconds, as `arrival.start` said; a later start is not taken, so the list only ever starts earlier |
 | `near` | `1`: also the departures of the stops close by (below), as with `trip`; the page asks so for as long as a stop is open from a trip |
+| `pace` | with `trip` or `near`: the walking pace in km/h for the walks to those stops, as [`/api/journeys`](#get-apijourneys) takes it: 3, 4, 5, 6 or 7; 5 where it is another or none (#430) |
 
 404 `{ "error": "station not found" }` for an unknown id and for a place
 without a station.
@@ -852,7 +853,11 @@ only where it goes on from there to a stop that is neither the station nor
 one of them, as a town bus that loops back to where it started does, and only from the nearest of the
 station and those stops where it does so: from where it needs the shortest
 walk. Each departure of
-such a stop has `stop`, the name of its stop. The 40 then count the
+such a stop has `stop`, the name of its stop, and `walk`, the walk there as
+`{ metres, minutes }`, counted as for a walk of [`/api/journeys`](#get-apijourneys),
+to its nearest platform that something leaves from. While the arrival is `ahead`, the list has those that leave
+once the rider has walked there from `start`, so that the `change` minutes
+are what is left after the walk (#430). The 40 then count the
 station's own departures, and those of the stops close by in that time come
 on top, up to 120 in all, so a busy station lists as far ahead as it would
 alone. `directions` and `lines`
@@ -874,7 +879,7 @@ realtime feed going.
 | Parameter | Meaning |
 | --- | --- |
 | `from`, `to` | the ids of the two stations, as [`/api/departures`](#get-apidepartures) takes `station` |
-| `change` | the minutes to change, as `/api/departures` takes them: whole minutes from 1 to 60; 1 where it is not such a number |
+| `change` | the minutes to change, as `/api/departures` takes them: whole minutes from 1 to 60, the nearest of them for less or more; 3 where it is missing or no number |
 | `pace` | the walking pace in km/h: 3, 4, 5, 6 or 7; 5 where it is another or none |
 | `since` | leaving no earlier than this, in epoch seconds; now where it is earlier, missing or not a number, and a year ahead at the most. To ask for the next connections, `later` of the answer before |
 
@@ -906,7 +911,7 @@ An answer, with the first of its five connections:
           "change": null,
           "rideOn": false
         },
-        { "kind": "walk", "from": { "station": "184578", "name": "Nürnberg Hbf" }, "to": { "station": "9001", "name": "Nürnberg ZOB" }, "metres": 412, "minutes": 7 },
+        { "kind": "walk", "from": { "station": "184578", "name": "Nürnberg Hbf" }, "to": { "station": "9001", "name": "Nürnberg ZOB" }, "metres": 540, "minutes": 7 },
         {
           "kind": "ride",
           "trip": "FLX-063_20261221",
@@ -932,7 +937,7 @@ An answer, with the first of its five connections:
 | `departure`, `arrival` | integer | when the connection leaves the station `from` (with a walk at the start, when that walk begins) and gets to `to` (with a walk at the end, when it ends), as expected with the delays reported, epoch seconds |
 | `changes` | integer | how many times the rider changes; riding on in the same vehicle is none |
 | `legs` | array | the rides and walks in their order |
-| `walk` | object or null | `{ metres, minutes }` where `to` is a walk away: the walk alone, apart from the connections |
+| `walk` | object or null | `{ metres, minutes }` where `to` is a walk away: the walk alone, as long as a walk below says, apart from the connections |
 | `later` | integer or null | `since` for the next connections; `null` where the 24 hours hold no more |
 
 A ride (`"kind": "ride"`):
@@ -946,9 +951,10 @@ A ride (`"kind": "ride"`):
 | `rideOn` | boolean | the vehicle of the ride before goes on as this trip (`block_id` in the timetable): the rider stays on, needing no minutes to change |
 
 A walk (`"kind": "walk"`) from one station to another: `from` and `to` with
-`station` and `name`, `metres` the straight line between their nearest
-platforms, and `minutes` that line 30 % longer at the pace, in whole minutes,
-rounded up.
+`station` and `name`, `metres` how long it is, taken as the straight line
+between their nearest platforms and 30 % on top for the way around buildings
+and across streets, to 10 m, and `minutes` how long that takes at the pace, in
+whole minutes, rounded up.
 
 How the connections are found:
 
