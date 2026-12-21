@@ -10,7 +10,8 @@ import { Area } from '../server/lib/area.js';
 import { readDataset, writeDataset } from '../server/lib/dataset.js';
 import { buildDataset } from '../server/lib/importer.js';
 import { Journeys, walkSeconds } from '../server/lib/journeys.js';
-import { setTimeZone } from '../server/lib/time.js';
+import { Gathering, Snapshot } from '../server/lib/snapshot.js';
+import { addDays, localClock, serviceDayStart, setTimeZone } from '../server/lib/time.js';
 import { Timetable } from '../server/lib/timetable.js';
 import { makeZip } from './helpers.js';
 
@@ -105,4 +106,158 @@ test('stations whose nearest platforms are within 1 km can be walked between, bo
   assert.deepEqual(walks('Z'), { B: 879, F: 200 });
   assert.deepEqual(walks('E'), { B: 557 });
   assert.deepEqual(walks('A'), {});
+});
+
+/** Epoch seconds of a time on the Monday, or on a later day: '08:00', '+1 00:30'. */
+const at = (when) => {
+  const [, plus = '0', hh, mm] = /^(?:\+(\d+) )?(\d\d):(\d\d)$/.exec(when);
+  return serviceDayStart(addDays(MONDAY, +plus)) + +hh * 3600 + +mm * 60;
+};
+const clock = (epoch) => `${localClock(epoch).slice(0, 2)}:${localClock(epoch).slice(2)}`;
+
+/** A journey in words: '4 A 08:00 B 08:10, walk B Z 9, X Z1 08:20 W 09:00'. */
+function said(timetable, journey) {
+  const id = (stop) => timetable.stops.id.get(stop);
+  return journey.legs.map(({ ride, walk }) => {
+    if (walk) return `walk ${id(walk.from)} ${id(walk.to)} ${walk.seconds / 60}`;
+    const stops = timetable.stopsOf(ride.t);
+    const line = timetable.lineName(timetable.tripRoute[ride.t]);
+    return `${ride.rideOn ? 'on ' : ''}${line} ${id(stops[ride.board])} ${clock(ride.dep)} ${id(stops[ride.alight])} ${clock(ride.arr)}`;
+  }).join(', ');
+}
+
+/** The search's answer with the earliest arrival, in words. */
+function fastest(timetable, journeys, { from, to, since, change = 60, pace = 5, realtime = null }) {
+  const found = journeys.search({ from: timetable.stopIndex.get(from), to: timetable.stopIndex.get(to), since: at(since), change, pace, realtime });
+  return found.length ? said(timetable, found.at(-1)) : null;
+}
+
+/**
+ * Live data: for trips of the Monday their delays at each stop in seconds
+ * (null for none), and which of their stops are passed, or that they do not run.
+ */
+function live(timetable, trips) {
+  const gathered = new Gathering();
+  const rows = Object.entries(trips).map(([id, row]) => [timetable.tripIndex.get(id), row]).sort(([a], [b]) => a - b);
+  for (const [t, { delays = null, skipped = null, cancelled = false }] of rows) {
+    const n = timetable.stopCount(t);
+    const delay = delays ?? Array(n).fill(null);
+    gathered.put(MONDAY, t, {
+      arrDelay: delay, depDelay: delay, arrReported: Uint8Array.from(delay, (d) => (d === null ? 0 : 1)), depReported: new Uint8Array(n),
+      skipped: skipped && Uint8Array.from(skipped), cancelled, first: 0, last: n - 1,
+    });
+  }
+  return new Snapshot(gathered.columns({ tripNotes: new Map(), tripSources: new Map(), stationNotes: new Map(), matched: rows.length }));
+}
+
+const LINE = { A: 49.40, B: 49.42, C: 49.44, D: 49.46 };
+
+test('one ride where one goes through; a change takes the minutes to change, and never a departure in the minute of the arrival', async () => {
+  const timetable = await network({
+    stops: LINE,
+    trips: [
+      ['4', 'a1', ['A 08:00', 'B 08:10', 'C 08:20']],
+      ['9', 'b0', ['B 08:10', 'D 08:25']],
+      ['9', 'b1', ['B 08:11', 'D 08:26']],
+      ['9', 'b2', ['B 08:12', 'D 08:30']],
+      ['9', 'b3', ['B 08:32', 'D 08:50']],
+    ],
+  });
+  const journeys = new Journeys(timetable);
+  assert.equal(fastest(timetable, journeys, { from: 'A', to: 'C', since: '07:55' }), '4 A 08:00 C 08:20');
+  assert.equal(fastest(timetable, journeys, { from: 'A', to: 'D', since: '07:55', change: 60 }), '4 A 08:00 B 08:10, 9 B 08:11 D 08:26');
+  assert.equal(fastest(timetable, journeys, { from: 'A', to: 'D', since: '07:55', change: 120 }), '4 A 08:00 B 08:10, 9 B 08:12 D 08:30');
+  assert.equal(fastest(timetable, journeys, { from: 'A', to: 'D', since: '07:55', change: 180 }), '4 A 08:00 B 08:10, 9 B 08:32 D 08:50');
+  // (on the last day of the timetable after the last trip: no journey)
+  assert.equal(fastest(timetable, journeys, { from: 'A', to: 'D', since: '+18 09:00' }), null);
+});
+
+test('a change with a walk takes the walk and then the minutes to change; a walk at the start or the end the walk alone; the walk is as long as the pace', async () => {
+  // Z1, the platform of Z, is 557 m from B: 9 minutes at 5 km/h, 15 at 3, 7 at 7
+  const timetable = await network({
+    stops: { A: 49.40, B: 49.42, Z: [49.4308], Z1: [49.4250, 'Z'], W: 49.50 },
+    trips: [
+      ['4', 'a1', ['A 08:00', 'B 08:10']],
+      ['X', 'x1', ['Z1 08:20', 'W 09:00']],
+      ['X', 'x2', ['Z1 09:20', 'W 10:00']],
+    ],
+  });
+  const journeys = new Journeys(timetable);
+  assert.equal(fastest(timetable, journeys, { from: 'A', to: 'W', since: '07:55', change: 60 }), '4 A 08:00 B 08:10, walk B Z 9, X Z1 08:20 W 09:00');
+  assert.equal(fastest(timetable, journeys, { from: 'A', to: 'W', since: '07:55', change: 120 }), '4 A 08:00 B 08:10, walk B Z 9, X Z1 09:20 W 10:00');
+  assert.equal(fastest(timetable, journeys, { from: 'A', to: 'W', since: '07:55', change: 60, pace: 3 }), '4 A 08:00 B 08:10, walk B Z 15, X Z1 09:20 W 10:00');
+  assert.equal(fastest(timetable, journeys, { from: 'A', to: 'W', since: '07:55', change: 60, pace: 7 }), '4 A 08:00 B 08:10, walk B Z 7, X Z1 08:20 W 09:00');
+  // (at the start: the walk alone, whatever the minutes to change)
+  assert.equal(fastest(timetable, journeys, { from: 'B', to: 'W', since: '08:10', change: 600 }), 'walk B Z 9, X Z1 08:20 W 09:00');
+  // (at the end likewise)
+  assert.equal(fastest(timetable, journeys, { from: 'A', to: 'Z', since: '07:55', change: 600 }), '4 A 08:00 B 08:10, walk B Z 9');
+});
+
+test('live data: a late feeder misses its change; a late trip is taken though its timetable time had passed, and one now leaving before it first', async () => {
+  const timetable = await network({
+    stops: LINE,
+    trips: [
+      ['4', 'a1', ['A 08:00', 'B 08:10']],
+      ['9', 'b0', ['B 08:08', 'D 08:28']],
+      ['9', 'b1', ['B 08:12', 'D 08:30']],
+      ['9', 'b2', ['B 08:20', 'D 08:40']],
+      ['9', 'b3', ['B 08:32', 'D 08:50']],
+    ],
+  });
+  const journeys = new Journeys(timetable);
+  const ask = (realtime) => fastest(timetable, journeys, { from: 'A', to: 'D', since: '07:55', change: 120, realtime });
+  assert.equal(ask(null), '4 A 08:00 B 08:10, 9 B 08:12 D 08:30');
+  // (the feeder 4 minutes late: there 08:14, b1 at 08:12 gone, b2)
+  assert.equal(ask(live(timetable, { a1: { delays: [0, 240] } })), '4 A 08:00 B 08:14, 9 B 08:20 D 08:40');
+  // (b0 due at 08:08 but 5 minutes late: 08:13, after the 2 minutes to change)
+  assert.equal(ask(live(timetable, { b0: { delays: [300, 300] }, b1: { delays: [900, 900] } })), '4 A 08:00 B 08:10, 9 B 08:13 D 08:33');
+  // (b1 a quarter of an hour late: b2, due after it, leaves first)
+  assert.equal(ask(live(timetable, { b1: { delays: [900, 900] } })), '4 A 08:00 B 08:10, 9 B 08:20 D 08:40');
+});
+
+test('a cancelled trip is not taken, nor is anybody let on or off at a stop a trip passes', async () => {
+  const timetable = await network({
+    // (the buses come from F, south of A, where the trams do not go)
+    stops: { ...LINE, F: 49.38 },
+    trips: [
+      ['4', 'a1', ['A 08:00', 'B 08:10', 'C 08:20']],
+      ['4', 'a2', ['A 08:30', 'B 08:40', 'C 08:50']],
+      ['9', 'b1', ['F 08:05', 'B 08:12', 'D 08:30']],
+      ['9', 'b2', ['F 08:25', 'B 08:32', 'D 08:50']],
+    ],
+  });
+  const journeys = new Journeys(timetable);
+  const ask = (to, realtime) => fastest(timetable, journeys, { from: 'A', to, since: '07:55', realtime });
+  assert.equal(ask('D', null), '4 A 08:00 B 08:10, 9 B 08:12 D 08:30');
+  assert.equal(ask('D', live(timetable, { b1: { cancelled: true } })), '4 A 08:00 B 08:10, 9 B 08:32 D 08:50');
+  assert.equal(ask('D', live(timetable, { b1: { skipped: [0, 1, 0] } })), '4 A 08:00 B 08:10, 9 B 08:32 D 08:50');
+  assert.equal(ask('B', live(timetable, { a1: { skipped: [0, 1, 0] } })), '4 A 08:30 B 08:40');
+});
+
+test('shortly after midnight the trips of the service day before are taken at their real times', async () => {
+  const timetable = await network({
+    stops: LINE,
+    trips: [['N', 'night', ['A 24:40', 'B 24:50']], ['4', 'day', ['A 05:00', 'B 05:10']]],
+  });
+  const journeys = new Journeys(timetable);
+  const found = journeys.search({ from: timetable.stopIndex.get('A'), to: timetable.stopIndex.get('B'), since: at('+1 00:30'), change: 60, pace: 5, realtime: null });
+  assert.equal(said(timetable, found.at(-1)), 'N A 00:40 B 00:50');
+  assert.equal(found.at(-1).legs[0].ride.date, MONDAY);
+  assert.equal(found.at(-1).departure, at('+1 00:40'));
+  assert.equal(found.at(-1).arrival, at('+1 00:50'));
+});
+
+test('riding on in the same vehicle, the next trip of its block, is no change and takes no minutes to change', async () => {
+  const timetable = await network({
+    stops: LINE,
+    trips: [
+      ['4', 'r1', ['A 08:00', 'B 08:10'], { block: 'K' }],
+      ['5', 'r2', ['B 08:10', 'C 08:20'], { block: 'K' }],
+      ['5', 'r3', ['B 08:40', 'C 08:50']],
+    ],
+  });
+  const journeys = new Journeys(timetable);
+  const found = journeys.search({ from: timetable.stopIndex.get('A'), to: timetable.stopIndex.get('C'), since: at('07:55'), change: 300, pace: 5, realtime: null });
+  assert.equal(said(timetable, found.at(-1)), '4 A 08:00 B 08:10, on 5 B 08:10 C 08:20');
+  assert.equal(found.at(-1).rides, 1);
 });
