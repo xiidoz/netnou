@@ -74,6 +74,40 @@ const grow = (array) => {
 const metresApart = (lat1, lon1, lat2, lon2) => Math.hypot((lon2 - lon1) * Math.cos((((lat1 + lat2) / 2) * Math.PI) / 180), lat2 - lat1) * 111_320;
 const cellKey = (row, col) => (row + 10_000) * 40_000 + col + 20_000;
 
+/**
+ * What each hop of one trip counts for in the lower bounds (lowerBounds),
+ * into hop[0 … n - 2]: from the latest it leaves any stop up to the hop to the
+ * soonest it gets to any stop after it, no less than 0. Over any ride on the
+ * trip the hops add up to no more than the ride takes, also where its times
+ * go back on the way (where it is at a stop before it left the one before).
+ * @param leaves (p) when it leaves stop p; gets (p) when it gets to stop p:
+ *   its arrival there, or its departure where that is earlier
+ */
+function tripHops(n, leaves, gets, hop) {
+  let soonest = INF;
+  for (let p = n - 1; p >= 1; p--) {
+    soonest = Math.min(soonest, gets(p));
+    hop[p - 1] = soonest;
+  }
+  let latest = -INF;
+  for (let p = 0; p + 1 < n; p++) {
+    latest = Math.max(latest, leaves(p));
+    hop[p] = Math.max(0, hop[p] - latest);
+  }
+}
+
+/** The latest a trip of n stops leaves any of them, and the soonest it gets to any but the first (as tripHops): for riding on. */
+const latestLeaving = (n, leaves) => {
+  let latest = -INF;
+  for (let p = 0; p < n; p++) latest = Math.max(latest, leaves(p));
+  return latest;
+};
+const soonestAfterFirst = (n, gets) => {
+  let soonest = INF;
+  for (let p = 1; p < n; p++) soonest = Math.min(soonest, gets(p));
+  return soonest;
+};
+
 /** When a journey leaves: its first ride, less the walk to it. */
 function departureOf(legs) {
   let before = 0;
@@ -215,10 +249,11 @@ export class Journeys {
    * (lowerBounds): for every two stations that a trip calls at one right
    * after the other, the least time any trip takes from the one to the
    * other as planned – from its departure to its arrival at the next stop,
-   * or to its departure there where that is earlier. Riding on (#rideOn) is
-   * a hop as well: from where a trip ends to the second stop of any trip its
-   * vehicle runs later, from the arrival to the departure there (none where
-   * that is earlier). In seconds, up to 65535; as the hops into each station.
+   * or to its departure there where that is earlier (tripHops). Riding on
+   * (#rideOn) is a hop as well: from where a trip ends to the second stop of
+   * any trip its vehicle runs later, from the latest the one leaves to the
+   * soonest the other gets anywhere (none where that is earlier). In seconds,
+   * up to 65535; as the hops into each station.
    */
   #findHops(first, ofPattern) {
     const { patternStart, patternStops, stationOf, tripProfile, profileStart, profileTimes } = this.schedule;
@@ -227,33 +262,35 @@ export class Journeys {
     // The least time of each hop of each pattern, over the running times of its trips.
     const least = new Int32Array(patternStops.length).fill(INF);
     const seen = new Int32Array(profileStart.length).fill(-1);
+    let hop = new Int32Array(64);
     for (let p = 0; p < patternCount; p++) {
       const base = patternStart[p];
       const n = patternStart[p + 1] - base;
+      while (hop.length < n) hop = new Int32Array(2 * hop.length);
       for (let k = first[p]; k < first[p + 1]; k++) {
         const profile = tripProfile[ofPattern[k]];
         if (seen[profile] === p) continue;
         seen[profile] = p;
         const at = profileStart[profile];
-        for (let i = 0; i + 1 < n; i++) {
-          const hop = Math.min(profileTimes[at + 2 * i + 2], profileTimes[at + 2 * i + 3]) - profileTimes[at + 2 * i + 1];
-          if (hop < least[base + i]) least[base + i] = hop;
-        }
+        tripHops(n, (i) => profileTimes[at + 2 * i + 1], (i) => Math.min(profileTimes[at + 2 * i], profileTimes[at + 2 * i + 1]), hop);
+        for (let i = 0; i + 1 < n; i++) if (hop[i] < least[base + i]) least[base + i] = hop[i];
       }
     }
     // Riding on: from the last stop of a trip to the second of each one after it in its block.
     const ridesOn = new Map(); // station → [the station a vehicle comes from, seconds]
+    const s = this.schedule;
+    const gets = (t) => (p) => Math.min(s.schedArr(t, p), s.schedDep(t, p));
     const ends = (t) => {
-      const p = this.schedule.stopCount(t) - 1;
-      return { station: cid[stationOf[this.schedule.stopsOf(t)[p]]], at: Math.min(this.schedule.schedArr(t, p), this.schedule.schedDep(t, p)) };
+      const n = s.stopCount(t);
+      return { station: cid[stationOf[s.stopsOf(t)[n - 1]]], at: latestLeaving(n, (p) => s.schedDep(t, p)) };
     };
     for (const trips of this.blockTrips.values()) {
-      const latest = new Map(); // station where an earlier trip ends → the latest it gets there
+      const latest = new Map(); // station where an earlier trip ends → the latest it leaves anywhere
       const pairs = new Map();
       for (const t of trips) {
-        if (this.schedule.stopCount(t) > 1) {
-          const to = cid[stationOf[this.schedule.stopsOf(t)[1]]];
-          const leaves = Math.min(this.schedule.schedArr(t, 1), this.schedule.schedDep(t, 1));
+        if (s.stopCount(t) > 1) {
+          const to = cid[stationOf[s.stopsOf(t)[1]]];
+          const leaves = soonestAfterFirst(s.stopCount(t), gets(t));
           for (const [from, arrives] of latest) {
             if (from === to) continue;
             const key = from * this.stationCount + to;
@@ -308,9 +345,9 @@ export class Journeys {
    * The hops with the live data: where a trip, by its delays, gets from one
    * stop to the next quicker than any as planned, or a vehicle from the end
    * of one trip to the second stop of its next one (riding on), that hop
-   * takes as long as it does then. A trip that by the live data gets to a
-   * stop before it left the one before counts as taking no time there: a
-   * connection that went back in time with it is not looked for.
+   * takes as long as it does then (tripHops: no longer than any ride on it,
+   * also where its times go back). A ride that by the live data gets
+   * somewhere before it left is not looked for.
    */
   #hopsWith(realtime) {
     if (!realtime) return this.hops;
@@ -335,15 +372,19 @@ export class Journeys {
     const ridingOn = (t, row, next, nextRow) => {
       if (s.stopCount(next) < 2) return;
       const end = s.stopCount(t) - 1;
-      lower(stationAt(t, end), stationAt(next, 1), reaches(next, nextRow, 1) - reaches(t, row, end));
+      const leaves = latestLeaving(end + 1, (p) => dep(t, row, p));
+      lower(stationAt(t, end), stationAt(next, 1), soonestAfterFirst(s.stopCount(next), (p) => reaches(next, nextRow, p)) - leaves);
     };
+    let hop = (this.hopScratch ??= new Int32Array(64));
     for (let d = 0; d < realtime.dates.length; d++) {
       const date = realtime.dates[d];
       for (let row = realtime.dayStart[d]; row < realtime.dayStart[d + 1]; row++) {
         if (realtime.cancelled[row] === 1) continue;
         const t = realtime.trip[row];
         const n = s.stopCount(t);
-        for (let p = 0; p + 1 < n; p++) lower(stationAt(t, p), stationAt(t, p + 1), reaches(t, row, p + 1) - dep(t, row, p));
+        while (hop.length < n) hop = this.hopScratch = new Int32Array(2 * hop.length);
+        tripHops(n, (p) => dep(t, row, p), (p) => reaches(t, row, p), hop);
+        for (let p = 0; p + 1 < n; p++) lower(stationAt(t, p), stationAt(t, p + 1), hop[p]);
         const next = this.#nextInBlock(t, date);
         if (next >= 0) ridingOn(t, row, next, realtime.row(d, next));
         const before = this.#previousInBlock(t, date);
