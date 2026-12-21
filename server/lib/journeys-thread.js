@@ -1,0 +1,127 @@
+// The search for connections (#429) runs in a thread of its own
+// (journeys-worker.js), over the bytes of the dataset that threads share. This
+// side of it, in the thread that answers requests, starts that thread for the
+// timetable in use, hands it one question at a time – the others wait in the
+// order they came – and the live data whenever it has changed, and keeps each
+// answer a while: a rider who asks again, or the next rider asking the same,
+// gets it without another search.
+
+import { Worker } from 'node:worker_threads';
+import { timeZone } from './time.js';
+
+const WORKER = new URL('./journeys-worker.js', import.meta.url);
+
+export class JourneyThread {
+  /**
+   * @param getTimetable () => the timetable in use, or null
+   * @param cacheMs how long an answer is kept
+   * @param makeWorker (url, options) => a Worker (tests watch what reaches it)
+   */
+  constructor({ getTimetable, cacheMs = 30_000, makeWorker = (url, options) => new Worker(url, options) }) {
+    this.getTimetable = getTimetable;
+    this.cacheMs = cacheMs;
+    this.makeWorker = makeWorker;
+    this.thread = null;
+  }
+
+  /**
+   * The connections for a question, searched in the timetable in use.
+   * @param question { from, to: indexes of stations; since: epoch seconds;
+   *   change: seconds; pace: km/h } as connections() in journeys.js takes them
+   * @param snapshot the live data to count (Snapshot), or null
+   * @returns a promise of the answer of connections(), with the timetable it
+   *   was searched in; rejected where that timetable is no longer in use
+   */
+  ask(question, snapshot) {
+    try {
+      const timetable = this.getTimetable();
+      if (!timetable) throw new Error('there is no timetable yet');
+      if (this.thread && this.thread.timetable !== timetable) this.reset();
+      this.thread ??= this.#start(timetable);
+      const thread = this.thread;
+      // (a question is the same within its minute: departures are by the minute)
+      const since = Math.floor(question.since / 60) * 60;
+      const key = `${question.from} ${question.to} ${question.change} ${question.pace} ${since}`;
+      const now = Date.now();
+      // (kept in the order they were asked: the oldest go first)
+      for (const [old, kept] of thread.kept) {
+        if (now - kept.at < this.cacheMs) break;
+        thread.kept.delete(old);
+      }
+      const kept = thread.kept.get(key);
+      if (kept) return kept.answer;
+      const answer = new Promise((resolve, reject) => {
+        thread.waiting.push({ question: { ...question, since }, snapshot, resolve, reject });
+      });
+      thread.kept.set(key, { at: now, answer });
+      // (a failed search is not kept)
+      answer.catch(() => {
+        if (thread.kept.get(key)?.answer === answer) thread.kept.delete(key);
+      });
+      this.#next(thread);
+      return answer;
+    } catch (err) {
+      return Promise.reject(err);
+    }
+  }
+
+  /** End the thread, for a new timetable or none: what waits for it is rejected. */
+  reset() {
+    if (this.thread) this.#end(this.thread, new Error('the timetable was replaced or the search ended'));
+  }
+
+  #start(timetable) {
+    if (!timetable.shared) throw new Error('the timetable is not in memory that threads share');
+    const worker = this.makeWorker(WORKER, { workerData: { shared: timetable.shared, timeZone: timeZone() } });
+    const thread = { worker, timetable, waiting: [], asking: null, posted: null, kept: new Map(), ids: 0, ended: false };
+    worker.on('message', ({ id, answer, error }) => {
+      const asking = thread.asking;
+      if (!asking || asking.id !== id) return;
+      // An answer is in the indexes of the timetable it was searched in: of no
+      // use, and misleading, once another one is in use.
+      if (this.getTimetable() !== timetable) return this.#end(thread, new Error('the timetable was replaced'));
+      thread.asking = null;
+      if (error) asking.reject(new Error(error));
+      else asking.resolve({ ...answer, timetable });
+      this.#next(thread);
+    });
+    // A thread that fails or ends is not used again: the next question starts another.
+    const gone = (err) => this.#end(thread, err);
+    worker.on('error', gone);
+    worker.on('exit', (code) => gone(new Error(`the thread that searches connections stopped (exit code ${code})`)));
+    // (it keeps the server from ending only while it searches: #next)
+    worker.unref();
+    return thread;
+  }
+
+  /** Hand the thread the next question that waits, and before it the live data if that has changed. */
+  #next(thread) {
+    if (thread.asking || thread.ended) return;
+    const job = thread.waiting.shift();
+    if (!job) {
+      thread.worker.unref();
+      return;
+    }
+    if (job.snapshot !== thread.posted) {
+      // (copied, not moved: this thread goes on reading them)
+      thread.worker.postMessage({ realtime: job.snapshot ? job.snapshot.columns : null });
+      thread.posted = job.snapshot;
+    }
+    job.id = ++thread.ids;
+    thread.asking = job;
+    thread.worker.ref();
+    thread.worker.postMessage({ id: job.id, question: job.question });
+  }
+
+  #end(thread, err) {
+    if (this.thread === thread) this.thread = null;
+    if (thread.ended) return;
+    thread.ended = true;
+    const left = [thread.asking, ...thread.waiting].filter(Boolean);
+    thread.asking = null;
+    thread.waiting = [];
+    thread.kept.clear();
+    for (const job of left) job.reject(err);
+    thread.worker.terminate();
+  }
+}
