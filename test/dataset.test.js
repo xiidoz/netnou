@@ -7,9 +7,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import { Worker } from 'node:worker_threads';
+import { Area } from '../server/lib/area.js';
 import { SharedLists, Texts, byteOrder, datasetFrom, loadDataset, readDataset, readDatasetHead, writeDataset } from '../server/lib/dataset.js';
-import { packDataset } from '../server/lib/importer.js';
+import { buildDataset, packDataset } from '../server/lib/importer.js';
 import { Timetable } from '../server/lib/timetable.js';
+import { makeZip } from './helpers.js';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'netnou-dataset-'));
 after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -216,4 +218,35 @@ test('with every hash the same the trips are still what they were', () => {
   const timetable = new Timetable(data);
   assert.deepEqual([0, 1, 2].map((t) => [...timetable.stopsOf(t)]), [[0, 1, 2], [0, 2, 1], [0, 1, 2]]);
   assert.deepEqual([0, 1, 2].map((t) => timetable.schedDep(t, 1)), [40320, 36720, 44100]);
+});
+
+// Trips one vehicle runs in a row share a block_id (#429): the search rides on
+// from one to the next without a change.
+test('the trips of one block_id have the same block, a trip without one -1; written and read again', async () => {
+  const feed = (blocks) => ({
+    'agency.txt': 'agency_id,agency_name,agency_url,agency_timezone\n1,Teststadtwerke,https://example.org,Europe/Berlin\n',
+    'stops.txt': 'stop_id,stop_name,stop_lat,stop_lon\nA,Anger,49.40,11.00\nB,Bahnhof,49.42,11.00\n',
+    'routes.txt': 'route_id,agency_id,route_short_name,route_type\nB9,1,9,3\n',
+    'trips.txt': blocks
+      ? 'route_id,service_id,trip_id,block_id\nB9,WD,a,X\nB9,WD,b,X\nB9,WD,c,Y\nB9,WD,d,\n'
+      : 'route_id,service_id,trip_id\nB9,WD,a\nB9,WD,b\nB9,WD,c\nB9,WD,d\n',
+    'calendar.txt': 'service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nWD,1,1,1,1,1,0,0,20261116,20261204\n',
+    'stop_times.txt': ['trip_id,arrival_time,departure_time,stop_id,stop_sequence',
+      'a,08:00:00,08:00:00,A,0', 'a,08:10:00,08:10:00,B,1', 'b,08:15:00,08:15:00,B,0', 'b,08:25:00,08:25:00,A,1',
+      'c,09:00:00,09:00:00,A,0', 'c,09:10:00,09:10:00,B,1', 'd,10:00:00,10:00:00,A,0', 'd,10:10:00,10:10:00,B,1'].join('\n'),
+  });
+  const blocksOf = async (blocks) => {
+    const zipPath = path.join(dir, `blocks-${blocks}.zip`);
+    fs.writeFileSync(zipPath, makeZip(feed(blocks)));
+    const file = path.join(dir, `blocks-${blocks}.bin`);
+    writeDataset(file, await buildDataset({ zipPath, area: Area.fromBbox([49.3, 10.8, 49.7, 11.3]) }));
+    const timetable = new Timetable(readDataset(file));
+    return Object.fromEntries(['a', 'b', 'c', 'd'].map((id) => [id, timetable.tripBlock[timetable.tripIndex.get(id)]]));
+  };
+  const block = await blocksOf(true);
+  assert.ok(block.a >= 0);
+  assert.equal(block.b, block.a);
+  assert.ok(block.c >= 0 && block.c !== block.a);
+  assert.equal(block.d, -1);
+  assert.deepEqual(Object.values(await blocksOf(false)), [-1, -1, -1, -1]);
 });

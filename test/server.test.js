@@ -528,6 +528,50 @@ test('/api/departures from an arrival that has been, or of a trip or stop it doe
   // (and without a trip, as before)
   assert.equal((await get('/api/departures?station=B')).json.arrival, undefined);
 });
+test('/api/journeys: the connections between two stations (#429)', async () => {
+  await until(async () => (await get('/api/departures?station=B')).json.departures, 'the timetable');
+  // (an hour ahead, so that the answers compared are for one minute whenever they are asked)
+  const { now } = (await get('/api/departures?station=B')).json;
+  const since = now + 3600;
+  const { status, json } = await get(`/api/journeys?from=A&to=B&since=${since}`);
+  assert.equal(status, 200);
+  assert.equal(json.walk, null);
+  assert.equal(json.connections.length, 5);
+  const [first] = json.connections;
+  assert.equal(first.changes, 0);
+  assert.ok(first.departure >= since && first.departure < since + 3600, `leaves ${first.departure - since} s after since`);
+  assert.equal(first.arrival, first.legs[0].until.arr + (first.legs[0].until.arrDelay ?? 0));
+  const [ride] = first.legs;
+  assert.deepEqual([ride.kind, ride.line, ride.mode, ride.from.station, ride.from.name, ride.until.station, ride.until.name, ride.change, ride.rideOn], ['ride', 'U1', 'subway', 'A', 'Alpha', 'B', 'Beta', null, false]);
+  assert.match(ride.trip, /^T1_\d{8}$/);
+  // (a pace or minutes to change not offered are read as the nearest offered: the answer is given all the same)
+  for (const more of ['&pace=9', '&pace=3&change=0', '&change=99']) {
+    const other = await get(`/api/journeys?from=A&to=B&since=${since}${more}`);
+    assert.equal(other.status, 200, more);
+    assert.deepEqual(other.json.connections, json.connections, more);
+  }
+  // (from now where since is before it, or not a time)
+  for (const past of [`&since=${now - 7200}`, '&since=x', '']) {
+    const fromNow = (await get(`/api/journeys?from=A&to=B${past}`)).json;
+    assert.ok(fromNow.connections[0].departure >= fromNow.now - 60, past);
+    assert.ok(fromNow.connections[0].departure < fromNow.now + 3600, past);
+  }
+  // (a time far beyond any timetable: none, rather than a failure)
+  const far = await get('/api/journeys?from=A&to=B&since=1e15');
+  assert.equal(far.status, 200);
+  assert.deepEqual([far.json.connections, far.json.later], [[], null]);
+  for (const [query, error] of [['from=A', 'from and to are needed'], ['to=B', 'from and to are needed'], ['from=&to=B', 'from and to are needed'], ['from=A&to=A', 'from and to are the same']]) {
+    const asked = await get(`/api/journeys?${query}`);
+    assert.equal(asked.status, 400, query);
+    assert.deepEqual(asked.json, { error }, query);
+  }
+  for (const query of ['from=Z&to=B', 'from=A&to=nope']) {
+    const asked = await get(`/api/journeys?${query}`);
+    assert.equal(asked.status, 404, query);
+    assert.deepEqual(asked.json, { error: 'station not found' }, query);
+  }
+});
+
 test('static files: types, revalidation, HEAD, gzip and Brotli', async () => {
   const page = await request('/');
   assert.equal(page.status, 200);

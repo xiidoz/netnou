@@ -11,6 +11,7 @@ assume its terms.
 - [Import](#import)
 - [Route geometry](#route-geometry)
 - [Realtime](#realtime)
+- [Connections](#connections)
 - [Failures and retries](#failures-and-retries)
 - [Caches and format versions](#caches-and-format-versions)
 - [The page](#the-page)
@@ -28,8 +29,11 @@ flowchart LR
     dataset --> timetable[Timetable<br>in memory]
     dataset --> rt
     rt[realtime thread] --> snapshot[delays per trip]
+    dataset --> js[connections<br>thread]
+    snapshot --> js
     timetable --> api[HTTP API]
     snapshot --> api
+    js --> api
   end
   realtime[(GTFS-Realtime<br>feed)] --> rt
   api --> page[page in the browser]
@@ -40,7 +44,9 @@ One Node.js process does everything. A worker thread cuts the nationwide
 timetable down to the area and computes the route geometry; the result is one
 file. The main thread loads that file into memory and answers the API. While
 somebody is looking, another thread fetches the realtime feed and reads it
-against the same memory. The page asks every ten seconds where the vehicles
+against the same memory. A third searches the connections from one station
+to another there (#429), when somebody asks for them, with the delays the
+realtime thread read. The page asks every ten seconds where the vehicles
 in view will be and animates them in between.
 
 There is no database and there are no npm dependencies at run time: the zip,
@@ -101,6 +107,9 @@ Server (`server/`):
 | `lib/timetable.js` | the loaded dataset and the queries of the API (`Timetable`), and the part of it that realtime data is matched against (`Schedule`); finds the trains that run coupled (`findSharedWays`) |
 | `lib/realtime.js` | says when the realtime feed is fetched (`RealtimePoller`), matches it to the trips and gives the portions of a coupled train the same delays where they share their way |
 | `lib/realtime-worker.js` | the thread that fetches the feed, reads it and matches it |
+| `lib/journeys.js` | the search for connections (`Journeys`): the routes of the timetable with their trips in order, the walks between stations within 1 km, lower bounds of the time to a destination, the earliest arrivals by number of rides with live data, and the connections of an answer, each from its latest departure |
+| `lib/journeys-thread.js` | starts the thread that searches connections for the timetable in use, hands it one question at a time and the live data when it has changed, keeps answers 30 s (`JourneyThread`); the answer of `/api/journeys` (`answerOf`) |
+| `lib/journeys-worker.js` | the thread that searches connections over the dataset's shared memory |
 | `lib/snapshot.js` | the realtime data of one fetch in columns: filled while the feed is read (`Gathering`), read by the timetable (`Snapshot`) |
 | `lib/search-list.js` | the list the page searches in, as small as it gets: the stations in an order in which neighbours follow each other, with their places as differences and their towns named once, and the lines by operator (`searchList`); finds the station the list has at a place |
 | `lib/http.js` | the GET the realtime feed is fetched with: patient with a busy server (`get`) |
@@ -599,6 +608,37 @@ be changed without a dependency. `get` has one limit for the whole request,
   for the answer and for the whole of it, however slowly it comes.
 - A fetch may therefore outlast the polling interval. The turns of the
   interval that come meanwhile are left out.
+
+## Connections
+
+`/api/journeys` searches in a thread of its own (`lib/journeys-worker.js`),
+started at the first question for a timetable, over the same shared memory;
+one question at a time, at most 20 waiting (one more is answered 503 at
+once), answers kept for 30 seconds (`lib/journeys-thread.js`).
+
+- **Round by round.** The search (RAPTOR: Delling, Pajor and Werneck, 2012)
+  goes round by round, one ride more in each, over routes whose trips keep
+  their order. Nothing is prepared in the import: the routes, the walks
+  between stations and the hops between them are laid out when the thread
+  starts.
+- **What cannot arrive in time is left out.** Before a search, a lower bound
+  of the time from every station to the destination: a search backwards over
+  the shortest time of each hop between two stations, as planned or by the
+  live data, and the walks at the rider's pace, without the minutes to
+  change. A station from which the destination cannot be reached before the
+  best arrival found so far is not looked into. The bounds are kept for the
+  last four searches.
+- **Each connection from its latest departure.** A search back from the
+  arrival finds the latest one can leave. It looks only at stations one
+  could get to in time leaving no earlier than the latest departure found so
+  far, by the same lower bounds from the start, and the search again from
+  that departure is bounded by the arrival it has to match.
+- **Time and memory.** For all of Germany (the feed of 14 December 2026) the
+  thread adds about 220 MB, 260 MB at most, and gives its first answer 2.5
+  to 3.5 seconds after it starts. An answer of five connections takes 0.05
+  to 0.4 seconds within a region or between two cities, up to 0.7 seconds
+  from a village with few buses, and 1.7 to 2.6 seconds from Berlin to the
+  Black Forest.
 
 ## Failures and retries
 

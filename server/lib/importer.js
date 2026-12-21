@@ -495,7 +495,7 @@ export function joinPlatforms(stops, calls, nameOf = (i) => slug(stops.name[i]))
  * all trips in the order of their ids, in which a trip is found by its id.
  * @param route, service  for each trip of the collector the index of its route and service, or -1
  */
-function assemble({ area, stops, towns = [], districts = [], routes, headsigns, dates, services, collector, route, service }) {
+function assemble({ area, stops, towns = [], districts = [], routes, headsigns, dates, services, collector, route, service, block }) {
   const kept = [];
   for (let t = 0; t < collector.ids.length; t++) {
     if (collector.pattern.array[t] >= 0 && route[t] >= 0 && routes.type[route[t]] !== undefined) kept.push(t);
@@ -564,6 +564,7 @@ function assemble({ area, stops, towns = [], districts = [], routes, headsigns, 
       route: column(route),
       service: column(service),
       headsign,
+      block: column(block),
     },
     segments: null,
   };
@@ -579,7 +580,7 @@ function assemble({ area, stops, towns = [], districts = [], routes, headsigns, 
  * what a test or a tool has at hand.
  * @param plain { area, stops: { id, name, lat, lon, parent, platform, region, town }, towns, districts, routes, headsigns, dates, services,
  *   trips: { id, route, service, headsign: [index, -1, or for each stop one of them], stops: [[stop index]], arr, dep: [[seconds]],
- *   seq: [[number] or null] } }
+ *   seq: [[number] or null], block: [block_id or ''] (may be left out) } }
  * @param options for the TripCollector
  */
 export function packDataset({ area = null, stops, towns = [], districts = [], routes, headsigns, dates, services, trips }, options) {
@@ -589,7 +590,14 @@ export function packDataset({ area = null, stops, towns = [], districts = [], ro
     const signs = Array.isArray(trips.headsign[t]) ? trips.headsign[t] : stops.map(() => trips.headsign[t]);
     collector.add(id, { stops, arr: trips.arr[t], dep: trips.dep[t], seq: trips.seq[t] ?? stops.map((_, i) => i), signs });
   });
-  return assemble({ area, stops, towns, districts, routes, headsigns, dates, services, collector, route: trips.route, service: trips.service });
+  const blocks = new Map();
+  const block = trips.id.map((_, t) => {
+    const id = trips.block?.[t];
+    if (!id) return -1;
+    if (!blocks.has(id)) blocks.set(id, blocks.size);
+    return blocks.get(id);
+  });
+  return assemble({ area, stops, towns, districts, routes, headsigns, dates, services, collector, route: trips.route, service: trips.service, block });
 }
 
 // Dataset layout (stored as NETNOU_DATA_DIR/dataset.bin, see dataset.js for
@@ -635,7 +643,9 @@ export function packDataset({ area = null, stops, towns = [], districts = [], ro
 //                seq: index into seqLists or -1, route, service,
 //                headsign: index of the headsign at every stop, -1 for
 //                none, or -2 - k for a trip whose headsign changes on the
-//                way, k its list in signLists }
+//                way, k its list in signLists, block: the same number
+//                for the trips of one block_id, which one vehicle runs
+//                in a row, -1 for a trip without one }
 //   sharedWays the ways from one stop to the next on which trains run
 //              coupled, see findSharedWays in timetable.js
 //   segments   route geometry per hop, or null; added by import-worker.js:
@@ -685,6 +695,10 @@ export async function buildDataset({ zipPath, area, agencies = null, onProgress 
     const routeIndex = new Map();
     const serviceIds = [];
     const serviceIndex = new Map();
+    // (trips one vehicle runs in a row share a block_id: the search rides on
+    // from one to the next, #429; only which trips share one is kept)
+    const block = new Int32Array(tripCount).fill(-1);
+    const blockIndex = new Map();
     await readTable(zip, 'trips.txt', ['trip_id', 'route_id', 'service_id'], (f, col) => {
       const t = collector.index.get(f[col.trip_id]);
       if (t === undefined) return;
@@ -694,6 +708,11 @@ export async function buildDataset({ zipPath, area, agencies = null, onProgress 
       if (s === undefined) { s = serviceIds.length; serviceIds.push(f[col.service_id]); serviceIndex.set(f[col.service_id], s); }
       route[t] = r;
       service[t] = s;
+      const blockId = col.block_id === undefined ? '' : f[col.block_id];
+      if (blockId) {
+        if (!blockIndex.has(blockId)) blockIndex.set(blockId, blockIndex.size);
+        block[t] = blockIndex.get(blockId);
+      }
       const sign = col.trip_headsign === undefined ? '' : tidyName(f[col.trip_headsign]);
       if (sign) collector.fill(t, () => intern(sign, headsigns, headsignIndex));
     });
@@ -758,8 +777,9 @@ export async function buildDataset({ zipPath, area, agencies = null, onProgress 
 
     regionStops?.clear();
     stopIndex.clear();
+    blockIndex.clear();
     onProgress(`${collector.patterns.count} stop sequences and ${collector.profiles.count} sets of running times`);
-    return assemble({ area: scopeId(area, agencies?.map(({ key }) => key) ?? null), stops, routes, headsigns, dates, services, collector, route, service });
+    return assemble({ area: scopeId(area, agencies?.map(({ key }) => key) ?? null), stops, routes, headsigns, dates, services, collector, route, service, block });
   } finally {
     await zip.close();
   }
