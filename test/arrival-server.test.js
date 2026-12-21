@@ -183,6 +183,13 @@ test('from an arrival, a stop close by lists from the start plus the walk there;
   // (once the start has passed, the walk still counts from it, not from now: at 13:47 the rider who could start at 13:45
   // is at N by 13:50)
   assert.deepEqual(ids(board('13:45', 5, '13:47')).slice(0, 3), ['from-n', 'b-2', 'from-p']);
+  // (and what has left there when the rider comes is no more offered than from a start ahead: at P at 13:54:20 the bus of
+  // 13:54 is gone, which a list from now would keep for half a minute)
+  const gone = timetable.departures('B', at('13:49'), null, { from: at('13:48') + 20, near: near(), walks: walks(), leaveOut: loop() }).departures;
+  assert.deepEqual(ids(gone).slice(0, 2), ['b-2', 'to-z']);
+  // (the list ends for all stops at once: within 10 minutes of 13:45, not of when the rider is at P at 13:51)
+  const short = timetable.departures('B', at('13:30'), null, { from: at('13:45'), near: near(), walks: walks(), leaveOut: loop(), windowS: 600, least: 1 }).departures;
+  assert.deepEqual(ids(short), ['b-1', 'from-n', 'b-2', 'from-p']);
 });
 
 test('from an arrival that has got later, what a stop close by has between the walk from the start before and from the one afresh stays in the list', () => {
@@ -206,6 +213,9 @@ test('all lines from an arrival: the next departure each way from a stop close b
   assert.deepEqual(nine(5).walk, { metres: 390, minutes: 5 });
   // (a slow walker misses that and the one from P at 13:54: the next one is from W at 16:30)
   assert.equal(nine(3).trip, `from-w_${MONDAY}`);
+  // (and those after the next, which the page keeps for while its connection is lost, say their walk too)
+  const way = timetable.linesAt('B', at('13:30'), null, { from: at('13:45'), near: near(), walks: walks(), leaveOut: loop(), laterS: 7200 }).find((line) => line.name === '9').ways.find(({ to }) => to === 'Campus');
+  assert.deepEqual(way.later.map((dep) => [dep.trip, dep.walk]), [[`from-p_${MONDAY}`, { metres: 470, minutes: 6 }]]);
 });
 
 test('with the stops close by, the limit counts the stop\'s own departures: theirs in that time come on top', () => {

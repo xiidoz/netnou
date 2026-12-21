@@ -23,7 +23,7 @@ export default {
   'change.less': 'Rage minti 1',
   'change.more': 'Ƙara minti 1',
   'change.hint': 'ban da lokacin tafiya a ƙafa',
-  'pace.label': 'Saurin tafiya',
+  'pace.label': 'Saurin tafiya a ƙafa',
   'pace.verySlow': 'A hankali sosai',
   'pace.slow': 'A hankali',
   'pace.normal': 'Matsakaici',

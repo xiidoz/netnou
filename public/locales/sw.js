@@ -300,7 +300,7 @@ export default {
   'departures.tomorrow': 'kesho',
   'arrival.title': 'Kuwasili',
   'arrival.least': 'angalau dak {count}',
-  'arrival.change': 'kubadilisha',
+  'arrival.change': 'za kubadilisha',
   'arrival.short': 'dak {count} tu',
   'arrival.missed': 'imekosekana',
   'arrival.by': 'kwa dak {count}',

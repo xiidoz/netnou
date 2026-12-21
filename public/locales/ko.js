@@ -301,7 +301,7 @@ export default {
   'departures.tomorrow': '내일',
   'arrival.title': '도착',
   'arrival.least': '최소 {count}분',
-  'arrival.change': '환승',
+  'arrival.change': '환승 시간',
   'arrival.short': '단 {count}분',
   'arrival.missed': '놓침',
   'arrival.by': '{count}분 차이',

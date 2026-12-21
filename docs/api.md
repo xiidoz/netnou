@@ -701,7 +701,7 @@ going.
 | `later` | `1`: also the departures after those listed, within the next two hours (`later` below), for while a connection is lost (#364) |
 | `trip` | the id of a trip that calls at the station, as `/api/trip` takes it: the departures from its arrival there (`arrival` below, #428), with `call` |
 | `call` | with `trip`: which of the trip's stops, counted from 0 as the `stops` of [`/api/trip`](#get-apitrip); a stop it calls at twice is two calls |
-| `change` | with `trip`: the minutes to change, whole minutes from 1 to 60; 3 where it is missing or no number |
+| `change` | with `trip`: the minutes to change, whole minutes from 1 to 60, the nearest of them for less or more; 3 where it is missing or no number |
 | `since` | with `trip`: where the list from the arrival started when it was first asked for, in epoch seconds, as `arrival.start` said; a later start is not taken, so the list only ever starts earlier |
 | `near` | `1`: also the departures of the stops close by (below), as with `trip`; the page asks so for as long as a stop is open from a trip |
 | `pace` | with `trip` or `near`: the walking pace in km/h for the walks to those stops, as [`/api/journeys`](#get-apijourneys) takes it: 3, 4, 5, 6 or 7; 5 where it is another or none (#430) |
@@ -854,8 +854,8 @@ one of them, as a town bus that loops back to where it started does, and only fr
 station and those stops where it does so: from where it needs the shortest
 walk. Each departure of
 such a stop has `stop`, the name of its stop, and `walk`, the walk there as
-`{ metres, minutes }`, as long as a walk of [`/api/journeys`](#get-apijourneys)
-between the two. While the arrival is `ahead`, the list has those that leave
+`{ metres, minutes }`, counted as for a walk of [`/api/journeys`](#get-apijourneys),
+to its nearest platform that something leaves from. While the arrival is `ahead`, the list has those that leave
 once the rider has walked there from `start`, so that the `change` minutes
 are what is left after the walk (#430). The 40 then count the
 station's own departures, and those of the stops close by in that time come
@@ -879,7 +879,7 @@ realtime feed going.
 | Parameter | Meaning |
 | --- | --- |
 | `from`, `to` | the ids of the two stations, as [`/api/departures`](#get-apidepartures) takes `station` |
-| `change` | the minutes to change, as `/api/departures` takes them: whole minutes from 1 to 60; 3 where it is missing or no number |
+| `change` | the minutes to change, as `/api/departures` takes them: whole minutes from 1 to 60, the nearest of them for less or more; 3 where it is missing or no number |
 | `pace` | the walking pace in km/h: 3, 4, 5, 6 or 7; 5 where it is another or none |
 | `since` | leaving no earlier than this, in epoch seconds; now where it is earlier, missing or not a number, and a year ahead at the most. To ask for the next connections, `later` of the answer before |
 

@@ -301,7 +301,7 @@ export default {
   'departures.tomorrow': '明天',
   'arrival.title': '到达',
   'arrival.least': '至少{count}分钟',
-  'arrival.change': '换乘',
+  'arrival.change': '换乘时间',
   'arrival.short': '仅{count}分钟',
   'arrival.missed': '赶不上',
   'arrival.by': '差{count}分钟',

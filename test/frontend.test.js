@@ -455,6 +455,14 @@ test('the minutes to change are a spin button behind the gear after the departur
   assert.match(css, /\.stepper input \{[^}]*font-size: 16px;/);
 });
 
+test('the documentation names everything the page keeps in the browser, and how many settings that is', () => {
+  const kept = [...withoutComments(read('app.js')).matchAll(/saveSetting\('(\w+)'/g)].map((match) => match[1]);
+  const doc = fs.readFileSync(new URL('../docs/deployment.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  for (const key of kept) assert.ok(doc.includes(`\`netnou.${key}\``), `netnou.${key} is not in docs/deployment.md`);
+  const [, number, list] = /The page stores (\w+) settings in the browser's `localStorage` \(([^)]*)\)/.exec(doc);
+  assert.equal(list.split(',').length, ['eight', 'nine', 'ten', 'eleven', 'twelve'].indexOf(number) + 8, `${number}: ${list}`);
+});
+
 test('the walk to a stop close by stays on one line where it fits on one (#430)', () => {
   assert.match(read('style.css'), /\.row\.departure\.merged > \.stop \.walk \{ display: inline-block; \}/);
 });

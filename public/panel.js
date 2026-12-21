@@ -269,7 +269,9 @@ export function changeRows(departures, arrival, change, now) {
   });
   const missed = rows.filter((row) => row.kind === 'missed');
   if (missed.length <= MISSED_KEPT) return rows;
-  const kept = new Set([missed[0], ...missed.slice(1 - MISSED_KEPT)]);
+  // (the closest by how much they are missed by, the later of two alike: after a walk they need not be the last to leave, #430)
+  const closest = missed.slice(1).reverse().sort((a, b) => a.by - b.by).slice(0, MISSED_KEPT - 1);
+  const kept = new Set([missed[0], ...closest]);
   return rows.filter((row) => row.kind !== 'missed' || kept.has(row));
 }
 

@@ -49,6 +49,13 @@ test('of more than three missed, the earliest stays, the first one offered, and 
   assert.deepEqual(said(changeRows(missed.slice(5), arrival, 1, T('13:37'))), ['m5 missed by 4', 'm6 missed by 2', 'm7 missed by 1']);
 });
 
+test('of more than three missed, the two closest are those missed by the least, after a walk not always the last to leave (#430)', () => {
+  // (arrival at 13:54: three of the stop's own, and two that leave later from a stop 6 minutes away on foot)
+  const away = (trip, hhmm) => ({ ...dep(trip, hhmm), stop: 'Nordtor', walk: { metres: 450, minutes: 6 } });
+  const rows = changeRows([dep('own-46', '13:46'), dep('own-53', '13:53'), dep('own-54', '13:54'), away('far-57', '13:57'), away('far-58', '13:58'), dep('S1', '14:00')], { planned: T('13:54'), delay: 0 }, 1, T('13:37'));
+  assert.deepEqual(said(rows), ['own-46 missed by 8', 'own-53 missed by 1', 'own-54 missed by 0', 'S1 change 6']);
+});
+
 test('a departure that has left goes, as departed rows do; the one after it is then the earliest missed', () => {
   const arrival = { planned: T('13:44'), delay: 600 };
   const missed = ['13:45', '13:46', '13:47', '13:48', '13:49'].map((hhmm, k) => dep(`m${k}`, hhmm));

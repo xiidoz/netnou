@@ -26,7 +26,7 @@ export default {
   'pace.label': 'Tempo hoje',
   'pace.verySlow': 'Zelo počasi',
   'pace.slow': 'Počasi',
-  'pace.normal': 'Običajno',
+  'pace.normal': 'Normalno',
   'pace.fast': 'Hitro',
   'pace.veryFast': 'Zelo hitro',
   'pace.less': 'Počasneje',

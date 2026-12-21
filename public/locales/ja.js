@@ -301,7 +301,7 @@ export default {
   'departures.tomorrow': '明日',
   'arrival.title': '到着',
   'arrival.least': '最低{count}分',
-  'arrival.change': '乗り換え',
+  'arrival.change': '乗り換え時間',
   'arrival.short': 'わずか{count}分',
   'arrival.missed': '間に合わない',
   'arrival.by': '{count}分差',

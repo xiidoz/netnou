@@ -26,7 +26,7 @@ export default {
   'pace.label': 'چلنے کی رفتار',
   'pace.verySlow': 'بہت آہستہ',
   'pace.slow': 'آہستہ',
-  'pace.normal': 'معمول',
+  'pace.normal': 'عام',
   'pace.fast': 'تیز',
   'pace.veryFast': 'بہت تیز',
   'pace.less': 'مزید آہستہ',

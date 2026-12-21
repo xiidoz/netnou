@@ -26,7 +26,7 @@ export default {
   'pace.label': 'Тэмп хады',
   'pace.verySlow': 'Вельмі павольна',
   'pace.slow': 'Павольна',
-  'pace.normal': 'Звычайна',
+  'pace.normal': 'Нармальна',
   'pace.fast': 'Хутка',
   'pace.veryFast': 'Вельмі хутка',
   'pace.less': 'Павольней',
