@@ -465,7 +465,8 @@ test('the walking pace is a spin button of five steps after the minutes to chang
   assert.ok(html.indexOf('id="change-label"') < at && at < html.indexOf('id="clock-label"'), 'after the minutes to change, before the clock');
   const row = html.slice(at, html.indexOf('<div class="setting"', at));
   assert.match(row, /<button type="button" id="pace-less" tabindex="-1" aria-label="Slower" data-i18n-aria-label="pace\.less">−<\/button>/);
-  assert.match(row, /<span class="field steps" id="pace" role="spinbutton" tabindex="0" aria-valuemin="3" aria-valuemax="7" aria-labelledby="pace-label">/);
+  assert.match(html, /<div class="setting" role="group" aria-labelledby="pace-label">\s*<span id="pace-label"/);
+  assert.match(row, /<span class="field steps" id="pace" role="spinbutton" tabindex="0" aria-valuemin="3" aria-valuemax="7" aria-labelledby="pace-label" aria-describedby="pace-speed">/);
   assert.match(row, /<button type="button" id="pace-more" tabindex="-1" aria-label="Faster" data-i18n-aria-label="pace\.more">\+<\/button>/);
   assert.deepEqual([...row.matchAll(/<span data-i18n="(pace\.\w+)">([^<]+)<\/span>/g)].map((match) => match.slice(1)), [['pace.verySlow', 'Very slow'], ['pace.slow', 'Slow'], ['pace.normal', 'Normal'], ['pace.fast', 'Fast'], ['pace.veryFast', 'Very fast']]);
   assert.match(row, /<span class="under" id="pace-speed"><\/span>/);
@@ -481,8 +482,13 @@ test('the walking pace is a spin button of five steps after the minutes to chang
   assert.match(app, /arrival \|\| near \? `&near=1&pace=\$\{state\.pace\}` : ''/);
   // (the names share one cell, so that − and + stay where they are from step to step)
   const css = read('style.css');
-  // (with it the settings reach down to 634 px in some languages: on a screen as low as that they scroll)
-  assert.match(css, /@media \(max-height: 660px\) \{\s*\.bubble \{ max-height: [^}]*overflow-y: auto;/);
+  // (the settings are taller with it: where the screen, or the visitor's letters, leave them no room, what is in their box
+  // scrolls, with a shade at the foot while more follows)
+  assert.match(css, /\.bubble-body \{[^}]*max-height: calc\(100dvh - [^}]*overflow-y: auto;[^}]*local,[^}]*scroll;/);
+  // (− and + keep the focus, so a screen reader is told what they set, of the minutes to change as well)
+  assert.match(html, /<p class="spoken" id="settings-said" role="status"><\/p>/);
+  assert.match(app, /setChange\(Math\.min\([^;]+;\s*settingsSaid\.textContent = t\('change\.said', \{ count: state\.change \}\);/);
+  assert.match(app, /setPace\(stepPace\(state\.pace, key\)\);\s*settingsSaid\.textContent = paceField\.getAttribute\('aria-valuetext'\);/);
   assert.match(css, /\.stepper \.steps > span \{ grid-area: 1 \/ 1; visibility: hidden; \}/);
   assert.match(css, /\.stepper \.steps > \[data-current\] \{ visibility: visible; \}/);
   assert.match(css, /\.stepper \.field:has\(input:focus-visible\), \.stepper \.field:focus-visible \{ z-index: 1; outline: 2px solid var\(--accent\);/);

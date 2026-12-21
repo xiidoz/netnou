@@ -107,6 +107,8 @@ test('the walking pace: 3 to 7 km/h, 5 unless one of those is kept; up and down 
   assert.deepEqual([3, 7, '4', 5.5, 0, 'x', '', null, undefined].map(paceOf), [3, 7, 4, 5, 5, 5, 5, 5, 5]);
   assert.deepEqual(['ArrowUp', 'ArrowDown', 'Home', 'End'].map((key) => stepPace(5, key)), [6, 4, 3, 7]);
   assert.deepEqual([stepPace(7, 'ArrowUp'), stepPace(3, 'ArrowDown')], [7, 3]);
+  // (a page is a step too, rather than a scroll of the settings that takes the pace out of sight)
+  assert.deepEqual([stepPace(5, 'PageUp'), stepPace(5, 'PageDown')], [6, 4]);
   assert.deepEqual(['a', 'Enter', 'Tab', 'ArrowLeft', 'toString'].map((key) => stepPace(5, key)), [null, null, null, null, null]);
   // (what a step means: how long 1 km takes)
   assert.deepEqual(PACES.map(kmMinutes), [20, 15, 12, 10, 9]);
@@ -149,6 +151,13 @@ test('a departure from an arrival that the trip misses says so on one line, by h
   assert.ok(said.includes('<button type="button" class="row departure times-both missed" data-trip="S4">'));
   assert.ok(said.includes('<span class="minutes change"><span aria-hidden="true">missed</span><small aria-hidden="true">by 1 min</small><span class="spoken">missed by 1 minute</span></span>'));
   assert.ok(said.includes('<span class="minutes change"><span aria-hidden="true">missed</span><small aria-hidden="true">on arrival</small><span class="spoken">missed, leaves on arrival</span></span>'));
+});
+
+test('a departure that leaves a stop close by as the rider gets there on foot is missed, and does not say that it leaves on arrival (#430)', () => {
+  const walked = (hhmm) => html(departureLists(stopOf([{ ...dep('S1', hhmm), stop: 'Nürnberg Hbf', walk: { metres: 150, minutes: 2 } }]), drawing({ change: 2 })));
+  // (arrival at 13:44, at Nürnberg Hbf at 13:46: the trip is long there, and it is the walk that misses it)
+  assert.ok(walked('13:46').includes('<span class="minutes change"><span aria-hidden="true">missed</span><span class="spoken">missed</span></span>'), walked('13:46'));
+  assert.ok(walked('13:45').includes('<span class="minutes change"><span aria-hidden="true">missed</span><small aria-hidden="true">by 1 min</small><span class="spoken">missed by 1 minute</span></span>'));
 });
 
 test('a departure from a stop close by says from where and how long the walk there is, on a line of its own under its destination', () => {

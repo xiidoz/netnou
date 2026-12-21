@@ -314,12 +314,23 @@ button { font: inherit; color: inherit; }
   top: 46px;
   inset-inline-end: 6px;
   width: 248px;
-  padding: 2px 12px 12px;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--bg);
   box-shadow: var(--shadow);
   font-size: 13px;
+}
+/* Where the screen, or a visitor's large letters, leave the settings no room, they scroll in their box, whose tip stays.
+   A shade at the foot says that more follows: it stays where it is, and the end of what scrolls, which is as light as
+   the box, comes over it. */
+.bubble-body {
+  --bubble-top: 46px;
+  max-height: calc(100dvh - 2 * var(--gap) - var(--safe-top) - var(--safe-bottom) - var(--bubble-top));
+  padding: 2px 12px 12px;
+  border-radius: inherit;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: linear-gradient(var(--bg), var(--bg)) bottom / 100% 12px no-repeat local, linear-gradient(to top, color-mix(in srgb, var(--text-muted) 45%, transparent), transparent) bottom / 100% 12px no-repeat scroll;
 }
 .bubble::before {
   content: "";
@@ -338,19 +349,10 @@ button { font: inherit; color: inherit; }
    the gear from the left. (On a narrow one the card takes the width.) */
 @media (min-width: 721px) {
   .bubble { top: 0; inset-inline-end: auto; inset-inline-start: calc(100% + 10px); }
+  .bubble-body { --bubble-top: 0px; }
   .bubble::before { top: 18px; inset-inline-end: auto; inset-inline-start: -7px; border-width: 0 0 1px 1px; }
   /* (its two edges that show, on the side it points to: turned by 45 degrees they are not the mirror of each other) */
   :root[dir="rtl"] .bubble::before { border-width: 1px 1px 0 0; }
-}
-/* Where the screen is too short for the settings, as a small phone, one held sideways or a low window, they scroll in
-   their box, without the tip, which a box that scrolls would cut off. They reach down to 634 px in the languages that
-   need most. */
-@media (max-height: 660px) {
-  .bubble { max-height: calc(100dvh - 2 * var(--gap) - var(--safe-top) - var(--safe-bottom) - 46px); overflow-y: auto; overscroll-behavior: contain; }
-  .bubble::before { display: none; }
-}
-@media (max-height: 660px) and (min-width: 721px) {
-  .bubble { max-height: calc(100dvh - 2 * var(--gap) - var(--safe-top) - var(--safe-bottom)); }
 }
 /* A setting: what it is called, and under it the choice. */
 .setting { display: grid; gap: 4px; margin-top: 10px; }
@@ -360,7 +362,7 @@ button { font: inherit; color: inherit; }
    figure between them in a field with the unit beside it, as tall as the
    buttons. The field's ring is drawn over the borders of − and +. */
 .segmented.stepper { display: grid; grid-template-columns: 56px 1fr 56px; align-items: stretch; }
-.segmented.stepper > button { font-size: 18px; line-height: 1; padding-block: 3px; }
+.segmented.stepper > button { font-size: 18px; line-height: 1; padding-block: 3px; touch-action: manipulation; }
 .segmented.stepper > button[aria-disabled="true"] { color: var(--text-muted); cursor: default; }
 .stepper .field {
   position: relative;
@@ -392,7 +394,7 @@ button { font: inherit; color: inherit; }
 .stepper .unit:empty { display: none; }
 /* The walking pace (#430): the names of its five steps in one cell, as wide and as tall as the longest needs, and only
    the one set in sight. */
-.stepper .steps { display: grid; padding-inline: 1px; cursor: default; font-weight: 650; line-height: 1.2; text-align: center; }
+.stepper .steps { display: grid; align-items: center; padding-inline: 1px; cursor: default; font-weight: 650; line-height: 1.2; text-align: center; }
 .stepper .steps > span { grid-area: 1 / 1; visibility: hidden; }
 .stepper .steps > [data-current] { visibility: visible; }
 /* Beneath a setting, what it means. */

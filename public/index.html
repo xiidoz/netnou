@@ -95,75 +95,80 @@
          setting, the way to make the page a screen on a wall (see "display
          mode" in app.js). -->
     <div class="bubble" id="settings" role="group" aria-label="Settings" data-i18n-aria-label="settings.title" hidden>
-      <div class="setting">
-        <span id="language-label" data-i18n="language.label">Language</span>
-        <!-- The language in use by its own name, and where the browser asks for
-             none like it, its name in the browser's (app.js, "the list of
-             languages"): it opens the list. -->
-        <button type="button" class="language-open" id="language-open" aria-haspopup="dialog" aria-labelledby="language-label language-name language-also">
-          <span class="language-sign" data-icon="mdiTranslate"></span>
-          <span class="language-names"><bdi id="language-name"></bdi><span id="language-also" hidden></span></span>
-          <span class="language-arrow" data-icon="mdiChevronRight"></span>
-        </button>
-      </div>
-      <div class="setting" role="group" aria-labelledby="theme-label">
-        <span id="theme-label" data-i18n="theme.label">Appearance</span>
-        <div class="segmented">
-          <button type="button" data-theme-choice="auto" aria-pressed="true" data-i18n="theme.auto">Automatic</button>
-          <button type="button" data-theme-choice="light" aria-pressed="false" data-i18n="theme.light">Light</button>
-          <button type="button" data-theme-choice="dark" aria-pressed="false" data-i18n="theme.dark">Dark</button>
+      <!-- (what scrolls where the screen is too low for all of it, apart from the box, whose tip stays) -->
+      <div class="bubble-body">
+        <div class="setting">
+          <span id="language-label" data-i18n="language.label">Language</span>
+          <!-- The language in use by its own name, and where the browser asks for
+               none like it, its name in the browser's (app.js, "the list of
+               languages"): it opens the list. -->
+          <button type="button" class="language-open" id="language-open" aria-haspopup="dialog" aria-labelledby="language-label language-name language-also">
+            <span class="language-sign" data-icon="mdiTranslate"></span>
+            <span class="language-names"><bdi id="language-name"></bdi><span id="language-also" hidden></span></span>
+            <span class="language-arrow" data-icon="mdiChevronRight"></span>
+          </button>
+        </div>
+        <div class="setting" role="group" aria-labelledby="theme-label">
+          <span id="theme-label" data-i18n="theme.label">Appearance</span>
+          <div class="segmented">
+            <button type="button" data-theme-choice="auto" aria-pressed="true" data-i18n="theme.auto">Automatic</button>
+            <button type="button" data-theme-choice="light" aria-pressed="false" data-i18n="theme.light">Light</button>
+            <button type="button" data-theme-choice="dark" aria-pressed="false" data-i18n="theme.dark">Dark</button>
+          </div>
+        </div>
+        <div class="setting" role="group" aria-labelledby="delays-label">
+          <span id="delays-label" data-i18n="delays.label">Delay on the vehicles</span>
+          <div class="segmented">
+            <button type="button" data-delays-choice="number" aria-pressed="true" data-i18n="delays.number">Number</button>
+            <button type="button" data-delays-choice="color" aria-pressed="false" data-i18n="delays.color">Colour</button>
+            <button type="button" data-delays-choice="off" aria-pressed="false" data-i18n="delays.off">Off</button>
+          </div>
+        </div>
+        <div class="setting" role="group" aria-labelledby="times-label">
+          <span id="times-label" data-i18n="times.label">Departure times</span>
+          <div class="segmented">
+            <button type="button" data-times-choice="time" aria-pressed="false" data-i18n="times.time">Time</button>
+            <button type="button" data-times-choice="minutes" aria-pressed="false" data-i18n="times.minutes">Minutes</button>
+            <button type="button" data-times-choice="both" aria-pressed="true" data-i18n="times.both">Both</button>
+          </div>
+        </div>
+        <!-- The minutes a rider wants at a stop to change (#428): a spin button,
+             its − and + out of the Tab order as in the usual one; app.js puts
+             the unit around the figure as the language writes it. -->
+        <div class="setting">
+          <span id="change-label" data-i18n="change.label">Minutes to change</span>
+          <div class="segmented stepper">
+            <button type="button" id="change-less" tabindex="-1" aria-label="1 minute less" data-i18n-aria-label="change.less">−</button>
+            <label class="field"><input type="text" id="change" inputmode="numeric" autocomplete="off" role="spinbutton" aria-valuemin="1" aria-valuemax="60" aria-labelledby="change-label"></label>
+            <button type="button" id="change-more" tabindex="-1" aria-label="1 minute more" data-i18n-aria-label="change.more">+</button>
+          </div>
+          <span class="under" id="change-hint" data-i18n="change.hint">on top of any walk</span>
+        </div>
+        <!-- The pace a rider walks at from stop to stop (#430): a spin button of
+             five steps by name, which share one cell, so that its width stays;
+             beneath them what the step means, which app.js writes. -->
+        <div class="setting" role="group" aria-labelledby="pace-label">
+          <span id="pace-label" data-i18n="pace.label">Walking pace</span>
+          <div class="segmented stepper">
+            <button type="button" id="pace-less" tabindex="-1" aria-label="Slower" data-i18n-aria-label="pace.less">−</button>
+            <span class="field steps" id="pace" role="spinbutton" tabindex="0" aria-valuemin="3" aria-valuemax="7" aria-labelledby="pace-label" aria-describedby="pace-speed"><span data-i18n="pace.verySlow">Very slow</span><span data-i18n="pace.slow">Slow</span><span data-i18n="pace.normal">Normal</span><span data-i18n="pace.fast">Fast</span><span data-i18n="pace.veryFast">Very fast</span></span>
+            <button type="button" id="pace-more" tabindex="-1" aria-label="Faster" data-i18n-aria-label="pace.more">+</button>
+          </div>
+          <span class="under" id="pace-speed"></span>
+        </div>
+        <div class="setting" role="group" aria-labelledby="clock-label">
+          <span id="clock-label" data-i18n="clock.label">Clock on the board</span>
+          <div class="segmented">
+            <button type="button" data-clock-choice="on" aria-pressed="true" data-i18n="clock.on">Show</button>
+            <button type="button" data-clock-choice="off" aria-pressed="false" data-i18n="clock.off">Hide</button>
+          </div>
+        </div>
+        <div class="setting wall">
+          <button type="button" class="wall-start" id="wall-start" data-i18n="display.wall">As a wall screen</button>
         </div>
       </div>
-      <div class="setting" role="group" aria-labelledby="delays-label">
-        <span id="delays-label" data-i18n="delays.label">Delay on the vehicles</span>
-        <div class="segmented">
-          <button type="button" data-delays-choice="number" aria-pressed="true" data-i18n="delays.number">Number</button>
-          <button type="button" data-delays-choice="color" aria-pressed="false" data-i18n="delays.color">Colour</button>
-          <button type="button" data-delays-choice="off" aria-pressed="false" data-i18n="delays.off">Off</button>
-        </div>
-      </div>
-      <div class="setting" role="group" aria-labelledby="times-label">
-        <span id="times-label" data-i18n="times.label">Departure times</span>
-        <div class="segmented">
-          <button type="button" data-times-choice="time" aria-pressed="false" data-i18n="times.time">Time</button>
-          <button type="button" data-times-choice="minutes" aria-pressed="false" data-i18n="times.minutes">Minutes</button>
-          <button type="button" data-times-choice="both" aria-pressed="true" data-i18n="times.both">Both</button>
-        </div>
-      </div>
-      <!-- The minutes a rider wants at a stop to change (#428): a spin button,
-           its − and + out of the Tab order as in the usual one; app.js puts
-           the unit around the figure as the language writes it. -->
-      <div class="setting">
-        <span id="change-label" data-i18n="change.label">Minutes to change</span>
-        <div class="segmented stepper">
-          <button type="button" id="change-less" tabindex="-1" aria-label="1 minute less" data-i18n-aria-label="change.less">−</button>
-          <label class="field"><input type="text" id="change" inputmode="numeric" autocomplete="off" role="spinbutton" aria-valuemin="1" aria-valuemax="60" aria-labelledby="change-label"></label>
-          <button type="button" id="change-more" tabindex="-1" aria-label="1 minute more" data-i18n-aria-label="change.more">+</button>
-        </div>
-        <span class="under" id="change-hint" data-i18n="change.hint">on top of any walk</span>
-      </div>
-      <!-- The pace a rider walks at from stop to stop (#430): a spin button of
-           five steps by name, which share one cell, so that its width stays;
-           beneath them what the step means, which app.js writes. -->
-      <div class="setting">
-        <span id="pace-label" data-i18n="pace.label">Walking pace</span>
-        <div class="segmented stepper">
-          <button type="button" id="pace-less" tabindex="-1" aria-label="Slower" data-i18n-aria-label="pace.less">−</button>
-          <span class="field steps" id="pace" role="spinbutton" tabindex="0" aria-valuemin="3" aria-valuemax="7" aria-labelledby="pace-label"><span data-i18n="pace.verySlow">Very slow</span><span data-i18n="pace.slow">Slow</span><span data-i18n="pace.normal">Normal</span><span data-i18n="pace.fast">Fast</span><span data-i18n="pace.veryFast">Very fast</span></span>
-          <button type="button" id="pace-more" tabindex="-1" aria-label="Faster" data-i18n-aria-label="pace.more">+</button>
-        </div>
-        <span class="under" id="pace-speed"></span>
-      </div>
-      <div class="setting" role="group" aria-labelledby="clock-label">
-        <span id="clock-label" data-i18n="clock.label">Clock on the board</span>
-        <div class="segmented">
-          <button type="button" data-clock-choice="on" aria-pressed="true" data-i18n="clock.on">Show</button>
-          <button type="button" data-clock-choice="off" aria-pressed="false" data-i18n="clock.off">Hide</button>
-        </div>
-      </div>
-      <div class="setting wall">
-        <button type="button" class="wall-start" id="wall-start" data-i18n="display.wall">As a wall screen</button>
-      </div>
+      <!-- (a step by − or +, which keep the focus, as a screen reader says it: app.js) -->
+      <p class="spoken" id="settings-said" role="status"></p>
     </div>
     <!-- The search for stops and lines, under the title row. Above a board on
          a narrow screen, where the card is its title row, it is shut until the

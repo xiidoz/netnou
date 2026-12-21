@@ -4989,6 +4989,8 @@ function closesByClick(dialog, button) {
 // and so does Escape (see the detail panel for the key).
 const settings = $('settings');
 const settingsButton = $('settings-open');
+// (what a step by − or + has set, for a screen reader: they keep the focus, and say only what they do)
+const settingsSaid = $('settings-said');
 
 function showSettings(open) {
   // (a figure typed and not yet taken counts as they close: the digit pad of an iPhone has no Enter)
@@ -4998,6 +5000,7 @@ function showSettings(open) {
   const back = !open && settingsFromLeast && (settings.contains(document.activeElement) || document.activeElement === document.body);
   if (!open) settingsFromLeast = false;
   settings.hidden = !open;
+  settingsSaid.textContent = '';
   settingsButton.setAttribute('aria-expanded', String(open));
   least()?.setAttribute('aria-expanded', String(open));
   if (back) least()?.focus({ preventScroll: true });
@@ -5421,6 +5424,7 @@ for (const [button, step] of [[changeLess, -1], [changeMore, 1]]) {
   button.addEventListener('click', () => {
     if (button.getAttribute('aria-disabled') === 'true') return;
     setChange(Math.min(CHANGE_MAX, Math.max(CHANGE_MIN, state.change + step)));
+    settingsSaid.textContent = t('change.said', { count: state.change });
   });
 }
 showChange();
@@ -5456,7 +5460,13 @@ paceField.addEventListener('keydown', (event) => {
   event.preventDefault();
   setPace(pace);
 });
-for (const [button, key] of [[paceLess, 'ArrowDown'], [paceMore, 'ArrowUp']]) button.addEventListener('click', () => setPace(stepPace(state.pace, key)));
+for (const [button, key] of [[paceLess, 'ArrowDown'], [paceMore, 'ArrowUp']]) {
+  button.addEventListener('click', () => {
+    if (button.getAttribute('aria-disabled') === 'true') return;
+    setPace(stepPace(state.pace, key));
+    settingsSaid.textContent = paceField.getAttribute('aria-valuetext');
+  });
+}
 showPace();
 
 // The clock on the board of a stop, or none for a board on a screen that

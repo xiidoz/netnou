@@ -233,8 +233,8 @@ export function paceOf(value) {
   return PACES.includes(pace) ? pace : PACE;
 }
 
-// (the keys of its setting, as those of a spin button of five steps)
-const PACE_KEYS = { ArrowUp: 1, ArrowDown: -1, Home: -PACES.length, End: PACES.length };
+// (the keys of its setting, as those of a spin button of five steps: a page is a step as well, or it would scroll the settings)
+const PACE_KEYS = { ArrowUp: 1, ArrowDown: -1, PageUp: 1, PageDown: -1, Home: -PACES.length, End: PACES.length };
 
 /** The walking pace after a key in its setting; null for a key that is not its own. */
 export function stepPace(pace, key) {
@@ -457,7 +457,7 @@ export function departureRow(dep, signed, context, byLine = false, resting = fal
   const leaves = () => h('span', { class: 'time' }, time(leavesAt(dep)));
   // (on the right: one of another day says so, also from an arrival beyond the hour; with both, beyond the hour nothing, as
   // the time is below)
-  const when = change && !(later && change.minutes > MINUTES_MAX) ? changeNode(change, context)
+  const when = change && !(later && change.minutes > MINUTES_MAX) ? changeNode(change, context, dep.walk?.minutes > 0)
     : later ? h('span', { class: 'day' }, t('departures.tomorrow'))
       : times === 'time' ? leaves()
         : minutesNode(dep, times === 'minutes' ? 'time' : 'none', context);
@@ -492,15 +492,18 @@ const arrivalOf = (board, context) => (context.change && board.arrival && board.
  * misses by how much, or that it leaves as the trip arrives. Said in words.
  * Above an hour nothing, as of the minutes until a departure (MINUTES_MAX):
  * the time it leaves stands below.
+ * One that leaves a stop close by as the rider gets there on foot is missed,
+ * and no more: it does not leave as the trip arrives (#430).
  * @param change { kind, minutes, by } of changeRows
+ * @param walked whether it leaves a stop the rider walks to
  */
-function changeNode({ kind, minutes, by }, { t }) {
+function changeNode({ kind, minutes, by }, { t }, walked) {
   if (minutes > MINUTES_MAX) return h('span', { class: 'minutes change' });
-  const [shown, below, said] = kind === 'missed'
+  const [shown, below, said] = kind === 'missed' && by === 0 && walked ? [t('arrival.missed'), null, t('arrival.missed')] : kind === 'missed'
     ? [t('arrival.missed'), by === 0 ? t('arrival.onArrival') : t('arrival.by', { count: by }), by === 0 ? t('arrival.missedOnArrival') : t('arrival.missedSaid', { count: by })]
     : kind === 'short' ? [t('arrival.short', { count: minutes }), t('arrival.change'), t('arrival.shortSaid', { count: minutes })]
       : [t('departures.minutes', { count: minutes }), t('arrival.change'), t('arrival.said', { count: minutes })];
-  return h('span', { class: 'minutes change' }, h('span', { 'aria-hidden': 'true' }, shown), h('small', { 'aria-hidden': 'true' }, below), h('span', { class: 'spoken' }, said));
+  return h('span', { class: 'minutes change' }, h('span', { 'aria-hidden': 'true' }, shown), below === null ? null : h('small', { 'aria-hidden': 'true' }, below), h('span', { class: 'spoken' }, said));
 }
 
 /**
