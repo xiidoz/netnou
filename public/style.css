@@ -2354,6 +2354,7 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
 
 /* Numbers and what is written with them keep their order: "+2", "13:39+2", 05:13–23:40. */
 :root[dir="rtl"] .delay { direction: ltr; unicode-bidi: isolate; }
+:root[dir="rtl"] .row.journey .flag { direction: ltr; unicode-bidi: isolate; }
 /* (a time by its own first letter: "1:36 PM" stays so in Urdu, "1:36 م" reads from the right in Arabic) */
 :root[dir="rtl"] :is(.row .time, .row .minutes, .board-rows .at, .board-rows .minutes, .board-clock, .platform, .hour-lines .hh) { unicode-bidi: plaintext; }
 :root[dir="rtl"] :is(.row .time, .row .minutes, .platform) { text-align: right; }

@@ -52,8 +52,9 @@ const RETRY_LOADING_MS = 5000; // while the server has no timetable yet
 const RETRY_NO_REALTIME_MS = 3000;
 const QUICK_RETRIES = 5; // so often in a row; the realtime feed may also be down for hours
 const PANEL_REFRESH_MS = 15_000;
-// (the connections from a stop to another: as long as the server keeps an answer for whoever asks the same, #430)
-const JOURNEYS_REFRESH_MS = 30_000;
+// (the connections from a stop to another, #430: as often as the realtime feed is fetched unless set otherwise; each question
+// is a search of the server, up to seconds across a country)
+const JOURNEYS_REFRESH_MS = 60_000;
 // (and where its search has too many questions already, after these, and then no more by itself)
 const BUSY_MS = [5000, 10_000, 20_000];
 // How often a stop asks also for its departures after those it lists, which the page keeps for while its connection is

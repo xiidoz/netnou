@@ -573,6 +573,26 @@ export const weigh = (service, lat, lon, near) => {
 
 const nameOf = (index, i) => index.names.slice(index.nameStarts[i], index.nameStarts[i + 1] - 1);
 
+// How many of the stops of a town are looked through for its station (stationOfTown).
+const TOWN_STOPS = 1000;
+const TRAINS = ['suburban', 'regional', 'longdistance'];
+
+/**
+ * How much a stop is the station of the town that was typed (#430), as its
+ * trams and buses run far more often than its trains: first where it has the
+ * town's name alone, "Erlangen", then as its main station by name, with
+ * long-distance trains before others, "München Hbf" before the stop of the
+ * trams there, then with long-distance trains, then any other.
+ */
+function stationOfTown(index, i, query) {
+  const name = nameOf(index, i);
+  if (name.toLowerCase() === query.trim().toLowerCase()) return 4;
+  const has = (mode) => index.modes.includes(mode) && Boolean(index.kinds[i] & (1 << index.modes.indexOf(mode)));
+  const far = has('longdistance');
+  if (wordsOf(name).some((word) => word === 'hbf' || word === 'hauptbahnhof') && TRAINS.some(has)) return far ? 3 : 2;
+  return far ? 1 : 0;
+}
+
 /** The order of stops found: the closer matches first, then the more service, then by name. */
 const inOrder = (index) => (a, b) => a.match - b.match || b.weight - a.weight || nameOf(index, a.i).localeCompare(nameOf(index, b.i));
 
@@ -709,8 +729,8 @@ export function stopOf(index, i) {
  * @param favourites the numbers of the stops that are favourites (favouritesIn)
  * @param away a place whose stops are left out, { lat, lon, m }: those within
  *   `m` metres of it, as where one looks for a stop to go to from there
- *   (#430): then the stop named as its town, its station, comes first once
- *   that name is typed in full, as whoever goes to Erlangen means it
+ *   (#430): then once a town is typed in full its station comes first
+ *   (stationOfTown), as whoever goes to Erlangen or to München means that
  * @returns up to `limit` of { name, lat, lon, modes, town, favourite } (stopOf),
  *   and more where more favourites match; `favourite` only where it is one
  */
@@ -720,9 +740,12 @@ export function search(index, query, { near = null, view = null, limit = 8, favo
   if (away) for (let i = 0; i < index.lat.length; i++) if (kilometres(away.lat, away.lon, index.lat[i], index.lon[i]) * 1000 <= away.m) left.add(i);
   const favourites = all.filter((i) => !left.has(i));
   // (as many more looked for as are left out)
+  const typed = away ? wordsOf(query).join(' ') : '';
+  const town = away !== null && index.towns.names.some((name) => wordsOf(name).join(' ') === typed);
   const matching = (level) => {
-    const found = find(index, forms, level, near, limit + left.size);
-    return left.size ? found.filter(({ i }) => !left.has(i)).slice(0, limit) : found;
+    const found = find(index, forms, level, near, town ? TOWN_STOPS : limit + left.size).filter(({ i }) => !left.has(i));
+    if (town) found.sort((a, b) => stationOfTown(index, b.i, query) - stationOfTown(index, a.i, query));
+    return found.slice(0, limit);
   };
   const result = (i) => ({ ...stopOf(index, i), ...(favourites.includes(i) ? { favourite: true } : {}) });
   const forms = wordsOf(query).sort((a, b) => b.length - a.length).map(formsOf);
@@ -745,10 +768,7 @@ export function search(index, query, { near = null, view = null, limit = 8, favo
     if (match !== NOT) first.push({ i, match, weight: weigh(index.service[i], index.lat[i], index.lon[i], near) });
   }
   first.sort(inOrder(index));
-  const typed = wordsOf(query).join(' ');
-  const station = ({ i }) => nameOf(index, i) === index.towns.names[index.townOf[i]] && wordsOf(nameOf(index, i)).join(' ') === typed;
   const rest = best.filter(({ i }) => !favourites.includes(i));
-  if (away) rest.sort((a, b) => station(b) - station(a));
   return [...first, ...rest].slice(0, Math.max(limit, first.length)).map(({ i }) => result(i));
 }
 

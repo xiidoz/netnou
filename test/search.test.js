@@ -586,12 +586,18 @@ test('stops around a place are left out, favourites too, and others take their p
   assert.deepEqual(found('plärrer', { favourites, away: around('nürnberg plärrer') })[0], 'Hersbruck Plärrer');
 });
 
-test('to go to, the stop named as its town comes first once its name is typed in full, though others there have more service (#430)', () => {
+test('to go to, the station of a town comes first once the town is typed in full, though others there have more service (#430)', () => {
   const small = buildIndex(listOf([
-    ['Erlangen', 49.59589, 11.00201, 100, ['regional'], 'Erlangen'],
+    // (whose own town may not be known)
+    ['Erlangen', 49.59589, 11.00201, 100, ['regional']],
     ['Erlangen Arcaden', 49.594, 11.0035, 900, ['bus'], 'Erlangen'],
     ['Rathaus', 49.8, 11.3, 10, ['bus'], 'Ried'],
     ['Nürnberg Rathaus', 49.455, 11.077, 500, ['bus'], 'Nürnberg'],
+    // (a big town: its trams and buses run far more often than its trains)
+    ['Ostbahnhof', 48.127, 11.604, 3000, ['subway', 'longdistance'], 'München'],
+    ['Hauptbahnhof (U, Tram)', 48.14, 11.561, 5000, ['subway', 'tram', 'suburban'], 'München'],
+    ['München Hbf', 48.1402, 11.5583, 400, ['regional', 'longdistance']],
+    ...Array.from({ length: 30 }, (_, k) => [`Platz ${k}`, 48.1 + k / 1000, 11.5, 2000 - k, ['tram'], 'München']),
   ]));
   const found = (query, more) => search(small, query, more).map((stop) => stop.name);
   const away = { lat: 49.44809, lon: 11.0648, m: 400 };
@@ -601,6 +607,15 @@ test('to go to, the stop named as its town comes first once its name is typed in
   assert.deepEqual(found('erlang', { away })[0], 'Erlangen Arcaden');
   assert.deepEqual(found('Erlangen')[0], 'Erlangen Arcaden');
   assert.deepEqual(found('Rathaus', { away })[0], 'Nürnberg Rathaus');
+  // (its main station, where the trains go far before where they do not, then the others with long-distance trains, then the rest as ever)
+  assert.deepEqual(found('münchen', { away }).slice(0, 4), ['München Hbf', 'Hauptbahnhof (U, Tram)', 'Ostbahnhof', 'Platz 0']);
+  assert.equal(found('münchen', { away }).length, 8);
+  assert.ok(!found('münchen').includes('München Hbf'));
+  // (a place of the name without its umlaut is another)
+  const two = buildIndex(listOf([['Furth', 48.03, 11.6, 90, ['suburban'], 'Oberhaching'], ['Fürth (Bay) Hbf', 49.4697, 10.9897, 80, ['regional'], 'Fürth']]));
+  assert.deepEqual(search(two, 'Fürth', { away }).map((stop) => stop.name), ['Fürth (Bay) Hbf', 'Furth']);
+  // (more words than the town: what they ask for)
+  assert.deepEqual(found('münchen ostbahnhof', { away }), ['Ostbahnhof']);
 });
 
 test('a favourite that matches comes first among the stops, the others after it in their order (#245)', () => {
