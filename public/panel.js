@@ -222,6 +222,29 @@ export const CHANGE_DEFAULT = 3;
 // earliest, the first one it offered, and the closest ones.
 const MISSED_KEPT = 3;
 
+// The walking paces a rider can set (#430), in km/h, and the one unless set:
+// what the minutes of a walk to another stop are counted at.
+export const PACES = [3, 4, 5, 6, 7];
+export const PACE = 5;
+
+/** The walking pace as kept in the browser or asked for (?pace=): one of PACES, the usual one where it is another or none. */
+export function paceOf(value) {
+  const pace = value === null || value === '' ? NaN : Number(value);
+  return PACES.includes(pace) ? pace : PACE;
+}
+
+// (the keys of its setting, as those of a spin button of five steps)
+const PACE_KEYS = { ArrowUp: 1, ArrowDown: -1, Home: -PACES.length, End: PACES.length };
+
+/** The walking pace after a key in its setting; null for a key that is not its own. */
+export function stepPace(pace, key) {
+  if (!Object.hasOwn(PACE_KEYS, key)) return null;
+  return PACES[Math.min(PACES.length - 1, Math.max(0, PACES.indexOf(pace) + PACE_KEYS[key]))];
+}
+
+/** How many minutes a pace takes for 1 km, as a figure to compare it by: the way itself, nothing on top. */
+export const kmMinutes = (pace) => Math.round(60 / pace);
+
 /** Where the list from a trip's arrival starts: the minute it is shown to arrive in (leavesAt), plus the minutes to change. */
 export const startOf = (arrival, change) => Math.floor(leavesAt(arrival) / 60) * 60 + change * 60;
 

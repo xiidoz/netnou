@@ -342,13 +342,14 @@ button { font: inherit; color: inherit; }
   /* (its two edges that show, on the side it points to: turned by 45 degrees they are not the mirror of each other) */
   :root[dir="rtl"] .bubble::before { border-width: 1px 1px 0 0; }
 }
-/* Where the screen is too short for the settings, as a phone held sideways or a low window, they scroll in their box,
-   without the tip, which a box that scrolls would cut off; a small phone upright has room for them. */
-@media (max-height: 540px) {
+/* Where the screen is too short for the settings, as a small phone, one held sideways or a low window, they scroll in
+   their box, without the tip, which a box that scrolls would cut off. They reach down to 634 px in the languages that
+   need most. */
+@media (max-height: 660px) {
   .bubble { max-height: calc(100dvh - 2 * var(--gap) - var(--safe-top) - var(--safe-bottom) - 46px); overflow-y: auto; overscroll-behavior: contain; }
   .bubble::before { display: none; }
 }
-@media (max-height: 540px) and (min-width: 721px) {
+@media (max-height: 660px) and (min-width: 721px) {
   .bubble { max-height: calc(100dvh - 2 * var(--gap) - var(--safe-top) - var(--safe-bottom)); }
 }
 /* A setting: what it is called, and under it the choice. */
@@ -373,7 +374,7 @@ button { font: inherit; color: inherit; }
   background: var(--bg);
   cursor: text;
 }
-.stepper .field:has(input:focus-visible) { z-index: 1; outline: 2px solid var(--accent); outline-offset: 2px; }
+.stepper .field:has(input:focus-visible), .stepper .field:focus-visible { z-index: 1; outline: 2px solid var(--accent); outline-offset: 2px; }
 .stepper input {
   width: 2.4ch;
   padding: 0;
@@ -389,6 +390,13 @@ button { font: inherit; color: inherit; }
 .stepper input:focus-visible { outline: none; }
 .stepper .unit { color: var(--text-muted); }
 .stepper .unit:empty { display: none; }
+/* The walking pace (#430): the names of its five steps in one cell, as wide and as tall as the longest needs, and only
+   the one set in sight. */
+.stepper .steps { display: grid; padding-inline: 1px; cursor: default; font-weight: 650; line-height: 1.2; text-align: center; }
+.stepper .steps > span { grid-area: 1 / 1; visibility: hidden; }
+.stepper .steps > [data-current] { visibility: visible; }
+/* Beneath a setting, what it means. */
+.setting > .under { color: var(--text-muted); line-height: 1.35; text-align: center; font-variant-numeric: tabular-nums; }
 /* At the foot, below a line, what is not a setting but something to do: the page as a screen on a wall. */
 .setting.wall { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
 .setting.wall > :first-child { color: var(--text); }

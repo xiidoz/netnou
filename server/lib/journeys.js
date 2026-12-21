@@ -18,6 +18,7 @@
 // It is meant to run in a thread of its own (journeys-worker.js), which lays
 // a Schedule over the bytes of the dataset the server already has.
 
+import { PACE, PACES, paceOf } from '../../public/panel.js';
 import { addDays, localDate, serviceDayStart } from './time.js';
 
 /** How far apart the nearest platforms of two stations may be for a walk between them, in metres. */
@@ -31,15 +32,8 @@ export const MORE_CHANGES_S = 600;
 /** How far ahead of the time asked for connections may leave, in seconds. */
 export const HORIZON_S = 86_400;
 
-/** The walking paces a rider can set, in km/h, and the one where none is set (#430). */
-export const PACES = [3, 4, 5, 6, 7];
-export const PACE = 5;
-
-/** The pace a rider asks for (?pace=): one of PACES, the usual one where it is another or none. */
-export function paceOf(text) {
-  const pace = text === null || text === '' ? NaN : Number(text);
-  return PACES.includes(pace) ? pace : PACE;
-}
+// (the walking paces are those the page has in its settings)
+export { PACE, PACES, paceOf };
 
 /** Squares of the grid the walks are found in, in degrees: some 1.1 km north to south. */
 const CELL = 0.01;

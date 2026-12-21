@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { t as translate } from '../public/i18n.js';
 import en from '../public/locales/en.js';
-import { changeRows, departureLists, lineLists, readChange, startOf, stepChange, stopToday, toHtml } from '../public/panel.js';
+import { changeRows, departureLists, kmMinutes, lineLists, PACE, paceOf, PACES, readChange, startOf, stepChange, stepPace, stopToday, toHtml } from '../public/panel.js';
 
 const T = (hhmm, seconds = 0) => Date.parse(`2026-11-16T${hhmm}:00Z`) / 1000 + seconds;
 const dep = (trip, hhmm, delay = 0) => ({ trip, planned: T(hhmm), delay, line: trip, mode: 'tram', to: '', platform: '', cancelled: false, warnings: [] });
@@ -100,6 +100,17 @@ const drawing = (more = {}) => ({
 });
 const ARRIVAL = { line: 'U1', mode: 'subway', to: 'Fürth Hardhöhe', planned: T('13:44'), delay: 0, platform: '1', start: T('13:46'), state: 'ahead' };
 const stopOf = (departures, arrival = ARRIVAL) => ({ name: 'Hauptbahnhof', departures, arrival });
+
+test('the walking pace: 3 to 7 km/h, 5 unless one of those is kept; up and down a step, home and end to the slowest and the fastest (#430)', () => {
+  assert.deepEqual([PACES, PACE], [[3, 4, 5, 6, 7], 5]);
+  // (as kept in the browser, or as asked for in an address)
+  assert.deepEqual([3, 7, '4', 5.5, 0, 'x', '', null, undefined].map(paceOf), [3, 7, 4, 5, 5, 5, 5, 5, 5]);
+  assert.deepEqual(['ArrowUp', 'ArrowDown', 'Home', 'End'].map((key) => stepPace(5, key)), [6, 4, 3, 7]);
+  assert.deepEqual([stepPace(7, 'ArrowUp'), stepPace(3, 'ArrowDown')], [7, 3]);
+  assert.deepEqual(['a', 'Enter', 'Tab', 'ArrowLeft', 'toString'].map((key) => stepPace(5, key)), [null, null, null, null, null]);
+  // (what a step means: how long 1 km takes)
+  assert.deepEqual(PACES.map(kmMinutes), [20, 15, 12, 10, 9]);
+});
 
 test('a list from an arrival begins with the arrival, in a list of its own, said as one sentence, its minutes to change a button and a cross for the list from now', () => {
   const said = html(departureLists(stopOf([dep('U2', '13:47')]), drawing({ change: 2 })));

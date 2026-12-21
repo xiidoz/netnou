@@ -140,6 +140,19 @@
           <label class="field"><input type="text" id="change" inputmode="numeric" autocomplete="off" role="spinbutton" aria-valuemin="1" aria-valuemax="60" aria-labelledby="change-label"></label>
           <button type="button" id="change-more" tabindex="-1" aria-label="1 minute more" data-i18n-aria-label="change.more">+</button>
         </div>
+        <span class="under" id="change-hint" data-i18n="change.hint">on top of any walk</span>
+      </div>
+      <!-- The pace a rider walks at from stop to stop (#430): a spin button of
+           five steps by name, which share one cell, so that its width stays;
+           beneath them what the step means, which app.js writes. -->
+      <div class="setting">
+        <span id="pace-label" data-i18n="pace.label">Walking pace</span>
+        <div class="segmented stepper">
+          <button type="button" id="pace-less" tabindex="-1" aria-label="Slower" data-i18n-aria-label="pace.less">−</button>
+          <span class="field steps" id="pace" role="spinbutton" tabindex="0" aria-valuemin="3" aria-valuemax="7" aria-labelledby="pace-label"><span data-i18n="pace.verySlow">Very slow</span><span data-i18n="pace.slow">Slow</span><span data-i18n="pace.normal">Normal</span><span data-i18n="pace.fast">Fast</span><span data-i18n="pace.veryFast">Very fast</span></span>
+          <button type="button" id="pace-more" tabindex="-1" aria-label="Faster" data-i18n-aria-label="pace.more">+</button>
+        </div>
+        <span class="under" id="pace-speed"></span>
       </div>
       <div class="setting" role="group" aria-labelledby="clock-label">
         <span id="clock-label" data-i18n="clock.label">Clock on the board</span>
