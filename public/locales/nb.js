@@ -91,6 +91,7 @@ export default {
   'search.none': 'Ingen steder, holdeplasser eller linjer med det navnet.',
   'search.loading': 'Laster inn holdeplasser og linjer…',
   'search.failed': 'Holdeplasser og linjer kunne ikke lastes inn.',
+  'search.stop': 'Søk etter holdeplass',
 
   'modes.label': 'Vis eller skjul transportmidler',
   'mode.subway': 'U-Bahn',

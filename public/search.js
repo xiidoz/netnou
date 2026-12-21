@@ -707,11 +707,21 @@ export function stopOf(index, i) {
  *   the middle of what the map shows, with `km`, how far it reaches from there
  * @param view what the map shows, [south, west, north, east], null if not known
  * @param favourites the numbers of the stops that are favourites (favouritesIn)
+ * @param away a place whose stops are left out, { lat, lon, m }: those within
+ *   `m` metres of it, as where one looks for a stop to go to from there (#430)
  * @returns up to `limit` of { name, lat, lon, modes, town, favourite } (stopOf),
  *   and more where more favourites match; `favourite` only where it is one
  */
-export function search(index, query, { near = null, view = null, limit = 8, favourites = [] } = {}) {
+export function search(index, query, { near = null, view = null, limit = 8, favourites: all = [], away = null } = {}) {
   if (limit < 1) return [];
+  const left = new Set();
+  if (away) for (let i = 0; i < index.lat.length; i++) if (kilometres(away.lat, away.lon, index.lat[i], index.lon[i]) * 1000 <= away.m) left.add(i);
+  const favourites = all.filter((i) => !left.has(i));
+  // (as many more looked for as are left out)
+  const matching = (level) => {
+    const found = find(index, forms, level, near, limit + left.size);
+    return left.size ? found.filter(({ i }) => !left.has(i)).slice(0, limit) : found;
+  };
   const result = (i) => ({ ...stopOf(index, i), ...(favourites.includes(i) ? { favourite: true } : {}) });
   const forms = wordsOf(query).sort((a, b) => b.length - a.length).map(formsOf);
   if (!forms.length) {
@@ -721,11 +731,11 @@ export function search(index, query, { near = null, view = null, limit = 8, favo
   // Single letters first by what begins with them alone: that fills the
   // list as a rule, and then nothing found another way would be on it.
   let level = BEGINNING;
-  let best = forms[0].word.length === 1 ? find(index, forms, level, near, limit) : [];
-  if (best.length < limit) best = find(index, forms, (level = INSIDE), near, limit);
+  let best = forms[0].word.length === 1 ? matching(level) : [];
+  if (best.length < limit) best = matching((level = INSIDE));
   // Close spellings only where nothing is found without them: they bring in
   // what was not meant as well ("feuer" is nearly the beginning of "Fürth").
-  if (!best.length) best = find(index, forms, (level = SPELLING), near, limit);
+  if (!best.length) best = matching((level = SPELLING));
   // The favourites that match as closely as the search went, first.
   const first = [];
   for (const i of favourites) {

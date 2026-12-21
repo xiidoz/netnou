@@ -91,6 +91,7 @@ export default {
   'search.none': 'Bu adla bir yer, durak veya hat yok.',
   'search.loading': 'Duraklar ve hatlar yükleniyor…',
   'search.failed': 'Duraklar ve hatlar yüklenemedi.',
+  'search.stop': 'Durak ara',
 
   'modes.label': 'Ulaşım türlerini göster veya gizle',
   'mode.subway': 'U-Bahn',

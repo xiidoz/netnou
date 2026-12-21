@@ -91,6 +91,7 @@ export default {
   'search.none': 'Babu gari, tasha ko layi mai wannan suna.',
   'search.loading': 'Ana loda tashoshi da layuka…',
   'search.failed': 'Ba a iya loda tashoshi da layuka ba.',
+  'search.stop': 'Nemi tasha',
 
   'modes.label': 'Nuna ko ɓoye nau’ukan sufuri',
   'mode.subway': 'U-Bahn',

@@ -91,6 +91,7 @@ export default {
   'search.none': 'Nincs ilyen nevű település, megálló vagy vonal.',
   'search.loading': 'Megállók és vonalak betöltése…',
   'search.failed': 'A megállókat és a vonalakat nem sikerült betölteni.',
+  'search.stop': 'Megálló keresése',
 
   'modes.label': 'Közlekedési eszközök megjelenítése vagy elrejtése',
   'mode.subway': 'U-Bahn',

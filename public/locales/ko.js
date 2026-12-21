@@ -91,6 +91,7 @@ export default {
   'search.none': '이 이름의 지역, 정류장, 노선이 없어요.',
   'search.loading': '정류장과 노선 불러오는 중…',
   'search.failed': '정류장과 노선을 불러오지 못했어요.',
+  'search.stop': '정류장 검색',
 
   'modes.label': '교통수단 표시/숨기기',
   'mode.subway': 'U-Bahn',

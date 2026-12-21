@@ -91,6 +91,7 @@ export default {
   'search.none': 'इस नाम का कोई शहर, स्टॉप या लाइन नहीं है।',
   'search.loading': 'स्टॉप और लाइनें लोड हो रही हैं…',
   'search.failed': 'स्टॉप और लाइनें लोड नहीं हो सकीं।',
+  'search.stop': 'स्टॉप खोजें',
 
   'modes.label': 'परिवहन के साधन दिखाएँ या छिपाएँ',
   'mode.subway': 'U-Bahn',

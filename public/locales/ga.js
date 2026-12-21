@@ -91,6 +91,7 @@ export default {
   'search.none': 'Níl baile, stad ná líne ann leis an ainm sin.',
   'search.loading': 'Stadanna agus línte á lódáil…',
   'search.failed': 'Níorbh fhéidir na stadanna agus na línte a lódáil.',
+  'search.stop': 'Cuardaigh stad',
 
   'modes.label': 'Taispeáin nó folaigh modhanna iompair',
   'mode.subway': 'U-Bahn',

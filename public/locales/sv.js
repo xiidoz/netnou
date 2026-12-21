@@ -91,6 +91,7 @@ export default {
   'search.none': 'Ingen ort, hållplats eller linje med det namnet.',
   'search.loading': 'Laddar hållplatser och linjer…',
   'search.failed': 'Hållplatser och linjer kunde inte laddas.',
+  'search.stop': 'Sök hållplats',
 
   'modes.label': 'Visa eller dölj trafikslag',
   'mode.subway': 'U-Bahn',

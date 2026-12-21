@@ -91,6 +91,7 @@ export default {
   'search.none': 'Không có thành phố, trạm dừng hay tuyến nào có tên này.',
   'search.loading': 'Đang tải trạm dừng và tuyến…',
   'search.failed': 'Không tải được trạm dừng và tuyến.',
+  'search.stop': 'Tìm trạm dừng',
 
   'modes.label': 'Hiện hoặc ẩn các loại phương tiện',
   'mode.subway': 'U-Bahn',

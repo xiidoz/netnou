@@ -137,6 +137,8 @@ export default {
   'search.none': 'No town, stop or line of that name.',
   'search.loading': 'Loading stops and lines …',
   'search.failed': 'Stops and lines could not be loaded.',
+  // the field where a stop alone is searched for: one for a board, or to go to (#430)
+  'search.stop': 'Search for a stop',
 
   'modes.label': 'Show or hide modes of transport',
   // U-Bahn and S-Bahn are what the signs say

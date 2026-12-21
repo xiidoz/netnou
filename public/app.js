@@ -4107,6 +4107,15 @@ let finderHasList = false; // whether it has the list, as far as its answers say
 let turn = 0; // the number of the question it was asked last; an answer to an earlier one is too late
 let found = []; // what choosing each of the results listed does
 let active = -1; // the one the arrow keys have reached, as an index into them
+// How far around the stop one starts from others are not offered to go to (#430): as far as the stops close by of its
+// departures are (NEARBY_M in server/lib/timetable.js).
+const AROUND_START_M = 400;
+
+/** What the field is for, in the field while it is empty and for a screen reader. */
+const labelSearch = (text) => {
+  searchField.placeholder = text;
+  searchField.setAttribute('aria-label', text);
+};
 
 /** Has the thread look for what was typed; with nothing typed, it gets the list ready. */
 function ask(query) {
@@ -4133,11 +4142,13 @@ function ask(query) {
   const view = [bounds.getSouth(), bounds.getWest(), bounds.getNorth(), bounds.getEast()];
   // (with the names of the modes as the visitor reads them: "bus 33" is a line of the buses)
   const modeNames = Object.fromEntries(DRAW_ORDER.map((mode) => [mode, t(`mode.${mode}`)]));
-  // (stops alone where one is added to a board)
+  // (stops alone where one is added to a board, or is to be gone to: there none for being near what the map shows, and not the
+  // stop one starts from nor those around it, which one walks to, #430)
+  const where = state.adding?.where ?? null;
   const limits = state.adding ? { towns: 0, lines: 0, stops: SEARCH_LIMIT } : { towns: TOWN_LIMIT, lines: LINE_LIMIT, stops: SEARCH_LIMIT };
   // (and the favourites, which come first, and are what it lists with nothing typed, with stations near the map below them;
   // and whether the connection is known to be lost: it searches the list it keeps then, without waiting for the network, #367)
-  finder.postMessage({ turn: ++turn, query, near, view, limits, modeNames, favourites, lost: connectionLost() });
+  finder.postMessage({ turn: ++turn, query, near: where ? null : near, view, limits, modeNames, favourites, lost: connectionLost(), away: where ? { lat: where.start.lat, lon: where.start.lon, m: AROUND_START_M } : null });
 }
 
 /** The list the thread has is not the server's any more: it loads it again with the next question. */
@@ -9431,10 +9442,19 @@ function startAdding(block) {
   const list = boardList();
   const into = block === null ? null : boardBlocks(list[0], list.slice(1))[block];
   const first = into && (block === 0 ? state.selection?.data?.name : nameOf({ ...into[0], known: boardStopData.get(into[0].path) ?? null }));
-  state.adding = { block };
+  startSearchMode({ block }, block === null ? t('board.addTitle') : t('board.mergeTitle', { stop: first }));
+}
+
+/**
+ * Has the search look for one stop, for what `text` says above what it
+ * finds: to add it to the board ({ block }), or to go to (#430, { where }).
+ */
+function startSearchMode(adding, text) {
+  state.adding = adding;
   const mode = $('search-mode');
-  mode.textContent = block === null ? t('board.addTitle') : t('board.mergeTitle', { stop: first });
+  mode.textContent = text;
   mode.hidden = false;
+  labelSearch(t('search.stop'));
   searchResults.setAttribute('aria-labelledby', 'search-mode');
   document.documentElement.dataset.adding = '';
   $('controls').classList.add('searching');
@@ -9443,12 +9463,13 @@ function startAdding(block) {
   runSearch();
 }
 
-/** Ends adding to the board, if the search was doing that: what it was, or null. */
+/** Ends what the search looked for one stop for (startSearchMode), if it did: what it was, or null. */
 function endAdding() {
   const adding = state.adding;
   if (!adding) return null;
   state.adding = null;
   $('search-mode').hidden = true;
+  labelSearch(t('search.label'));
   searchResults.removeAttribute('aria-labelledby');
   delete document.documentElement.dataset.adding;
   return adding;

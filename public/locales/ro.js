@@ -91,6 +91,7 @@ export default {
   'search.none': 'Nicio localitate, stație sau linie cu acest nume.',
   'search.loading': 'Se încarcă stațiile și liniile…',
   'search.failed': 'Stațiile și liniile nu au putut fi încărcate.',
+  'search.stop': 'Caută o stație',
 
   'modes.label': 'Afișează sau ascunde mijloacele de transport',
   'mode.subway': 'U-Bahn',

@@ -91,6 +91,7 @@ export default {
   'search.none': 'その名前の市町村・停留所・路線はありません。',
   'search.loading': '停留所と路線を読み込み中…',
   'search.failed': '停留所と路線を読み込めませんでした。',
+  'search.stop': '停留所を検索',
 
   'modes.label': '交通手段の表示・非表示',
   'mode.subway': 'U-Bahn',

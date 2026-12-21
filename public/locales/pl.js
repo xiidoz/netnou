@@ -91,6 +91,7 @@ export default {
   'search.none': 'Brak miejscowości, przystanku lub linii o tej nazwie.',
   'search.loading': 'Wczytywanie przystanków i linii…',
   'search.failed': 'Nie udało się wczytać przystanków i linii.',
+  'search.stop': 'Szukaj przystanku',
 
   'modes.label': 'Pokaż lub ukryj środki transportu',
   'mode.subway': 'U-Bahn',

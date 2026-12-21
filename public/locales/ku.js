@@ -91,6 +91,7 @@ export default {
   'search.none': 'Bi vî navî ne bajar, ne rawestgeh û ne jî xet heye.',
   'search.loading': 'Rawestgeh û xet tên barkirin…',
   'search.failed': 'Rawestgeh û xet nehatin barkirin.',
+  'search.stop': 'Li rawestgehekê bigere',
 
   'modes.label': 'Cureyên veguhastinê nîşan bide an veşêre',
   'mode.subway': 'U-Bahn',

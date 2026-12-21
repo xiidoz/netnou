@@ -91,6 +91,7 @@ export default {
   'search.none': 'या नावाचे कोणतेही ठिकाण, थांबा किंवा मार्ग नाही.',
   'search.loading': 'थांबे आणि मार्ग लोड होत आहेत…',
   'search.failed': 'थांबे आणि मार्ग लोड होऊ शकले नाहीत.',
+  'search.stop': 'थांबा शोधा',
 
   'modes.label': 'वाहतुकीचे प्रकार दाखवा किंवा लपवा',
   'mode.subway': 'U-Bahn',

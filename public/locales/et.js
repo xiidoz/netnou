@@ -91,6 +91,7 @@ export default {
   'search.none': 'Selle nimega kohta, peatust ega liini pole.',
   'search.loading': 'Peatuste ja liinide laadimine…',
   'search.failed': 'Peatusi ja liine ei õnnestunud laadida.',
+  'search.stop': 'Otsi peatust',
 
   'modes.label': 'Näita või peida transpordiliike',
   'mode.subway': 'U-Bahn',

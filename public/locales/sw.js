@@ -91,6 +91,7 @@ export default {
   'search.none': 'Hakuna mji, kituo wala njia yenye jina hilo.',
   'search.loading': 'Inapakia vituo na njia…',
   'search.failed': 'Vituo na njia havikuweza kupakiwa.',
+  'search.stop': 'Tafuta kituo',
 
   'modes.label': 'Onyesha au ficha aina za usafiri',
   'mode.subway': 'U-Bahn',

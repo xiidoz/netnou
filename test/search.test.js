@@ -572,6 +572,20 @@ test('with nothing typed, the favourites are what is listed, in the order they w
   assert.deepEqual(names(''), []);
 });
 
+test('stops around a place are left out, favourites too, and others take their place in the list (#430)', () => {
+  const around = (name, m = 400) => { const [{ lat, lon }] = search(index, name); return { lat, lon, m }; };
+  const found = (query, more) => search(index, query, more).map((stop) => stop.name);
+  assert.equal(found('plärrer')[0], 'Nürnberg Plärrer');
+  assert.deepEqual(found('plärrer', { away: around('nürnberg plärrer') }), found('plärrer').filter((name) => name !== 'Nürnberg Plärrer'));
+  // (as many as asked for, where there are)
+  assert.equal(found('nürnberg', { limit: 3, away: around('nürnberg plärrer') }).length, 3);
+  assert.ok(!found('nürnberg', { limit: 30, away: around('nürnberg plärrer') }).includes('Nürnberg Plärrer'));
+  // (the favourites, with nothing typed and among what matches)
+  const { stops: favourites } = favouritesIn(index, { stops: [{ name: 'Nürnberg Plärrer', lat: 49.44809, lon: 11.0648 }, { name: 'Hersbruck Plärrer', lat: 49.50526, lon: 11.43553 }] });
+  assert.deepEqual(found('', { favourites, away: around('nürnberg plärrer') }), ['Hersbruck Plärrer']);
+  assert.deepEqual(found('plärrer', { favourites, away: around('nürnberg plärrer') })[0], 'Hersbruck Plärrer');
+});
+
 test('a favourite that matches comes first among the stops, the others after it in their order (#245)', () => {
   const before = names('nürnberg', { limit: 4 });
   assert.notEqual(before[0], 'Nürnberg Hauptmarkt');

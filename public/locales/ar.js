@@ -91,6 +91,7 @@ export default {
   'search.none': 'لا توجد مدينة أو محطة أو خط بهذا الاسم.',
   'search.loading': 'جارٍ تحميل المحطات والخطوط…',
   'search.failed': 'تعذّر تحميل المحطات والخطوط.',
+  'search.stop': 'ابحث عن محطة',
 
   'modes.label': 'إظهار وسائل النقل أو إخفاؤها',
   'mode.subway': 'U-Bahn',

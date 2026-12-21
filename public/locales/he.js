@@ -91,6 +91,7 @@ export default {
   'search.none': 'אין יישוב, תחנה או קו בשם הזה.',
   'search.loading': 'תחנות וקווים נטענים…',
   'search.failed': 'לא ניתן לטעון תחנות וקווים.',
+  'search.stop': 'חיפוש תחנה',
 
   'modes.label': 'הצגה או הסתרה של אמצעי תחבורה',
   'mode.subway': 'U-Bahn',

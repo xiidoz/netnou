@@ -91,6 +91,7 @@ export default {
   'search.none': 'اس نام کا کوئی شہر، اسٹاپ یا لائن نہیں۔',
   'search.loading': 'اسٹاپ اور لائنیں لوڈ ہو رہی ہیں…',
   'search.failed': 'اسٹاپ اور لائنیں لوڈ نہیں ہو سکیں۔',
+  'search.stop': 'اسٹاپ تلاش کریں',
 
   'modes.label': 'ٹرانسپورٹ کی اقسام دکھائیں یا چھپائیں',
   'mode.subway': 'U-Bahn',

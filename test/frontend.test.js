@@ -125,7 +125,7 @@ test('the thread the page starts is a script of its own that is precached', () =
 // the search found, which opens by its place, opens what the page holds of it.
 test('the search is told whether the connection is known to be lost, and a stop it found opens what the page holds of it without one', () => {
   const app = withoutComments(read('app.js'));
-  assert.match(app, /finder\.postMessage\(\{ turn: \+\+turn, query, near, view, limits, modeNames, favourites, lost: connectionLost\(\) \}\);/);
+  assert.match(app, /finder\.postMessage\(\{ turn: \+\+turn, query, near: where \? null : near, view, limits, modeNames, favourites, lost: connectionLost\(\), away:/);
   assert.match(app, /selection\.type === 'station' && Boolean\(selection\.at\?\.name\) && board === null && kept\.data\?\.name === selection\.at\.name\s*&& metres\(kept\.data\.lat, kept\.data\.lon, selection\.at\.lat, selection\.at\.lon\) <= SAME_PLACE_M\);\s*const held = \[\.\.\.visited\]\.find\(\(\[, kept\]\) => same\(kept\)\);/);
   // (at the same place: a stop of the same name 300 m away is another, #299)
   assert.match(app, /const SAME_PLACE_M = 25;/);
@@ -461,6 +461,17 @@ test('the documentation names everything the page keeps in the browser, and how 
   for (const key of kept) assert.ok(doc.includes(`\`netnou.${key}\``), `netnou.${key} is not in docs/deployment.md`);
   const [, number, list] = /The page stores (\w+) settings in the browser's `localStorage` \(([^)]*)\)/.exec(doc);
   assert.equal(list.split(',').length, ['eight', 'nine', 'ten', 'eleven', 'twelve'].indexOf(number) + 8, `${number}: ${list}`);
+});
+
+test('where a stop alone is searched for, for a board or to go to, the field says so, and its own words again after (#430)', () => {
+  const app = withoutComments(read('app.js'));
+  assert.match(app, /function startSearchMode\(adding, text\) \{\s*state\.adding = adding;[\s\S]*?labelSearch\(t\('search\.stop'\)\);/);
+  assert.match(app, /function endAdding\(\) \{[\s\S]*?labelSearch\(t\('search\.label'\)\);[\s\S]*?return adding;/);
+  assert.match(app, /const labelSearch = \(text\) => \{\s*searchField\.placeholder = text;\s*searchField\.setAttribute\('aria-label', text\);/);
+  // (to go to: nothing for being near the map, nothing near it suggested, not the stop itself nor those around it)
+  assert.match(app, /const where = state\.adding\?\.where \?\? null;/);
+  assert.match(app, /near: where \? null : near, /);
+  assert.match(app, /away: where \? \{ lat: where\.start\.lat, lon: where\.start\.lon, m: AROUND_START_M \} : null/);
 });
 
 test('the walk to a stop close by stays on one line where it fits on one (#430)', () => {

@@ -91,6 +91,7 @@ export default {
   'search.none': 'Aucune commune, aucun arrêt ni aucune ligne ne porte ce nom.',
   'search.loading': 'Chargement des arrêts et des lignes…',
   'search.failed': 'Impossible de charger les arrêts et les lignes.',
+  'search.stop': 'Rechercher un arrêt',
 
   'modes.label': 'Afficher ou masquer des modes de transport',
   'mode.subway': 'U-Bahn',

@@ -91,6 +91,7 @@ export default {
   'search.none': 'Geen plek, halte of lyn met daardie naam nie.',
   'search.loading': 'Laai haltes en lyne…',
   'search.failed': 'Haltes en lyne kon nie gelaai word nie.',
+  'search.stop': 'Soek ’n halte',
 
   'modes.label': 'Wys of versteek vervoermiddels',
   'mode.subway': 'U-Bahn',

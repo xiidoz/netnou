@@ -91,6 +91,7 @@ export default {
   'search.none': 'Enginn staður, engin biðstöð og engin leið með þessu nafni.',
   'search.loading': 'Sæki biðstöðvar og leiðir…',
   'search.failed': 'Ekki tókst að sækja biðstöðvar og leiðir.',
+  'search.stop': 'Leita að stoppistöð',
 
   'modes.label': 'Sýna eða fela tegundir farartækja',
   'mode.subway': 'U-Bahn',

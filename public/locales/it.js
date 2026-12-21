@@ -91,6 +91,7 @@ export default {
   'search.none': 'Nessuna località, fermata o linea con questo nome.',
   'search.loading': 'Caricamento di fermate e linee…',
   'search.failed': 'Impossibile caricare fermate e linee.',
+  'search.stop': 'Cerca una fermata',
 
   'modes.label': 'Mostra o nascondi i mezzi di trasporto',
   'mode.subway': 'U-Bahn',

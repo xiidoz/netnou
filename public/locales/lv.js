@@ -91,6 +91,7 @@ export default {
   'search.none': 'Nav nevienas apdzīvotas vietas, pieturas vai maršruta ar šādu nosaukumu.',
   'search.loading': 'Ielādē pieturas un maršrutus…',
   'search.failed': 'Neizdevās ielādēt pieturas un maršrutus.',
+  'search.stop': 'Meklēt pieturu',
 
   'modes.label': 'Rādīt vai slēpt transporta veidus',
   'mode.subway': 'U-Bahn',

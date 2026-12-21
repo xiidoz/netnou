@@ -91,6 +91,7 @@ export default {
   'search.none': 'Nėra vietovės, stotelės ar maršruto tokiu pavadinimu.',
   'search.loading': 'Įkeliamos stotelės ir maršrutai…',
   'search.failed': 'Nepavyko įkelti stotelių ir maršrutų.',
+  'search.stop': 'Ieškoti stotelės',
 
   'modes.label': 'Rodyti arba slėpti transporto rūšis',
   'mode.subway': 'U-Bahn',

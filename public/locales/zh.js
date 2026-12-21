@@ -91,6 +91,7 @@ export default {
   'search.none': '没有叫这个名字的城镇、站点或线路。',
   'search.loading': '正在加载站点和线路…',
   'search.failed': '站点和线路加载失败。',
+  'search.stop': '搜索站点',
 
   'modes.label': '显示或隐藏交通方式',
   'mode.subway': 'U-Bahn',

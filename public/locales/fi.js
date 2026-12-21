@@ -91,6 +91,7 @@ export default {
   'search.none': 'Tällä nimellä ei löytynyt paikkakuntaa, pysäkkiä eikä linjaa.',
   'search.loading': 'Ladataan pysäkkejä ja linjoja…',
   'search.failed': 'Pysäkkejä ja linjoja ei voitu ladata.',
+  'search.stop': 'Hae pysäkkiä',
 
   'modes.label': 'Näytä tai piilota kulkuvälineitä',
   'mode.subway': 'U-Bahn',

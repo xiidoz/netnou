@@ -91,6 +91,7 @@ export default {
   'search.none': 'ఆ పేరుతో ఊరు, స్టాప్ లేదా లైన్ ఏదీ లేదు.',
   'search.loading': 'స్టాప్‌లు, లైన్లు లోడ్ అవుతున్నాయి …',
   'search.failed': 'స్టాప్‌లు, లైన్లు లోడ్ కాలేదు.',
+  'search.stop': 'స్టాప్ వెతకండి',
 
   'modes.label': 'రవాణా రకాలను చూపించు లేదా దాచు',
   'mode.subway': 'U-Bahn',

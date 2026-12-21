@@ -91,6 +91,7 @@ export default {
   'search.none': 'Kein Ort, keine Haltestelle und keine Linie mit diesem Namen.',
   'search.loading': 'Haltestellen und Linien werden geladen …',
   'search.failed': 'Haltestellen und Linien konnten nicht geladen werden.',
+  'search.stop': 'Haltestelle suchen',
 
   'modes.label': 'Verkehrsmittel ein- und ausblenden',
   'mode.subway': 'U-Bahn',

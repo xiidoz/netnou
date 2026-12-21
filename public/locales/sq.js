@@ -91,6 +91,7 @@ export default {
   'search.none': 'Asnjë vend, stacion apo linjë me këtë emër.',
   'search.loading': 'Po ngarkohen stacionet dhe linjat…',
   'search.failed': 'Stacionet dhe linjat nuk u ngarkuan dot.',
+  'search.stop': 'Kërko një stacion',
 
   'modes.label': 'Shfaq ose fshih llojet e transportit',
   'mode.subway': 'U-Bahn',

@@ -91,6 +91,7 @@ export default {
   'search.none': 'Nenhuma localidade, paragem ou linha com esse nome.',
   'search.loading': 'A carregar paragens e linhas…',
   'search.failed': 'Não foi possível carregar as paragens e linhas.',
+  'search.stop': 'Procurar uma paragem',
 
   'modes.label': 'Mostrar ou ocultar meios de transporte',
   'mode.subway': 'U-Bahn',

@@ -91,6 +91,7 @@ export default {
   'search.none': 'Tidak ada kota, halte, atau rute dengan nama itu.',
   'search.loading': 'Memuat halte dan rute…',
   'search.failed': 'Halte dan rute tidak dapat dimuat.',
+  'search.stop': 'Cari halte',
 
   'modes.label': 'Tampilkan atau sembunyikan jenis transportasi',
   'mode.subway': 'U-Bahn',

@@ -91,6 +91,7 @@ export default {
   'search.none': 'এই নামে কোনো শহর, স্টপ বা লাইন নেই।',
   'search.loading': 'স্টপ ও লাইন লোড হচ্ছে…',
   'search.failed': 'স্টপ ও লাইন লোড করা যায়নি।',
+  'search.stop': 'স্টপ খুঁজুন',
 
   'modes.label': 'যানবাহনের ধরন দেখান বা লুকান',
   'mode.subway': 'U-Bahn',

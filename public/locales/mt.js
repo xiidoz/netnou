@@ -91,6 +91,7 @@ export default {
   'search.none': 'L-ebda lokalità, waqfa jew linja b’dan l-isem.',
   'search.loading': 'Qed jitgħabbew il-waqfiet u l-linji…',
   'search.failed': 'Il-waqfiet u l-linji ma setgħux jitgħabbew.',
+  'search.stop': 'Fittex waqfa',
 
   'modes.label': 'Uri jew aħbi l-mezzi tat-trasport',
   'mode.subway': 'U-Bahn',

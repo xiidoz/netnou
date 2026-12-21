@@ -91,6 +91,7 @@ export default {
   'search.none': 'Geen plaats, halte of lijn met deze naam.',
   'search.loading': 'Haltes en lijnen laden…',
   'search.failed': 'Haltes en lijnen konden niet worden geladen.',
+  'search.stop': 'Halte zoeken',
 
   'modes.label': 'Vervoermiddelen tonen of verbergen',
   'mode.subway': 'U-Bahn',

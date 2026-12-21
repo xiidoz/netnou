@@ -91,6 +91,7 @@ export default {
   'search.none': 'No hi ha cap població, parada o línia amb aquest nom.',
   'search.loading': 'Carregant parades i línies…',
   'search.failed': 'No s’han pogut carregar les parades i les línies.',
+  'search.stop': 'Cerca una parada',
 
   'modes.label': 'Mostra o amaga mitjans de transport',
   'mode.subway': 'U-Bahn',

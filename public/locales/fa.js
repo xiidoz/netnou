@@ -91,6 +91,7 @@ export default {
   'search.none': 'شهر، ایستگاه یا خطی با این نام نیست.',
   'search.loading': 'در حال بارگیری ایستگاه‌ها و خط‌ها…',
   'search.failed': 'ایستگاه‌ها و خط‌ها بارگیری نشد.',
+  'search.stop': 'جستجوی ایستگاه',
 
   'modes.label': 'نمایش یا پنهان کردن انواع وسیلهٔ نقلیه',
   'mode.subway': 'U-Bahn',

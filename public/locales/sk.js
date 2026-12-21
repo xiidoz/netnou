@@ -91,6 +91,7 @@ export default {
   'search.none': 'Žiadna obec, zastávka ani linka s týmto názvom.',
   'search.loading': 'Načítavajú sa zastávky a linky…',
   'search.failed': 'Zastávky a linky sa nepodarilo načítať.',
+  'search.stop': 'Hľadať zastávku',
 
   'modes.label': 'Zobraziť alebo skryť druhy dopravy',
   'mode.subway': 'U-Bahn',

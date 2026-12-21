@@ -91,6 +91,7 @@ export default {
   'search.none': 'Nema mjesta, stajališta ni linije s tim nazivom.',
   'search.loading': 'Učitavanje stajališta i linija…',
   'search.failed': 'Stajališta i linije nije bilo moguće učitati.',
+  'search.stop': 'Traži stajalište',
 
   'modes.label': 'Prikaži ili sakrij vrste prijevoza',
   'mode.subway': 'U-Bahn',

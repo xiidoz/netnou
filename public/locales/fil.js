@@ -91,6 +91,7 @@ export default {
   'search.none': 'Walang bayan, hintuan, o linya na may ganyang pangalan.',
   'search.loading': 'Nilo-load ang mga hintuan at linya…',
   'search.failed': 'Hindi ma-load ang mga hintuan at linya.',
+  'search.stop': 'Maghanap ng hintuan',
 
   'modes.label': 'Ipakita o itago ang mga uri ng transportasyon',
   'mode.subway': 'U-Bahn',

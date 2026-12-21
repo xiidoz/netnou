@@ -91,6 +91,7 @@ export default {
   'search.none': 'Ingen by, intet stoppested og ingen linje med det navn.',
   'search.loading': 'Indlæser stoppesteder og linjer…',
   'search.failed': 'Stoppesteder og linjer kunne ikke indlæses.',
+  'search.stop': 'Søg efter et stoppested',
 
   'modes.label': 'Vis eller skjul transportformer',
   'mode.subway': 'U-Bahn',
