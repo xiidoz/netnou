@@ -195,7 +195,7 @@ test('a stop asks for its departures after those listed now and then, keeps them
   assert.match(app, /const LATER_MS = 5 \* 60_000;/);
   assert.match(app, /return selection\.type === 'station' && !first && \(selection\.laterLines !== choiceValue\(lines\) \|\| !\(Date\.now\(\) - selection\.laterAt < LATER_MS\)\);/);
   // (not with the first question, which comes as small as before; right after its answer; of all lines where they can be shown)
-  assert.match(app, /panelTimer = setTimeout\(loadSelection, selection\.failing && selection\.unanswered \? retryIn\(begun, \+\+detailTries\) : selection\.laterSoon \? LATER_FIRST_MS : PANEL_REFRESH_MS\);/);
+  assert.match(app, /panelTimer = setTimeout\(loadSelection, selection\.failing && selection\.unanswered \? retryIn\(begun, \+\+detailTries\) : selection\.laterSoon \? LATER_FIRST_MS : selection\.type === 'journeys' \? JOURNEYS_REFRESH_MS : PANEL_REFRESH_MS\);/);
   assert.match(app, /\(state\.view === 'lines' \|\| \(later && !FIXED\)\) && state\.board === null \? '&list=lines' : ''/);
   assert.match(app, /\$\{later \? '&later=1' : ''\}`;/);
   assert.match(app, /connected\(selection\);\s*if \(selection\.type === 'station'\) keepLater\(selection, data\);/);
@@ -415,8 +415,8 @@ test('every key in use has a text and every text is in use', () => {
 test('a change of the minutes is a new question at once: an answer asked with the minutes before is not shown, nor its start kept (#428)', () => {
   const app = withoutComments(read('app.js'));
   // (the minutes only where the list is from an arrival; the walking pace also after the cross, where the stops close by stay, #430)
-  assert.match(app, /saveSetting\('change', change\);\s*if \(state\.selection\?\.arrival\) askAfresh\(\);/);
-  assert.match(app, /saveSetting\('pace', pace\);\s*if \(state\.selection\?\.arrival \|\| state\.selection\?\.near\) askAfresh\(\);/);
+  assert.match(app, /saveSetting\('change', change\);\s*if \(state\.selection\?\.arrival \|\| state\.selection\?\.type === 'journeys'\) askAfresh\(\);/);
+  assert.match(app, /saveSetting\('pace', pace\);\s*if \(state\.selection\?\.arrival \|\| state\.selection\?\.near \|\| state\.selection\?\.type === 'journeys'\) askAfresh\(\);/);
   const body = app.slice(app.indexOf('function askAfresh() {'), app.indexOf('askTimer = setTimeout('));
   // (+ tapped twice, more than ASK_MS apart: the answer for the first may come after the second, and would put back the start it cleared)
   assert.match(body, /if \(selection\.left\) return;\s*selection\.turn = \(selection\.turn \?\? 0\) \+ 1;/);
@@ -472,6 +472,26 @@ test('where a stop alone is searched for, for a board or to go to, the field say
   assert.match(app, /const where = state\.adding\?\.where \?\? null;/);
   assert.match(app, /near: where \? null : near, /);
   assert.match(app, /away: where \? \{ lat: where\.start\.lat, lon: where\.start\.lon, m: AROUND_START_M \} : null/);
+});
+
+test('"Where to?" is a step of its own that Back ends alone, and that the list of connections takes the place of (#430)', () => {
+  const app = withoutComments(read('app.js'));
+  // (at the foot of a stop's details, not on a board, nor where the page is a display)
+  assert.match(app, /const band = state\.display \? \[\] : \[toDom\(whereBand\(drawn\)\)\];/);
+  assert.match(app, /function openWhere\(start, name = ''\) \{\s*history\.pushState\(\{ \.\.\.\(history\.state \?\? \{\}\), where: true \}, '', location\.href\);/);
+  // Back in it: the search shuts, and the details stay as they are; the page's own step back does no more than what waits for it
+  assert.match(app, /addEventListener\('popstate', \(\) => \{\s*if \(stepBack\) \{\s*const after = stepBack;\s*stepBack = null;\s*after\(\);\s*return;\s*\}\s*if \(state\.adding\?\.where\) \{\s*state\.adding\.where\.step = false;\s*closeSearch\(\);\s*return;\s*\}/);
+  // shut any other way, the step goes too
+  assert.match(app, /if \(adding\.where\?\.step\) \{\s*adding\.where\.step = false;\s*goStepBack\(\);\s*\}/);
+});
+
+test('the list of connections asks again by itself, with its own minutes and pace, and keeps nothing of an answer with others (#430)', () => {
+  const app = withoutComments(read('app.js'));
+  assert.match(app, /if \(type === 'journeys'\) return `api\/journeys\?\$\{new URLSearchParams\(\{ from: placeAsked\(start\), to: placeAsked\(goal\), change: state\.change, pace: state\.pace, \.\.\.\(since \? \{ since \} : \{\}\) \}\)\}`;/);
+  assert.match(app, /selection\.type === 'journeys' \? JOURNEYS_REFRESH_MS : /);
+  // (where a rider goes is kept in the page alone: not in the browser for a start without a connection)
+  assert.match(app, /if \(entry\.board === null && selection\.type !== 'journeys' && !selection\.arrival && !selection\.near\) holdDetails\(/);
+  assert.match(app, /holdLast\(entry\.board === null && selection\.type !== 'journeys' \? path : ''\)/);
 });
 
 test('the walk to a stop close by stays on one line where it fits on one (#430)', () => {
@@ -1581,7 +1601,7 @@ test('a start without a connection opens what the page holds for its address, sa
   // at the map, what was open last, where any of it lies ahead
   assert.match(app, /const fits = held && readBoard\(location\.search\) === null && \(atMap \|\| asked === choiceValue\(held\.lines \?\? \[\]\)\);\s*if \(fits && \(!atMap \|\| stillAhead\(held\)\)\) \{/);
   // each answer stored, not a board's nor a list from a trip's arrival (#428), with which address is open, the map alone too; the area with the server's clock
-  assert.match(app, /if \(entry\.board === null && !selection\.arrival && !selection\.near\) holdDetails\(path, \{ \.\.\.entry, selection: storable\(selection\) \}\);/);
+  assert.match(app, /if \(entry\.board === null && selection\.type !== 'journeys' && !selection\.arrival && !selection\.near\) holdDetails\(path, \{ \.\.\.entry, selection: storable\(selection\) \}\);/);
   assert.match(app, /showAddress\('', null\);\s*holdLast\(''\);/);
   assert.match(app, /holdArea\(area, state\.clockOffset\);/);
   assert.match(app, /const VISITED = HELD;/);

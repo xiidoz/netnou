@@ -894,8 +894,8 @@ An answer, with the first of its five connections:
 ```json
 {
   "now": 1797840000,
-  "from": { "id": "93194", "name": "Nürnberg Plärrer", "town": "Nürnberg", "lat": 49.44809, "lon": 11.0648, "path": "stop/nuernberg-plaerrer" },
-  "to": { "id": "332347", "name": "Erlangen", "town": "Erlangen", "lat": 49.59589, "lon": 11.00201, "path": "stop/erlangen" },
+  "from": { "id": "93194", "name": "Nürnberg Plärrer", "town": "Nürnberg", "lat": 49.44809, "lon": 11.0648, "modes": ["subway", "tram", "bus"], "path": "stop/nuernberg-plaerrer" },
+  "to": { "id": "332347", "name": "Erlangen", "town": "Erlangen", "lat": 49.59589, "lon": 11.00201, "modes": ["bus", "suburban", "regional", "longdistance"], "path": "stop/erlangen" },
   "path": "stop/nuernberg-plaerrer/to/erlangen",
   "connections": [
     {
@@ -936,7 +936,7 @@ An answer, with the first of its five connections:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `from`, `to` | object | the two stations: `id`, `name`, `town` (`null` where none is known), `lat`, `lon` and `path`, the address of its page (#430) |
+| `from`, `to` | object | the two stations: `id`, `name`, `town` (`null` where none is known), `lat`, `lon`, `modes` as [`/api/stations`](#get-apistations) has them and `path`, the address of its page (#430) |
 | `path` | string | the address of the page with these connections, from where the instance is: `stop/nuernberg-plaerrer/to/erlangen` |
 | `connections` | array | the connections, in the order they leave; none where the 24 hours hold none |
 | `departure`, `arrival` | integer | when the connection leaves the station `from` (with a walk at the start, when that walk begins) and gets to `to` (with a walk at the end, when it ends), as expected with the delays reported, epoch seconds |

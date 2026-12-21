@@ -569,7 +569,7 @@ test('/api/journeys: the connections between two stations (#429)', async () => {
   assert.match(ride.trip, /^T1_\d{8}$/);
   // (the two stops as they are to be named and drawn, and the address of the list, #430)
   assert.deepEqual([json.from, json.to, json.path], [
-    { id: 'A', name: 'Alpha', town: null, lat: 49.4, lon: 11, path: 'stop/alpha' }, { id: 'B', name: 'Beta', town: null, lat: 49.5, lon: 11, path: 'stop/beta' }, 'stop/alpha/to/beta',
+    { id: 'A', name: 'Alpha', town: null, lat: 49.4, lon: 11, modes: ['subway'], path: 'stop/alpha' }, { id: 'B', name: 'Beta', town: null, lat: 49.5, lon: 11, modes: ['subway', 'longdistance'], path: 'stop/beta' }, 'stop/alpha/to/beta',
   ]);
   // (a stop asked for by its place, as the search of the page has it, which knows no ids)
   const placed = await get(`/api/journeys?from=A&to=49.50000,11.00000&since=${since}`);

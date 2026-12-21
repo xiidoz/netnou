@@ -13,7 +13,7 @@
 
 import { commaOf, isolatedEach, textDirection, timeRange } from './i18n.js';
 import { HEART_MIDDLE, heartMark, stopMark, townToShow, townsAlong } from './stops.js';
-import { mdiAlert, mdiChevronRight, mdiChevronUp, mdiClose, mdiFilterVariant, mdiHeart, mdiInformationOutline, mdiWalk } from './vendor/material-design-icons/icons.js';
+import { mdiAlert, mdiArrowRight, mdiChevronRight, mdiChevronUp, mdiClose, mdiFilterVariant, mdiHeart, mdiInformationOutline, mdiWalk } from './vendor/material-design-icons/icons.js';
 
 // The kinds of transport, as the API names them; any other is drawn as "other".
 const KINDS = ['subway', 'tram', 'bus', 'suburban', 'regional', 'longdistance', 'ferry', 'cable', 'other'];
@@ -708,6 +708,14 @@ export function journeyLists(data, context) {
   if (data.later === null) return lists;
   return [...lists, h('div', { class: 'later-row' }, h('button', { type: 'button', class: 'later', 'data-focus': 'later', 'aria-busy': context.loadingLater ? 'true' : null }, context.loadingLater ? t('panel.loading') : t('journeys.later')))];
 }
+
+/**
+ * The band at the foot of the details of a stop, over its departures as they
+ * scroll, that leads to the connections from it: as the heading of a line's
+ * timetable waits there (lineTimetable), with an arrow that goes on.
+ */
+export const whereBand = ({ t }) => h('div', { class: 'timetable-head where-foot' }, h('button', { type: 'button', class: 'to-timetable', 'data-focus': 'where' },
+  h('span', { class: 'what' }, h('span', { class: 'title' }, t('where.title')), h('span', { class: 'from' }, t('where.from'))), iconOf(mdiArrowRight)));
 
 /**
  * The head of the connections from a stop to another: where to, and from

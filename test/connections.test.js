@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { t as translate } from '../public/i18n.js';
 import de from '../public/locales/de.js';
 import en from '../public/locales/en.js';
-import { appendConnections, caughtOnlyLate, connectionsShown, journeyLists, journeysHead, mergeConnections, toHtml } from '../public/panel.js';
+import { appendConnections, caughtOnlyLate, connectionsShown, journeyLists, journeysHead, mergeConnections, toHtml, whereBand } from '../public/panel.js';
 
 const T = (hhmm, day = 16) => Date.parse(`2026-11-${day}T${hhmm}:00Z`) / 1000;
 /** A ride: line, kind, from – to as planned, with the delays in minutes (null: none reported) where it is late. */
@@ -138,6 +138,11 @@ test('the end of the list: the later ones, that they are on their way, that they
   assert.equal(foot({ later: null }), '');
   // (all have left while the connection is lost: that more come, not that there are none)
   assert.equal(html(journeyLists(answer([DIRECT]), drawing({ lost: true, now: T('15:00') }))), '<p class="panel-empty when-back">More connections once back online.</p>');
+});
+
+test('the band at the foot of a stop\'s details that leads to the connections from it', () => {
+  const out = html(whereBand(drawing()));
+  assert.match(out, /^<div class="timetable-head where-foot"><button type="button" class="to-timetable" data-focus="where"><span class="what"><span class="title">Where to\?<\/span><span class="from">Connections from here<\/span><\/span><svg class="icon"/);
 });
 
 test('the head of the list: where to, from where, and the minutes to change and the walking pace as links to their settings', () => {

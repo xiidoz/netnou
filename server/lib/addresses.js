@@ -521,8 +521,8 @@ export class Addresses {
     return stopPath(this.renamed.get(i) ?? this.keyOf(i), this.numbers[i] || 1);
   }
 
-  /** The address of the station that is stop number s of the timetable (Timetable.stops), as answers name stops. */
-  stopAddress(s) {
+  /** The number in timetable.stations of the station that is stop number s of the timetable (Timetable.stops), or -1 for one beyond the area. */
+  stationNumber(s) {
     if (!this.stationOfStop) {
       const { stations, stopIndex, stops } = this.timetable;
       this.stationOfStop = new Int32Array(stops.name.length).fill(-1);
@@ -530,7 +530,12 @@ export class Addresses {
         this.stationOfStop[stopIndex.get(station.id)] = i;
       });
     }
-    const i = this.stationOfStop[s];
+    return this.stationOfStop[s];
+  }
+
+  /** The address of the station that is stop number s of the timetable (Timetable.stops), as answers name stops. */
+  stopAddress(s) {
+    const i = this.stationNumber(s);
     if (i >= 0) return this.stationPath(i);
     // (one beyond the area, as a line that leaves it has: by its name, as the page of a stop would be named)
     const { stops, towns } = this.timetable;

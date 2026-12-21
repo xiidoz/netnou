@@ -440,6 +440,10 @@ export default {
   'arrival.rowSaid': '{line} arrives here at {time}. Departures from then.',
   'arrival.leastSaid': { one: 'At least {count} minute to change, change it', other: 'At least {count} minutes to change, change it' },
   'arrival.fromNow': 'Show departures from now',
+  // the band at the foot of the details of a stop that leads there, what it leads to, and what the search says while one looks for the stop to go to
+  'where.title': 'Where to?',
+  'where.from': 'Connections from here',
+  'where.mode': 'Where to from {stop}?',
   // The connections from a stop to another (#430). The heading of their list, and the way back to it
   'journeys.to': 'To {stop}',
   // under the heading, after the stop they start from and the minutes to change: the walking pace, {step} one of pace.verySlow to pace.veryFast in small letters; and what a screen reader hears of it as the link it is ({what} the same text)

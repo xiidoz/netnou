@@ -441,7 +441,7 @@ const todayOf = (known) => ({ date: known.date, first: known.first, last: known.
  */
 function journeysAnswer(answer, from, to, now) {
   const { stops, towns } = timetable;
-  const stop = (s) => ({ id: stops.id.get(s), name: stops.name[s], town: towns[stops.town[s]]?.name ?? null, lat: stops.lat[s], lon: stops.lon[s], path: stopAddress(s) });
+  const stop = (s) => ({ id: stops.id.get(s), name: stops.name[s], town: towns[stops.town[s]]?.name ?? null, lat: stops.lat[s], lon: stops.lon[s], modes: timetable.stations[addressesNow().stationNumber(s)]?.modes ?? [], path: stopAddress(s) });
   const names = new Map(); // station id → the names it has in two kinds
   const twoKindsAt = (id, line) => {
     if (!names.has(id)) names.set(id, todayOf(stopFacts(id, now)).twoKinds);
