@@ -30,6 +30,10 @@ Ein Fahrzeug kann also etwas vor oder hinter seiner Markierung sein.
   Verspätung – reicht es noch zum Bus?
 - **Abfahrt antippen:** direkt zum Fahrzeug auf der Karte, um zu sehen, wo es
   gerade ist.
+- **„Wohin?“ antippen**, unter den Abfahrten einer Haltestelle: die
+  Verbindungen von dort zu einer anderen, so wie gerade alles fährt. Ein Tipp
+  auf eine zeigt jede Fahrt, jeden Fußweg und jeden Umstieg, mit den
+  Fahrzeugen auf der Karte.
 - **Alle Linien:** zu jeder Linie einer Haltestelle die nächste Abfahrt in
   jede Richtung, auch für den Nachtbus, der nur am Wochenende fährt. Ein Tipp
   auf die Linie zeigt ihre Fahrzeuge.
@@ -41,8 +45,8 @@ Ein Fahrzeug kann also etwas vor oder hinter seiner Markierung sein.
   stehen in der Suche ganz oben, schon bevor man etwas tippt.
 - **Verkehrsmittel antippen** (U-Bahn, Tram, Bus …): blendet sie aus und
   wieder ein, zum Beispiel um nur die Züge zu sehen.
-- **Teilen:** ein Link zu Haltestelle, Linie oder Fahrt, zum Beispiel um
-  jemandem zu zeigen, wo der Bus gerade ist.
+- **Teilen:** ein Link zu Haltestelle, Linie, Fahrt oder Verbindung, zum
+  Beispiel um jemandem zu zeigen, wo der Bus gerade ist.
 - **Als Tafel zeigen:** Abfahrten als große Tafel, zum Beispiel für ein
   Display an der Wand, mit bis zu vier Haltestellen.
 - **Linien und Richtungen wählen:** mit dem Filter neben den Abfahrten, zum
