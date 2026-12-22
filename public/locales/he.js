@@ -339,6 +339,10 @@ export default {
   'journeys.busy': 'הרבה אנשים מחפשים עכשיו.',
   'journeys.again': 'ניסיון נוסף בקרוב …',
   'journeys.whenBack': 'מסלולים נוספים כשהחיבור יחזור.',
+  'connection.change': '{count} דק׳ להחלפה',
+  'connection.then': 'ואז {count} דק׳ להחלפה',
+  'connection.lateWhy': 'מספיקים רק כי {line} באיחור של {count} דק׳',
+  'connection.missed': 'ההחלפה הוחמצה',
 
   'address.stopTitle': 'יציאות מתחנת {stop} בזמן אמת',
   'address.stopWithTown': '{stop}, {town}',

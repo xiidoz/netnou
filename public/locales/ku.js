@@ -340,6 +340,10 @@ export default {
   'journeys.busy': 'Niha gelek kes lê digerin.',
   'journeys.again': 'Di demeke nêz de dîsa tê ceribandin …',
   'journeys.whenBack': 'Zêdetir girêdan dema tu dîsa online bî.',
+  'connection.change': '{count} deq ji bo guhertinê',
+  'connection.then': 'paşê {count} deq ji bo guhertinê',
+  'connection.lateWhy': 'Tenê ji ber ku {line} {count} deq dereng e digihîjî',
+  'connection.missed': 'Guhertin ji dest çû',
 
   'address.stopTitle': 'Rêketinên {stop} bi zindî',
   'address.stopWithTown': '{stop}, {town}',

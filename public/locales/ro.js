@@ -339,6 +339,10 @@ export default {
   'journeys.busy': 'Acum caută foarte mulți.',
   'journeys.again': 'Încercăm din nou imediat …',
   'journeys.whenBack': 'Mai multe legături după revenirea online.',
+  'connection.change': '{count} min pentru transfer',
+  'connection.then': 'apoi {count} min pentru transfer',
+  'connection.lateWhy': 'Se prinde doar pentru că {line} are {count} min întârziere',
+  'connection.missed': 'Transfer pierdut',
 
   'address.stopTitle': 'Plecări din {stop} în timp real',
   'address.stopWithTown': '{stop}, {town}',

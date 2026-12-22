@@ -340,6 +340,10 @@ export default {
   'journeys.busy': 'এখন অনেকে খুঁজছেন।',
   'journeys.again': 'একটু পরে আবার চেষ্টা …',
   'journeys.whenBack': 'আবার অনলাইন হলে আরও যাত্রা।',
+  'connection.change': 'বদলের জন্য {count} মিনিট',
+  'connection.then': 'তারপর বদলের জন্য {count} মিনিট',
+  'connection.lateWhy': 'ধরা যাবে শুধু {line} {count} মিনিট দেরিতে চলছে বলে',
+  'connection.missed': 'সংযোগ ধরা যাবে না',
 
   'address.stopTitle': '{stop} থেকে লাইভ প্রস্থান',
   'address.stopWithTown': '{stop}, {town}',

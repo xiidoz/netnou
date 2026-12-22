@@ -340,6 +340,10 @@ export default {
   'journeys.busy': 'Maraming naghahanap ngayon.',
   'journeys.again': 'Susubukan ulit maya-maya …',
   'journeys.whenBack': 'Higit pang biyahe kapag online na ulit.',
+  'connection.change': '{count} min para lumipat',
+  'connection.then': 'pagkatapos {count} min para lumipat',
+  'connection.lateWhy': 'Aabot lang dahil huli ng {count} min ang {line}',
+  'connection.missed': 'Hindi aabot sa lilipatan',
 
   'address.stopTitle': 'Live na mga alis sa {stop}',
   'address.stopWithTown': '{stop}, {town}',

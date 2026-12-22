@@ -340,6 +340,10 @@ export default {
   'journeys.busy': 'Mange søger lige nu.',
   'journeys.again': 'Vi prøver igen om lidt …',
   'journeys.whenBack': 'Flere forbindelser, når du er online igen.',
+  'connection.change': '{count} min skiftetid',
+  'connection.then': 'derefter {count} min skiftetid',
+  'connection.lateWhy': 'Kan kun nås, fordi {line} er {count} min forsinket',
+  'connection.missed': 'Forbindelsen mistes',
 
   'address.stopTitle': 'Afgange live fra {stop}',
   'address.stopWithTown': '{stop}, {town}',

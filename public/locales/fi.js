@@ -340,6 +340,10 @@ export default {
   'journeys.busy': 'Moni hakee juuri nyt.',
   'journeys.again': 'Yritetään pian uudelleen …',
   'journeys.whenBack': 'Lisää yhteyksiä, kun olet taas verkossa.',
+  'connection.change': '{count} min vaihtoon',
+  'connection.then': 'sitten {count} min vaihtoon',
+  'connection.lateWhy': 'Ehtii vain, koska {line} on {count} min myöhässä',
+  'connection.missed': 'Vaihtoon ei ehdi',
 
   'address.stopTitle': '{stop}: lähdöt reaaliajassa',
   'address.stopWithTown': '{stop}, {town}',

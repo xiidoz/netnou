@@ -339,6 +339,10 @@ export default {
   'journeys.busy': 'كثيرون يبحثون الآن.',
   'journeys.again': 'محاولة جديدة بعد قليل …',
   'journeys.whenBack': 'المزيد من الرحلات عند عودة الاتصال.',
+  'connection.change': '{count} د للتبديل',
+  'connection.then': 'ثم {count} د للتبديل',
+  'connection.lateWhy': 'ممكن فقط لأن {line} يتأخر {count} د',
+  'connection.missed': 'فات التبديل',
 
   'address.stopTitle': 'المغادرات من {stop} مباشرة',
   'address.stopWithTown': '{stop}، {town}',

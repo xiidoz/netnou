@@ -339,6 +339,10 @@ export default {
   'journeys.busy': 'ఇప్పుడు చాలా మంది వెతుకుతున్నారు.',
   'journeys.again': 'కాసేపట్లో మళ్లీ ప్రయత్నిస్తాం …',
   'journeys.whenBack': 'మళ్లీ ఆన్‌లైన్‌కు రాగానే మరిన్ని మార్గాలు.',
+  'connection.change': 'మారడానికి {count} నిమి.',
+  'connection.then': 'తర్వాత మారడానికి {count} నిమి.',
+  'connection.lateWhy': '{line} {count} నిమి. ఆలస్యంగా నడుస్తున్నందునే అందుకోగలరు',
+  'connection.missed': 'కనెక్షన్ తప్పిపోతుంది',
 
   'address.stopTitle': '{stop}: బయలుదేరే సమయాలు లైవ్',
   'address.stopWithTown': '{stop}, {town}',

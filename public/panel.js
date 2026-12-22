@@ -11,7 +11,7 @@
 // Without the page around it, so that it runs on the server and in the tests
 // as it is (test/panel.test.js).
 
-import { commaOf, isolatedEach, textDirection, timeRange } from './i18n.js';
+import { commaOf, isolatedEach, textDirection, timeRange, towards } from './i18n.js';
 import { HEART_MIDDLE, heartMark, stopMark, townToShow, townsAlong } from './stops.js';
 import { mdiAlert, mdiArrowRight, mdiChevronRight, mdiChevronUp, mdiClose, mdiFilterVariant, mdiHeart, mdiInformationOutline, mdiWalk } from './vendor/material-design-icons/icons.js';
 
@@ -616,9 +616,9 @@ export function mergeConnections(shown, fresh) {
 /** The connections of a list that have not left yet: they go as departures do, GONE_S after. */
 export const connectionsShown = ({ connections }, now) => connections.filter((one) => connectionLeaves(one) >= now - GONE_S);
 
-/** How long a connection takes, by the minutes it is shown to leave and to arrive in: "28 min", "1 h 50 min"; and spoken. */
-function lasts(connection, { t }) {
-  const all = minutesOf(connectionArrives(connection)) - minutesOf(connectionLeaves(connection));
+/** How long a connection or a ride takes, by the minutes it is shown to leave and to arrive in: "28 min", "1 h 50 min"; and spoken. */
+function lasts(leaves, arrives, { t }) {
+  const all = minutesOf(arrives) - minutesOf(leaves);
   const [hours, minutes] = [Math.floor(all / 60), all % 60];
   const shown = hours === 0 ? t('departures.minutes', { count: minutes }) : minutes === 0 ? t('journeys.hours', { hours }) : t('journeys.hoursMinutes', { hours, minutes });
   return { shown, said: [hours ? t('journeys.hoursSaid', { count: hours }) : null, minutes || !hours ? t('change.said', { count: minutes }) : null].filter(Boolean).join(' ') };
@@ -666,7 +666,7 @@ function journeyRow(connection, context) {
     };
   });
   const [leaves, arrives] = [connectionLeaves(connection), connectionArrives(connection)];
-  const [long, when] = [lasts(connection, context), until(leaves, context)];
+  const [long, when] = [lasts(leaves, arrives, context), until(leaves, context)];
   const changes = t('journeys.changes', { count: connection.changes });
   const way = firstUp(steps.map(({ said }) => said).join(`${commaOf(lang)}${t('journeys.then')} `), lang);
   // (above an hour without when it leaves, which the time says)
@@ -728,6 +728,196 @@ export function journeyLists(data, context) {
   }
   if (data.later === null) return lists;
   return [...lists, ...(context.laterBusy ? [crowded(false)] : []), h('div', { class: 'later-row' }, h('button', { type: 'button', class: 'later', 'data-focus': 'later', 'aria-busy': context.loadingLater ? 'true' : null }, context.loadingLater ? t('panel.loading') : t('journeys.later')))];
+}
+
+// ---------- one of them, open ----------
+
+/**
+ * What an open connection cannot keep, for each ride by its place in its
+ * legs: that its trip is cancelled (`cancelled`), that it leaves out the stop
+ * where one gets on (`from`) or off (`until`), or that it leaves before one
+ * is there, or in that very minute (`missed`; as of a departure, changeRows).
+ * @param data as api/connection answers; without its `rides`, as the page has it from the list, only the last
+ */
+function troubles({ connection: { legs }, rides }) {
+  const found = new Map();
+  let k = 0;
+  let off = false; // (whether the ride before brings nobody to the change)
+  legs.forEach((leg, place) => {
+    if (leg.kind !== 'ride') return;
+    const ride = rides?.[k++];
+    const [cancelled, from, until] = [Boolean(ride?.cancelled), Boolean(ride?.stops[0]?.skipped), Boolean(ride?.stops.at(-1)?.skipped)];
+    const missed = !off && !cancelled && !from && leg.change !== null && leg.change < CHANGE_MIN;
+    // (with a ride that does not come as it should there is no word of the minutes to change, before it and after it)
+    found.set(place, { cancelled, from, until, missed, promised: !off && !cancelled && !from });
+    off = cancelled || until;
+  });
+  return found;
+}
+
+/**
+ * The rides of an open connection still to come that one only catches because
+ * they are late (caughtOnlyLate): without those one misses all the same, and
+ * without the first once one is to have set out for it.
+ */
+function needingDelay({ connection }, wrong, { change, now }) {
+  const { legs } = connection;
+  const leaves = connectionLeaves(connection);
+  const first = legs.findIndex((leg) => leg.kind === 'ride');
+  return new Set([...caughtOnlyLate(connection, change * 60, Math.min(now, leaves))]
+    .filter((k) => wrong.get(k).promised && !wrong.get(k).missed && rideLeaves(legs[k]) >= now - GONE_S && !(k === first && leaves < now - GONE_S)));
+}
+
+const warned = (text, { t }) => [warningSign(null, { t }), h('span', {}, text)];
+
+/**
+ * The head of an open connection: when it leaves and arrives, and below it
+ * how long it takes, how often one changes and in how many minutes it leaves,
+ * with the sign of a warning before that where one only catches a ride of it
+ * because it is late; in place of the minutes what is wrong with it
+ * (troubles), until it is over.
+ * @param data as api/connection answers, or as the list has it without `rides`
+ */
+export function connectionHead(data, context, ...more) {
+  const { t, time, lang, now } = context;
+  const { connection } = data;
+  const [leaves, arrives] = [connectionLeaves(connection), connectionArrives(connection)];
+  const wrong = troubles(data);
+  const long = lasts(leaves, arrives, context);
+  const changes = t('journeys.changes', { count: connection.changes });
+  const said = [long.said, changes];
+  const shown = [long.shown, ' · ', changes];
+  const problem = arrives < now ? null : [...wrong].map(([k, { cancelled, from, until, missed }]) => {
+    if (cancelled) return t('trip.cancelled');
+    if (from || until) return `${connection.legs[k][from ? 'from' : 'until'].name} ${t('stop.skipped')}`;
+    return missed ? t('connection.missed') : null;
+  }).find(Boolean);
+  if (problem) {
+    shown.push(' · ', h('span', { class: 'alert' }, warned(problem, context)));
+    said.push(problem);
+  } else {
+    const when = leaves < now - GONE_S ? { shown: [], said: '' } : until(leaves, context);
+    const late = needingDelay(data, wrong, context).size > 0;
+    if (late || when.said) shown.push(' · ');
+    if (late) {
+      shown.push(iconOf(mdiAlert, { class: 'icon sign', 'data-said': t('journeys.onlyLate') }));
+      said.push(t('journeys.onlyLate'));
+    }
+    if (when.said) {
+      shown.push(h('b', {}, when.shown));
+      said.push(when.said);
+    }
+  }
+  return panelHead(timeRange(time(leaves), time(arrives), lang, '', ' – '),
+    h('p', { class: 'facts connection-facts' }, h('span', { 'aria-hidden': 'true' }, shown), h('span', { class: 'spoken' }, said.join(commaOf(lang)))), ...more);
+}
+
+/**
+ * An open connection as one timeline (#430): the stops where one gets on,
+ * changes and gets off as the details of a trip have theirs, each with its
+ * time, its delay as a sum and its platform; between them each ride, on the
+ * rail in the colour of its kind, with its badge and where it goes, how many
+ * stops and minutes; each walk on a dashed rail with the minutes left to
+ * change after it; and at a stop where one changes those minutes in a gap of
+ * the rail. A vehicle one stays in as it goes on as another line has one row
+ * for the stop.
+ *
+ * What a row opens is in its data, for the page: a stop its departures
+ * (data-station), where one gets off those from the arrival there while it is
+ * to come (data-arrival, #428), a ride its trip (data-ride, which of them).
+ * @param data as api/connection answers; without `rides`, as the list has it, until that is there
+ * @param context { change, favourite } beside what departures take: the rider's minutes to change, and whether a stop is a favourite
+ */
+export function connectionTimeline(data, context) {
+  const { t, time, lang, now, change } = context;
+  const { connection, rides } = data;
+  const { legs } = connection;
+  const wrong = troubles(data);
+  const late = needingDelay(data, wrong, context);
+  const comma = commaOf(lang);
+  const track = (what, half = '') => (what ? h('span', { class: `track${half}${what === 'walk' ? ' walk' : ''}`, 'data-mode': what === 'walk' ? null : kindOf(what) }) : null);
+
+  /** The minutes to change before a ride, shown and said: null where there is nothing to say of them. */
+  const changeOf = (k, walked) => {
+    const leg = legs[k];
+    if (leg?.kind !== 'ride' || leg.change === null || leg.rideOn || !wrong.get(k).promised) return null;
+    if (wrong.get(k).missed) return { missed: true, shown: warned(t('connection.missed'), context), said: t('connection.missed') };
+    if (leg.change < change) return { shown: `${t('arrival.short', { count: leg.change })} ${t('arrival.change')}`, said: t('arrival.shortSaid', { count: leg.change }) };
+    return { shown: walked ? t('connection.then', { count: leg.change }) : t('connection.change', { count: leg.change }), said: [walked ? t('journeys.then') : null, t('arrival.said', { count: leg.change })].filter(Boolean).join(' ') };
+  };
+  const past = (at) => (at < now ? ' past' : '');
+
+  const walkRow = (leg, k) => {
+    const next = changeOf(k + 1, true);
+    const metres = t('walk.metres', { metres: leg.metres });
+    return h('div', { class: `row walk${past(legs[k + 1] ? rideLeaves(legs[k + 1]) : connectionArrives(connection))}` }, h('span', { class: 'rail' }, track('walk')),
+      h('span', { class: 'what', 'aria-hidden': 'true' },
+        h('span', { class: 'top' }, iconOf(mdiWalk), h('span', {}, t('walk.minutes', { count: leg.minutes })), h('span', { class: 'more' }, ` · ${metres}`)),
+        next ? h('span', { class: next.missed ? 'more alert' : 'more' }, next.shown) : null),
+      h('span', { class: 'spoken' }, [t('walk.said', { count: leg.minutes }), metres, next?.said].filter(Boolean).join(comma)));
+  };
+
+  const changeRow = (leg, gap) => h('div', { class: `row change${past(rideLeaves(leg))}` }, h('span', { class: 'rail' }),
+    // (a sign that is missed says so itself, the minutes in words)
+    gap.missed ? h('span', { class: 'what more alert' }, gap.shown) : [h('span', { class: 'what more', 'aria-hidden': 'true' }, gap.shown), h('span', { class: 'spoken' }, gap.said)]);
+
+  const rideRow = (leg, k, number) => {
+    const { cancelled } = wrong.get(k);
+    const line = lineSaid(leg.line, leg.mode, context, leg.twoKinds);
+    const count = t('facts.stops', { count: leg.until.call - leg.from.call });
+    const long = lasts(rideLeaves(leg), rideArrives(leg), context);
+    const said = [t('choice.direction', { line, to: leg.to }), ...(cancelled ? [t('trip.cancelled')] : [count, long.said]), late.has(k) ? t('journeys.onlyLate') : null].filter(Boolean).join(comma);
+    return h('button', { type: 'button', class: `row ride${past(rideArrives(leg))}${cancelled ? ' cancelled' : ''}`, 'data-ride': number, 'data-focus': `ride ${number}` }, h('span', { class: 'rail' }, track(leg.mode)),
+      h('span', { class: 'what', 'aria-hidden': 'true' },
+        h('span', { class: 'top' }, lineBadge(leg.line, leg.mode, context, leg.twoKinds), h('span', { class: 'to' }, towards(leg.to))),
+        cancelled ? h('span', { class: 'more alert' }, warned(t('trip.cancelled'), context)) : h('span', { class: 'more' }, `${count} · ${long.shown}`),
+        late.has(k) ? h('span', { class: 'more why' }, warned(t('connection.lateWhy', { line, count: Math.round(leg.from.depDelay / 60) }), context)) : null),
+      h('span', { class: 'spoken' }, firstUp(said, lang)), iconOf(mdiChevronRight));
+  };
+
+  // the rows in their order: { node }, or { stop, … }, drawn once all the stops are known (their towns, townsAlong)
+  const rows = [];
+  /** What is known of a stop beside its name: from the trip of its ride, or as one of the two ends. */
+  const stopOf = (at, called) => ({ town: null, ...(called ?? [data.from, data.to].find(({ id }) => id === at.station)), id: at.station, name: at.name });
+  let number = 0;
+  legs.forEach((leg, k) => {
+    const [before, after] = [legs[k - 1], legs[k + 1]];
+    if (leg.kind === 'walk') {
+      if (!before) rows.push({ stop: data.from, at: connectionLeaves(connection), down: 'walk' });
+      rows.push({ node: walkRow(leg, k) });
+      if (!after) rows.push({ stop: data.to, at: connectionArrives(connection), up: 'walk' });
+      return;
+    }
+    const called = rides?.[number]?.stops;
+    const { cancelled, from, until } = wrong.get(k);
+    // (one stays in the vehicle that goes on: the row where it came to the stop is the one it leaves from)
+    if (!(leg.rideOn && before)) {
+      const gap = before?.kind === 'ride' ? changeOf(k, false) : null;
+      if (gap) rows.push({ node: changeRow(leg, gap) });
+      rows.push({ stop: stopOf(leg.from, called?.[0]), at: rideLeaves(leg), planned: leg.from.dep, delay: leg.from.depDelay, own: leg.mode, platform: leg.from.platform, call: leg.from.call, skipped: from, off: cancelled, up: before?.kind === 'walk' ? 'walk' : null, down: leg.mode });
+    }
+    rows.push({ node: rideRow(leg, k, number) });
+    rows.push({ stop: stopOf(leg.until, called?.at(-1)), at: rideArrives(leg), planned: leg.until.arr, delay: leg.until.arrDelay, own: leg.mode, platform: leg.until.platform, call: leg.until.call, trip: leg.trip, skipped: until, off: cancelled, up: leg.mode, down: after?.kind === 'walk' ? 'walk' : after?.rideOn ? after.mode : null });
+    number++;
+  });
+
+  const towns = townsAlong(rows.flatMap(({ stop }) => (stop ? [stop] : [])));
+  let i = -1;
+  const stopRow = ({ stop, at, planned, delay, own = stop.modes?.[0], platform, call, trip, skipped, off, up, down }) => {
+    const town = towns[++i];
+    const favourite = context.favourite?.(stop) ?? false;
+    const gone = skipped || off;
+    // (where one sets out or gets to on foot there is no delay)
+    const sum = planned === undefined || gone ? h('span', { class: 'delay' }) : context.live && (delay === null || delay === undefined) ? unknownDelay(context) : delaySum(planned, delay, context);
+    const said = stopSaid(stop.modes, own, favourite, context);
+    return h('button', { type: 'button', class: `row stop${past(at)}${skipped ? ' cancelled' : ''}${off ? ' off' : ''}${town ? ' in-town' : ''}`, 'data-station': stop.id, 'data-call': call ?? null, 'data-arrival': trip && !gone && at >= now ? `${trip} ${call}` : null, 'data-focus': `stop ${i}` },
+      h('span', { class: 'rail' }, track(up, ' up'), track(down, ' down'), stopSign(stop.modes, own, favourite)),
+      h('span', { class: 'time' }, time(at)), sum,
+      h('span', { class: 'name' }, town ? [h('span', { class: 'stop' }, stop.name), h('span', { class: 'town' }, town)] : stop.name),
+      said ? h('span', { class: 'spoken' }, said) : null,
+      h('span', { class: 'platform' }, skipped ? t('stop.skipped') : platform ? t('stop.platform', { platform }) : ''));
+  };
+  return h('ul', { class: 'rows connection' }, rows.map((row) => h('li', {}, row.node ?? stopRow(row))));
 }
 
 /**

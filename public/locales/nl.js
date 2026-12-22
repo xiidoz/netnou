@@ -339,6 +339,10 @@ export default {
   'journeys.busy': 'Er zoeken nu veel mensen.',
   'journeys.again': 'Zo meteen een nieuwe poging …',
   'journeys.whenBack': 'Meer verbindingen zodra weer online.',
+  'connection.change': '{count} min overstaptijd',
+  'connection.then': 'daarna {count} min overstaptijd',
+  'connection.lateWhy': 'Alleen te halen omdat {line} {count} min vertraging heeft',
+  'connection.missed': 'Overstap gemist',
 
   'address.stopTitle': '{stop}: live vertrektijden',
   'address.stopWithTown': '{stop}, {town}',

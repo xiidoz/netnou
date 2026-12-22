@@ -339,6 +339,10 @@ export default {
   'journeys.busy': 'Tá go leor daoine ag cuardach faoi láthair.',
   'journeys.again': 'Triail eile gan mhoill …',
   'journeys.whenBack': 'Tuilleadh turas nuair a bheidh tú ar líne arís.',
+  'connection.change': '{count} nóim. le hathrú',
+  'connection.then': 'ansin {count} nóim. le hathrú',
+  'connection.lateWhy': 'Ní éiríonn leat ach toisc go bhfuil {line} {count} nóim. déanach',
+  'connection.missed': 'Nasc caillte',
 
   'address.stopTitle': '{stop}: imeachtaí beo',
   'address.stopWithTown': '{stop}, {town}',

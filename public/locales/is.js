@@ -340,6 +340,10 @@ export default {
   'journeys.busy': 'Margir eru að leita núna.',
   'journeys.again': 'Reynt aftur innan skamms …',
   'journeys.whenBack': 'Fleiri ferðir þegar netið er komið aftur.',
+  'connection.change': '{count} mín. til að skipta',
+  'connection.then': 'síðan {count} mín. til að skipta',
+  'connection.lateWhy': 'Næst aðeins af því að {line} er {count} mín. á eftir áætlun',
+  'connection.missed': 'Tenging næst ekki',
 
   'address.stopTitle': '{stop}: brottfarir í rauntíma',
   'address.stopWithTown': '{stop}, {town}',

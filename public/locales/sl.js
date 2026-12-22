@@ -340,6 +340,10 @@ export default {
   'journeys.busy': 'Trenutno išče veliko ljudi.',
   'journeys.again': 'Kmalu poskusimo znova …',
   'journeys.whenBack': 'Več povezav, ko boste spet na spletu.',
+  'connection.change': '{count} min za prestop',
+  'connection.then': 'nato {count} min za prestop',
+  'connection.lateWhy': 'Ujamete samo zato, ker {line} zamuja {count} min',
+  'connection.missed': 'Prestop zamujen',
 
   'address.stopTitle': '{stop}: odhodi v živo',
   'address.stopWithTown': '{stop}, {town}',

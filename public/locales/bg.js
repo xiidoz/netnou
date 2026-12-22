@@ -340,6 +340,10 @@ export default {
   'journeys.busy': 'В момента търсят много хора.',
   'journeys.again': 'Нов опит след малко …',
   'journeys.whenBack': 'Още връзки, щом сте отново онлайн.',
+  'connection.change': '{count} мин. за прекачване',
+  'connection.then': 'после {count} мин. за прекачване',
+  'connection.lateWhy': 'Възможно само защото {line} закъснява с {count} мин.',
+  'connection.missed': 'Изпусната връзка',
 
   'address.stopTitle': '{stop}: заминавания на живо',
   'address.stopWithTown': '{stop}, {town}',

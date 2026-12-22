@@ -339,6 +339,10 @@ export default {
   'journeys.busy': 'Šobrīd meklē ļoti daudzi.',
   'journeys.again': 'Drīz mēģināsim vēlreiz …',
   'journeys.whenBack': 'Vairāk savienojumu, kad atkal būsiet tiešsaistē.',
+  'connection.change': '{count} min, lai pārsēstos',
+  'connection.then': 'tad {count} min, lai pārsēstos',
+  'connection.lateWhy': 'Var paspēt tikai tāpēc, ka {line} kavējas {count} min',
+  'connection.missed': 'Pārsēšanās nokavēta',
 
   'address.stopTitle': '{stop}: atiešana reāllaikā',
   'address.stopWithTown': '{stop}, {town}',

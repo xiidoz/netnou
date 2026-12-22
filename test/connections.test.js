@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { t as translate } from '../public/i18n.js';
 import de from '../public/locales/de.js';
 import en from '../public/locales/en.js';
-import { appendConnections, caughtOnlyLate, connectionsShown, journeyLists, journeysHead, mergeConnections, toHtml, whereBand } from '../public/panel.js';
+import { appendConnections, caughtOnlyLate, connectionHead, connectionsShown, connectionTimeline, journeyLists, journeysHead, mergeConnections, toHtml, whereBand } from '../public/panel.js';
 
 const T = (hhmm, day = 16) => Date.parse(`2026-11-${day}T${hhmm}:00Z`) / 1000;
 /** A ride: line, kind, from – to as planned, with the delays in minutes (null: none reported) where it is late. */
@@ -32,7 +32,7 @@ const DIRECT = connection(ride('RE 29', 'regional', '14:10', '14:25', { late: nu
 
 const answer = (connections, more = {}) => ({ now: T('13:37'), from: { id: '1', name: 'Nürnberg Plärrer', town: 'Nürnberg', path: 'stop/a' }, to: { id: '2', name: 'Erlangen', town: 'Erlangen', path: 'stop/b' }, path: 'stop/a/to/b', connections, walk: null, later: T('14:11'), ...more });
 const words = (texts, lang) => ({ t: (key, params) => translate(key, params, texts), lang });
-const drawing = (more = {}) => ({ ...words(en, 'en'), time: (at) => new Date(at * 1000).toISOString().slice(11, 16), day: (at) => new Date(at * 1000).toISOString().slice(0, 10), dayAhead: (at, now) => (Math.floor(at / 86_400) - Math.floor(now / 86_400) === 1 ? 'tomorrow' : `on the ${new Date(at * 1000).getUTCDate()}`), now: T('13:37'), live: true, change: 1, pace: 5, ...more });
+const drawing = (more = {}) => ({ ...words(en, 'en'), time: (at) => new Date(at * 1000).toISOString().slice(11, 16), day: (at) => new Date(at * 1000).toISOString().slice(0, 10), dayAhead: (at, now) => (Math.floor(at / 86_400) - Math.floor(now / 86_400) === 1 ? 'tomorrow' : `on the ${new Date(at * 1000).getUTCDate()}`), list: (all) => all.join(' and '), now: T('13:37'), live: true, change: 1, pace: 5, ...more });
 const html = (nodes) => [nodes].flat().map(toHtml).join('');
 
 test('a ride caught only because it is late: the rider is at its stop after it was planned to leave', () => {
@@ -177,4 +177,133 @@ test('the head of the list: where to, from where, and the minutes to change and 
   // (the town below a name that does not say it, as in the heading of a stop)
   const town = html(journeysHead({ ...answer([]), to: { name: 'Rathaus', town: 'Fürth' } }, drawing()));
   assert.ok(town.includes('<h1><span class="stop">To Rathaus</span><span class="town">Fürth</span></h1>'), town);
+});
+
+// ---------- one of them, open ----------
+
+/** What api/connection says of a connection: beside it each ride with its stops, from where one gets on to where one gets off. */
+const opened = (one, stops = [], more = {}) => ({
+  now: T('13:37'), from: { id: 'a', name: 'Nürnberg Plärrer', town: 'Nürnberg', modes: ['subway', 'tram', 'bus'], path: 'stop/a' }, to: { id: 'z', name: 'Erlangen', town: 'Erlangen', modes: ['bus', 'suburban'], path: 'stop/b' }, list: 'stop/a/to/b', path: 'stop/a/to/b/x',
+  connection: one, ...more,
+  rides: one.legs.filter((leg) => leg.kind === 'ride').map((leg, k) => ({ trip: leg.trip, realtime: true, cancelled: false, path: [], stops: [], ...stops[k] })),
+});
+const stopAt = (name, more = {}) => ({ station: name, name, town: 'Nürnberg', modes: ['bus'], platform: '', skipped: false, ...more });
+/** A ride of an open connection: its two stops by their names, at which calls. */
+const legOf = (line, mode, from, dep, until, arr, { calls = [3, 5], platform = '', ...more } = {}) => {
+  const leg = ride(line, mode, dep, arr, more);
+  return { ...leg, to: more.to ?? 'Ziel', from: { ...leg.from, station: from, name: from, platform, call: calls[0] }, until: { ...leg.until, station: until, name: until, call: calls[1] } };
+};
+/** The rows of a timeline as text: what is seen of each, and what is said. */
+const rowsOf = (nodes) => html(nodes).split('<li>').slice(1).map((row) => {
+  const seen = row.replace(/<span[^>]* class="spoken"[^>]*>[^<]*<\/span>|<span class="spoken">[^<]*<\/span>/g, '').replace(/<svg[^>]*class="icon sign"[\s\S]*?<\/svg>/g, '⚠').replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, '|').replace(/\|+/g, '|').replace(/^\||\|$/g, '');
+  return { kind: /class="row (\w+)/.exec(row)?.[1], seen, said: [...row.matchAll(/<span class="spoken">([^<]*)<\/span>/g)].map(([, text]) => text.replaceAll('&#39;', '’')).join('; ') };
+});
+const OPEN = connection(legOf('10', 'bus', 'Plärrer', '13:47', 'Steinbühl Bahnhof', '13:49', { twoKinds: true, calls: [3, 5], to: 'Dutzendteich' }), { kind: 'walk', from: { station: 'Steinbühl Bahnhof', name: 'Steinbühl Bahnhof' }, to: { station: 'Steinbühl', name: 'Steinbühl' }, metres: 20, minutes: 1 }, legOf('S1', 'suburban', 'Steinbühl', '13:43', 'Erlangen', '14:07', { late: 8, change: 1, calls: [10, 18], platform: '1', to: 'Bamberg' }));
+
+test('an open connection as one timeline: where one gets on, the ride, where one gets off, the walk and the minutes to change after it', () => {
+  const out = rowsOf(connectionTimeline(opened(OPEN), drawing(words(de, 'de'))));
+  assert.deepEqual(out.map(({ kind, seen }) => [kind, seen]), [
+    ['stop', '13:47|±0|Plärrer'],
+    ['ride', 'Bus 10|→ Dutzendteich|2 Haltestellen · 2 min'],
+    ['stop', '13:49|±0|Steinbühl Bahnhof'],
+    ['walk', '1 min zu Fuß| · 20 m|danach 1 min zum Umsteigen'],
+    ['stop', '13:51|13:43|+8|Steinbühl|Gl. 1'],
+    ['ride', 'S1|→ Bamberg|8 Haltestellen · 24 min|⚠|Nur zu schaffen, weil S1 mit 8 min Verspätung fährt'],
+    ['stop', '14:15|14:07|+8|Erlangen'],
+  ]);
+  // (said without shortenings; a ride's button by what it opens)
+  assert.equal(out[1].said, 'Bus 10 nach Dutzendteich, 2 Haltestellen, 2 Minuten');
+  assert.equal(out[3].said, '1 Minute zu Fuß, 20 m, dann 1 Minute zum Umsteigen');
+  assert.equal(out[5].said, 'S1 nach Bamberg, 8 Haltestellen, 24 Minuten, nur wegen der Verspätung zu schaffen');
+});
+
+test('the rows of an open connection open what they show: a ride its trip, a stop its departures, where one gets off those from the arrival', () => {
+  const out = html(connectionTimeline(opened(OPEN), drawing()));
+  assert.deepEqual([...out.matchAll(/<button type="button" class="row stop[^"]*" data-station="([^"]+)" data-call="(\d+)"(?: data-arrival="([^"]+)")?/g)].map(([, ...found]) => found), [
+    ['Plärrer', '3', undefined], ['Steinbühl Bahnhof', '5', '10-13:47 5'], ['Steinbühl', '10', undefined], ['Erlangen', '18', 'S1-13:43 18'],
+  ]);
+  assert.deepEqual([...out.matchAll(/<button type="button" class="row ride[^"]*" data-ride="(\d)"/g)].map(([, k]) => k), ['0', '1']);
+  // (past ones are greyed and open the stop from now)
+  const later = html(connectionTimeline(opened(OPEN), drawing({ now: T('13:55') })));
+  assert.deepEqual([...later.matchAll(/<button type="button" class="(row stop[^"]*)"[^>]*?(data-arrival)?[^>]*>/g)].map(([, name]) => name), ['row stop past', 'row stop past', 'row stop past', 'row stop']);
+  assert.ok(!later.includes('data-arrival="10-13:47'), later);
+  // (the ride one is on is not one to catch any more)
+  assert.ok(!later.includes('You only make it because'), later);
+});
+
+test('a change at one stop: the minutes between the two rides in a gap; few of them, none, and in a vehicle that goes on as another line', () => {
+  const change = (more) => rowsOf(connectionTimeline(opened(connection(legOf('U1', 'subway', 'A', '13:40', 'B', '13:50'), legOf('S1', 'suburban', 'B', '13:56', 'C', '14:20', more))), drawing({ change: 3 })));
+  const gap = (more) => change(more).filter(({ kind }) => kind === 'change').map(({ seen, said }) => [seen, said]);
+  assert.deepEqual(change({ change: 6 }).map(({ kind }) => kind), ['stop', 'ride', 'stop', 'change', 'stop', 'ride', 'stop']);
+  assert.deepEqual(gap({ change: 6 }), [['6 min to change', '6 minutes to change']]);
+  // (fewer than the rider wants, as once a train has got later)
+  assert.deepEqual(gap({ change: 2 }), [['only 2 min to change', 'only 2 minutes to change']]);
+  // (it leaves in the minute one is there, or before: the connection is missed, never "0 min")
+  for (const minutes of [0, -4]) assert.deepEqual(gap({ change: minutes }), [['⚠|Connection missed', '']], String(minutes));
+  // (one stays in: one row for the stop, and no word of a change)
+  assert.deepEqual(change({ change: null, rideOn: true }).map(({ kind, seen }) => [kind, seen.split('|').at(-1)]), [['stop', 'A'], ['ride', '2 stops · 10 min'], ['stop', 'B'], ['ride', '2 stops · 24 min'], ['stop', 'C']]);
+});
+
+test('a missed connection after a walk says so there, and nothing of being caught by a delay', () => {
+  const legs = OPEN.legs.map((leg, k) => (k === 2 ? { ...leg, change: -1 } : k === 0 ? { ...leg, until: { ...leg.until, arrDelay: 180 } } : leg));
+  const out = rowsOf(connectionTimeline(opened({ ...OPEN, legs }), drawing()));
+  assert.equal(out[3].seen, '1 min walk| · 20 m|⚠|Connection missed');
+  assert.equal(out[3].said, '1 minute’s walk, 20 m, Connection missed');
+  assert.equal(out[5].seen, 'S1|→ Bamberg|8 stops · 24 min');
+  assert.match(html(connectionHead(opened({ ...OPEN, legs }), drawing())), /1 change · .*Connection missed/);
+});
+
+test('a start on foot is a row of its own, with when one sets out; a walk at the end leads to the destination', () => {
+  const one = connection(walk(10, 790), legOf('S1', 'suburban', 'Steinbühl', '14:02', 'Erlangen Süd', '14:26'), walk(4, 310));
+  const out = rowsOf(connectionTimeline(opened(one), drawing()));
+  assert.deepEqual(out.map(({ kind, seen }) => [kind, seen]), [
+    ['stop', '13:52|Nürnberg Plärrer'],
+    ['walk', '10 min walk| · 790 m'],
+    ['stop', '14:02|±0|Steinbühl'],
+    ['ride', 'S1|→ Ziel|2 stops · 24 min'],
+    ['stop', '14:26|±0|Erlangen Süd'],
+    ['walk', '4 min walk| · 310 m'],
+    ['stop', '14:30|Erlangen'],
+  ]);
+});
+
+test('without a delay reported a question mark while others have one; a ride that is cancelled and a stop it leaves out say so, and nothing is promised of the change', () => {
+  const legs = [legOf('U1', 'subway', 'A', '13:40', 'B', '13:50', { late: null }), legOf('S1', 'suburban', 'B', '13:56', 'C', '14:20', { change: 6 })];
+  const seen = (stops, more) => rowsOf(connectionTimeline(opened(connection(...legs), stops), drawing(more))).map((row) => row.seen);
+  assert.equal(seen([])[0], '13:40|?|A');
+  assert.equal(seen([], { live: false })[0], '13:40|A');
+  const cancelled = seen([{}, { cancelled: true }]);
+  assert.deepEqual([cancelled.length, cancelled[4]], [6, 'S1|→ Ziel|⚠|Trip cancelled']);
+  const skipped = seen([{ stops: [stopAt('A'), stopAt('B', { skipped: true })] }]);
+  assert.deepEqual([skipped.length, skipped[2]], [6, '13:50|B|skipped']);
+  assert.match(html(connectionHead(opened(connection(...legs), [{}, { cancelled: true }]), drawing())), /1 change · .*Trip cancelled/);
+});
+
+test('the stops of an open connection as the details of a trip have them: the kinds that call there, and the town where the way leads through more than one', () => {
+  const stops = [{ stops: [stopAt('Rathaus', { modes: ['subway', 'bus'] }), stopAt('Bahnhof', { town: 'Fürth' })] }];
+  const one = connection(legOf('U1', 'subway', 'Rathaus', '13:40', 'Bahnhof', '13:50'));
+  const out = html(connectionTimeline(opened(one, stops), drawing({ favourite: (stop) => stop.name === 'Bahnhof' })));
+  assert.ok(out.includes('<span class="name"><span class="stop">Bahnhof</span><span class="town">Fürth</span></span>'), out);
+  assert.match(out, /<circle data-mode="subway"[^>]*><\/circle><circle data-mode="bus"/);
+  assert.ok(out.includes('stop-sign loved'), out);
+  // (before the stops are there, from the list's own answer: the same rows, by what it says)
+  assert.deepEqual(rowsOf(connectionTimeline({ ...opened(one), rides: undefined }, drawing())).map(({ kind }) => kind), ['stop', 'ride', 'stop']);
+});
+
+test('the rail of an open connection: each ride in the colour of its kind from stop to stop, a walk dashed, none across a change', () => {
+  const tracks = (one) => html(connectionTimeline(opened(one), drawing())).split('<li>').slice(1).map((row) => [...row.matchAll(/<span class="track( up| down)?( walk)?( past)?"(?: data-mode="(\w+)")?>/g)].map(([, half, foot, , mode]) => `${half?.trim() ?? 'all'} ${foot ? 'walk' : mode}`));
+  assert.deepEqual(tracks(OPEN), [['down bus'], ['all bus'], ['up bus', 'down walk'], ['all walk'], ['up walk', 'down suburban'], ['all suburban'], ['up suburban']]);
+  assert.deepEqual(tracks(connection(legOf('U1', 'subway', 'A', '13:40', 'B', '13:50'), legOf('S1', 'suburban', 'B', '13:56', 'C', '14:20', { change: 6 }))), [['down subway'], ['all subway'], ['up subway'], [], ['down suburban'], ['all suburban'], ['up suburban']]);
+});
+
+test('the head of an open connection: when it leaves and arrives, how long, how many changes and in how many minutes, with the sign where a delay is needed', () => {
+  const head = (more, one = OPEN) => html(connectionHead(opened(one), drawing(more)));
+  const out = head();
+  assert.ok(out.includes('<h1>13:47 – 14:15</h1>'), out);
+  assert.match(out, /<p class="facts connection-facts"><span aria-hidden="true">28 min · 1 change · <svg class="icon sign"[\s\S]*?<\/svg><b><span class="in">in <\/span>10 min<\/b><\/span><span class="spoken">28 minutes, 1 change, you only make it because of the delay, in 10 minutes<\/span><\/p>/);
+  assert.match(head({ now: T('12:00') }), /28 min · 1 change · <svg[\s\S]*<\/svg><\/span><span class="spoken">28 minutes, 1 change, you only make it because of the delay<\/span>/);
+  // (without anything to say after the changes: beyond the hour, and once it has left)
+  assert.match(head({ now: T('12:00') }, DIRECT), /<span aria-hidden="true">15 min · direct<\/span><span class="spoken">15 minutes, direct<\/span>/);
+  assert.match(head({ now: T('13:48') + 40, change: 1 }, connection(DIRECT.legs[0])), /in <\/span>22 min/);
+  assert.match(head({ now: T('14:12') }, DIRECT), /<span aria-hidden="true">15 min · direct<\/span>/);
 });

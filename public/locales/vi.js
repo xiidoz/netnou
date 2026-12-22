@@ -340,6 +340,10 @@ export default {
   'journeys.busy': 'Hiện có rất nhiều người đang tìm.',
   'journeys.again': 'Sẽ thử lại ngay …',
   'journeys.whenBack': 'Thêm hành trình khi có mạng lại.',
+  'connection.change': '{count} phút để chuyển tuyến',
+  'connection.then': 'rồi {count} phút để chuyển tuyến',
+  'connection.lateWhy': 'Chỉ kịp vì {line} trễ {count} phút',
+  'connection.missed': 'Lỡ chuyến nối tiếp',
 
   'address.stopTitle': 'Giờ khởi hành trực tiếp tại {stop}',
   'address.stopWithTown': '{stop}, {town}',

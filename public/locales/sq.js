@@ -339,6 +339,10 @@ export default {
   'journeys.busy': 'Tani po kërkojnë shumë njerëz.',
   'journeys.again': 'Së shpejti provohet sërish …',
   'journeys.whenBack': 'Më shumë lidhje sapo të jeni sërish në linjë.',
+  'connection.change': '{count} min për ndërrim',
+  'connection.then': 'pastaj {count} min për ndërrim',
+  'connection.lateWhy': 'Arrihet vetëm sepse {line} ka {count} min vonesë',
+  'connection.missed': 'Ndërrimi humbet',
 
   'address.stopTitle': '{stop}: nisjet në kohë reale',
   'address.stopWithTown': '{stop}, {town}',

@@ -339,6 +339,10 @@ export default {
   'journeys.busy': 'Beaucoup de recherches en ce moment.',
   'journeys.again': 'Nouvel essai dans un instant …',
   'journeys.whenBack': 'D’autres itinéraires une fois de nouveau en ligne.',
+  'connection.change': '{count} min pour changer',
+  'connection.then': 'puis {count} min pour changer',
+  'connection.lateWhy': 'Possible uniquement parce que {line} a {count} min de retard',
+  'connection.missed': 'Correspondance manquée',
 
   'address.stopTitle': '{stop} : départs en direct',
   'address.stopWithTown': '{stop}, {town}',

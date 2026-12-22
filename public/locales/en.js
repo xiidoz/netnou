@@ -477,6 +477,13 @@ export default {
   'journeys.again': 'Trying again shortly …',
   // in place of journeys.later while the connection is lost
   'journeys.whenBack': 'More connections once back online.',
+  // an open connection (#430): the minutes left at a stop where one changes, and after a walk to it
+  'connection.change': '{count} min to change',
+  'connection.then': 'then {count} min to change',
+  // under a ride one only catches because it is late: no article before {line}, "S1" or "bus 10"
+  'connection.lateWhy': 'You only make it because {line} is running {count} min late',
+  // in place of the minutes to change, where the next ride leaves before one is there
+  'connection.missed': 'Connection missed',
 
   // the page of an address of a stop or a line (#37), for search engines and previews
   'address.stopTitle': '{stop} departures live',

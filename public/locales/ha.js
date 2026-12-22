@@ -339,6 +339,10 @@ export default {
   'journeys.busy': 'Mutane da yawa suna nema yanzu.',
   'journeys.again': 'Za a sake gwadawa nan ba da jimawa ba …',
   'journeys.whenBack': 'Ƙarin hanyoyi idan intanet ya dawo.',
+  'connection.change': 'minti {count} don sauyawa',
+  'connection.then': 'sannan minti {count} don sauyawa',
+  'connection.lateWhy': 'Za a samu ne kawai saboda {line} ya makara da minti {count}',
+  'connection.missed': 'An rasa abin sauyawa',
 
   'address.stopTitle': '{stop}: lokutan tashi kai tsaye',
   'address.stopWithTown': '{stop}, {town}',

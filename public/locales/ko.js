@@ -340,6 +340,10 @@ export default {
   'journeys.busy': '지금 검색하는 사람이 많아요.',
   'journeys.again': '곧 다시 시도해요 …',
   'journeys.whenBack': '다시 온라인이 되면 경로를 더 보여 드려요.',
+  'connection.change': '환승 {count}분',
+  'connection.then': '그다음 환승 {count}분',
+  'connection.lateWhy': '{line} {count}분 지연 덕분에만 탈 수 있어요',
+  'connection.missed': '환승 불가',
 
   'address.stopTitle': '{stop} 실시간 출발 정보',
   'address.stopWithTown': '{stop}, {town}',

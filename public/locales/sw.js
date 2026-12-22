@@ -339,6 +339,10 @@ export default {
   'journeys.busy': 'Watu wengi wanatafuta sasa.',
   'journeys.again': 'Tutajaribu tena hivi karibuni …',
   'journeys.whenBack': 'Safari zaidi mtandao ukirudi.',
+  'connection.change': 'dak {count} za kubadilisha',
+  'connection.then': 'kisha dak {count} za kubadilisha',
+  'connection.lateWhy': 'Utawahi tu kwa sababu {line} imechelewa dak {count}',
+  'connection.missed': 'Muunganisho umekosekana',
 
   'address.stopTitle': '{stop}: kuondoka mubashara',
   'address.stopWithTown': '{stop}, {town}',

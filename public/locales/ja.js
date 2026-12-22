@@ -340,6 +340,10 @@ export default {
   'journeys.busy': 'ただいま検索が混み合っています。',
   'journeys.again': 'まもなく再試行します…',
   'journeys.whenBack': 'オンラインに戻ると続きの経路が表示されます。',
+  'connection.change': '乗り換え{count}分',
+  'connection.then': 'その後、乗り換え{count}分',
+  'connection.lateWhy': '{line}が{count}分遅れているため間に合います',
+  'connection.missed': '乗り継ぎに間に合いません',
 
   'address.stopTitle': '{stop}のリアルタイム発車情報',
   'address.stopWithTown': '{stop}（{town}）',

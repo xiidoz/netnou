@@ -345,6 +345,10 @@ export default {
   'journeys.busy': 'Gerade suchen sehr viele.',
   'journeys.again': 'Neuer Versuch gleich …',
   'journeys.whenBack': 'Weitere Verbindungen, sobald wieder online.',
+  'connection.change': '{count} min zum Umsteigen',
+  'connection.then': 'danach {count} min zum Umsteigen',
+  'connection.lateWhy': 'Nur zu schaffen, weil {line} mit {count} min Verspätung fährt',
+  'connection.missed': 'Anschluss verpasst',
 
   // the page of an address of a stop or a line (#37), for search engines and previews
   'address.stopTitle': 'Abfahrten {stop} live',

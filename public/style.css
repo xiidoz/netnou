@@ -1058,14 +1058,14 @@ button:focus-visible, select:focus-visible, .row:focus-visible, .panel:focus-vis
 .line-body { position: relative; }
 .line-stops { list-style: none; margin: 0; padding: 6px 0; --rail: var(--mode-other); }
 .line-timetable { --rail: var(--mode-other); }
-.line-stops[data-mode="subway"], .line-timetable[data-mode="subway"] { --rail: var(--mode-subway); }
-.line-stops[data-mode="tram"], .line-timetable[data-mode="tram"] { --rail: var(--mode-tram); }
-.line-stops[data-mode="bus"], .line-timetable[data-mode="bus"] { --rail: var(--mode-bus); }
-.line-stops[data-mode="suburban"], .line-timetable[data-mode="suburban"] { --rail: var(--mode-suburban); }
-.line-stops[data-mode="regional"], .line-timetable[data-mode="regional"] { --rail: var(--mode-regional); }
-.line-stops[data-mode="longdistance"], .line-timetable[data-mode="longdistance"] { --rail: var(--mode-longdistance); }
-.line-stops[data-mode="ferry"], .line-timetable[data-mode="ferry"] { --rail: var(--mode-ferry); }
-.line-stops[data-mode="cable"], .line-timetable[data-mode="cable"] { --rail: var(--mode-cable); }
+.line-stops[data-mode="subway"], .line-timetable[data-mode="subway"], .track[data-mode="subway"] { --rail: var(--mode-subway); }
+.line-stops[data-mode="tram"], .line-timetable[data-mode="tram"], .track[data-mode="tram"] { --rail: var(--mode-tram); }
+.line-stops[data-mode="bus"], .line-timetable[data-mode="bus"], .track[data-mode="bus"] { --rail: var(--mode-bus); }
+.line-stops[data-mode="suburban"], .line-timetable[data-mode="suburban"], .track[data-mode="suburban"] { --rail: var(--mode-suburban); }
+.line-stops[data-mode="regional"], .line-timetable[data-mode="regional"], .track[data-mode="regional"] { --rail: var(--mode-regional); }
+.line-stops[data-mode="longdistance"], .line-timetable[data-mode="longdistance"], .track[data-mode="longdistance"] { --rail: var(--mode-longdistance); }
+.line-stops[data-mode="ferry"], .line-timetable[data-mode="ferry"], .track[data-mode="ferry"] { --rail: var(--mode-ferry); }
+.line-stops[data-mode="cable"], .line-timetable[data-mode="cable"], .track[data-mode="cable"] { --rail: var(--mode-cable); }
 .line-stops ul { list-style: none; margin: 0; padding: 0; }
 .row.on-line { grid-template-columns: 44px minmax(0, 1fr); height: 32px; padding-block: 0; color: inherit; text-decoration: none; }
 .row.on-line.in-town, .row.on-line.tall { height: 44px; }
@@ -1385,6 +1385,43 @@ li:last-child > .row.stop .rail::before { bottom: 50%; }
 .stop-ring .share[data-mode="ferry"] { fill: var(--mode-ferry); }
 .stop-ring .share[data-mode="cable"] { fill: var(--mode-cable); }
 .row.stop.past .rail::before { opacity: 0.4; }
+
+/* An open connection (#430): the stops where one gets on, changes and gets off as those of a trip, the rides and the walks
+   between them on the rail, which each row draws its part of (.track): a ride in the colour of its kind, a walk dashed,
+   none where one changes at a stop. Each row a finger high. */
+.rows.connection { padding: 6px 0 16px; }
+.connection .row { min-height: 44px; }
+.connection .row.stop .name { font-weight: 650; }
+.connection .row.stop .town { font-weight: 400; }
+.connection .row.stop .rail::before { content: none; }
+.connection .rail { position: relative; align-self: stretch; }
+.track { position: absolute; inset-inline-start: 14.5px; top: -6px; bottom: -6px; width: 3px; --rail: var(--mode-other); background: var(--rail); opacity: 0.85; }
+.track.up { bottom: 50%; }
+.track.down { top: 50%; }
+.track.walk { background: repeating-linear-gradient(to bottom, var(--text-muted) 0 4px, transparent 4px 8px); }
+.connection .past .track { opacity: 0.4; }
+.connection .row:is(.ride, .walk, .change) { grid-template-columns: 32px minmax(0, 1fr) auto; }
+.connection .row:is(.walk, .change) { cursor: default; }
+.connection .row:is(.walk, .change):hover { background: none; }
+.connection .what { display: grid; gap: 2px; min-width: 0; }
+.connection .top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.connection .top .badge { flex: none; }
+.connection .top .to { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.connection .walk .top { flex-wrap: wrap; gap: 0 4px; }
+.connection .walk .top .icon { width: 18px; height: 18px; flex: none; }
+.connection .more { color: var(--text-muted); font-size: 13px; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.connection .more.why { color: var(--text); }
+.connection .more.alert { color: var(--delay-severe-text); font-weight: 600; }
+.connection .more.alert .sign { color: inherit; }
+.connection .more .sign { margin-inline-end: 4px; }
+.connection .ride > .icon { width: 20px; height: 20px; color: var(--text-muted); }
+.connection .row.past { color: var(--text-muted); }
+.connection .row.off .time, .connection .row.cancelled .to { color: var(--text-muted); text-decoration: line-through; }
+.panel-head .connection-facts { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.panel-head .connection-facts b { color: var(--text); font-weight: 650; }
+.panel-head .connection-facts .sign { display: inline-block; width: 1.1em; height: 1.1em; margin-inline-end: 4px; vertical-align: -0.18em; color: var(--delay-major-text); }
+.panel-head .connection-facts .alert { color: var(--delay-severe-text); font-weight: 600; }
+.panel-head .connection-facts .alert .sign { color: inherit; }
 
 /* As text a delay is one class "hotter" than as a dot: the yellow is too pale to read on the card. */
 .delay { font-size: 12.5px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }

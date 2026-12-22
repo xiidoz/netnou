@@ -340,6 +340,10 @@ export default {
   'journeys.busy': 'Praegu otsivad paljud.',
   'journeys.again': 'Proovime kohe uuesti …',
   'journeys.whenBack': 'Rohkem marsruute, kui oled taas võrgus.',
+  'connection.change': '{count} min ümberistumiseks',
+  'connection.then': 'siis {count} min ümberistumiseks',
+  'connection.lateWhy': 'Jõuab ainult seetõttu, et {line} hilineb {count} min',
+  'connection.missed': 'Ümberistumine jääb maha',
 
   'address.stopTitle': '{stop}: väljumised reaalajas',
   'address.stopWithTown': '{stop}, {town}',

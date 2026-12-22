@@ -339,6 +339,10 @@ export default {
   'journeys.busy': 'Há muita gente a pesquisar neste momento.',
   'journeys.again': 'Nova tentativa dentro de instantes …',
   'journeys.whenBack': 'Mais ligações quando voltar a estar online.',
+  'connection.change': '{count} min de transbordo',
+  'connection.then': 'depois {count} min de transbordo',
+  'connection.lateWhy': 'Só dá tempo porque {line} está com {count} min de atraso',
+  'connection.missed': 'Transbordo perdido',
 
   'address.stopTitle': 'Partidas de {stop} em direto',
   'address.stopWithTown': '{stop}, {town}',

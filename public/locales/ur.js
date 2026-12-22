@@ -340,6 +340,10 @@ export default {
   'journeys.busy': 'اس وقت بہت سے لوگ تلاش کر رہے ہیں۔',
   'journeys.again': 'جلد دوبارہ کوشش ہوگی …',
   'journeys.whenBack': 'دوبارہ آن لائن ہوتے ہی مزید راستے۔',
+  'connection.change': 'بدلنے کے لیے {count} منٹ',
+  'connection.then': 'پھر بدلنے کے لیے {count} منٹ',
+  'connection.lateWhy': 'صرف اس لیے مل سکے گی کہ {line} {count} منٹ لیٹ ہے',
+  'connection.missed': 'اگلی سواری چھوٹ جائے گی',
 
   'address.stopTitle': '{stop} سے لائیو روانگیاں',
   'address.stopWithTown': '{stop}، {town}',

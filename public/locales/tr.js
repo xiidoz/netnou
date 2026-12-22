@@ -339,6 +339,10 @@ export default {
   'journeys.busy': 'Şu anda çok kişi arama yapıyor.',
   'journeys.again': 'Birazdan yeniden denenecek …',
   'journeys.whenBack': 'Yeniden çevrimiçi olunca daha fazla bağlantı.',
+  'connection.change': 'aktarma için {count} dk',
+  'connection.then': 'sonra aktarma için {count} dk',
+  'connection.lateWhy': 'Yalnızca {line} {count} dk geciktiği için yetişilir',
+  'connection.missed': 'Aktarma kaçırıldı',
 
   'address.stopTitle': '{stop}: canlı kalkışlar',
   'address.stopWithTown': '{stop}, {town}',

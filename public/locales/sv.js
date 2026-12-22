@@ -340,6 +340,10 @@ export default {
   'journeys.busy': 'Många söker just nu.',
   'journeys.again': 'Försöker igen strax …',
   'journeys.whenBack': 'Fler resor när du är online igen.',
+  'connection.change': '{count} min för byte',
+  'connection.then': 'sedan {count} min för byte',
+  'connection.lateWhy': 'Hinns bara för att {line} är {count} min försenad',
+  'connection.missed': 'Bytet hinns inte',
 
   'address.stopTitle': 'Avgångar live från {stop}',
   'address.stopWithTown': '{stop}, {town}',

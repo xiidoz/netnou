@@ -340,6 +340,10 @@ export default {
   'journeys.busy': 'الان خیلی‌ها در حال جستجو هستند.',
   'journeys.again': 'به‌زودی دوباره تلاش می‌شود …',
   'journeys.whenBack': 'مسیرهای بیشتر با آنلاین شدن دوباره.',
+  'connection.change': '{count} دقیقه برای تعویض',
+  'connection.then': 'سپس {count} دقیقه برای تعویض',
+  'connection.lateWhy': 'فقط چون {line} {count} دقیقه تأخیر دارد می‌رسید',
+  'connection.missed': 'به تعویض نمی‌رسید',
 
   'address.stopTitle': 'زمان حرکت از {stop} به‌صورت زنده',
   'address.stopWithTown': '{stop}، {town}',

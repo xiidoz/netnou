@@ -340,6 +340,10 @@ export default {
   'journeys.busy': '现在搜索的人很多。',
   'journeys.again': '稍后自动重试…',
   'journeys.whenBack': '恢复在线后显示更多路线。',
+  'connection.change': '换乘{count}分钟',
+  'connection.then': '然后换乘{count}分钟',
+  'connection.lateWhy': '因{line}晚点{count}分钟才能赶上',
+  'connection.missed': '赶不上换乘',
 
   'address.stopTitle': '{stop}实时发车',
   'address.stopWithTown': '{stop}（{town}）',

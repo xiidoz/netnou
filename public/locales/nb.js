@@ -340,6 +340,10 @@ export default {
   'journeys.busy': 'Mange søker akkurat nå.',
   'journeys.again': 'Prøver igjen om litt …',
   'journeys.whenBack': 'Flere reiser når du er på nett igjen.',
+  'connection.change': '{count} min byttetid',
+  'connection.then': 'så {count} min byttetid',
+  'connection.lateWhy': 'Rekkes bare fordi {line} er {count} min forsinket',
+  'connection.missed': 'Rekker ikke byttet',
 
   'address.stopTitle': 'Avganger live fra {stop}',
   'address.stopWithTown': '{stop}, {town}',

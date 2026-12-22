@@ -340,6 +340,10 @@ export default {
   'journeys.busy': 'Αυτή τη στιγμή ψάχνουν πολλοί.',
   'journeys.again': 'Νέα προσπάθεια σε λίγο …',
   'journeys.whenBack': 'Περισσότερα δρομολόγια μόλις συνδεθείτε ξανά.',
+  'connection.change': '{count} λεπ. για αλλαγή',
+  'connection.then': 'μετά {count} λεπ. για αλλαγή',
+  'connection.lateWhy': 'Προλαβαίνετε μόνο επειδή {line} έχει καθυστέρηση {count} λεπ.',
+  'connection.missed': 'Η ανταπόκριση χάνεται',
 
   'address.stopTitle': '{stop}: αναχωρήσεις ζωντανά',
   'address.stopWithTown': '{stop}, {town}',

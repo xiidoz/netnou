@@ -340,6 +340,10 @@ export default {
   'journeys.busy': 'Зараз шукають дуже багато людей.',
   'journeys.again': 'Скоро спробуємо ще раз …',
   'journeys.whenBack': 'Більше маршрутів, коли ви знову будете онлайн.',
+  'connection.change': '{count} хв на пересадку',
+  'connection.then': 'потім {count} хв на пересадку',
+  'connection.lateWhy': 'Встигнете лише тому, що {line} запізнюється на {count} хв',
+  'connection.missed': 'На пересадку не встигнути',
 
   'address.stopTitle': '{stop}: відправлення онлайн',
   'address.stopWithTown': '{stop}, {town}',

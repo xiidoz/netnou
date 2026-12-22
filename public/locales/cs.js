@@ -340,6 +340,10 @@ export default {
   'journeys.busy': 'Právě hledá hodně lidí.',
   'journeys.again': 'Za chvíli to zkusíme znovu …',
   'journeys.whenBack': 'Další spojení, jakmile budete zase online.',
+  'connection.change': '{count} min na přestup',
+  'connection.then': 'potom {count} min na přestup',
+  'connection.lateWhy': 'Stihnete jen proto, že {line} má {count} min zpoždění',
+  'connection.missed': 'Přípoj ujede',
 
   'address.stopTitle': '{stop}: odjezdy živě',
   'address.stopWithTown': '{stop}, {town}',

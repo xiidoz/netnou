@@ -339,6 +339,10 @@ export default {
   'journeys.busy': 'Baie mense soek nou.',
   'journeys.again': 'Ons probeer binnekort weer …',
   'journeys.whenBack': 'Meer verbindings sodra weer aanlyn.',
+  'connection.change': '{count} min om oor te klim',
+  'connection.then': 'daarna {count} min om oor te klim',
+  'connection.lateWhy': 'Slegs haalbaar omdat {line} {count} min laat is',
+  'connection.missed': 'Aansluiting gemis',
 
   'address.stopTitle': '{stop}: regstreekse vertrekke',
   'address.stopWithTown': '{stop}, {town}',

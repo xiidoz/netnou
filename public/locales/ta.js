@@ -339,6 +339,10 @@ export default {
   'journeys.busy': 'இப்போது பலர் தேடுகிறார்கள்.',
   'journeys.again': 'விரைவில் மீண்டும் முயற்சிக்கப்படும் …',
   'journeys.whenBack': 'மீண்டும் ஆன்லைனில் வந்ததும் கூடுதல் வழிகள்.',
+  'connection.change': 'மாறுவதற்கு {count} நிமி.',
+  'connection.then': 'பிறகு மாறுவதற்கு {count} நிமி.',
+  'connection.lateWhy': '{line} {count} நிமி. தாமதமாக வருவதால் மட்டுமே பிடிக்க முடியும்',
+  'connection.missed': 'இணைப்பு தவறும்',
 
   'address.stopTitle': '{stop}: நேரலைப் புறப்பாடுகள்',
   'address.stopWithTown': '{stop}, {town}',

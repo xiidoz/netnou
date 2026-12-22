@@ -340,6 +340,10 @@ export default {
   'journeys.busy': 'Banyak orang sedang mencari.',
   'journeys.again': 'Sebentar lagi dicoba ulang …',
   'journeys.whenBack': 'Rute lain begitu online lagi.',
+  'connection.change': '{count} mnt untuk pindah',
+  'connection.then': 'lalu {count} mnt untuk pindah',
+  'connection.lateWhy': 'Hanya terkejar karena {line} terlambat {count} mnt',
+  'connection.missed': 'Sambungan terlewat',
 
   'address.stopTitle': 'Keberangkatan {stop} real-time',
   'address.stopWithTown': '{stop}, {town}',

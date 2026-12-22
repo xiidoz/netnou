@@ -339,6 +339,10 @@ export default {
   'journeys.busy': 'Dabar ieško labai daug žmonių.',
   'journeys.again': 'Netrukus bandysime dar kartą …',
   'journeys.whenBack': 'Daugiau maršrutų, kai vėl prisijungsite.',
+  'connection.change': '{count} min. persėsti',
+  'connection.then': 'tada {count} min. persėsti',
+  'connection.lateWhy': 'Suspėsite tik todėl, kad {line} vėluoja {count} min.',
+  'connection.missed': 'Persėsti nespėsite',
 
   'address.stopTitle': '{stop}: išvykimai realiuoju laiku',
   'address.stopWithTown': '{stop}, {town}',

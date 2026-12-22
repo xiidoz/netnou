@@ -340,6 +340,10 @@ export default {
   'journeys.busy': 'Teraz szuka bardzo wiele osób.',
   'journeys.again': 'Za chwilę ponowna próba …',
   'journeys.whenBack': 'Więcej połączeń, gdy znów będziesz online.',
+  'connection.change': '{count} min na przesiadkę',
+  'connection.then': 'potem {count} min na przesiadkę',
+  'connection.lateWhy': 'Do złapania tylko dlatego, że {line} ma {count} min opóźnienia',
+  'connection.missed': 'Przesiadka ucieknie',
 
   'address.stopTitle': '{stop}: odjazdy na żywo',
   'address.stopWithTown': '{stop}, {town}',

@@ -340,6 +340,10 @@ export default {
   'journeys.busy': 'Most nagyon sokan keresnek.',
   'journeys.again': 'Hamarosan újra próbáljuk …',
   'journeys.whenBack': 'További útvonalak, amint újra online.',
+  'connection.change': '{count} perc átszállásra',
+  'connection.then': 'majd {count} perc átszállásra',
+  'connection.lateWhy': 'Csak azért érhető el, mert {line} {count} percet késik',
+  'connection.missed': 'Az átszállás lekésve',
 
   'address.stopTitle': '{stop}: indulások élőben',
   'address.stopWithTown': '{stop}, {town}',

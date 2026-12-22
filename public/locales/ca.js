@@ -339,6 +339,10 @@ export default {
   'journeys.busy': 'Ara hi ha molta gent cercant.',
   'journeys.again': 'Ho tornem a provar de seguida …',
   'journeys.whenBack': 'Més trajectes quan torni a estar en línia.',
+  'connection.change': '{count} min de transbord',
+  'connection.then': 'després {count} min de transbord',
+  'connection.lateWhy': 'Només s’agafa perquè {line} va amb {count} min de retard',
+  'connection.missed': 'Enllaç perdut',
 
   'address.stopTitle': '{stop}: sortides en directe',
   'address.stopWithTown': '{stop}, {town}',

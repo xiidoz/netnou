@@ -339,6 +339,10 @@ export default {
   'journeys.busy': 'Bħalissa qed ifittxu ħafna nies.',
   'journeys.again': 'Nerġgħu nippruvaw dalwaqt …',
   'journeys.whenBack': 'Aktar konnessjonijiet meta terġa’ tkun online.',
+  'connection.change': '{count} min biex tibdel',
+  'connection.then': 'imbagħad {count} min biex tibdel',
+  'connection.lateWhy': 'Tilħqu biss għax {line} għandu dewmien ta’ {count} min',
+  'connection.missed': 'Il-konnessjoni mitlufa',
 
   'address.stopTitle': 'Tluq minn {stop} fid-dirett',
   'address.stopWithTown': '{stop}, {town}',
