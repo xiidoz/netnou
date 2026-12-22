@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
-import { factsOf, isOpened, isVisit, reportOf, shortIp, Visits, visitsPattern } from '../server/lib/visits.js';
+import { factsOf, isOpened, isVisit, reportedAs, reportOf, shortIp, Visits, visitsPattern } from '../server/lib/visits.js';
 
 const UMAMI = '{"type":"event","payload":{"website":"7f3c","hostname":"{host}","url":"{path}","referrer":"{source}","language":"{language}","title":"{title}","ip":"{ip}","userAgent":"{browser}"}}';
 const BROWSER = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36';
@@ -296,4 +296,15 @@ test('reports go out one each, are dropped where too many are under way, and a f
     'Visits: reported to stats.example.org again',
     'Visits: cannot report to stats.example.org: no answer within 5 s',
   ]);
+});
+
+test('the connections from a stop to another are reported as the stop they start from, whether the timetable has the other or not (#430)', () => {
+  assert.equal(reportedAs('stop/alpha/to/beta'), 'stop/alpha');
+  assert.equal(reportedAs('stop/alpha/2/to/beta/3'), 'stop/alpha/2');
+  // (what is no address, as one mistyped, still says where to)
+  assert.equal(reportedAs('stop/alpha/to/Dr. Müller'), 'stop/alpha');
+  assert.equal(reportedAs('STOP/Alpha/TO/beta'), 'STOP/Alpha');
+  // (a stop named "To", the first and the second of the name)
+  for (const path of ['stop/alpha', 'stop/to', 'stop/to/2', 'line/to/bus/to', '']) assert.equal(reportedAs(path), path);
+  assert.equal(reportedAs('stop/to/to/to/2'), 'stop/to');
 });

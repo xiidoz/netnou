@@ -535,7 +535,12 @@ test('the address of the connections between two stops (#430): what it names, it
   assert.deepEqual((await get('/api/address?path=stop/alpha/to/beta')).json, { type: 'journeys', from: alpha, to: beta, path: 'stop/alpha/to/beta' });
   // (to the stop itself: the stop)
   assert.deepEqual((await get('/api/address?path=stop/alpha/to/alpha')).json, { type: 'stop', ...alpha });
-  for (const gone of ['stop/alpha/to/nirgends', 'stop/nirgends/to/beta']) assert.equal((await get(`/api/address?path=${gone}`)).status, 404, gone);
+  // (where one of them is gone, which: the page looks for it)
+  for (const gone of ['stop/alpha/to/nirgends', 'stop/nirgends/to/beta', 'stop/nirgends/to/nirgendwo']) {
+    const { status, json } = await get(`/api/address?path=${gone}`);
+    assert.deepEqual([status, json], [404, { error: 'not found', gone: 'stop/nirgends' }], gone);
+  }
+  assert.deepEqual((await get('/api/address?path=stop/nirgends')).json, { error: 'not found' });
   const page = await request('/stop/alpha/to/beta?lang=en');
   assert.equal(page.status, 200);
   const html = page.body.toString();
@@ -1364,6 +1369,11 @@ test('a visit of the page is reported to the analytics service the operator name
     assert.equal(list.url, '/live/stop/alpha?lang=en');
     assert.match(list.title, /Alpha/);
     assert.ok(!/beta/i.test(reports[3].body + reports[3].url + JSON.stringify(reports[3].headers)), reports[3].body);
+    // (also where the timetable does not have the one they go to, as after a new one: its page says so, and the visit nothing of it)
+    assert.equal((await request('/stop/alpha/to/frauenarzt-dr-mueller?lang=en', { headers: opened })).status, 404);
+    await reported(5);
+    assert.equal(JSON.parse(reports[4].body).payload.url, '/live/stop/alpha?lang=en');
+    assert.ok(!/frauenarzt/i.test(reports[4].body + reports[4].url + JSON.stringify(reports[4].headers)), reports[4].body);
     reports.length = 3;
 
     // no visits: the worker filling its cache, a script fetching the page, a prefetch, HEAD, Do Not Track and GPC, a script's request for data

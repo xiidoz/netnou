@@ -456,6 +456,12 @@ export function dayStartOf(date) {
   return (noon - offset) / 1000 - 12 * 3600;
 }
 
+/** The whole days from the date of one moment to that of a later one, where the area is: which a day of 23 or 25 hours, as where the clocks change, does not upset. */
+function daysBetween(epoch, later) {
+  const date = (at) => Date.parse(`${dayOf(at)}T00:00:00Z`);
+  return Math.round((date(later) - date(epoch)) / 86_400_000);
+}
+
 /**
  * When a moment was, as a note of how old what is shown is says it (#375):
  * its time of day; where it was on another day than `now` (where the area is,
@@ -465,13 +471,23 @@ export function dayStartOf(date) {
  */
 export function formatWhen(epoch, now) {
   const time = formatTime(epoch);
-  // (whole days between the two dates, which a day of 23 or 25 hours, as where the clocks change, does not upset)
-  const date = (at) => Date.parse(`${dayOf(at)}T00:00:00Z`);
-  const days = Math.round((date(now) - date(epoch)) / 86_400_000);
+  const days = daysBetween(epoch, now);
   if (!(days >= 1)) return time;
   if (days === 1) return t('when.yesterday', { time });
   if (days < 7) return t('when.weekday', { day: fullWeekdayFormat.format(epoch * 1000), time });
   return t('when.date', { date: dateFormat.format(epoch * 1000), time });
+}
+
+/**
+ * The day of a moment to come, as a heading over what leaves then (#430):
+ * "morgen", within a week the weekday, "Donnerstag", later the date,
+ * "24. November".
+ * @param epoch, now in epoch seconds
+ */
+export function formatDayAhead(epoch, now) {
+  const days = daysBetween(now, epoch);
+  if (days <= 1) return t('departures.tomorrow');
+  return (days < 7 ? fullWeekdayFormat : dateFormat).format(epoch * 1000);
 }
 
 /** Words as a list: "a, b und c". */

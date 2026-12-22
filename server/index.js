@@ -24,7 +24,7 @@ import { localDate, setTimeZone, timeZone } from './lib/time.js';
 import { sharesFor, thinOut, ZOOM_ALL, ZOOM_MIN } from './lib/thinning.js';
 import { LITE_AHEAD_S, MODES, lite } from './lib/timetable.js';
 import { describeBuild, githubReleases, UpdateChecker } from './lib/update.js';
-import { Visits } from './lib/visits.js';
+import { reportedAs, Visits } from './lib/visits.js';
 
 const log = (message) => console.log(`${new Date().toISOString()} ${message}`);
 
@@ -539,9 +539,8 @@ function serveAddress(req, res, url) {
         address.panel = panelHtml('line', line, at);
         answer = { now: at.now, ...line, path: named.path };
       } else if (named.type === 'journeys') {
-        // (the connections are searched for once the page asks; the visit is one of the stop they start from: where a
-        // rider goes is theirs, #430)
-        address.visited = { pathname: `/${found.from.path}`, title: addressTitle(addressesNow().stationWords(found.from.found, language, words).title, config.siteName) };
+        // (the connections are searched for once the page asks; the visit is one of the stop they start from, reportedAs)
+        address.visitedTitle = addressTitle(addressesNow().stationWords(found.from.found, language, words).title, config.siteName);
       } else {
         const trip = timetable.trip(timetable.tripId(found.trip), found.date, realtime.snapshot);
         if (trip) answer = { now: at.now, ...trip, address: named.path };
@@ -555,7 +554,8 @@ function serveAddress(req, res, url) {
   // (a trip lives for its day: not for search engines either)
   const headers = { ETag: etag, 'Cache-Control': 'no-cache', ...(askedLanguage ? {} : { Vary: 'Accept-Language' }), ...(status === 200 && !address.unlisted ? {} : NOT_LISTED), ...pageInline().headers };
   // (the page of a stop, a line, or of one no longer in the timetable is a visit as the page is)
-  visits?.seen(req, res, { pathname: url.pathname, title: titleOf(body.toString()), ...address.visited, asked: url.pathname, query: url.searchParams });
+  const visited = reportedAs(asked);
+  visits?.seen(req, res, { pathname: visited === asked ? url.pathname : `/${visited}`, title: address.visitedTitle ?? titleOf(body.toString()), asked: url.pathname, query: url.searchParams });
   if (status === 200 && etagMatches(req, etag)) {
     res.writeHead(304, { ...headers, Vary: varies(headers) });
     return res.end();
@@ -1033,8 +1033,14 @@ function handleApi(req, res, url) {
 
     case '/api/address': {
       // What the address of a stop, a line or a trip names now (#37, #178), for the page at it.
-      const named = addressed(url.searchParams.get('path') ?? '');
-      if (!named) return sendJson(req, res, 404, { error: 'not found' });
+      const asked = url.searchParams.get('path') ?? '';
+      const named = addressed(asked);
+      if (!named) {
+        // (of the two stops of connections the one that is not there, for the page to look for: #430)
+        const { type, from, to } = parseAddress(asked.toLowerCase()) ?? {};
+        const gone = type === 'journeys' ? [from, to].map(({ name, number }) => stopPath(name, number)).find((path) => !addressed(path)) : undefined;
+        return sendJson(req, res, 404, { error: 'not found', gone });
+      }
       return sendJson(req, res, 200, addressAnswer(named));
     }
 

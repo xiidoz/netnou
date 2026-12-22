@@ -684,8 +684,8 @@ export const busyText = (again, { t }) => (again ? `${t('journeys.busy')} ${t('j
 /**
  * The connections from a stop to another as their details list them: first
  * the walk, where the destination is within walking distance; those that
- * have not left, in the order they leave, those of tomorrow under a heading,
- * as of departures; and at the end the way to the later ones.
+ * have not left, in the order they leave, those of each day to come under its
+ * name (dayAhead); and at the end the way to the later ones.
  * @param data as api/journeys answers, with later ones after them (appendConnections)
  * @param context { change, waiting, busy, loadingLater, laterBusy, lost }
  *   beside what departures take: the rider's minutes to change; whether they
@@ -709,10 +709,19 @@ export function journeyLists(data, context) {
     h('span', { 'aria-hidden': 'true' }, h('b', {}, t('walk.minutes', { count: walk.minutes })), ' · ', t('walk.metres', { metres: walk.metres })),
     h('span', { class: 'spoken' }, [t('walk.said', { count: walk.minutes }), t('walk.metres', { metres: walk.metres })].join(commaOf(context.lang))))) : null;
   const list = (part) => h('ul', context.waiting ? { class: 'rows journeys waiting', 'aria-busy': 'true' } : { class: 'rows journeys' }, part);
-  const today = context.day(context.now);
-  const split = shown.findIndex((connection) => context.day(connectionLeaves(connection)) > today);
-  const top = [onFoot, ...(split < 0 ? rows : rows.slice(0, split))].filter(Boolean);
-  const lists = [context.waiting && context.busy ? crowded(context.busy === 'again') : null, top.length ? list(top) : null, ...(split < 0 ? [] : [h('h2', { class: 'rows-head day-head' }, t('departures.tomorrow')), list(rows.slice(split))])].filter(Boolean);
+  // (a list for each day, after today's under its name: the later ones go on for as long as they are asked for)
+  const days = [{ rows: onFoot ? [onFoot] : [] }];
+  let day = context.day(context.now);
+  shown.forEach((connection, k) => {
+    const leaves = connectionLeaves(connection);
+    if (context.day(leaves) > day) {
+      day = context.day(leaves);
+      days.push({ name: context.dayAhead(leaves, context.now), rows: [] });
+    }
+    days.at(-1).rows.push(rows[k]);
+  });
+  const lists = [context.waiting && context.busy ? crowded(context.busy === 'again') : null,
+    ...days.filter((one) => one.rows.length).flatMap((one) => [one.name ? h('h2', { class: 'rows-head day-head' }, one.name) : null, list(one.rows)])].filter(Boolean);
   if (context.lost) return [...lists, h('p', { class: 'panel-empty when-back' }, t('journeys.whenBack'))];
   if (!rows.length && data.later === null) {
     return [...lists, h('p', { class: 'panel-empty' }, t('journeys.none', { stop: data.to.name })), h('button', { type: 'button', class: 'retry', 'data-focus': 'other' }, t('journeys.other'))];

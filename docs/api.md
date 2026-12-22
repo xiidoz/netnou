@@ -1045,7 +1045,9 @@ lasts as long as the timetable. `path` is the address of what was
 found as it is now, which may differ from the one asked for. A name in an
 address is written in small letters, with ä as ae and the words joined by
 hyphens; the kind of a line is one of the [modes](#modes). 404
-`{ "error": "not found" }` for an address that names nothing.
+`{ "error": "not found" }` for an address that names nothing; of the
+connections between two stops with `gone`, the address of the one that is
+not in the timetable: `{ "error": "not found", "gone": "stop/erlangen" }`.
 
 ## Knots
 

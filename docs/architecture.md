@@ -984,8 +984,8 @@ otherwise a server would load a file written by older code:
   details of their own, at `stop/<from>/to/<to>`: what `/api/journeys` answers
   from now on, asked again every minute, as often as the realtime feed is
   fetched. The later ones a visitor has asked for stay after the new answer
-  (`mergeConnections`), unless they were for other minutes to change or
-  another walking pace. A ride has its delay as the flag a vehicle has on the
+  as they came (`mergeConnections`), unless they were for other minutes to
+  change or another walking pace; each day to come has its own heading. A ride has its delay as the flag a vehicle has on the
   map, and the sign of a warning where one only catches it because it is
   late: whoever gets off the ride before, walks and has the minutes to change
   is there after it was planned to leave (`caughtOnlyLate`). Where a visitor

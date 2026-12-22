@@ -138,6 +138,14 @@ export function isOpened(req) {
   return site === undefined || site === 'same-origin';
 }
 
+/**
+ * The path a visit of the page at a path is reported as: its own; that of the
+ * connections from a stop to another (stop/…/to/…, #430) as the stop they
+ * start from, also where the timetable does not have the other, or there is
+ * none yet to look in: where a rider goes is theirs.
+ */
+export const reportedAs = (path) => /^(stop\/.+?)\/to\//i.exec(path)?.[1] ?? path;
+
 /** An IP address without its end: an IPv4 address with its last number 0, of an IPv6 address the first 48 bits. */
 export function shortIp(ip) {
   if (net.isIPv4(ip)) return ip.replace(/\d+$/, '0');

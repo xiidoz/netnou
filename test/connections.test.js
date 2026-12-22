@@ -32,7 +32,7 @@ const DIRECT = connection(ride('RE 29', 'regional', '14:10', '14:25', { late: nu
 
 const answer = (connections, more = {}) => ({ now: T('13:37'), from: { id: '1', name: 'Nürnberg Plärrer', town: 'Nürnberg', path: 'stop/a' }, to: { id: '2', name: 'Erlangen', town: 'Erlangen', path: 'stop/b' }, path: 'stop/a/to/b', connections, walk: null, later: T('14:11'), ...more });
 const words = (texts, lang) => ({ t: (key, params) => translate(key, params, texts), lang });
-const drawing = (more = {}) => ({ ...words(en, 'en'), time: (at) => new Date(at * 1000).toISOString().slice(11, 16), day: (at) => new Date(at * 1000).toISOString().slice(0, 10), now: T('13:37'), live: true, change: 1, pace: 5, ...more });
+const drawing = (more = {}) => ({ ...words(en, 'en'), time: (at) => new Date(at * 1000).toISOString().slice(11, 16), day: (at) => new Date(at * 1000).toISOString().slice(0, 10), dayAhead: (at, now) => (Math.floor(at / 86_400) - Math.floor(now / 86_400) === 1 ? 'tomorrow' : `on the ${new Date(at * 1000).getUTCDate()}`), now: T('13:37'), live: true, change: 1, pace: 5, ...more });
 const html = (nodes) => [nodes].flat().map(toHtml).join('');
 
 test('a ride caught only because it is late: the rider is at its stop after it was planned to leave', () => {
@@ -124,6 +124,14 @@ test('how long a connection takes: by the minutes shown, over an hour in hours, 
   assert.ok(out.includes('23:40 – 00:35 · 55 min'), out);
   assert.match(out, /<\/ul><h2 class="rows-head day-head">tomorrow<\/h2><ul class="rows journeys"><li>/);
   assert.ok(out.includes('Leaves 00:10, arrives 02:15, 2 hours 5 minutes, direct. In 40 minutes.'), out);
+});
+
+test('each day of a list has its own heading: the later ones asked for go on beyond tomorrow', () => {
+  const at = (day, hhmm = '07:10') => connection(ride('R1', 'regional', hhmm, '08:00', { day }));
+  const headings = (connections) => [...html(journeyLists(answer(connections), drawing())).matchAll(/<h2 class="rows-head day-head">([^<]+)<\/h2>|(\d\d:\d\d) – /g)].map(([, head, time]) => head ?? time);
+  assert.deepEqual(headings([at(16, '14:00'), at(17), at(17, '07:40'), at(18), at(23)]), ['14:00', 'tomorrow', '07:10', '07:40', 'on the 18', '07:10', 'on the 23', '07:10']);
+  // (nothing today, nor tomorrow, as from a Friday evening: no heading without rows)
+  assert.deepEqual(headings([at(18), at(18, '07:40')]), ['on the 18', '07:10', '07:40']);
 });
 
 test('a destination in walking distance has the walk first; without any connection that is all, and the word that there is none', () => {

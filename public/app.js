@@ -9,7 +9,7 @@
 // lines, stops and operators, and the notes of the feed.
 
 import { parseAddress, stopPathAt, wordsOf } from './address.js';
-import { APP_NAME, browserLanguage, chooseLanguage, commaOf, dayOf, dayStartOf, formatHour, formatList, formatNumber, formatTime, formatWeekday, formatWhen, fromAddress, isolatedEach, keepLanguage, LANGUAGES, languageToOffer, loadLanguage, pageTexts, primaryCode, READMES, rightToLeft, sentInAnother, setTimeZone, storageWorks, storedLanguage, t, textDirection, textsOf, towards, translatePage, withoutIsolates, withPlainMarks } from './i18n.js';
+import { APP_NAME, browserLanguage, chooseLanguage, commaOf, dayOf, dayStartOf, formatDayAhead, formatHour, formatList, formatNumber, formatTime, formatWeekday, formatWhen, fromAddress, isolatedEach, keepLanguage, LANGUAGES, languageToOffer, loadLanguage, pageTexts, primaryCode, READMES, rightToLeft, sentInAnother, setTimeZone, storageWorks, storedLanguage, t, textDirection, textsOf, towards, translatePage, withoutIsolates, withPlainMarks } from './i18n.js';
 import { languageFound, languageOrder, nameAlone, nameIn, secondName } from './languages.js';
 import { FAVOURITE_NAME_ZOOM, HEART_MIDDLE, NAME_HEIGHT, PLACES_ZOOM, RAIL_MODES, heartMark, joiningLines, mergePlaces, namePrecedence, namedAt, placeNames, stopMark, townToShow, townsAlong, withoutStyleStops } from './stops.js';
 import { favouritesFrom, isFavourite, lineFavourite, metres, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from './favourites.js';
@@ -291,7 +291,7 @@ const touchScreen = matchMedia('(pointer: coarse)');
  * whether the screen is touched, for how high the rows of a line are.
  */
 function drawing() {
-  return { t, lang: language, time: formatTime, day: dayOf, dayStart: dayStartOf, hour: formatHour, weekday: formatWeekday, list: formatList, now: now(), times: state.times, touch: touchScreen.matches, live: delaysLive(), stale: staleness() === 1, colorBy: state.colorBy, flags: state.flags, moving: true, favourite: favouriteStop, chosen: (stop) => stop.id === state.selection?.fromStop?.id, lost: heldShown(), laterKnown: !heldShown() || !(now() - shownAt(state.selection) > LATER_S), staleS: STALE_S };
+  return { t, lang: language, time: formatTime, day: dayOf, dayStart: dayStartOf, hour: formatHour, weekday: formatWeekday, dayAhead: formatDayAhead, list: formatList, now: now(), times: state.times, touch: touchScreen.matches, live: delaysLive(), stale: staleness() === 1, colorBy: state.colorBy, flags: state.flags, moving: true, favourite: favouriteStop, chosen: (stop) => stop.id === state.selection?.fromStop?.id, lost: heldShown(), laterKnown: !heldShown() || !(now() - shownAt(state.selection) > LATER_S), staleS: STALE_S };
 }
 
 // The icons on the page's own buttons are from Material Design Icons
@@ -5846,6 +5846,9 @@ $('map').addEventListener('click', (event) => {
 });
 
 function closePanel() {
+  // (a search for a stop to go to goes first, with its step, and the details once that has gone)
+  if (state.adding) closeSearch();
+  if (afterStepBack(closePanel)) return;
   state.moves = (state.moves ?? 0) + 1;
   // (what Enter on the map opened goes under the crosshair again only as those very details close: see "the crosshair")
   if (!openedByCross(state.selection)) cross.opened = null;
@@ -5859,7 +5862,6 @@ function closePanel() {
   // (asked before a board that closes builds the details anew: see below)
   const keyboard = panel.contains(document.activeElement) && document.activeElement.matches(':focus-visible');
   focusBack = null;
-  if (state.adding) closeSearch();
   // (a board closes with its details; its address stays as it was, the step back to it)
   if (state.board !== null) setBoard(null, false);
   const picked = pickedQuery();
@@ -6018,7 +6020,7 @@ async function openAddress(loaded = false) {
   const held = heldAt(path);
   // (and connections at once in any case, which take the server a moment to search for: what they were, while they are asked for anew, #430)
   if (held && (connectionLost() || state.selection?.failing || held.selection.type === 'journeys')) {
-    restoreHeld(held, path, true);
+    restoreHeld(held, path);
     return true;
   }
   // (an answer that takes long: the details of the address left are not shown under this one meanwhile)
@@ -6040,7 +6042,10 @@ async function openAddress(loaded = false) {
   if (res.status === 503) return loaded ? false : addressLost(path, loaded);
   if (!res.ok) {
     // (a board of several stops goes on with the others: see "a board of several stops")
-    if (!(await openNextStop(path))) addressGone(path);
+    if (await openNextStop(path)) return true;
+    // (of two stops which is not there, #430)
+    const { gone } = await res.json().catch(() => ({}));
+    if (here() === path && state.moves === moves) addressGone(path, gone);
     return true;
   }
   let found;
@@ -6203,8 +6208,12 @@ async function openFavouriteStop(stop) {
   return true;
 }
 
-/** Says that the address names nothing now, and looks for the name in it. */
-function addressGone(path) {
+/**
+ * Says that the address names nothing now, and looks for the name in it.
+ * @param stop of the connections between two stops the address of the one
+ *   that is not there, as api/address says it
+ */
+function addressGone(path, stop = path) {
   state.selection = null;
   document.title = withPlainMarks(pageTitle);
   markLost(false);
@@ -6215,8 +6224,8 @@ function addressGone(path) {
   panelHead.replaceChildren();
   const gone = path.startsWith('stop/') ? t('address.stopGone') : path.startsWith('line/') ? t('address.lineGone') : path.startsWith('trip/') ? t('address.tripGone') : t('address.gone');
   panelBody.replaceChildren(el('p', { class: 'panel-empty', text: gone }));
-  const named = parseAddress(path);
-  if (!named) return;
+  const named = parseAddress(stop);
+  if (!named?.name) return;
   $('controls').classList.add('searching');
   searchField.value = wordsOf(named.name);
   runSearch();
@@ -6231,6 +6240,29 @@ function goStepBack(after = () => {}) {
   stepBack = after;
   history.back();
 }
+
+/**
+ * Has what writes an address wait while the page goes a step back by itself:
+ * the browser does so a moment later, and would undo what came meanwhile.
+ * @returns whether it waits; else it is for the caller to do at once
+ */
+function afterStepBack(action) {
+  if (!stepBack) return false;
+  const before = stepBack;
+  stepBack = () => {
+    before();
+    action();
+  };
+  return true;
+}
+// (so does the click of the very press that shut the search: that of a finger comes in the same moment, and does then
+// what it would have done)
+document.addEventListener('click', (event) => {
+  const { target } = event;
+  if (!afterStepBack(() => target.dispatchEvent(new event.constructor(event.type, event)))) return;
+  event.stopImmediatePropagation();
+  event.preventDefault();
+}, true);
 
 /**
  * Opens the search for the stop to go to.
@@ -6727,6 +6759,8 @@ function takeConnections(selection, data) {
   const asked = `${state.change} ${state.pace}`;
   const kept = selection.askedWith === asked ? selection.data : null;
   Object.assign(selection, { start: data.from, goal: data.to, askedWith: asked });
+  // (it has answered again: that it was asked too much for the later ones is no longer so)
+  selection.laterBusy = false;
   return mergeConnections(kept, data);
 }
 
@@ -6741,7 +6775,12 @@ async function loadLaterConnections(byKeyboard) {
   const res = await askServer(selectionUrl({ ...selection, since: selection.data.later })).catch(() => null);
   const more = res?.ok ? await res.json().catch(() => null) : null;
   selection.loadingLater = false;
-  if (selection.askedWith !== askedWith) return;
+  const open = state.selection === selection && !selection.left;
+  // (for a pace or minutes the list is not for any more: the button is there for its own later ones)
+  if (selection.askedWith !== askedWith) {
+    if (open) showSelection();
+    return;
+  }
   // (too many questions: said above the button, which asks again)
   selection.laterBusy = res?.status === 503;
   if (more) {
@@ -6750,7 +6789,7 @@ async function loadLaterConnections(byKeyboard) {
     const next = selection.data.connections.find((one) => !had.has(connectionKey(one)));
     if (byKeyboard && next) focusNext = `journey ${connectionKey(next)}`;
   }
-  if (state.selection !== selection || selection.left) return;
+  if (!open) return;
   showSelection();
   if (byKeyboard && more) showFocused(document.activeElement);
   if (selection.laterBusy) say(t('journeys.busy'));

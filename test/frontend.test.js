@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
-import { ATTRIBUTES, commaOf, dayOf, dayStartOf, formatNumber, formatsFrom, formatTime, formatWhen, isolatedEach, LANGUAGES, languageToOffer, listedIn, loadLanguage, pageTexts, pickLanguage, plainLocale, READMES, RIGHT_TO_LEFT_CODES, sentInAnother, setTimeZone, t, textDirection, textsIn, textsOf, timeRange, withoutIsolates, withPlainMarks } from '../public/i18n.js';
+import { ATTRIBUTES, commaOf, dayOf, dayStartOf, formatDayAhead, formatNumber, formatsFrom, formatTime, formatWhen, isolatedEach, LANGUAGES, languageToOffer, listedIn, loadLanguage, pageTexts, pickLanguage, plainLocale, READMES, RIGHT_TO_LEFT_CODES, sentInAnother, setTimeZone, t, textDirection, textsIn, textsOf, timeRange, withoutIsolates, withPlainMarks } from '../public/i18n.js';
 import { serviceDayStart, setTimeZone as setServerZone } from '../server/lib/time.js';
 import en from '../public/locales/en.js';
 import { languageFound, languageOrder, nameAlone, nameIn, secondName } from '../public/languages.js';
@@ -483,6 +483,35 @@ test('"Where to?" is a step of its own that Back ends alone, and that the list o
   assert.match(app, /addEventListener\('popstate', \(\) => \{\s*if \(stepBack\) \{\s*const after = stepBack;\s*stepBack = null;\s*after\(\);\s*return;\s*\}\s*if \(state\.adding\?\.where\) \{\s*state\.adding\.where\.step = false;\s*closeSearch\(\);\s*return;\s*\}/);
   // shut any other way, the step goes too
   assert.match(app, /if \(adding\.where\?\.step\) \{\s*adding\.where\.step = false;\s*goStepBack\(\);\s*\}/);
+});
+
+test('while the page goes a step back by itself, what writes an address waits for it: the click that shut the search, and the details closing (#430)', () => {
+  const app = withoutComments(read('app.js'));
+  // (the browser goes back a moment later, and would undo what was written meanwhile; a finger's click comes before that)
+  assert.match(app, /function afterStepBack\(action\) \{\s*if \(!stepBack\) return false;\s*const before = stepBack;\s*stepBack = \(\) => \{\s*before\(\);\s*action\(\);\s*\};\s*return true;\s*\}/);
+  assert.match(app, /document\.addEventListener\('click', \(event\) => \{\s*const \{ target \} = event;\s*if \(!afterStepBack\(\(\) => target\.dispatchEvent\(new event\.constructor\(event\.type, event\)\)\)\) return;\s*event\.stopImmediatePropagation\(\);\s*event\.preventDefault\(\);\s*\}, true\);/);
+  assert.match(app, /function closePanel\(\) \{\s*if \(state\.adding\) closeSearch\(\);\s*if \(afterStepBack\(closePanel\)\) return;/);
+});
+
+test('back at a list of connections the page shows it as it was, and says that it is offline only where it is (#430)', () => {
+  const app = withoutComments(read('app.js'));
+  assert.match(app, /if \(held && \(connectionLost\(\) \|\| state\.selection\?\.failing \|\| held\.selection\.type === 'journeys'\)\) \{\s*restoreHeld\(held, path\);\s*return true;/);
+  assert.match(app, /const lost = !connecting && \(lostNow \|\| connectionLost\(\) \|\| Boolean\(state\.selection\?\.failing\)\);/);
+});
+
+test('an address of connections whose stop is gone looks for the one that is (#430)', () => {
+  const app = withoutComments(read('app.js'));
+  assert.match(app, /const \{ gone \} = await res\.json\(\)\.catch\(\(\) => \(\{\}\)\);/);
+  assert.match(app, /addressGone\(path, gone\);/);
+  assert.match(app, /function addressGone\(path, stop = path\) \{/);
+  assert.match(app, /const named = parseAddress\(stop\);/);
+});
+
+test('later connections on their way or refused are said as long as they are, not until the list is drawn again (#430)', () => {
+  const app = withoutComments(read('app.js'));
+  // (asked for with a pace that has changed meanwhile: not taken, and the button is itself again)
+  assert.match(app, /const open = state\.selection === selection && !selection\.left;\s*if \(selection\.askedWith !== askedWith\) \{\s*if \(open\) showSelection\(\);\s*return;\s*\}/);
+  assert.match(app, /function takeConnections\(selection, data\) \{[\s\S]*?selection\.laterBusy = false;[\s\S]*?return mergeConnections\(kept, data\);/);
 });
 
 test('the list of connections asks again by itself, with its own minutes and pace, and keeps nothing of an answer with others (#430)', () => {
@@ -1130,6 +1159,20 @@ test('texts with placeholders and plural forms, numbers and times in the languag
   // the regional variant the browser asks for decides how times are written
   await loadLanguage('en', ['de', 'en-GB']);
   assert.equal(formatTime(0), '01:00');
+});
+
+test('a day to come is said as a heading: tomorrow, the weekday within a week, later its date (#430)', async () => {
+  const at = (iso) => Date.parse(iso) / 1000;
+  setTimeZone('Europe/Berlin');
+  // (Tuesday, 17 November, 15:37 in Nürnberg)
+  const now = at('2026-11-17T14:37:00Z');
+  await loadLanguage('de', ['de-DE']);
+  // (by the dates where the area is: 0:10 is tomorrow at 15:37, in 8 hours)
+  assert.deepEqual(['2026-11-17T23:10:00Z', '2026-11-18T12:37:00Z', '2026-11-19T06:10:00Z', '2026-11-23T06:10:00Z', '2026-11-24T06:10:00Z'].map((iso) => formatDayAhead(at(iso), now)), ['morgen', 'morgen', 'Donnerstag', 'Montag', '24. November']);
+  // (the night the clocks go back has 25 hours, and is one day)
+  assert.equal(formatDayAhead(at('2026-10-25T22:37:00Z'), at('2026-10-24T12:37:00Z')), 'morgen');
+  await loadLanguage('en', ['en-GB']);
+  assert.deepEqual(['2026-11-18T12:37:00Z', '2026-11-19T06:10:00Z', '2026-11-24T06:10:00Z'].map((iso) => formatDayAhead(at(iso), now)), ['tomorrow', 'Thursday', '24 November']);
 });
 
 test('a time of another day than now is said with its day: yesterday, a weekday of the week before, earlier its date (#375)', async () => {
