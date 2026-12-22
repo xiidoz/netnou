@@ -370,6 +370,7 @@ export default {
   'address.tripTitle': '{line} zuwa {to} kai tsaye',
   'address.tripDescription': '{line} zuwa {to}, daga {from} da ƙarfe {time} a ranar {day}: kai tsaye a taswira, tare da jinkirinsa a kowace tasha.',
   'address.journeysTitle': 'Hanyoyin tafiya daga {from} zuwa {to}',
+  'address.connectionTitle': '{times} daga {from} zuwa {to}',
   'address.tripGone': 'Wannan tafiyar ba ta cikin jadawali.',
   'address.gone': 'Wannan shafin babu shi.',
   'address.kind.subway': 'U-Bahn',

@@ -370,6 +370,7 @@ export default {
   'address.tripTitle': '{line} para {to} em direto',
   'address.tripDescription': '{line} para {to}, de {from} às {time} do dia {day}: em direto no mapa, com o atraso em cada paragem.',
   'address.journeysTitle': 'Ligações de {from} para {to}',
+  'address.connectionTitle': '{times} de {from} para {to}',
   'address.tripGone': 'Esta viagem não está no horário.',
   'address.gone': 'Esta página não existe.',
   'address.kind.subway': 'U-Bahn',

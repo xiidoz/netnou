@@ -371,6 +371,7 @@ export default {
   'address.tripTitle': '{line} {to} की ओर लाइव',
   'address.tripDescription': '{line} {to} की ओर, {from} से {day} को {time} पर: मैप पर लाइव, हर स्टॉप पर देरी के साथ।',
   'address.journeysTitle': '{from} से {to} तक के रास्ते',
+  'address.connectionTitle': '{times}, {from} से {to} तक',
   'address.tripGone': 'यह फेरा समय-सारणी में नहीं है।',
   'address.gone': 'यह पेज मौजूद नहीं है।',
   'address.kind.subway': 'U-Bahn',

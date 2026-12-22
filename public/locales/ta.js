@@ -370,6 +370,7 @@ export default {
   'address.tripTitle': '{line} {to} நோக்கி, நேரலை',
   'address.tripDescription': '{line} {to} நோக்கி, {from} நிறுத்தத்திலிருந்து {day} {time} புறப்பாடு: வரைபடத்தில் நேரலையாக, ஒவ்வொரு நிறுத்தத்திலும் அதன் தாமதத்துடன்.',
   'address.journeysTitle': '{from} முதல் {to} வரை செல்லும் வழிகள்',
+  'address.connectionTitle': '{times}, {from} முதல் {to} வரை',
   'address.tripGone': 'இந்தப் பயணம் கால அட்டவணையில் இல்லை.',
   'address.gone': 'இந்தப் பக்கம் இல்லை.',
   'address.kind.subway': 'U-Bahn',

@@ -109,6 +109,7 @@ Server (`server/`):
 | `lib/realtime-worker.js` | the thread that fetches the feed, reads it and matches it |
 | `lib/journeys.js` | the search for connections (`Journeys`): the routes of the timetable with their trips in order, the walks between stations within 1 km, lower bounds of the time to a destination, the earliest arrivals by number of rides with live data, and the connections of an answer, each from its latest departure |
 | `lib/journeys-thread.js` | starts the thread that searches connections for the timetable in use, hands it one question at a time and the live data when it has changed, keeps answers 30 s (`JourneyThread`); the answer of `/api/journeys` (`answerOf`) |
+| `lib/connection.js` | one connection as it is now, put together again from its rides without a search (`connectionOf`), for `/api/connection` |
 | `lib/journeys-worker.js` | the thread that searches connections over the dataset's shared memory |
 | `lib/snapshot.js` | the realtime data of one fetch in columns: filled while the feed is read (`Gathering`), read by the timetable (`Snapshot`) |
 | `lib/search-list.js` | the list the page searches in, as small as it gets: the stations in an order in which neighbours follow each other, with their places as differences and their towns named once, and the lines by operator (`searchList`); finds the station the list has at a place |
@@ -615,6 +616,17 @@ be changed without a dependency. `get` has one limit for the whole request,
 started at the first question for a timetable, over the same shared memory;
 one question at a time, at most 20 waiting (one more is answered 503 at
 once), answers kept for 30 seconds (`lib/journeys-thread.js`).
+
+`/api/connection` searches for nothing
+([#430](https://github.com/xiidoz/netnou/issues/430)): it is asked for by the
+rides of a connection and says how they are now, so one a rider has chosen
+stays the same connection when a train is late and the search would by now
+offer another (`lib/connection.js`). It takes about as long as the details of
+its trips, and is answered in the server's own thread. Its address names each
+ride as people do, by its line, when it is planned to leave and the stops
+where one gets on and off, as ids change with every timetable. A ride one
+only catches because it is late can be planned before the one ahead of it
+comes in, so each is looked for from three hours before that.
 
 - **Round by round.** The search (RAPTOR: Delling, Pajor and Werneck, 2012)
   goes round by round, one ride more in each, over routes whose trips keep

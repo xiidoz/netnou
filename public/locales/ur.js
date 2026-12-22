@@ -371,6 +371,7 @@ export default {
   'address.tripTitle': '{line} {to} کی طرف لائیو',
   'address.tripDescription': '{line} {to} کی طرف، {from} سے {day} کو {time} پر: نقشے پر لائیو، ہر اسٹاپ پر اپنی تاخیر کے ساتھ۔',
   'address.journeysTitle': '{from} سے {to} تک کے راستے',
+  'address.connectionTitle': '{times} {from} سے {to} تک',
   'address.tripGone': 'یہ ٹرپ ٹائم ٹیبل میں نہیں ہے۔',
   'address.gone': 'یہ صفحہ موجود نہیں۔',
   'address.kind.subway': 'U-Bahn',

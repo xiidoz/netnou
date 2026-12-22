@@ -371,6 +371,7 @@ export default {
   'address.tripTitle': '{line}（开往{to}）实时动态',
   'address.tripDescription': '{line}开往{to}，{day}{time}从{from}发车：在地图上实时查看，附每一站的晚点信息。',
   'address.journeysTitle': '从{from}到{to}的路线',
+  'address.connectionTitle': '{times} 从{from}到{to}',
   'address.tripGone': '时刻表中没有这个班次。',
   'address.gone': '此页面不存在。',
   'address.kind.subway': 'U-Bahn',

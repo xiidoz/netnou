@@ -370,6 +370,7 @@ export default {
   'address.tripTitle': '{line} per {to} in diretta',
   'address.tripDescription': '{line} per {to}, da {from} alle {time} del {day}: in diretta sulla mappa, con il ritardo a ogni fermata.',
   'address.journeysTitle': 'Collegamenti da {from} a {to}',
+  'address.connectionTitle': '{times} da {from} a {to}',
   'address.tripGone': 'Questa corsa non è nell’orario.',
   'address.gone': 'Questa pagina non esiste.',
   'address.kind.subway': 'U-Bahn',

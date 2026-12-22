@@ -370,6 +370,7 @@ export default {
   'address.tripTitle': '{line} lejn {to} fid-dirett',
   'address.tripDescription': '{line} lejn {to}, minn {from} ({day}, {time}): fid-dirett fuq il-mappa, bid-dewmien f’kull waqfa.',
   'address.journeysTitle': 'Konnessjonijiet minn {from} sa {to}',
+  'address.connectionTitle': '{times} minn {from} sa {to}',
   'address.tripGone': 'Dan il-vjaġġ mhuwiex fl-orarju.',
   'address.gone': 'Din il-paġna ma teżistix.',
   'address.kind.subway': 'U-Bahn',

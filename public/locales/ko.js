@@ -371,6 +371,7 @@ export default {
   'address.tripTitle': '{line} {to}행 실시간 운행 정보',
   'address.tripDescription': '{line} {to}행, {day} {time} {from} 출발: 지도에서 실시간 확인, 정류장마다 지연 정보 포함.',
   'address.journeysTitle': '{from}에서 {to}까지 가는 경로',
+  'address.connectionTitle': '{times} {from}에서 {to}까지',
   'address.tripGone': '이 운행은 시간표에 없어요.',
   'address.gone': '이 페이지는 없어요.',
   'address.kind.subway': 'U-Bahn',

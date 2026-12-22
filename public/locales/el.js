@@ -371,6 +371,7 @@ export default {
   'address.tripTitle': '{line} προς {to} ζωντανά',
   'address.tripDescription': '{line} προς {to}, αναχώρηση από {from} στις {day}, ώρα {time}: ζωντανά στον χάρτη, με την καθυστέρηση σε κάθε στάση.',
   'address.journeysTitle': 'Δρομολόγια από {from} προς {to}',
+  'address.connectionTitle': '{times} από {from} προς {to}',
   'address.tripGone': 'Αυτό το δρομολόγιο δεν υπάρχει στο ωράριο.',
   'address.gone': 'Αυτή η σελίδα δεν υπάρχει.',
   'address.kind.subway': 'U-Bahn',

@@ -371,6 +371,7 @@ export default {
   'address.tripTitle': '{line} smer {to} naživo',
   'address.tripDescription': '{line} smer {to}, odchod zo zastávky {from} {day} o {time}: naživo na mape, s meškaním na každej zastávke.',
   'address.journeysTitle': 'Spojenia z {from} do {to}',
+  'address.connectionTitle': '{times} z {from} do {to}',
   'address.tripGone': 'Tento spoj nie je v cestovnom poriadku.',
   'address.gone': 'Táto stránka neexistuje.',
   'address.kind.subway': 'U-Bahn',

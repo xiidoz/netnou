@@ -370,6 +370,7 @@ export default {
   'address.tripTitle': '{line} kwenda {to} mubashara',
   'address.tripDescription': '{line} kwenda {to}, kutoka {from} mnamo {time} tarehe {day}: mubashara kwenye ramani, pamoja na kuchelewa kwake katika kila kituo.',
   'address.journeysTitle': 'Safari kutoka {from} hadi {to}',
+  'address.connectionTitle': '{times} kutoka {from} hadi {to}',
   'address.tripGone': 'Safari hii haimo kwenye ratiba.',
   'address.gone': 'Ukurasa huu haupo.',
   'address.kind.subway': 'U-Bahn',

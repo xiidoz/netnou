@@ -371,6 +371,7 @@ export default {
   'address.tripTitle': '{line} papuntang {to} live',
   'address.tripDescription': '{line} papuntang {to}, aalis sa {from} nang {time} sa {day}: live sa mapa, kasama ang antala nito sa bawat hintuan.',
   'address.journeysTitle': 'Mga biyahe mula {from} papuntang {to}',
+  'address.connectionTitle': '{times} mula {from} papuntang {to}',
   'address.tripGone': 'Wala ang biyaheng ito sa iskedyul.',
   'address.gone': 'Walang ganitong pahina.',
   'address.kind.subway': 'U-Bahn',

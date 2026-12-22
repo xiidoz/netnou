@@ -371,6 +371,7 @@ export default {
   'address.tripTitle': '{line} {to} অভিমুখে লাইভ',
   'address.tripDescription': '{line} {to} অভিমুখে, {from} থেকে {day} {time}-এ: ম্যাপে লাইভ, প্রতিটি স্টপে দেরিসহ।',
   'address.journeysTitle': '{from} থেকে {to} যাত্রা',
+  'address.connectionTitle': '{times}, {from} থেকে {to}',
   'address.tripGone': 'এই ট্রিপটি সময়সূচিতে নেই।',
   'address.gone': 'এই পেজটি নেই।',
   'address.kind.subway': 'U-Bahn',

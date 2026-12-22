@@ -371,6 +371,7 @@ export default {
   'address.tripTitle': '{line} mod {to} live',
   'address.tripDescription': '{line} mod {to}, fra {from} kl. {time} den {day}: live på kortet med forsinkelsen ved hvert stoppested.',
   'address.journeysTitle': 'Forbindelser fra {from} til {to}',
+  'address.connectionTitle': '{times} fra {from} til {to}',
   'address.tripGone': 'Denne tur findes ikke i køreplanen.',
   'address.gone': 'Denne side findes ikke.',
   'address.kind.subway': 'U-Bahn',

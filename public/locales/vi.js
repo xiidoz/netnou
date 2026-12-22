@@ -371,6 +371,7 @@ export default {
   'address.tripTitle': '{line} hướng {to} trực tiếp',
   'address.tripDescription': '{line} hướng {to}, khởi hành từ {from} lúc {time} ngày {day}: xem trực tiếp trên bản đồ, kèm thời gian trễ tại mỗi trạm dừng.',
   'address.journeysTitle': 'Hành trình từ {from} đến {to}',
+  'address.connectionTitle': '{times} từ {from} đến {to}',
   'address.tripGone': 'Chuyến này không có trong lịch trình.',
   'address.gone': 'Trang này không tồn tại.',
   'address.kind.subway': 'U-Bahn',

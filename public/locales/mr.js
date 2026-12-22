@@ -371,6 +371,7 @@ export default {
   'address.tripTitle': '{line} {to} कडे लाइव्ह',
   'address.tripDescription': '{line} {to} कडे, {from} येथून {day} रोजी {time} ला: नकाशावर लाइव्ह, प्रत्येक थांब्यावरील उशिरासह.',
   'address.journeysTitle': '{from} ते {to} मार्ग',
+  'address.connectionTitle': '{times}, {from} ते {to}',
   'address.tripGone': 'ही फेरी वेळापत्रकात नाही.',
   'address.gone': 'हे पेज अस्तित्वात नाही.',
   'address.kind.subway': 'U-Bahn',

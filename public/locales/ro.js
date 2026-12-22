@@ -370,6 +370,7 @@ export default {
   'address.tripTitle': '{line} spre {to} în timp real',
   'address.tripDescription': '{line} spre {to}, din {from} la {time}, pe {day}: în direct pe hartă, cu întârzierea în fiecare stație.',
   'address.journeysTitle': 'Legături de la {from} la {to}',
+  'address.connectionTitle': '{times} de la {from} la {to}',
   'address.tripGone': 'Această cursă nu e în orar.',
   'address.gone': 'Această pagină nu există.',
   'address.kind.subway': 'U-Bahn',

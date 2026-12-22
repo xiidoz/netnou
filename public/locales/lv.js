@@ -370,6 +370,7 @@ export default {
   'address.tripTitle': '{line} virzienā {to} reāllaikā',
   'address.tripDescription': '{line} virzienā {to}, no pieturas {from} plkst. {time} ({day}): reāllaikā kartē, ar kavējumu katrā pieturā.',
   'address.journeysTitle': 'Savienojumi: {from} – {to}',
+  'address.connectionTitle': '{times}, {from} – {to}',
   'address.tripGone': 'Šī reisa nav kustības sarakstā.',
   'address.gone': 'Šādas lapas nav.',
   'address.kind.subway': 'U-Bahn',

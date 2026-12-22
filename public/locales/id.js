@@ -371,6 +371,7 @@ export default {
   'address.tripTitle': '{line} ke {to} real-time',
   'address.tripDescription': '{line} ke {to}, berangkat dari {from} pukul {time} pada {day}: tampil langsung di peta, dengan keterlambatannya di setiap halte.',
   'address.journeysTitle': 'Rute dari {from} ke {to}',
+  'address.connectionTitle': '{times} dari {from} ke {to}',
   'address.tripGone': 'Perjalanan ini tidak ada di jadwal.',
   'address.gone': 'Halaman ini tidak ada.',
   'address.kind.subway': 'U-Bahn',

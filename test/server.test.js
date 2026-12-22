@@ -609,6 +609,73 @@ test('/api/journeys: the connections between two stations (#429)', async () => {
   }
 });
 
+test('a connection is asked for by its rides, and has an address (#430)', async () => {
+  await until(async () => (await get('/api/departures?station=B')).json.departures, 'the timetable');
+  const { now } = (await get('/api/departures?station=B')).json;
+  const list = (await get(`/api/journeys?from=A&to=B&since=${now + 3600}`)).json;
+  const [first] = list.connections;
+  const [leg] = first.legs;
+  const asked = `${leg.trip}.${leg.from.call}.${leg.until.call}`;
+  const { status, json } = await get(`/api/connection?rides=${asked}&from=A&to=B`);
+  assert.equal(status, 200);
+  // (as the list has it, with the two ends, and each ride's stops and way as the details of its trip have them)
+  assert.deepEqual([json.connection, json.from, json.to, json.list], [first, list.from, list.to, list.path]);
+  const trip = (await get(`/api/trip?id=${leg.trip}`)).json;
+  assert.deepEqual(json.rides, [{ trip: leg.trip, realtime: trip.realtime, cancelled: false, path: [49.4, 11, 49.5, 11], stops: trip.stops.slice(leg.from.call, leg.until.call + 1) }]);
+  assert.ok(json.now >= now);
+  // (its address: the day and the time it is planned to leave, in the time zone of the instance)
+  const leaves = new Date(leg.from.dep * 1000).toISOString();
+  assert.equal(first.path, `stop/alpha/to/beta/${leaves.slice(0, 10)}/${leaves.slice(11, 13)}00-u1/alpha/beta`);
+  assert.equal(json.path, first.path);
+
+  const named = await get(`/api/address?path=${first.path}`);
+  const { path: from } = list.from;
+  // (the shuttle of several service days leaves at that minute, and one address is that of each of them)
+  const { rides } = named.json;
+  const again = (await get(`/api/connection?rides=${rides}&from=A&to=B`)).json;
+  const planned = ({ legs: [{ from, until }] }) => [from.dep, until.arr];
+  assert.deepEqual([planned(again.connection), again.path], [planned(first), first.path]);
+  assert.deepEqual([named.status, named.json], [200, { type: 'connection', rides, from: { name: 'Alpha', lat: 49.4, lon: 11, path: from }, to: { name: 'Beta', lat: 49.5, lon: 11, path: 'stop/beta' }, list: 'stop/alpha/to/beta', path: first.path }]);
+  const page = await request(`/${first.path}`);
+  assert.equal(page.status, 200);
+  const html = page.body.toString();
+  const clock = (time) => new Date(time * 1000).toISOString().slice(11, 16);
+  assert.ok(html.includes(`<title>${clock(again.connection.departure)} – ${clock(again.connection.arrival)} von Alpha nach Beta – `), /<title>.*<\/title>/.exec(html)?.[0]);
+  assert.match(html, /<base href="(\.\.\/){7}">/);
+  assert.equal(page.headers['x-robots-tag'], 'noindex');
+  const sent = await request(`/${first.path.replace('alpha', 'Alpha')}`);
+  assert.deepEqual([sent.status, sent.headers.location], [301, `${'../'.repeat(7)}${first.path}`]);
+
+  // one that has run, or that the timetable does not have (any longer): the list from now, and when it left
+  const yesterday = new Date((now - 86_400) * 1000).toISOString().slice(0, 10);
+  for (const [day, time] of [[yesterday, '1000'], ['2026-01-02', '1310']]) {
+    const past = `stop/alpha/to/beta/${day}/${time}-u1/alpha/beta`;
+    const ran = await get(`/api/address?path=${past}`);
+    assert.deepEqual([ran.status, ran.json], [200, { type: 'journeys', from: named.json.from, to: named.json.to, path: 'stop/alpha/to/beta', ran: Date.parse(`${day}T${time.slice(0, 2)}:${time.slice(2)}:00Z`) / 1000 }], past);
+    // (its page stays at its address, which the page asks for)
+    const old = await request(`/${past}`);
+    assert.equal(old.status, 200);
+    assert.match(old.body.toString(), /<title>Verbindungen von Alpha nach Beta – /);
+    assert.equal(old.headers['x-robots-tag'], 'noindex');
+  }
+  // (one still to come that is not in the timetable has not left)
+  assert.equal((await get('/api/address?path=stop/alpha/to/beta/2999-01-02/1310-u1/alpha/beta')).json.ran, undefined);
+  assert.equal((await get('/api/address?path=stop/alpha/to/beta/2999-01-02/1310-u1/alpha/beta')).json.type, 'journeys');
+  // (a stop of it that is gone is no reason to say so, an end of it is)
+  assert.equal((await get(`/api/address?path=stop/alpha/to/beta/${yesterday}/1000-u1/alpha/nirgends`)).json.type, 'journeys');
+  assert.deepEqual((await get(`/api/address?path=stop/alpha/to/nirgends/${yesterday}/1000-u1/alpha/beta`)).json, { error: 'not found', gone: 'stop/nirgends' });
+
+  for (const [query, error] of [['from=A&to=B', 'rides are needed'], [`rides=${leg.trip}&from=A&to=B`, 'rides are needed'], [`rides=${asked}&from=A`, 'from and to are needed'], [`rides=${asked}&from=A&to=A`, 'from and to are the same']]) {
+    const wrong = await get(`/api/connection?${query}`);
+    assert.deepEqual([wrong.status, wrong.json], [400, { error }], query);
+  }
+  for (const query of [`rides=nope_${today}.0.1&from=A&to=B`, `rides=${leg.trip}.0.999&from=A&to=B`, `rides=${asked}&from=B&to=A`]) {
+    const gone = await get(`/api/connection?${query}`);
+    assert.deepEqual([gone.status, gone.json], [404, { error: 'connection not found' }], query);
+  }
+  assert.deepEqual((await get(`/api/connection?rides=${asked}&from=A&to=nope`)).json, { error: 'station not found' });
+});
+
 test('static files: types, revalidation, HEAD, gzip and Brotli', async () => {
   const page = await request('/');
   assert.equal(page.status, 200);
@@ -1369,6 +1436,12 @@ test('a visit of the page is reported to the analytics service the operator name
     assert.equal(list.url, '/live/stop/alpha?lang=en');
     assert.match(list.title, /Alpha/);
     assert.ok(!/beta/i.test(reports[3].body + reports[3].url + JSON.stringify(reports[3].headers)), reports[3].body);
+    // (and the page of one connection as well)
+    await request('/stop/alpha/to/beta/2026-01-02/1310-u1/alpha/beta?lang=en', { headers: opened });
+    await reported(5);
+    assert.equal(JSON.parse(reports[4].body).payload.url, '/live/stop/alpha?lang=en');
+    assert.ok(!/beta|1310/i.test(reports[4].body + reports[4].url + JSON.stringify(reports[4].headers)), reports[4].body);
+    reports.length = 4;
     // (also where the timetable does not have the one they go to, as after a new one: its page says so, and the visit nothing of it)
     assert.equal((await request('/stop/alpha/to/frauenarzt-dr-mueller?lang=en', { headers: opened })).status, 404);
     await reported(5);

@@ -370,6 +370,7 @@ export default {
   'address.tripTitle': '{line} kryptimi {to} realiuoju laiku',
   'address.tripDescription': '{line} kryptimi {to}, išvyksta iš stotelės {from} {day} {time}: tiesiogiai žemėlapyje, su vėlavimu kiekvienoje stotelėje.',
   'address.journeysTitle': 'Maršrutai: {from} – {to}',
+  'address.connectionTitle': '{times}, {from} – {to}',
   'address.tripGone': 'Šio reiso tvarkaraštyje nėra.',
   'address.gone': 'Tokio puslapio nėra.',
   'address.kind.subway': 'U-Bahn',

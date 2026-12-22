@@ -370,6 +370,7 @@ export default {
   'address.tripTitle': '{line} go dtí {to} beo',
   'address.tripDescription': '{line} go dtí {to}, ó stad {from} ag {time} ar an {day}: beo ar an léarscáil, lena mhoill ag gach stad.',
   'address.journeysTitle': 'Turais ó {from} go {to}',
+  'address.connectionTitle': '{times} ó {from} go {to}',
   'address.tripGone': 'Níl an turas seo san amchlár.',
   'address.gone': 'Níl an leathanach seo ann.',
   'address.kind.subway': 'U-Bahn',

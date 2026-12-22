@@ -370,6 +370,7 @@ export default {
   'address.tripTitle': '{line} לכיוון {to} בזמן אמת',
   'address.tripDescription': '{line} לכיוון {to}, מ-{from} בשעה {time} ב-{day}: בזמן אמת על המפה, עם העיכוב בכל תחנה.',
   'address.journeysTitle': 'מסלולים מ־{from} אל {to}',
+  'address.connectionTitle': '{times} מ־{from} אל {to}',
   'address.tripGone': 'הנסיעה הזו לא מופיעה בלוח הזמנים.',
   'address.gone': 'הדף הזה לא קיים.',
   'address.kind.subway': 'U-Bahn',

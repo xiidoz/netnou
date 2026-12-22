@@ -370,6 +370,7 @@ export default {
   'address.tripTitle': '{line} cap a {to} en directe',
   'address.tripDescription': '{line} cap a {to}, sortida de la parada {from} ({day}, {time}): en directe al mapa, amb el retard a cada parada.',
   'address.journeysTitle': 'Trajectes de {from} a {to}',
+  'address.connectionTitle': '{times} de {from} a {to}',
   'address.tripGone': 'Aquest trajecte no és a l’horari.',
   'address.gone': 'Aquesta pàgina no existeix.',
   'address.kind.subway': 'U-Bahn',

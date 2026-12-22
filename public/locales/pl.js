@@ -371,6 +371,7 @@ export default {
   'address.tripTitle': '{line}, kierunek {to}, na żywo',
   'address.tripDescription': '{line}, kierunek {to}, odjazd z przystanku {from} {day} o {time}: na żywo na mapie, z opóźnieniem na każdym przystanku.',
   'address.journeysTitle': 'Połączenia: {from} – {to}',
+  'address.connectionTitle': '{times}, {from} – {to}',
   'address.tripGone': 'Tego kursu nie ma w rozkładzie.',
   'address.gone': 'Ta strona nie istnieje.',
   'address.kind.subway': 'U-Bahn',

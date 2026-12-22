@@ -371,6 +371,7 @@ export default {
   'address.tripTitle': '{line} ber bi {to} bi zindî',
   'address.tripDescription': '{line} ber bi {to}, ji {from} saet {time}, di {day} de: bi zindî li ser nexşeyê, bi derengiya xwe li her rawestgehê.',
   'address.journeysTitle': 'Girêdan ji {from} ber bi {to}',
+  'address.connectionTitle': '{times} ji {from} ber bi {to}',
   'address.tripGone': 'Ev sefer di demnameyê de tune ye.',
   'address.gone': 'Ev rûpel tune ye.',
   'address.kind.subway': 'U-Bahn',

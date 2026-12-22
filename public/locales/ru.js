@@ -371,6 +371,7 @@ export default {
   'address.tripTitle': '{line} до {to} онлайн',
   'address.tripDescription': '{line} до {to}, отправление от {from} {day} в {time}: онлайн на карте, с задержкой на каждой остановке.',
   'address.journeysTitle': 'Маршруты {from} – {to}',
+  'address.connectionTitle': '{times}, {from} – {to}',
   'address.tripGone': 'Этого рейса нет в расписании.',
   'address.gone': 'Такой страницы нет.',
   'address.kind.subway': 'U-Bahn',

@@ -370,6 +370,7 @@ export default {
   'address.tripTitle': '{line} për në {to} në kohë reale',
   'address.tripDescription': '{line} për në {to}, nga {from} në orën {time} më {day}: drejtpërdrejt në hartë, me vonesën në çdo stacion.',
   'address.journeysTitle': 'Lidhjet nga {from} në {to}',
+  'address.connectionTitle': '{times} nga {from} në {to}',
   'address.tripGone': 'Ky udhëtim nuk është në orar.',
   'address.gone': 'Kjo faqe nuk ekziston.',
   'address.kind.subway': 'U-Bahn',

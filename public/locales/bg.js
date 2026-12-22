@@ -371,6 +371,7 @@ export default {
   'address.tripTitle': '{line} за {to} на живо',
   'address.tripDescription': '{line} за {to}, от спирка {from} в {time} на {day}: на живо на картата, със закъснението на всяка спирка.',
   'address.journeysTitle': 'Връзки от {from} до {to}',
+  'address.connectionTitle': '{times} от {from} до {to}',
   'address.tripGone': 'Този курс го няма в разписанието.',
   'address.gone': 'Тази страница не съществува.',
   'address.kind.subway': 'U-Bahn',

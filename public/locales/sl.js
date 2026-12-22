@@ -371,6 +371,7 @@ export default {
   'address.tripTitle': '{line} smer {to} v živo',
   'address.tripDescription': '{line} smer {to}, odhod s postajališča {from} {day} ob {time}: v živo na zemljevidu, z zamudo na vsakem postajališču.',
   'address.journeysTitle': 'Povezave {from} – {to}',
+  'address.connectionTitle': '{times}, {from} – {to}',
   'address.tripGone': 'Te vožnje ni v voznem redu.',
   'address.gone': 'Ta stran ne obstaja.',
   'address.kind.subway': 'U-Bahn',

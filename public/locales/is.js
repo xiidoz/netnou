@@ -371,6 +371,7 @@ export default {
   'address.tripTitle': '{line} til {to} í rauntíma',
   'address.tripDescription': '{line} til {to}, frá {from} kl. {time} þann {day}: í rauntíma á kortinu, með seinkun á hverri biðstöð.',
   'address.journeysTitle': 'Ferðir frá {from} til {to}',
+  'address.connectionTitle': '{times} frá {from} til {to}',
   'address.tripGone': 'Þessi ferð er ekki í tímatöflunni.',
   'address.gone': 'Þessi síða er ekki til.',
   'address.kind.subway': 'U-Bahn',

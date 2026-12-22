@@ -1588,28 +1588,8 @@ export class Timetable extends Schedule {
   trip(tripId, date, realtime) {
     const t = this.tripIndex.get(tripId);
     if (t === undefined || !this.runsOn(t, date)) return null;
-    const day = realtime ? realtime.day(date) : -1;
-    const row = day < 0 ? -1 : realtime.row(day, t);
-    const base = serviceDayStart(date);
     const route = this.tripRoute[t];
-    const stops = this.stopsOf(t);
-
-    // The whole route as one line [lat, lon, …].
-    const path = [];
-    for (let p = 0; p + 1 < stops.length; p++) {
-      const s = this.segment(t, p);
-      if (s >= 0) {
-        const walk = this.walk.along(s);
-        path.push(walk.lat / 1e5, walk.lon / 1e5);
-        while (walk.more()) {
-          walk.next();
-          path.push(walk.lat / 1e5, walk.lon / 1e5);
-        }
-      } else {
-        path.push(this.stops.lat[stops[p]], this.stops.lon[stops[p]], this.stops.lat[stops[p + 1]], this.stops.lon[stops[p + 1]]);
-      }
-    }
-
+    const { row, path, stops } = this.#runOf(t, date, realtime, 0, this.stopCount(t) - 1);
     return {
       id: `${tripId}_${date}`,
       line: this.lineName(route),
@@ -1626,24 +1606,58 @@ export class Timetable extends Schedule {
       cancelled: row >= 0 && realtime.cancelled[row] === 1,
       notes: realtime?.notesOfTrip(t) ?? [],
       path,
-      stops: Array.from(stops, (s, p) => ({
-        station: this.stops.id.get(this.stationOf[s]),
-        name: this.stops.name[s],
-        // (the kinds that call at its station, which the page draws it with as the map does)
-        modes: this.modesAt(this.stationOf[s]),
-        // (the town of its station, which the page shows where the name does not say it, #246)
-        town: this.towns[this.stops.town[this.stationOf[s]]]?.name ?? null,
-        platform: this.stops.platform[s],
-        lat: this.stops.lat[s],
-        lon: this.stops.lon[s],
-        arr: base + this.schedArr(t, p),
-        dep: base + this.schedDep(t, p),
-        arrDelay: row < 0 ? null : realtime.arrDelay(row, p),
-        depDelay: row < 0 ? null : realtime.depDelay(row, p),
-        skipped: row >= 0 && realtime.skipped(row, p),
-        to: this.headsignAt(t, p),
-      })),
+      stops,
     };
+  }
+
+  /**
+   * One ride of a connection (#430): of trip number t on a service day, its
+   * stops from the call where one gets on to the one where one gets off, and
+   * its way between them, as trip() has both of the whole trip.
+   */
+  ride(t, date, board, alight, realtime) {
+    const { row, path, stops } = this.#runOf(t, date, realtime, board, alight);
+    return { trip: `${this.tripId(t)}_${date}`, realtime: row >= 0, cancelled: row >= 0 && realtime.cancelled[row] === 1, path, stops };
+  }
+
+  /** The run of trip number t on a service day between two of its calls: its row in the live data (-1 for none), its way as one line [lat, lon, …], and its stops. */
+  #runOf(t, date, realtime, first, last) {
+    const day = realtime ? realtime.day(date) : -1;
+    const row = day < 0 ? -1 : realtime.row(day, t);
+    const base = serviceDayStart(date);
+    const all = this.stopsOf(t);
+    const path = [];
+    for (let p = first; p < last; p++) {
+      const s = this.segment(t, p);
+      if (s >= 0) {
+        const walk = this.walk.along(s);
+        path.push(walk.lat / 1e5, walk.lon / 1e5);
+        while (walk.more()) {
+          walk.next();
+          path.push(walk.lat / 1e5, walk.lon / 1e5);
+        }
+      } else {
+        path.push(this.stops.lat[all[p]], this.stops.lon[all[p]], this.stops.lat[all[p + 1]], this.stops.lon[all[p + 1]]);
+      }
+    }
+    const stops = Array.from(all.subarray(first, last + 1), (s, k) => ({
+      station: this.stops.id.get(this.stationOf[s]),
+      name: this.stops.name[s],
+      // (the kinds that call at its station, which the page draws it with as the map does)
+      modes: this.modesAt(this.stationOf[s]),
+      // (the town of its station, which the page shows where the name does not say it, #246)
+      town: this.towns[this.stops.town[this.stationOf[s]]]?.name ?? null,
+      platform: this.stops.platform[s],
+      lat: this.stops.lat[s],
+      lon: this.stops.lon[s],
+      arr: base + this.schedArr(t, first + k),
+      dep: base + this.schedDep(t, first + k),
+      arrDelay: row < 0 ? null : realtime.arrDelay(row, first + k),
+      depDelay: row < 0 ? null : realtime.depDelay(row, first + k),
+      skipped: row >= 0 && realtime.skipped(row, first + k),
+      to: this.headsignAt(t, first + k),
+    }));
+    return { row, path, stops };
   }
 
   /**
@@ -1704,6 +1718,33 @@ export class Timetable extends Schedule {
       }
     }
     return [...best].map(([found, far]) => ({ station: found, metres: far })).sort((a, b) => a.metres - b.metres || a.station - b.station);
+  }
+
+  /**
+   * How far apart two stations are for a walk between them, in metres: their
+   * nearest platforms of those a trip calls at, as the search measures the
+   * walks of a connection (#429). Null where no trip calls at one of them.
+   */
+  metresBetween(station, other) {
+    const { platformsOf } = (this.nearbyIndex ??= this.#nearbyIndex());
+    const { lat, lon } = this.stops;
+    let least = Infinity;
+    for (const from of platformsOf.get(station) ?? []) for (const to of platformsOf.get(other) ?? []) least = Math.min(least, metresApart(lat[from], lon[from], lat[to], lon[to]));
+    return least === Infinity ? null : Math.round(least);
+  }
+
+  /**
+   * Whether the vehicle of trip t goes on as trip `next` on a service day (by
+   * its block_id, #429): the next of its trips that runs then, in the order
+   * they leave.
+   */
+  goesOnAs(t, next, date) {
+    const block = this.tripBlock?.[t] ?? -1;
+    if (block < 0 || this.tripBlock[next] !== block) return false;
+    const before = (a, b) => (this.tripStart[a] - this.tripStart[b] || a - b) < 0;
+    if (!before(t, next)) return false;
+    for (let other = 0; other < this.tripCount; other++) if (this.tripBlock[other] === block && before(t, other) && before(other, next) && this.runsOn(other, date)) return false;
+    return true;
   }
 
   /** The platforms something leaves from, in squares by place; and every platform a trip calls at, by its station. */

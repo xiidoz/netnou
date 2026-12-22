@@ -12,7 +12,7 @@ import { serviceDayStart, timeZone } from './time.js';
 
 /**
  * The answer of api/journeys: the connections of a search (connections() in
- * journeys.js) with the names, lines and platforms of the timetable it was
+ * journeys.js), or of an open connection (connectionOf in connection.js), with the names, lines and platforms of the timetable it was
  * searched in. Times are planned, with the delays apart, as api/trip gives
  * them; a connection leaves and arrives as expected. `change` is the minutes
  * a rider has from the minute of an arrival, and the walk after it, to the
@@ -24,7 +24,7 @@ export function answerOf(timetable, { connections, walk, later }, now, twoKinds 
   const station = (s) => ({ station: stops.id.get(s), name: stops.name[s] });
   const call = (t, p) => {
     const s = timetable.stopsOf(t)[p];
-    return { station: stops.id.get(stationOf[s]), name: stops.name[s], platform: stops.platform[s] };
+    return { station: stops.id.get(stationOf[s]), name: stops.name[s], platform: stops.platform[s], call: p };
   };
   const legsOf = (legs) => {
     let arrived = null;

@@ -371,6 +371,7 @@ export default {
   'address.tripTitle': '{line}（{to}行き）リアルタイム運行情報',
   'address.tripDescription': '{line}（{to}行き）、{from}を{day}{time}に発車：地図上でライブ表示、各停留所での遅延つき。',
   'address.journeysTitle': '{from}から{to}への経路',
+  'address.connectionTitle': '{times} {from}から{to}へ',
   'address.tripGone': 'この便は時刻表にありません。',
   'address.gone': 'このページは存在しません。',
   'address.kind.subway': 'U-Bahn',

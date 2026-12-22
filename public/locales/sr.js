@@ -371,6 +371,7 @@ export default {
   'address.tripTitle': '{line} за {to} уживо',
   'address.tripDescription': '{line} за {to}, полазак са стајалишта {from} у {time}, {day}: уживо на мапи, са кашњењем на сваком стајалишту.',
   'address.journeysTitle': 'Везе од {from} до {to}',
+  'address.connectionTitle': '{times} од {from} до {to}',
   'address.tripGone': 'Ове вожње нема у реду вожње.',
   'address.gone': 'Ова страница не постоји.',
   'address.kind.subway': 'U-Bahn',

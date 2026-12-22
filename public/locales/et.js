@@ -371,6 +371,7 @@ export default {
   'address.tripTitle': '{line}, suund {to}, reaalajas',
   'address.tripDescription': '{line}, suund {to}, väljub peatusest {from} kell {time} ({day}): reaalajas kaardil, hilinemisega igas peatuses.',
   'address.journeysTitle': 'Marsruudid: {from} – {to}',
+  'address.connectionTitle': '{times}, {from} – {to}',
   'address.tripGone': 'Seda reisi pole sõiduplaanis.',
   'address.gone': 'Seda lehte pole olemas.',
   'address.kind.subway': 'U-Bahn',

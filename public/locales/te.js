@@ -370,6 +370,7 @@ export default {
   'address.tripTitle': '{line} {to} వైపు, లైవ్',
   'address.tripDescription': '{line} {to} వైపు, {from} నుంచి బయలుదేరే సమయం {day}, {time}: మ్యాప్‌లో లైవ్‌గా, ప్రతి స్టాప్‌లో దాని ఆలస్యంతో.',
   'address.journeysTitle': '{from} నుంచి {to} వరకు మార్గాలు',
+  'address.connectionTitle': '{times}, {from} నుంచి {to} వరకు',
   'address.tripGone': 'ఈ ట్రిప్ టైమ్‌టేబుల్‌లో లేదు.',
   'address.gone': 'ఈ పేజీ లేదు.',
   'address.kind.subway': 'U-Bahn',

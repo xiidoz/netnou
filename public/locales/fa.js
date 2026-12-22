@@ -371,6 +371,7 @@ export default {
   'address.tripTitle': '{line} به مقصد {to} به‌صورت زنده',
   'address.tripDescription': '{line} به مقصد {to}، از {from} ساعت {time} روز {day}: زنده روی نقشه، با تأخیر در هر ایستگاه.',
   'address.journeysTitle': 'مسیرها از {from} به {to}',
+  'address.connectionTitle': '{times} از {from} به {to}',
   'address.tripGone': 'این سرویس در برنامهٔ حرکت نیست.',
   'address.gone': 'این صفحه وجود ندارد.',
   'address.kind.subway': 'U-Bahn',

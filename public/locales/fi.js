@@ -371,6 +371,7 @@ export default {
   'address.tripTitle': '{line} suuntaan {to} reaaliajassa',
   'address.tripDescription': '{line} suuntaan {to}, lähtö pysäkiltä {from} {day} klo {time}: reaaliajassa kartalla, viive jokaisella pysäkillä.',
   'address.journeysTitle': 'Yhteydet: {from} – {to}',
+  'address.connectionTitle': '{times}, {from} – {to}',
   'address.tripGone': 'Tätä vuoroa ei ole aikataulussa.',
   'address.gone': 'Tätä sivua ei ole olemassa.',
   'address.kind.subway': 'U-Bahn',

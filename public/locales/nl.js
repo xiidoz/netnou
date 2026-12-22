@@ -370,6 +370,7 @@ export default {
   'address.tripTitle': '{line} naar {to} live',
   'address.tripDescription': '{line} naar {to}, vanaf {from} om {time} op {day}: live op de kaart, met de vertraging bij elke halte.',
   'address.journeysTitle': 'Verbindingen van {from} naar {to}',
+  'address.connectionTitle': '{times} van {from} naar {to}',
   'address.tripGone': 'Deze rit staat niet in de dienstregeling.',
   'address.gone': 'Deze pagina bestaat niet.',
   'address.kind.subway': 'U-Bahn',

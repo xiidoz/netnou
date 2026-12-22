@@ -371,6 +371,7 @@ export default {
   'address.tripTitle': '{line} да {to} анлайн',
   'address.tripDescription': '{line} да {to}, адпраўленне ад {from} {day} а {time}: анлайн на мапе, з затрымкай на кожным прыпынку.',
   'address.journeysTitle': 'Маршруты {from} – {to}',
+  'address.connectionTitle': '{times}, {from} – {to}',
   'address.tripGone': 'Гэтага рэйса няма ў раскладзе.',
   'address.gone': 'Такой старонкі няма.',
   'address.kind.subway': 'U-Bahn',

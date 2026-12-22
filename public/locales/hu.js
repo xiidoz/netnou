@@ -371,6 +371,7 @@ export default {
   'address.tripTitle': '{line} {to} felé élőben',
   'address.tripDescription': '{line} {to} felé, indulás: {from}, {day} {time} – élőben a térképen, minden megállóban a késésével.',
   'address.journeysTitle': 'Útvonalak: {from} – {to}',
+  'address.connectionTitle': '{times}, {from} – {to}',
   'address.tripGone': 'Ez a járat nem szerepel a menetrendben.',
   'address.gone': 'Ez az oldal nem létezik.',
   'address.kind.subway': 'U-Bahn',

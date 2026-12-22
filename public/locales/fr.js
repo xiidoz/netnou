@@ -370,6 +370,7 @@ export default {
   'address.tripTitle': '{line} direction {to} en direct',
   'address.tripDescription': '{line} direction {to}, au départ de {from} à {time} le {day} : en direct sur la carte, avec son retard à chaque arrêt.',
   'address.journeysTitle': 'Itinéraires de {from} à {to}',
+  'address.connectionTitle': '{times} de {from} à {to}',
   'address.tripGone': 'Cette course ne figure pas dans les horaires.',
   'address.gone': 'Cette page n’existe pas.',
   'address.kind.subway': 'U-Bahn',

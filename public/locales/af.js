@@ -370,6 +370,7 @@ export default {
   'address.tripTitle': '{line} na {to} regstreeks',
   'address.tripDescription': '{line} na {to}, vanaf {from} om {time} op {day}: regstreeks op die kaart, met sy vertraging by elke halte.',
   'address.journeysTitle': 'Verbindings van {from} na {to}',
+  'address.connectionTitle': '{times} van {from} na {to}',
   'address.tripGone': 'Hierdie rit is nie in die rooster nie.',
   'address.gone': 'Hierdie bladsy bestaan nie.',
   'address.kind.subway': 'U-Bahn',

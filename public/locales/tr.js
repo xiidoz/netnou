@@ -370,6 +370,7 @@ export default {
   'address.tripTitle': '{line} {to} yönü canlı',
   'address.tripDescription': '{line}, {to} yönü: {day} saat {time}, {from} kalkışlı. Haritada canlı, her durakta gecikmesiyle.',
   'address.journeysTitle': '{from} – {to} bağlantıları',
+  'address.connectionTitle': '{times}, {from} – {to}',
   'address.tripGone': 'Bu sefer tarifede yok.',
   'address.gone': 'Bu sayfa mevcut değil.',
   'address.kind.subway': 'U-Bahn',
