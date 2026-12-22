@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { t as translate } from '../public/i18n.js';
 import de from '../public/locales/de.js';
 import en from '../public/locales/en.js';
-import { appendConnections, caughtOnlyLate, connectionHead, connectionOver, connectionsShown, connectionTimeline, connectionTitle, connectionWay, journeyLists, journeysHead, mergeConnections, ridesAsked, stepAhead, toHtml, tripsAsked, whereBand } from '../public/panel.js';
+import { appendConnections, caughtOnlyLate, connectionHead, connectionOver, connectionsShown, connectionTimeline, connectionTitle, connectionWay, journeyLists, journeysHead, mergeConnections, ridesAsked, toHtml, tripsAsked, whereBand, wholeWay } from '../public/panel.js';
 
 const T = (hhmm, day = 16) => Date.parse(`2026-11-${day}T${hhmm}:00Z`) / 1000;
 /** A ride: line, kind, from – to as planned, with the delays in minutes (null: none reported) where it is late. */
@@ -330,12 +330,12 @@ test('the head of an open connection: when it leaves and arrives, how long, how 
 // ---------- what the map and the page take of it ----------
 
 /** An open connection with the places of its stops: from 49.0 on, a hundredth of a degree for each stop of a ride. */
-const placed = (one, more = []) => {
+const placed = (one) => {
   let lat = 49;
-  const rides = one.legs.filter((leg) => leg.kind === 'ride').map((leg, k) => {
+  const rides = one.legs.filter((leg) => leg.kind === 'ride').map((leg) => {
     lat += 0.1;
     const stops = [leg.from, leg.until].map((at, i) => stopAt(at.name, { station: at.station, lat: lat + i / 100, lon: 11 }));
-    return { path: [lat, 11, lat + 0.005, 11.001, lat + 0.01, 11], stops, at: null, ...more[k] };
+    return { path: [lat, 11, lat + 0.005, 11.001, lat + 0.01, 11], stops };
   });
   const data = opened(one, rides);
   return { ...data, from: { ...data.from, lat: 49, lon: 11 }, to: { ...data.to, lat: 49.5, lon: 11 } };
@@ -373,21 +373,18 @@ test('the way of a connection on the map: each ride from where one gets on to wh
   assert.deepEqual(connectionWay({ ...placed(OPEN), rides: undefined }), { rides: [], walks: [] });
 });
 
-test('what the map is put on as a connection opens: the step ahead, with where its vehicle is now', () => {
-  const bus = [49.1, 11, 49.105, 11.001, 49.11, 11];
-  const train = [49.2, 11, 49.205, 11.001, 49.21, 11];
-  // (the first ride with its vehicle on its way there; without one, the ride alone)
-  assert.deepEqual(near(stepAhead(placed(OPEN, [{ at: [49.13, 11.02] }]), T('13:37'))), [...bus, 49.13, 11.02]);
-  assert.deepEqual(near(stepAhead(placed(OPEN), T('13:37'))), bus);
-  // (a walk with the vehicle it leads to)
-  assert.deepEqual(near(stepAhead(placed(OPEN, [{}, { at: [49.19, 11] }]), T('13:50'))), [49.11, 11, 49.2, 11, 49.19, 11]);
-  // (under way in the second)
-  assert.deepEqual(near(stepAhead(placed(OPEN, [{}, { at: [49.205, 11.001] }]), T('13:55'))), [...train, 49.205, 11.001]);
-  // (not a vehicle so far off that the step would be a speck beside it)
-  assert.deepEqual(near(stepAhead(placed(OPEN, [{ at: [50.4, 11] }]), T('13:37'))), bus);
-  assert.deepEqual(near(stepAhead(placed(OPEN, [{ at: [49.1, 12.9] }]), T('13:37'))), bus);
-  // (over: all of it)
-  assert.deepEqual(near(stepAhead(placed(OPEN), T('15:00'))), [...bus, 49.11, 11, 49.2, 11, ...train]);
+test('what the map is put on as a connection opens: all of it, from where one sets out to where one arrives', () => {
+  const [bus, train] = [[49.1, 11, 49.105, 11.001, 49.11, 11], [49.2, 11, 49.205, 11.001, 49.21, 11]];
+  const box = (one) => { const all = near(wholeWay(one)), [lats, lons] = [0, 1].map((k) => all.filter((_, i) => i % 2 === k)); return [Math.min(...lats), Math.min(...lons), Math.max(...lats), Math.max(...lons)]; };
+  const all = near(wholeWay(placed(OPEN)));
+  for (const way of [bus, train]) assert.ok(all.join().includes(way.join()), all.join());
+  // (with the two stops it is between, whose marks are beside where its rides stop there, or a walk away from it)
+  assert.deepEqual(box(placed(OPEN)), [49, 11, 49.5, 11.001]);
+  assert.deepEqual(box(placed(connection(walk(10), legOf('S1', 'suburban', 'A', '14:02', 'B', '14:26'), walk(3)))), [49, 11, 49.5, 11.001]);
+  // (and the stops where one gets on and off, which can be beside the way)
+  const beside = placed(OPEN);
+  beside.rides[1].stops[1].lon = 11.02;
+  assert.deepEqual(box(beside), [49, 11, 49.5, 11.02]);
 });
 
 test('the walk alone, where one gets there on foot as well, is a row to tap: the map shows it', () => {

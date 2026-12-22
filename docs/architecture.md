@@ -1014,14 +1014,13 @@ otherwise a server would load a file written by older code:
   its rides, not by a search, so that it stays the one that was chosen: a
   change that no longer works, a ride that is cancelled or a stop left out is
   said in its place. The map draws all its rides and walks, rings each of its
-  vehicles, and is put once on the step ahead (`stepAhead`): the first ride or
-  walk that is not over, with its vehicle, unless that is so far off that the
-  step would be a speck. Opened after its last arrival it says that it has
-  run and leads to the connections from now. Once the live data of its trips
-  is gone its address opens the list, which says so: the server keeps no
-  history of delays, and by the planned times alone a change could be shown
-  that only worked because a train was late. It is kept for a day for a start
-  without a connection, as a trip is.
+  vehicles, and is put once on all of it (`wholeWay`), as on a line. Opened
+  after its last arrival it says that it has run and leads to the connections
+  from now. Once the live data of its trips is gone its address opens the
+  list, which says so: the server keeps no history of delays, and by the
+  planned times alone a change could be shown that only worked because a
+  train was late. It is kept for a day for a start without a connection, as a
+  trip is.
 - **The board of a stop.** The button with outward arrows in the corner of
   a stop's details, between the heart and the share button, makes them a
   board of its departures; in the same place on the board, its arrows

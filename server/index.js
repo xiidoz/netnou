@@ -494,13 +494,7 @@ function connectionAnswer(rides, from, to, pace, now) {
   if (!connection) return null;
   const ends = endsOf(from, to);
   const { connections: [given], list } = connectionsAnswer({ timetable, connections: [connection], walk: null, later: null }, ends, now);
-  return { now, ...ends, list, path: given.path, connection: given, rides: numbered.map(({ t, date, board, alight }) => ({ ...timetable.ride(t, date, board, alight, realtime.snapshot), at: placeNow(t, date) })) };
-}
-
-/** Where the vehicle of a trip is now, as the map has it, or null while it is not on its way. */
-function placeNow(t, date) {
-  const run = vehicles().all.find((v) => v.is(t, date));
-  return run ? [run.lat, run.lon] : null;
+  return { now, ...ends, list, path: given.path, connection: given, rides: numbered.map(({ t, date, board, alight }) => timetable.ride(t, date, board, alight, realtime.snapshot)) };
 }
 
 /** The two stops that connections are between, as the page names and draws them, with their addresses. */

@@ -818,39 +818,15 @@ export function connectionWay({ from, to, connection: { legs }, rides }) {
   return { rides: drawn, walks };
 }
 
-// How many times the size of the step ahead the map may show for its vehicle, and the least that size counts as, in degrees
-// of latitude (about 1 km): from further off, the step would be a speck beside where the vehicle is.
-const VEHICLE_FAR = 10;
-const STEP_LEAST = 0.01;
-
 /**
  * The places the map is put on as a connection opens (#430), as a flat list
- * [lat, lon, …]: of the step ahead – the first ride or walk that is not over
- * – a ride's way with where its vehicle is now, or a walk's two ends with
- * where the vehicle it leads to is; not where that is so far off that the
- * step would be a speck beside it. All of it once it is over.
- * @param data as api/connection answers
+ * [lat, lon, …]: all of it, as a line's – the way of each ride with its
+ * stops, and the two stops it is between, whose marks can be beside where the
+ * rides stop, or a walk away.
+ * @param data as api/connection answers, with its rides
  */
-export function stepAhead(data, now) {
-  const { legs } = data.connection;
-  const { rides, walks } = connectionWay(data);
-  const steps = [];
-  let [ridden, walked] = [0, 0];
-  legs.forEach((leg, k) => {
-    if (leg.kind === 'ride') steps.push({ over: rideArrives(leg), points: rides[ridden].path, vehicle: data.rides[ridden++].at });
-    // (a walk is over as what it leads to leaves)
-    else steps.push({ over: legs[k + 1] ? rideLeaves(legs[k + 1]) : connectionArrives(data.connection), points: walks[walked++].flatMap(({ lat, lon }) => [lat, lon]), vehicle: data.rides[ridden]?.at });
-  });
-  const step = steps.find(({ over }) => over >= now);
-  if (!step) return steps.flatMap(({ points }) => points);
-  if (!step.vehicle) return step.points;
-  /** The size of what holds these places, in degrees of latitude. */
-  const size = (points) => {
-    const [lats, lons] = [0, 1].map((k) => points.filter((_, i) => i % 2 === k));
-    return Math.max(Math.max(...lats) - Math.min(...lats), (Math.max(...lons) - Math.min(...lons)) * Math.cos((lats[0] * Math.PI) / 180));
-  };
-  const both = [...step.points, ...step.vehicle];
-  return size(both) > VEHICLE_FAR * Math.max(STEP_LEAST, size(step.points)) ? step.points : both;
+export function wholeWay({ from, to, rides }) {
+  return [...rides.flatMap(({ path }) => path), ...[from, ...rides.flatMap(({ stops }) => stops), to].flatMap(({ lat, lon }) => [lat, lon])];
 }
 
 /**

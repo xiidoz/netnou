@@ -1015,7 +1015,7 @@ them. Keeps the fetching of the realtime feed going.
 | `list` | string | the address of the page with the connections between them |
 | `path` | string | the address of the page with this connection |
 | `connection` | object | the connection, as one of `/api/journeys` |
-| `rides` | array | what [`/api/trip`](#get-apitrip) says of each ride, in their order, from where one gets on to where one gets off: `realtime`, `cancelled` and `stops` as there, and `path`, the way between them; and `at`, where its vehicle is now as `[latitude, longitude]`, `null` while it is not on its way |
+| `rides` | array | what [`/api/trip`](#get-apitrip) says of each ride, in their order, from where one gets on to where one gets off: `realtime`, `cancelled` and `stops` as there, and `path`, the way between them |
 
 Nothing is searched for: where a ride is late, `change` of the one after it
 can fall below the minutes to change and below 0, and then it leaves before

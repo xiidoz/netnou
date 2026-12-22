@@ -550,11 +550,13 @@ test('the timeline of a connection: its rail goes on beside a platform below the
   assert.match(css, /:root\[dir="rtl"\] :is\([^{]*\.connection \.top \.to,[^{]*\{ unicode-bidi: plaintext; \}/);
 });
 
-test('the map draws every ride and walk of an open connection, rings its vehicles, and goes to the step ahead once (#430)', () => {
+test('the map draws every ride and walk of an open connection, rings its vehicles, and shows the whole of it once, as it does a line (#430)', () => {
   const app = withoutComments(read('app.js'));
   assert.match(app, /const way = connectionWay\(selection\.data\);\s*way\.rides\.forEach\(ride\);\s*walks\.push\(\.\.\.way\.walks\);/);
   assert.match(app, /const chosenIds = chosenTrips\(selection\);\s*const isChosen = \(v\) => chosenIds\.includes\(v\.id\);/);
-  assert.match(app, /if \(!selection\?\.fit \|\| !data\.rides\) return;\s*selection\.fit = false;\s*fitPoints\(stepAhead\(data, now\(\)\)\);/);
+  assert.match(app, /if \(!selection\?\.fit \|\| !data\.rides\) return;\s*selection\.fit = false;\s*fitPoints\(wholeWay\(data\), glideNow\(\)\);/);
+  assert.match(app, /const glideNow = \(\) => \(map\.isStyleLoaded\(\) \? \{\} : \{ duration: 0 \}\);/);
+  assert.match(app, /function fitLine\(line\) \{\s*const bounds = state\.selection\?\.route\?\.bounds;\s*const glide = glideNow\(\);/);
   // (and once more at a start without a connection, when the map is there: as held, not as a trip)
   assert.match(app, /else if \(!selection\.kept\) \{\s*selection\.fit = true;\s*if \(selection\.type === 'connection'\) fitConnection\(selection\.data\);\s*else fitTrip\(\{ \.\.\.selection\.data, now: now\(\) \}\);/);
   // (each of its vehicles is in the answer, as far off as it is)

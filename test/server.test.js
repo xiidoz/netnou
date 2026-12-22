@@ -621,12 +621,7 @@ test('a connection is asked for by its rides, and has an address (#430)', async 
   // (as the list has it, with the two ends, and each ride's stops and way as the details of its trip have them)
   assert.deepEqual([json.connection, json.from, json.to, json.list], [first, list.from, list.to, list.path]);
   const trip = (await get(`/api/trip?id=${leg.trip}`)).json;
-  const [{ at, ...ride }] = json.rides;
-  assert.deepEqual([json.rides.length, ride], [1, { trip: leg.trip, realtime: trip.realtime, cancelled: false, path: [49.4, 11, 49.5, 11], stops: trip.stops.slice(leg.from.call, leg.until.call + 1) }]);
-  // (and where its vehicle is now, as the map has it: the shuttle goes back and forth all day; none that has not set out)
-  assert.ok(at[0] >= 49.4 && at[0] <= 49.5 && at[1] === 11, String(at));
-  const tomorrow = `T1_${addDays(today, 2)}.0.1`;
-  assert.equal((await get(`/api/connection?rides=${tomorrow}&from=A&to=B`)).json.rides[0].at, null);
+  assert.deepEqual(json.rides, [{ trip: leg.trip, realtime: trip.realtime, cancelled: false, path: [49.4, 11, 49.5, 11], stops: trip.stops.slice(leg.from.call, leg.until.call + 1) }]);
   assert.ok(json.now >= now);
   // (its address: the day and the time it is planned to leave, in the time zone of the instance)
   const leaves = new Date(leg.from.dep * 1000).toISOString();

@@ -15,7 +15,7 @@ import { FAVOURITE_NAME_ZOOM, HEART_MIDDLE, NAME_HEIGHT, PLACES_ZOOM, RAIL_MODES
 import { favouritesFrom, isFavourite, lineFavourite, metres, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from './favourites.js';
 import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choice.js';
 import { HELD, heldArea, heldDetails, heldLast, heldPaths, holdArea, holdDetails, holdLast } from './held.js';
-import { appendConnections, busyText, connectionArrives, connectionHead, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, connectionTitle as connectionTitleOf, connectionWay, ridesAsked, stepAhead, tripsAsked, journeyLists, journeysHead, mergeConnections, whereBand, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
+import { appendConnections, busyText, connectionArrives, connectionHead, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, connectionTitle as connectionTitleOf, connectionWay, ridesAsked, tripsAsked, wholeWay, journeyLists, journeysHead, mergeConnections, whereBand, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
 import { BOARD_MAX, BOARD_SHARE, BOARD_STOPS, boardBlocks, boardQuery, boardShare, displayQuery, ledBy, readBoard, readDisplay, readStops } from './display.js';
 import { mdiAppleKeyboardShift, mdiArrowCollapse, mdiArrowExpand, mdiArrowRight, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiCityVariantOutline, mdiCrosshairs, mdiFullscreen, mdiFullscreenExit, mdiHeart, mdiHeartOutline, mdiMinusCircleOutline, mdiNavigation, mdiPlus } from './vendor/material-design-icons/icons.js';
 import { AttributionControl, MapLibreMap, NavigationControl } from './vendor/maplibre-gl/maplibre-gl.mjs';
@@ -1848,7 +1848,7 @@ function draw() {
   state.hits = hits;
   state.nameHits = nameHits;
   state.covers = covers;
-  // (one alone is kept above the sheet, restSheet: the map of a connection is on the step ahead)
+  // (one alone is kept above the sheet, restSheet: the map of a connection is on all of it)
   state.chosenAt = chosenIds.length === 1 && selection.type === 'trip' ? chosen : null;
   // (what the crosshair aims at, among what this frame has drawn: see "the crosshair"; placed first where the keyboard came by a
   // click and Escape; not between a change of the map's size and its placing anew, when what is on it has moved and it not yet)
@@ -6120,7 +6120,7 @@ function openFound(found, path, loaded, answer = null) {
     select('journeys', null, { start: found.from, goal: found.to, ran: found.ran, counted: loaded, addressed: true, from: history.state?.from });
     return;
   }
-  // (one of them, as it is now: the map on the step ahead once it is there, see fitConnection)
+  // (one of them, as it is now: the map on all of it once it is there, see fitConnection)
   if (found.type === 'connection') {
     if (state.selection?.type === 'connection' && state.selection.id === found.rides && !state.selection.left) return;
     select('connection', found.rides, { start: found.from, goal: found.to, counted: loaded, addressed: true, fit: !(loaded && state.viewAsked), from: history.state?.from });
@@ -6192,8 +6192,8 @@ function takeSent() {
 /**
  * Puts the map, now that it is there, on the details the page was sent with
  * (takeSent), as openAddress puts it on what it opens: a stop above the
- * sheet, the stops of a board, a line where it runs, a trip where it is, a
- * connection at its step ahead.
+ * sheet, the stops of a board, a line where it runs, a trip where it is, all
+ * of a connection.
  */
 function placeSent(selection) {
   selection.unplaced = false;
@@ -7682,7 +7682,7 @@ function restore(back, path = here(), lostNow = false, connecting = false) {
   panel.hidden = false;
   showAddress(path, detailsTitle(back.selection), back.selection.from, back.selection.fromStop);
   // (a stop on the map, as opening it puts it: above the sheet; of connections the one they start from)
-  // (of one of them the step ahead, as when it opened: fitConnection)
+  // (of one of them all of it, as when it opened: fitConnection)
   if (type === 'connection') back.selection.fit = true;
   const place = type === 'station' ? data : type === 'journeys' ? data.from : {};
   if (place.lat !== undefined) map.easeTo({ center: [place.lon, place.lat], zoom: Math.max(map.getZoom(), SEARCH_ZOOM), offset: stopOffset(), duration: 0 });
@@ -8280,11 +8280,21 @@ function fitTrip(trip) {
   fitPoints(points);
 }
 
-/** The map on these places (latitude, longitude, latitude, …), clear of the cards, no closer than LINE_ZOOM. */
-function fitPoints(points) {
+/**
+ * How the map goes to what is to be seen whole, a line or a connection: it
+ * glides, but at once where it has no style yet, as at a start without a
+ * connection: before it has one it moves no camera that glides.
+ */
+const glideNow = () => (map.isStyleLoaded() ? {} : { duration: 0 });
+
+/**
+ * The map on these places (latitude, longitude, latitude, …), clear of the
+ * cards, no closer than LINE_ZOOM: at once, or as glideNow has it.
+ */
+function fitPoints(points, how = { duration: 0 }) {
   const lats = points.filter((_, i) => i % 2 === 0);
   const lons = points.filter((_, i) => i % 2 === 1);
-  fitMap([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: clearOfCards(), maxZoom: LINE_ZOOM, duration: 0 });
+  fitMap([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: clearOfCards(), maxZoom: LINE_ZOOM, ...how });
 }
 
 /**
@@ -8402,8 +8412,7 @@ function renderLine(line, first) {
  */
 function fitLine(line) {
   const bounds = state.selection?.route?.bounds;
-  // (at once where the map has no style yet, as at a start without a connection: before it has one it moves no camera that glides)
-  const glide = map.isStyleLoaded() ? {} : { duration: 0 };
+  const glide = glideNow();
   if (bounds) fitMap([[bounds[1], bounds[0]], [bounds[3], bounds[2]]], { padding: clearOfCards(), maxZoom: LINE_ZOOM, ...glide });
   else if (line.vehicles.length) {
     const lats = line.vehicles.map((v) => v.lat);
@@ -8657,15 +8666,14 @@ function renderConnection(shown, first) {
 }
 
 /**
- * Once, when a connection is opened: the map on the step ahead, the first
- * ride with its vehicle or the walk to it (stepAhead), as soon as the server
- * has said where that is.
+ * Once, when a connection is opened: the map on all of it (wholeWay), as on a
+ * line, as soon as the server has said where its rides go.
  */
 function fitConnection(data) {
   const { selection } = state;
   if (!selection?.fit || !data.rides) return;
   selection.fit = false;
-  fitPoints(stepAhead(data, now()));
+  fitPoints(wholeWay(data), glideNow());
 }
 
 /** The open stop as the start of connections: as the map has it, with its kinds for its ring. */
