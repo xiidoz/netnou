@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { t as translate } from '../public/i18n.js';
 import de from '../public/locales/de.js';
 import en from '../public/locales/en.js';
-import { appendConnections, caughtOnlyLate, connectionHead, connectionsShown, connectionTimeline, connectionTitle, connectionWay, journeyLists, journeysHead, mergeConnections, ridesAsked, stepAhead, toHtml, tripsAsked, whereBand } from '../public/panel.js';
+import { appendConnections, caughtOnlyLate, connectionHead, connectionOver, connectionsShown, connectionTimeline, connectionTitle, connectionWay, journeyLists, journeysHead, mergeConnections, ridesAsked, stepAhead, toHtml, tripsAsked, whereBand } from '../public/panel.js';
 
 const T = (hhmm, day = 16) => Date.parse(`2026-11-${day}T${hhmm}:00Z`) / 1000;
 /** A ride: line, kind, from – to as planned, with the delays in minutes (null: none reported) where it is late. */
@@ -52,6 +52,10 @@ test('a ride caught only because it is late: the rider is at its stop after it w
   assert.deepEqual([...caughtOnlyLate(connection(ride('U1', 'subway', '13:38', '13:40', { late: 5 }), ride('S1', 'suburban', '13:43', '14:07', { late: 8 })), 60)], [1]);
   // (the first ride waits for nobody, and the vehicle one stays in goes with one)
   assert.deepEqual([...caughtOnlyLate(connection(ride('S1', 'suburban', '13:43', '14:00', { late: 8 }), ride('S2', 'suburban', '14:01', '14:20', { late: 8, rideOn: true })), 60)], []);
+  // (and never one that is not late itself: a connection that is open keeps its rides as the first gets later, and a shared
+  // one may be of someone with fewer minutes to change)
+  const onTime = (late) => connection(ride('U1', 'subway', '13:38', '13:40', { late: 2 }), ride('ICE 28', 'longdistance', '13:43', '14:07', { late }));
+  assert.deepEqual([0, null, -1, 1].map((late) => [...caughtOnlyLate(onTime(late), 180)]), [[], [], [], [1]]);
 });
 
 test('a list asked for again keeps the later ones shown before, none twice and none missing between', () => {
@@ -238,6 +242,8 @@ test('a change at one stop: the minutes between the two rides in a gap; few of t
   assert.deepEqual(gap({ change: 6 }), [['6 min to change', '6 minutes to change']]);
   // (fewer than the rider wants, as once a train has got later)
   assert.deepEqual(gap({ change: 2 }), [['only 2 min to change', 'only 2 minutes to change']]);
+  // (the sign of a missed one and its words in one line, as beside each other after a walk)
+  assert.match(html(connectionTimeline(opened(connection(legOf('U1', 'subway', 'A', '13:40', 'B', '13:50'), legOf('S1', 'suburban', 'B', '13:50', 'C', '14:20', { change: 0 }))), drawing())), /<span class="what"><span class="more alert"><svg[^>]*class="icon sign"[\s\S]*?<\/svg><span>Connection missed<\/span><\/span><\/span>/);
   // (it leaves in the minute one is there, or before: the connection is missed, never "0 min")
   for (const minutes of [0, -4]) assert.deepEqual(gap({ change: minutes }), [['⚠|Connection missed', '']], String(minutes));
   // (one stays in: one row for the stop, and no word of a change)
@@ -251,6 +257,14 @@ test('a missed connection after a walk says so there, and nothing of being caugh
   assert.equal(out[3].said, '1 minute’s walk, 20 m, Connection missed');
   assert.equal(out[5].seen, 'S1|→ Bamberg|8 stops · 24 min');
   assert.match(html(connectionHead(opened({ ...OPEN, legs }), drawing())), /1 change · .*Connection missed/);
+});
+
+test('under way the row of where one is by now is the current step, for those who do not see which rows are grey', () => {
+  const current = (now, one = OPEN) => html(connectionTimeline(opened(one), drawing({ now }))).split('<li>').slice(1).flatMap((row, k) => (row.includes('aria-current="step"') ? [k] : []));
+  // (before it leaves there is none, on the bus the bus, on the way to the S1 the walk, then its stop, on it the S1, and none at the end)
+  assert.deepEqual(['13:37', '13:48', '13:50', '13:55', '14:20'].map((at) => current(T(at))), [[], [1], [3], [5], []]);
+  // (at a start on foot the walk)
+  assert.deepEqual(current(T('13:55'), connection(walk(10, 790), legOf('S1', 'suburban', 'A', '14:02', 'B', '14:26'))), [1]);
 });
 
 test('a start on foot is a row of its own, with when one sets out; a walk at the end leads to the destination', () => {
@@ -301,7 +315,12 @@ test('the head of an open connection: when it leaves and arrives, how long, how 
   const out = head();
   assert.ok(out.includes('<h1>13:47 – 14:15</h1>'), out);
   assert.match(out, /<p class="facts connection-facts"><span aria-hidden="true">28 min · 1 change · <svg class="icon sign"[\s\S]*?<\/svg><b><span class="in">in <\/span>10 min<\/b><\/span><span class="spoken">28 minutes, 1 change, you only make it because of the delay, in 10 minutes<\/span><\/p>/);
-  assert.match(head({ now: T('12:00') }), /28 min · 1 change · <svg[\s\S]*<\/svg><\/span><span class="spoken">28 minutes, 1 change, you only make it because of the delay<\/span>/);
+  // (beyond the hour, and under way, the sign has no minutes after it: its words then)
+  assert.match(head({ now: T('12:00') }), /28 min · 1 change · <svg[\s\S]*<\/svg>you only make it because of the delay<\/span><span class="spoken">28 minutes, 1 change, you only make it because of the delay<\/span>/);
+  assert.match(head({ now: T('13:48') + 40 }), /<\/svg>you only make it because of the delay<\/span>/);
+  // (of a day to come, that day first: the time alone would be today's)
+  assert.match(head({ now: T('20:00', 15) }), /<span aria-hidden="true">tomorrow · 28 min · 1 change · <svg[\s\S]*<span class="spoken">Tomorrow, 28 minutes, 1 change, you only/);
+  assert.match(head({ now: T('20:00', 15) }, DIRECT), /<span aria-hidden="true">tomorrow · 15 min · direct<\/span><span class="spoken">Tomorrow, 15 minutes, direct<\/span>/);
   // (without anything to say after the changes: beyond the hour, and once it has left)
   assert.match(head({ now: T('12:00') }, DIRECT), /<span aria-hidden="true">15 min · direct<\/span><span class="spoken">15 minutes, direct<\/span>/);
   assert.match(head({ now: T('13:48') + 40, change: 1 }, connection(DIRECT.legs[0])), /in <\/span>22 min/);
@@ -384,6 +403,16 @@ test('a connection opened after it has run says so, with a way to those from now
   assert.doesNotMatch(head(), /class="ran"|from-now/);
 });
 
+test('a connection that cannot be kept, opened from its address, leads to those from now; one of a list has the way back to it', () => {
+  const head = (more, stops = [{}, { cancelled: true }], now = T('13:37')) => html(connectionHead(opened(OPEN, stops), drawing({ now, ...more })));
+  assert.match(head({ alone: true }), /Trip cancelled[\s\S]*<button type="button" class="retry from-now" data-focus="from-now">Show connections from now<\/button>/);
+  assert.doesNotMatch(head({ alone: true }), /class="ran"/);
+  assert.doesNotMatch(head({}), /from-now/);
+  // (nothing wrong, or over by now while it was open)
+  assert.doesNotMatch(head({ alone: true }, []), /from-now/);
+  assert.doesNotMatch(head({ alone: true }, [{}, { cancelled: true }], T('14:20')), /from-now/);
+});
+
 test('a connection that has run has every row past and no warnings: what did not work is said quietly', () => {
   // (the bus got there 5 minutes late, and the S1 had left on time)
   const missed = connection(legOf('10', 'bus', 'A', '13:47', 'B', '13:49', { late: 5 }), walk(1), legOf('S1', 'suburban', 'C', '13:53', 'D', '14:17', { change: -2 }));
@@ -393,6 +422,20 @@ test('a connection that has run has every row past and no warnings: what did not
   assert.doesNotMatch(after, /alert|class="icon sign"/);
   assert.ok(after.includes('Connection missed'), after);
   assert.deepEqual([...after.matchAll(/class="row ([^"]*)"/g)].map(([, name]) => name).filter((name) => !name.includes('past')), []);
+});
+
+test('a connection has not run while its first ride, very late, is still to come: the last one arriving without the rider ends nothing', () => {
+  // (the U3 40 minutes late: it leaves at 14:26, after the S1 has got to where one is going at 14:15)
+  const one = connection(legOf('U3', 'subway', 'A', '13:46', 'B', '13:49', { late: 40 }), legOf('S1', 'suburban', 'B', '13:55', 'C', '14:15', { change: -34 }));
+  assert.deepEqual(['13:37', '14:16', '14:29', '14:30'].map((at) => connectionOver(one, T(at))), [false, false, false, true]);
+  // (with a walk at its end, once that is over)
+  assert.deepEqual(['14:17', '14:19'].map((at) => connectionOver(connection(...OPEN.legs, walk(3)), T(at))), [false, true]);
+  const head = (now) => html(connectionHead(opened(one), drawing({ now: T(now) })));
+  // (and no duration, which would go backwards, or be one nobody can travel in)
+  for (const at of ['13:37', '14:16']) assert.match(head(at), /<span aria-hidden="true">1 change · <span class="alert">[\s\S]*Connection missed<\/span><\/span><\/span><span class="spoken">1 change, Connection missed<\/span>/, at);
+  assert.match(html(connectionTimeline(opened(one), drawing({ now: T('14:16') }))), /class="more alert"/);
+  assert.doesNotMatch(html(connectionTimeline(opened(one), drawing({ now: T('14:35') }))), /alert/);
+  assert.doesNotMatch(head('14:35'), /alert|min/);
 });
 
 test('the list in place of a shared connection that has run says when that left', () => {

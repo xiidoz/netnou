@@ -13,7 +13,7 @@ import { kilometres } from '../public/search.js';
 import { townToShow } from '../public/stops.js';
 import { loadConfig, parseBox, parsePlace } from './config.js';
 import { Addresses, KeptNumbers, stopTitle } from './lib/addresses.js';
-import { connectionOf, readRides } from './lib/connection.js';
+import { connectionOf, hasRun, readRides } from './lib/connection.js';
 import { facts } from './lib/facts.js';
 import { FeedUpdater } from './lib/feed.js';
 import { publicPath } from './lib/files.js';
@@ -315,7 +315,7 @@ function addressed(asked) {
     const rides = ridesNamed(named);
     const now = Date.now() / 1000;
     const connection = rides && connectionOf(timetable, realtime.snapshot, rides, { from: stopOf(from), to: stopOf(to), pace: PACE });
-    if (connection && (connection.arrival >= now || rides.every(({ t, date }) => hasLive(t, date)))) return { type: 'connection', found: { from, to, rides, connection }, list, path: addressesNow().connectionPath(list, rides) };
+    if (connection && (!hasRun(connection, now) || rides.every(({ t, date }) => hasLive(t, date)))) return { type: 'connection', found: { from, to, rides, connection }, list, path: addressesNow().connectionPath(list, rides) };
     const leaves = momentOf(named.day.replaceAll('-', ''), named.rides[0].time);
     return { type: 'journeys', found: { from, to }, list, path, ...(leaves < now ? { ran: leaves } : {}) };
   }

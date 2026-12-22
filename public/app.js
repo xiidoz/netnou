@@ -15,7 +15,7 @@ import { FAVOURITE_NAME_ZOOM, HEART_MIDDLE, NAME_HEIGHT, PLACES_ZOOM, RAIL_MODES
 import { favouritesFrom, isFavourite, lineFavourite, metres, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from './favourites.js';
 import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choice.js';
 import { HELD, heldArea, heldDetails, heldLast, heldPaths, holdArea, holdDetails, holdLast } from './held.js';
-import { appendConnections, busyText, connectionArrives, connectionHead, connectionKey, connectionLeaves, connectionsShown, connectionTimeline, connectionTitle as connectionTitleOf, connectionWay, ridesAsked, stepAhead, tripsAsked, journeyLists, journeysHead, mergeConnections, whereBand, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
+import { appendConnections, busyText, connectionArrives, connectionHead, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, connectionTitle as connectionTitleOf, connectionWay, ridesAsked, stepAhead, tripsAsked, journeyLists, journeysHead, mergeConnections, whereBand, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
 import { BOARD_MAX, BOARD_SHARE, BOARD_STOPS, boardBlocks, boardQuery, boardShare, displayQuery, ledBy, readBoard, readDisplay, readStops } from './display.js';
 import { mdiAppleKeyboardShift, mdiArrowCollapse, mdiArrowExpand, mdiArrowRight, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiCityVariantOutline, mdiCrosshairs, mdiFullscreen, mdiFullscreenExit, mdiHeart, mdiHeartOutline, mdiMinusCircleOutline, mdiNavigation, mdiPlus } from './vendor/material-design-icons/icons.js';
 import { AttributionControl, MapLibreMap, NavigationControl } from './vendor/maplibre-gl/maplibre-gl.mjs';
@@ -6790,6 +6790,8 @@ function takeAnswer(selection, data, first, sentAt = null) {
     showAddress(data.path, detailsTitle({ ...selection, data }), selection.from);
     shareable(true);
   }
+  // (and with each answer the times of now in the title, which is shared with the address)
+  if (!first && selection.type === 'connection' && here() === selection.path) document.title = withPlainMarks(detailsTitle({ ...selection, data }));
   // (and with the step of the history, for Back, Forward and a reload: never in the address, #428)
   if (selection.type === 'station' && (selection.arrival || selection.near) && here() === data.path) history.replaceState({ ...withoutArrival(history.state), ...arrivalStep(selection) }, '', location.href);
   showSelection(first);
@@ -6881,8 +6883,9 @@ function openStopOfConnection(row) {
 }
 
 /**
- * The connections from now in place of one that has run: the list it was
- * opened from, one step back, or a new one that takes its step.
+ * The connections from now in place of one that has run, or that cannot be
+ * kept: the list it was opened from, one step back, or a new one that takes
+ * its step.
  */
 function connectionsFromNow() {
   const { start, goal, from } = state.selection;
@@ -7456,16 +7459,19 @@ let stepHeld = false; // whether the history has a step that stands for details 
 /**
  * Where a vehicle of the open trip or line is on the map once its known way
  * has ended without a connection: by the stops the page holds, as their list
- * puts it (on a stop for the first and last quarter of the way to the next,
- * else halfway, vehicleSpot in panel.js), with the last delays known. Null
- * for any other vehicle, and once its trip is over.
+ * puts it (placeByStops in panel.js), with the last delays known. Null for
+ * any other vehicle, once its trip is over, and before it gets to where one
+ * gets on a ride of a connection: the stops before that the page does not
+ * have.
  */
 function openPlace(id, time) {
   const selection = state.selection;
   if (!selection?.data) return null;
   const track = [];
   // (of a ride of a connection, by the stops of it the page holds: from where one gets on to where one gets off)
-  const stops = selection.type === 'trip' && selection.id === id ? selection.data.stops : selection.type === 'connection' ? selection.data.rides?.find((ride) => ride.trip === id)?.stops : null;
+  const ride = selection.type === 'connection' ? selection.data.rides?.findIndex((one) => one.trip === id) ?? -1 : -1;
+  const stops = selection.type === 'trip' && selection.id === id ? selection.data.stops : selection.data.rides?.[ride]?.stops;
+  const begins = ride < 0 || selection.data.connection.legs.filter(({ kind }) => kind === 'ride')[ride].from.call === 0;
   if (stops) {
     for (const stop of stops) {
       if (stop.skipped || stop.lat === undefined) continue;
@@ -7493,17 +7499,8 @@ function openPlace(id, time) {
       break;
     }
   }
-  for (let k = 0; k < track.length; k++) {
-    const [arrives, leaves, lat, lon] = track[k];
-    if (time <= leaves && (k === 0 || time >= arrives)) return { lat, lon, k: -1 };
-    if (k + 1 === track.length || time >= track[k + 1][0]) continue;
-    const next = track[k + 1];
-    const share = (time - leaves) / (next[0] - leaves);
-    if (share < 0.25) return { lat, lon, k: -1 };
-    if (share > 0.75) return { lat: next[2], lon: next[3], k: -1 };
-    return { lat: (lat + next[2]) / 2, lon: (lon + next[3]) / 2, k: -1 };
-  }
-  return null;
+  const place = placeByStops(track, time, begins);
+  return place && { ...place, k: -1 };
 }
 
 /**
@@ -7679,8 +7676,9 @@ function restore(back, path = here(), lostNow = false, connecting = false) {
   state.view = back.view;
   state.lines = back.lines;
   if (back.directions) state.directions = back.directions;
-  // (a stop or a line from its top, as when it opens; a trip at its next stop, below)
-  if (type !== 'trip') panelBody.scrollTop = 0;
+  // (a stop or a line from its top, as when it opens; a trip and a connection at the next stop, below)
+  const onItsWay = type === 'trip' || type === 'connection';
+  if (!onItsWay) panelBody.scrollTop = 0;
   panel.hidden = false;
   showAddress(path, detailsTitle(back.selection), back.selection.from, back.selection.fromStop);
   // (a stop on the map, as opening it puts it: above the sheet; of connections the one they start from)
@@ -7693,8 +7691,8 @@ function restore(back, path = here(), lostNow = false, connecting = false) {
   shareable(true, type === 'station');
   markLost();
   say(lostSince() ?? '');
-  // (a trip opens at its next stop, as it does with an answer)
-  showSelection(type === 'trip');
+  // (which open there with an answer)
+  showSelection(onItsWay);
   loadSelection();
 }
 
@@ -7731,7 +7729,7 @@ function backFromFailed() {
 function stillAhead({ selection: { type, data } }) {
   const at = now();
   if (type === 'trip') return data.stops.some((stop) => stop.arr + (stop.arrDelay ?? stop.depDelay ?? 0) + GONE_S > at);
-  if (type === 'connection') return connectionArrives(data.connection) + GONE_S > at;
+  if (type === 'connection') return !connectionOver(data.connection, at - GONE_S);
   // (of a stop, those held for while the connection is lost as well, #364)
   if (type === 'station') return heldDepartures(data, at, true).departures.length > 0;
   return true;
@@ -8648,12 +8646,13 @@ function renderJourneys(shown, first) {
  */
 function renderConnection(shown, first) {
   const { scrollTop } = panelBody;
-  const over = connectionArrives(shown.connection) < now();
+  const over = connectionOver(shown.connection, now());
   state.selection.ran ??= over;
-  const context = { ...drawing(), change: state.change, ran: state.selection.ran && over };
+  const context = { ...drawing(), change: state.change, ran: state.selection.ran && over, alone: !state.selection.from };
   fillPanel([toDom(connectionHead(shown, context, notesList([])))], toDom(connectionTimeline(shown, context)));
   if (first && !over && panelBody.querySelector('.row.stop.past')) showRows(panelBody.querySelector('.row.stop:not(.past)'));
   else panelBody.scrollTop = scrollTop;
+  if (first && context.ran) say(t('connection.ran'));
   fitConnection(shown);
 }
 

@@ -1396,8 +1396,8 @@ li:last-child > .row.stop .rail::before { bottom: 50%; }
 .connection .row.stop .rail::before { content: none; }
 .connection .rail { position: relative; align-self: stretch; }
 .track { position: absolute; inset-inline-start: 14.5px; top: -6px; bottom: -6px; width: 3px; --rail: var(--mode-other); background: var(--rail); opacity: 0.85; }
-.track.up { bottom: 50%; }
-.track.down { top: 50%; }
+.track.up { bottom: calc(100% - var(--mark, 50%)); }
+.track.down { top: var(--mark, 50%); }
 /* (whole dashes in each row, so that they go on evenly from one to the next) */
 .track.walk { background: linear-gradient(var(--text-muted) 50%, transparent 50%) top / 100% 8px repeat round; }
 .connection .past .track { opacity: 0.4; }
@@ -1408,6 +1408,10 @@ li:last-child > .row.stop .rail::before { bottom: 50%; }
 @container connection (max-width: 340px) {
   .connection .row.stop .platform { grid-column: 4; grid-row: 2; }
   .connection .row.stop .platform:empty { display: none; }
+  /* (the rail beside it as well, its mark still beside the time: up by half of the platform's line and the gap above it) */
+  .connection .row.stop:has(.platform:not(:empty)) { row-gap: 2px; }
+  .connection .row.stop:has(.platform:not(:empty)) .rail { grid-row: 1 / span 2; --mark: calc(50% - 9px); }
+  .connection .row.stop .stop-sign { top: var(--mark, 50%); }
 }
 .connection .row:is(.walk, .change) { cursor: default; }
 .connection .row:is(.walk, .change):hover { background: none; }
@@ -2403,7 +2407,7 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
 
 /* The signs that point go the way the page reads; those that do not (gear, lens, heart, share, cross) stay. */
 :root[dir="rtl"] .where-foot .to-timetable .icon { transform: scaleX(-1); }
-:root[dir="rtl"] :is(.row.journey .then, .language-arrow, .chips-more span, .panel-back .icon, .to-line .icon) { transform: scaleX(-1); }
+:root[dir="rtl"] :is(.row.journey .then, .connection .ride > .icon, .language-arrow, .chips-more span, .panel-back .icon, .to-line .icon) { transform: scaleX(-1); }
 /* (a note keeps the direction it is written in, asWritten in app.js: its arrow goes by that) */
 .note .icon:dir(rtl) { transform: scaleX(-1); }
 
@@ -2418,7 +2422,7 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
 :root[dir="rtl"] .mm { unicode-bidi: isolate; }
 /* (names as they come, in whatever script: each by its own first letter, so that a Latin name keeps its brackets and its
    full stop; still at the side the list reads from) */
-:root[dir="rtl"] :is(.badge, .row .name, .search-results .name, .search-results .to, .search-results .agency, .in-town .stop, .in-town .town, .board-rows .name, .board-rows .to, .panel-head h1:not(:has(.to-line)), .panel-head h1 > .stop, .panel-back span, .choice-open > span, .view-switch.ways button > span, [id="notes-title"]) { unicode-bidi: plaintext; }
+:root[dir="rtl"] :is(.badge, .row .name, .connection .top .to, .search-results .name, .search-results .to, .search-results .agency, .in-town .stop, .in-town .town, .board-rows .name, .board-rows .to, .panel-head h1:not(:has(.to-line)), .panel-head h1 > .stop, .panel-back span, .choice-open > span, .view-switch.ways button > span, [id="notes-title"]) { unicode-bidi: plaintext; }
 :root[dir="rtl"] :is(.row .name, .search-results .name, .search-results .to, .search-results .agency, .in-town .stop, .in-town .town, .board-rows .name, .board-rows .to, .panel-back span, .language-row .own, .panel-head h1 > .stop, [id="notes-title"]) { text-align: right; }
 
 /* The keys of the map stay as on the keyboard, the arrow to the left on the left. */

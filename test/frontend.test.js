@@ -534,6 +534,22 @@ test('a connection of the list opens at once as the list has it, at its address,
   assert.match(app, /'aria-label': state\.selection\.type === 'connection' \? t\('connection\.back', \{ stop: state\.selection\.goal\.name \}\) : t\('panel\.back', \{ name: from \}\)/);
 });
 
+test('an open connection keeps its title to its times, which is what is shared, and opens again at its next stop (#430)', () => {
+  const app = withoutComments(read('app.js'));
+  assert.match(app, /if \(!first && selection\.type === 'connection' && here\(\) === selection\.path\) document\.title = withPlainMarks\(detailsTitle\(\{ \.\.\.selection, data \}\)\);/);
+  assert.match(app, /const onItsWay = type === 'trip' \|\| type === 'connection';\s*if \(!onItsWay\) panelBody\.scrollTop = 0;/);
+  assert.match(app, /showSelection\(onItsWay\);/);
+  // (a ride one gets on further along its trip is not at that stop before it is due there, where its known way has ended)
+  assert.match(app, /return place && \{ \.\.\.place, k: -1 \};/);
+});
+
+test('the timeline of a connection: its rail goes on beside a platform below the name, and what points goes the way the page reads (#430)', () => {
+  const css = withoutComments(read('style.css'));
+  assert.match(css, /@container connection \(max-width: 340px\) \{[\s\S]*?\.connection \.row\.stop:has\(\.platform:not\(:empty\)\) \.rail \{ grid-row: 1 \/ span 2; --mark: calc\(50% - \d+px\); \}/);
+  assert.match(css, /:root\[dir="rtl"\] :is\([^)]*\.connection \.ride > \.icon[^)]*\) \{ transform: scaleX\(-1\); \}/);
+  assert.match(css, /:root\[dir="rtl"\] :is\([^{]*\.connection \.top \.to,[^{]*\{ unicode-bidi: plaintext; \}/);
+});
+
 test('the map draws every ride and walk of an open connection, rings its vehicles, and goes to the step ahead once (#430)', () => {
   const app = withoutComments(read('app.js'));
   assert.match(app, /const way = connectionWay\(selection\.data\);\s*way\.rides\.forEach\(ride\);\s*walks\.push\(\.\.\.way\.walks\);/);
@@ -547,7 +563,10 @@ test('the map draws every ride and walk of an open connection, rings its vehicle
 
 test('a connection says that it has run only where it is shown anew after that, and leads to those from now in its own place (#430)', () => {
   const app = withoutComments(read('app.js'));
-  assert.match(app, /const over = connectionArrives\(shown\.connection\) < now\(\);\s*state\.selection\.ran \?\?= over;/);
+  assert.match(app, /const over = connectionOver\(shown\.connection, now\(\)\);\s*state\.selection\.ran \?\?= over;/);
+  assert.match(app, /if \(type === 'connection'\) return !connectionOver\(data\.connection, at - GONE_S\);/);
+  // (which is heard as well)
+  assert.match(app, /if \(first && context\.ran\) say\(t\('connection\.ran'\)\);/);
   assert.match(app, /ran: state\.selection\.ran && over/);
   // (the list is one step back where it was opened from it; else it takes this step)
   assert.match(app, /function connectionsFromNow\(\) \{\s*const \{ start, goal, from \} = state\.selection;\s*if \(from\) \{\s*history\.back\(\);\s*return;\s*\}\s*stepHeld = true;\s*select\('journeys', null, \{ start, goal \}\);/);
@@ -829,8 +848,8 @@ test('the script takes a title and a description of the operator\'s own for the 
   assert.match(app, /querySelector\('meta\[name="description"\]'\)\.content = withPlainMarks\(area\.siteDescription\[language\] \?\? page\.description\);/);
   // (and nowhere else does it set either: the title is that, or the one of the stop, the line or the trip whose address the page
   // is at, #37, also where the page opened them with the answer it was sent with before it knew this, #333; the page's own
-  // where its address names nothing now, #362)
-  assert.deepEqual(app.match(/document\.title = [^;]+;/g), ['document.title = withPlainMarks(title ?? pageTitle);', 'document.title = withPlainMarks(pageTitle);', 'document.title = withPlainMarks(here() && open?.data && !open.left && open.path === here() ? detailsTitle(open) : pageTitle);']);
+  // where its address names nothing now, #362; and that of a connection with each answer, by its times of now, #430)
+  assert.deepEqual(app.match(/document\.title = [^;]+;/g), ['document.title = withPlainMarks(title ?? pageTitle);', 'document.title = withPlainMarks(pageTitle);', 'document.title = withPlainMarks(detailsTitle({ ...selection, data }));', 'document.title = withPlainMarks(here() && open?.data && !open.left && open.path === here() ? detailsTitle(open) : pageTitle);']);
   assert.equal(app.match(/meta\[name="description"\]/g).length, 1);
 });
 

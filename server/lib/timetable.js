@@ -1695,7 +1695,8 @@ export class Timetable extends Schedule {
   /**
    * The stations close enough to a station to change to on foot (#428): those
    * something leaves from with a platform within `metres` of one of its
-   * platforms, nearest first, each with how far its nearest platform is.
+   * platforms, nearest first, each with how far it is for a walk
+   * (metresBetween), as a connection between the two has it.
    */
   nearbyStations(station, metres = NEARBY_M) {
     const { cells, platformsOf } = (this.nearbyIndex ??= this.#nearbyIndex());
@@ -1717,7 +1718,7 @@ export class Timetable extends Schedule {
         }
       }
     }
-    return [...best].map(([found, far]) => ({ station: found, metres: far })).sort((a, b) => a.metres - b.metres || a.station - b.station);
+    return [...best.keys()].map((found) => ({ station: found, metres: this.metresBetween(station, found) })).sort((a, b) => a.metres - b.metres || a.station - b.station);
   }
 
   /**

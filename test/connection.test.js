@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { connectionPath, parseAddress } from '../public/address.js';
 import { Addresses } from '../server/lib/addresses.js';
-import { connectionOf, readRides } from '../server/lib/connection.js';
+import { connectionOf, hasRun, readRides } from '../server/lib/connection.js';
 import { answerOf } from '../server/lib/journeys-thread.js';
 import { Journeys } from '../server/lib/journeys.js';
 import { addDays, momentOf, setTimeZone } from '../server/lib/time.js';
@@ -57,6 +57,10 @@ test('a connection stays the one it is when its first ride gets later than the n
   const { connections: [answer] } = answerOf(timetable, { connections: [now], walk: null, later: null }, at('08:00'));
   assert.deepEqual(answer.legs.map((leg) => [leg.line, leg.change]), [['4', null], ['9', -2]]);
   assert.deepEqual([answer.departure, answer.arrival], [at('08:12'), at('08:40')]);
+  // (it has run once its last ride is in, and any other: not while the first, later still, is on its way)
+  assert.deepEqual([hasRun(now, at('08:39')), hasRun(now, at('08:41'))], [false, true]);
+  const later = rebuilt(timetable, live(timetable, { a1: { delays: [2700, 2700] }, b1: { delays: [0, 0] } }), ridesOf(first), asked);
+  assert.deepEqual([hasRun(later, at('08:41')), hasRun(later, at('08:54')), hasRun(later, at('08:56'))], [false, false, true]);
   // (and where its trip does not run, or passes a stop: the times it would have)
   const gone = live(timetable, { a1: { cancelled: true }, b1: { skipped: [1, 0] } });
   assert.deepEqual([rebuilt(timetable, gone, ridesOf(first), asked)].map(({ departure, arrival, changes }) => [departure, arrival, changes]), [[at('08:00'), at('08:40'), 1]]);

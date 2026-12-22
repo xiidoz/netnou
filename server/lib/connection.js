@@ -30,6 +30,14 @@ export function readRides(text) {
 }
 
 /**
+ * Whether a connection has run (connectionOf): that one would have arrived,
+ * and that no ride of it is still to come in, as the first may be where it
+ * got so late that the last one was missed long ago.
+ * @param now in epoch seconds
+ */
+export const hasRun = ({ arrival, legs }, now) => arrival < now && legs.every(({ ride }) => !ride || ride.arr < now);
+
+/**
  * The connection made of these rides, with the times of now, as the search
  * gives it (connections() in journeys.js).
  * @param rides [{ t, date, board, alight }]: trips by their numbers
