@@ -486,6 +486,10 @@ export default {
   'connection.missed': 'Connection missed',
   // what a screen reader hears of the way back to the list, which shows "To Erlangen"
   'connection.back': 'Back to the connections to {stop}',
+  // a shared connection opened after it has run, the button below it, and the list opened in its place once its trips are gone
+  'connection.ran': 'This connection has already left.',
+  'connection.fromNow': 'Show connections from now',
+  'connection.gone': 'The shared connection at {time} has already left.',
 
   // the page of an address of a stop or a line (#37), for search engines and previews
   'address.stopTitle': '{stop} departures live',

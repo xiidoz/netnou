@@ -344,6 +344,9 @@ export default {
   'connection.lateWhy': 'Alleen te halen omdat {line} {count} min vertraging heeft',
   'connection.missed': 'Overstap gemist',
   'connection.back': 'Terug naar de verbindingen naar {stop}',
+  'connection.ran': 'Deze verbinding is al vertrokken.',
+  'connection.fromNow': 'Verbindingen vanaf nu tonen',
+  'connection.gone': 'De gedeelde verbinding van {time} is al vertrokken.',
 
   'address.stopTitle': '{stop}: live vertrektijden',
   'address.stopWithTown': '{stop}, {town}',

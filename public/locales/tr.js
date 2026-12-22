@@ -344,6 +344,9 @@ export default {
   'connection.lateWhy': 'Yalnızca {line} {count} dk geciktiği için yetişilir',
   'connection.missed': 'Aktarma kaçırıldı',
   'connection.back': 'Bağlantılara geri dön, varış: {stop}',
+  'connection.ran': 'Bu bağlantı çoktan kalktı.',
+  'connection.fromNow': 'Şimdiden itibaren bağlantıları göster',
+  'connection.gone': 'Paylaşılan {time} bağlantısı çoktan kalktı.',
 
   'address.stopTitle': '{stop}: canlı kalkışlar',
   'address.stopWithTown': '{stop}, {town}',

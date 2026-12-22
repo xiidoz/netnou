@@ -345,6 +345,9 @@ export default {
   'connection.lateWhy': 'Ujamete samo zato, ker {line} zamuja {count} min',
   'connection.missed': 'Prestop zamujen',
   'connection.back': 'Nazaj na povezave do {stop}',
+  'connection.ran': 'Ta povezava je že odpeljala.',
+  'connection.fromNow': 'Prikaži povezave od zdaj',
+  'connection.gone': 'Deljena povezava ob {time} je že odpeljala.',
 
   'address.stopTitle': '{stop}: odhodi v živo',
   'address.stopWithTown': '{stop}, {town}',

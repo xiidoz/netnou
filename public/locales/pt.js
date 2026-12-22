@@ -344,6 +344,9 @@ export default {
   'connection.lateWhy': 'Só dá tempo porque {line} está com {count} min de atraso',
   'connection.missed': 'Transbordo perdido',
   'connection.back': 'Voltar às ligações para {stop}',
+  'connection.ran': 'Esta ligação já partiu.',
+  'connection.fromNow': 'Mostrar ligações a partir de agora',
+  'connection.gone': 'A ligação partilhada das {time} já partiu.',
 
   'address.stopTitle': 'Partidas de {stop} em direto',
   'address.stopWithTown': '{stop}, {town}',

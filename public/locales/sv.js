@@ -345,6 +345,9 @@ export default {
   'connection.lateWhy': 'Hinns bara för att {line} är {count} min försenad',
   'connection.missed': 'Bytet hinns inte',
   'connection.back': 'Tillbaka till resorna till {stop}',
+  'connection.ran': 'Den här resan har redan gått.',
+  'connection.fromNow': 'Visa resor från nu',
+  'connection.gone': 'Den delade resan kl. {time} har redan gått.',
 
   'address.stopTitle': 'Avgångar live från {stop}',
   'address.stopWithTown': '{stop}, {town}',

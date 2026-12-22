@@ -345,6 +345,9 @@ export default {
   'connection.lateWhy': 'Chỉ kịp vì {line} trễ {count} phút',
   'connection.missed': 'Lỡ chuyến nối tiếp',
   'connection.back': 'Quay lại các hành trình đến {stop}',
+  'connection.ran': 'Hành trình này đã khởi hành.',
+  'connection.fromNow': 'Hiện các hành trình từ bây giờ',
+  'connection.gone': 'Hành trình được chia sẻ lúc {time} đã khởi hành.',
 
   'address.stopTitle': 'Giờ khởi hành trực tiếp tại {stop}',
   'address.stopWithTown': '{stop}, {town}',

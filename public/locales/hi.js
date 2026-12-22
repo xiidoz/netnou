@@ -345,6 +345,9 @@ export default {
   'connection.lateWhy': 'सिर्फ़ इसलिए मिल पाएगा क्योंकि {line} {count} मिनट देरी से है',
   'connection.missed': 'अगला साधन छूट जाएगा',
   'connection.back': '{stop} तक के रास्तों पर वापस',
+  'connection.ran': 'यह सफ़र पहले ही शुरू हो चुका है।',
+  'connection.fromNow': 'अभी से रास्ते दिखाएँ',
+  'connection.gone': '{time} का शेयर किया गया सफ़र पहले ही शुरू हो चुका है।',
 
   'address.stopTitle': '{stop} से लाइव प्रस्थान',
   'address.stopWithTown': '{stop}, {town}',

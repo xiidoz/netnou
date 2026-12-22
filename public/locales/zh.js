@@ -345,6 +345,9 @@ export default {
   'connection.lateWhy': '因{line}晚点{count}分钟才能赶上',
   'connection.missed': '赶不上换乘',
   'connection.back': '返回前往{stop}的路线',
+  'connection.ran': '此行程已出发。',
+  'connection.fromNow': '显示从现在起的路线',
+  'connection.gone': '分享的{time}行程已出发。',
 
   'address.stopTitle': '{stop}实时发车',
   'address.stopWithTown': '{stop}（{town}）',

@@ -344,6 +344,9 @@ export default {
   'connection.lateWhy': 'Utawahi tu kwa sababu {line} imechelewa dak {count}',
   'connection.missed': 'Muunganisho umekosekana',
   'connection.back': 'Rudi kwenye safari kwenda {stop}',
+  'connection.ran': 'Safari hii tayari imeondoka.',
+  'connection.fromNow': 'Onyesha safari kuanzia sasa',
+  'connection.gone': 'Safari iliyoshirikiwa ya {time} tayari imeondoka.',
 
   'address.stopTitle': '{stop}: kuondoka mubashara',
   'address.stopWithTown': '{stop}, {town}',

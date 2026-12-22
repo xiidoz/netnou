@@ -344,6 +344,9 @@ export default {
   'connection.lateWhy': 'Si prende solo perché {line} ha {count} min di ritardo',
   'connection.missed': 'Coincidenza persa',
   'connection.back': 'Torna ai collegamenti per {stop}',
+  'connection.ran': 'Questo collegamento è già partito.',
+  'connection.fromNow': 'Mostra i collegamenti da adesso',
+  'connection.gone': 'Il collegamento condiviso delle {time} è già partito.',
 
   'address.stopTitle': 'Partenze da {stop} in diretta',
   'address.stopWithTown': '{stop}, {town}',

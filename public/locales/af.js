@@ -344,6 +344,9 @@ export default {
   'connection.lateWhy': 'Slegs haalbaar omdat {line} {count} min laat is',
   'connection.missed': 'Aansluiting gemis',
   'connection.back': 'Terug na die verbindings na {stop}',
+  'connection.ran': 'Hierdie verbinding het reeds vertrek.',
+  'connection.fromNow': 'Wys verbindings van nou af',
+  'connection.gone': 'Die gedeelde verbinding van {time} het reeds vertrek.',
 
   'address.stopTitle': '{stop}: regstreekse vertrekke',
   'address.stopWithTown': '{stop}, {town}',

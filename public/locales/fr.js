@@ -344,6 +344,9 @@ export default {
   'connection.lateWhy': 'Possible uniquement parce que {line} a {count} min de retard',
   'connection.missed': 'Correspondance manquée',
   'connection.back': 'Retour aux itinéraires vers {stop}',
+  'connection.ran': 'Cet itinéraire est déjà parti.',
+  'connection.fromNow': 'Afficher les itinéraires à partir de maintenant',
+  'connection.gone': 'L’itinéraire partagé de {time} est déjà parti.',
 
   'address.stopTitle': '{stop} : départs en direct',
   'address.stopWithTown': '{stop}, {town}',

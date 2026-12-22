@@ -1430,6 +1430,9 @@ li:last-child > .row.stop .rail::before { bottom: 50%; }
 .panel-head .connection-facts .sign { display: inline-block; width: 1.1em; height: 1.1em; margin-inline-end: 4px; vertical-align: -0.18em; color: var(--delay-major-text); }
 .panel-head .connection-facts .alert { color: var(--delay-severe-text); font-weight: 600; }
 .panel-head .connection-facts .alert .sign { color: inherit; }
+/* (that it has run, in its head or in that of the list in its place, and the button to those from now) */
+.panel-head .ran { margin: 8px 0 0; font-size: 13px; line-height: 1.35; }
+.panel-head .from-now { margin: 10px 0 4px; }
 
 /* As text a delay is one class "hotter" than as a dot: the yellow is too pale to read on the card. */
 .delay { font-size: 12.5px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }

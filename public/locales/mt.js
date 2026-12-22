@@ -344,6 +344,9 @@ export default {
   'connection.lateWhy': 'Tilħqu biss għax {line} għandu dewmien ta’ {count} min',
   'connection.missed': 'Il-konnessjoni mitlufa',
   'connection.back': 'Lura għall-konnessjonijiet lejn {stop}',
+  'connection.ran': 'Din il-konnessjoni diġà telqet.',
+  'connection.fromNow': 'Uri l-konnessjonijiet minn issa',
+  'connection.gone': 'Il-konnessjoni maqsuma ta’ {time} diġà telqet.',
 
   'address.stopTitle': 'Tluq minn {stop} fid-dirett',
   'address.stopWithTown': '{stop}, {town}',

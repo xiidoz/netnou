@@ -345,6 +345,9 @@ export default {
   'connection.lateWhy': 'Kan kun nås, fordi {line} er {count} min forsinket',
   'connection.missed': 'Forbindelsen mistes',
   'connection.back': 'Tilbage til forbindelserne til {stop}',
+  'connection.ran': 'Denne forbindelse er allerede kørt.',
+  'connection.fromNow': 'Vis forbindelser fra nu',
+  'connection.gone': 'Den delte forbindelse kl. {time} er allerede kørt.',
 
   'address.stopTitle': 'Afgange live fra {stop}',
   'address.stopWithTown': '{stop}, {town}',

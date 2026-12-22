@@ -345,6 +345,9 @@ export default {
   'connection.lateWhy': 'Hanya terkejar karena {line} terlambat {count} mnt',
   'connection.missed': 'Sambungan terlewat',
   'connection.back': 'Kembali ke rute ke {stop}',
+  'connection.ran': 'Perjalanan ini sudah berangkat.',
+  'connection.fromNow': 'Tampilkan rute mulai sekarang',
+  'connection.gone': 'Perjalanan pukul {time} yang dibagikan sudah berangkat.',
 
   'address.stopTitle': 'Keberangkatan {stop} real-time',
   'address.stopWithTown': '{stop}, {town}',

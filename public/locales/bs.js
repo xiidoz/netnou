@@ -345,6 +345,9 @@ export default {
   'connection.lateWhy': 'Stiže se samo zato što {line} kasni {count} min',
   'connection.missed': 'Presjedanje propušteno',
   'connection.back': 'Nazad na veze do {stop}',
+  'connection.ran': 'Ova veza je već krenula.',
+  'connection.fromNow': 'Prikaži veze od sada',
+  'connection.gone': 'Podijeljena veza u {time} je već krenula.',
 
   'address.stopTitle': '{stop}: polasci uživo',
   'address.stopWithTown': '{stop}, {town}',

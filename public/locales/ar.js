@@ -344,6 +344,9 @@ export default {
   'connection.lateWhy': 'ممكن فقط لأن {line} يتأخر {count} د',
   'connection.missed': 'فات التبديل',
   'connection.back': 'العودة إلى الرحلات إلى {stop}',
+  'connection.ran': 'هذه الرحلة انطلقت بالفعل.',
+  'connection.fromNow': 'عرض الرحلات من الآن',
+  'connection.gone': 'الرحلة المشتركة عند {time} انطلقت بالفعل.',
 
   'address.stopTitle': 'المغادرات من {stop} مباشرة',
   'address.stopWithTown': '{stop}، {town}',

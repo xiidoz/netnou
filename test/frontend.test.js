@@ -495,7 +495,8 @@ test('while the page goes a step back by itself, what writes an address waits fo
 
 test('back at a list of connections the page shows it as it was, and says that it is offline only where it is (#430)', () => {
   const app = withoutComments(read('app.js'));
-  assert.match(app, /if \(held && \(connectionLost\(\) \|\| state\.selection\?\.failing \|\| ofJourney\(held\.selection\)\)\) \{\s*restoreHeld\(held, path\);\s*return true;/);
+  // (of one of them not where it has run: whether it is still the one it was, or the list from now has its place, the server says)
+  assert.match(app, /if \(held && \(connectionLost\(\) \|\| state\.selection\?\.failing \|\| \(ofJourney\(held\.selection\) && stillAhead\(held\)\)\)\) \{\s*restoreHeld\(held, path\);\s*return true;/);
   assert.match(app, /const lost = !connecting && \(lostNow \|\| connectionLost\(\) \|\| Boolean\(state\.selection\?\.failing\)\);/);
 });
 
@@ -528,7 +529,7 @@ test('a connection of the list opens at once as the list has it, at its address,
   assert.match(app, /select\('connection', ridesAsked\(connection\), \{ start: from, goal: to, fit: true, from: sheetName\(\), answer: \{ now: at, from, to, list: data\.path, path: connection\.path, connection \} \}\);/);
   assert.match(app, /if \(type === 'connection'\) return `api\/connection\?\$\{new URLSearchParams\(\{ rides: id, from: placeAsked\(start\), to: placeAsked\(goal\), pace: state\.pace \}\)\}`;/);
   // (its trips gone with a new timetable: found again by its address)
-  assert.match(app, /else if \(selection\.type === 'connection' && selection\.data && res\.status === 404\) \{\s*state\.selection = null;\s*openAddress\(\);\s*return;/);
+  assert.match(app, /else if \(selection\.type === 'connection' && selection\.data && res\.status === 404\) \{\s*visited\.delete\(selection\.path\);\s*state\.selection = null;\s*openAddress\(\);\s*return;/);
   // (the way back says what it leads to, which its own name does not)
   assert.match(app, /'aria-label': state\.selection\.type === 'connection' \? t\('connection\.back', \{ stop: state\.selection\.goal\.name \}\) : t\('panel\.back', \{ name: from \}\)/);
 });
@@ -538,8 +539,20 @@ test('the map draws every ride and walk of an open connection, rings its vehicle
   assert.match(app, /const way = connectionWay\(selection\.data\);\s*way\.rides\.forEach\(ride\);\s*walks\.push\(\.\.\.way\.walks\);/);
   assert.match(app, /const chosenIds = chosenTrips\(selection\);\s*const isChosen = \(v\) => chosenIds\.includes\(v\.id\);/);
   assert.match(app, /if \(!selection\?\.fit \|\| !data\.rides\) return;\s*selection\.fit = false;\s*fitPoints\(stepAhead\(data, now\(\)\)\);/);
+  // (and once more at a start without a connection, when the map is there: as held, not as a trip)
+  assert.match(app, /else if \(!selection\.kept\) \{\s*selection\.fit = true;\s*if \(selection\.type === 'connection'\) fitConnection\(selection\.data\);\s*else fitTrip\(\{ \.\.\.selection\.data, now: now\(\) \}\);/);
   // (each of its vehicles is in the answer, as far off as it is)
   assert.match(app, /return chosenTrips\(selection\)\.map\(\(id\) => `&vehicle=\$\{encodeURIComponent\(id\)\}`\)\.join\(''\);/);
+});
+
+test('a connection says that it has run only where it is shown anew after that, and leads to those from now in its own place (#430)', () => {
+  const app = withoutComments(read('app.js'));
+  assert.match(app, /const over = connectionArrives\(shown\.connection\) < now\(\);\s*state\.selection\.ran \?\?= over;/);
+  assert.match(app, /ran: state\.selection\.ran && over/);
+  // (the list is one step back where it was opened from it; else it takes this step)
+  assert.match(app, /function connectionsFromNow\(\) \{\s*const \{ start, goal, from \} = state\.selection;\s*if \(from\) \{\s*history\.back\(\);\s*return;\s*\}\s*stepHeld = true;\s*select\('journeys', null, \{ start, goal \}\);/);
+  // (and the address of one whose live data is gone opens the list, which says so)
+  assert.match(app, /select\('journeys', null, \{ start: found\.from, goal: found\.to, ran: found\.ran, counted: loaded, addressed: true/);
 });
 
 test('while the server has too many questions for connections, the page asks again after 5, 10 and 20 s, and then waits for the button (#430)', () => {
@@ -557,7 +570,9 @@ test('while the server has too many questions for connections, the page asks aga
 
 test('what a search for connections comes to is heard, once: that it takes a while, the first of them, that there are none (#430)', () => {
   const app = withoutComments(read('app.js'));
-  assert.match(app, /if \(first\) say\(panelBody\.querySelector\('\.row\.journey > \.spoken'\)\?\.textContent \?\? \(shown\.connections\.length \? '' : t\('journeys\.none', \{ stop: shown\.to\.name \}\)\)\);/);
+  assert.match(app, /const heard = panelBody\.querySelector\('\.row\.journey > \.spoken'\)\?\.textContent \?\? \(shown\.connections\.length \? '' : t\('journeys\.none', \{ stop: shown\.to\.name \}\)\);/);
+  // (before it, where the list is in place of a shared one that has run, that)
+  assert.match(app, /if \(first\) say\(\[panelHead\.querySelector\('\.ran'\)\?\.textContent, heard\]\.filter\(Boolean\)\.join\(' '\)\);/);
   assert.match(app, /said\.textContent = t\('panel\.loading'\);\s*say\(t\('panel\.loading'\)\);/);
   // (back from one of them by the keyboard: on its row)
   assert.match(app, /if \(selection\.type === 'connection' && selection\.data\) return \(\) => \[\.\.\.panelBody\.querySelectorAll\('\[data-journey\]'\)\]\.find\(\(node\) => node\.dataset\.journey === connectionKey\(selection\.data\.connection\)\);/);

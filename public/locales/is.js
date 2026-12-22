@@ -345,6 +345,9 @@ export default {
   'connection.lateWhy': 'Næst aðeins af því að {line} er {count} mín. á eftir áætlun',
   'connection.missed': 'Tenging næst ekki',
   'connection.back': 'Til baka í ferðir til {stop}',
+  'connection.ran': 'Þessi ferð er þegar farin.',
+  'connection.fromNow': 'Sýna ferðir frá núna',
+  'connection.gone': 'Deilda ferðin kl. {time} er þegar farin.',
 
   'address.stopTitle': '{stop}: brottfarir í rauntíma',
   'address.stopWithTown': '{stop}, {town}',

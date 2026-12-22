@@ -345,6 +345,9 @@ export default {
   'connection.lateWhy': 'Възможно само защото {line} закъснява с {count} мин.',
   'connection.missed': 'Изпусната връзка',
   'connection.back': 'Обратно към връзките до {stop}',
+  'connection.ran': 'Тази връзка вече е заминала.',
+  'connection.fromNow': 'Покажи връзките от сега',
+  'connection.gone': 'Споделената връзка в {time} вече е заминала.',
 
   'address.stopTitle': '{stop}: заминавания на живо',
   'address.stopWithTown': '{stop}, {town}',

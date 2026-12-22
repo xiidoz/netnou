@@ -345,6 +345,9 @@ export default {
   'connection.lateWhy': 'Tenê ji ber ku {line} {count} deq dereng e digihîjî',
   'connection.missed': 'Guhertin ji dest çû',
   'connection.back': 'Vegere girêdanên ber bi {stop}',
+  'connection.ran': 'Ev girêdan jixwe çûye.',
+  'connection.fromNow': 'Girêdanan ji niha ve nîşan bide',
+  'connection.gone': 'Girêdana parvekirî ya {time} jixwe çûye.',
 
   'address.stopTitle': 'Rêketinên {stop} bi zindî',
   'address.stopWithTown': '{stop}, {town}',

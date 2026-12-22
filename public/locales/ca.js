@@ -344,6 +344,9 @@ export default {
   'connection.lateWhy': 'Només s’agafa perquè {line} va amb {count} min de retard',
   'connection.missed': 'Enllaç perdut',
   'connection.back': 'Torna als trajectes a {stop}',
+  'connection.ran': 'Aquest trajecte ja ha sortit.',
+  'connection.fromNow': 'Mostra els trajectes des d’ara',
+  'connection.gone': 'El trajecte compartit de les {time} ja ha sortit.',
 
   'address.stopTitle': '{stop}: sortides en directe',
   'address.stopWithTown': '{stop}, {town}',

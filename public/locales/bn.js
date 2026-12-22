@@ -345,6 +345,9 @@ export default {
   'connection.lateWhy': 'ধরা যাবে শুধু {line} {count} মিনিট দেরিতে চলছে বলে',
   'connection.missed': 'সংযোগ ধরা যাবে না',
   'connection.back': '{stop} পর্যন্ত যাত্রার তালিকায় ফিরুন',
+  'connection.ran': 'এই যাত্রা এর মধ্যেই ছেড়ে গেছে।',
+  'connection.fromNow': 'এখন থেকে যাত্রা দেখান',
+  'connection.gone': '{time}-এর শেয়ার করা যাত্রা এর মধ্যেই ছেড়ে গেছে।',
 
   'address.stopTitle': '{stop} থেকে লাইভ প্রস্থান',
   'address.stopWithTown': '{stop}, {town}',

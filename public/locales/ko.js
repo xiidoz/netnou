@@ -345,6 +345,9 @@ export default {
   'connection.lateWhy': '{line} {count}분 지연 덕분에만 탈 수 있어요',
   'connection.missed': '환승 불가',
   'connection.back': '돌아가기: {stop}까지 가는 경로',
+  'connection.ran': '이 경로는 이미 출발했어요.',
+  'connection.fromNow': '지금부터 경로 보기',
+  'connection.gone': '공유된 {time} 경로는 이미 출발했어요.',
 
   'address.stopTitle': '{stop} 실시간 출발 정보',
   'address.stopWithTown': '{stop}, {town}',

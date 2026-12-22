@@ -345,6 +345,9 @@ export default {
   'connection.lateWhy': 'Προλαβαίνετε μόνο επειδή {line} έχει καθυστέρηση {count} λεπ.',
   'connection.missed': 'Η ανταπόκριση χάνεται',
   'connection.back': 'Πίσω στα δρομολόγια προς {stop}',
+  'connection.ran': 'Αυτό το δρομολόγιο έχει ήδη αναχωρήσει.',
+  'connection.fromNow': 'Εμφάνιση δρομολογίων από τώρα',
+  'connection.gone': 'Το κοινοποιημένο δρομολόγιο στις {time} έχει ήδη αναχωρήσει.',
 
   'address.stopTitle': '{stop}: αναχωρήσεις ζωντανά',
   'address.stopWithTown': '{stop}, {town}',

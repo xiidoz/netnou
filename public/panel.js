@@ -850,7 +850,8 @@ export function stepAhead(data, now) {
  * how long it takes, how often one changes and in how many minutes it leaves,
  * with the sign of a warning before that where one only catches a ride of it
  * because it is late; in place of the minutes what is wrong with it
- * (troubles), until it is over.
+ * (troubles), until it is over. Opened after that (`ran`), that it has run
+ * and a button to those from now, below what else the head has.
  * @param data as api/connection answers, or as the list has it without `rides`
  */
 export function connectionHead(data, context, ...more) {
@@ -884,7 +885,8 @@ export function connectionHead(data, context, ...more) {
     }
   }
   return panelHead(timeRange(time(leaves), time(arrives), lang, '', ' – '),
-    h('p', { class: 'facts connection-facts' }, h('span', { 'aria-hidden': 'true' }, shown), h('span', { class: 'spoken' }, said.join(commaOf(lang)))), ...more);
+    h('p', { class: 'facts connection-facts' }, h('span', { 'aria-hidden': 'true' }, shown), h('span', { class: 'spoken' }, said.join(commaOf(lang)))), ...more,
+    context.ran ? [h('p', { class: 'ran' }, t('connection.ran')), h('button', { type: 'button', class: 'retry from-now', 'data-focus': 'from-now' }, t('connection.fromNow'))] : null);
 }
 
 /**
@@ -895,7 +897,7 @@ export function connectionHead(data, context, ...more) {
  * stops and minutes; each walk on a dashed rail with the minutes left to
  * change after it; and at a stop where one changes those minutes in a gap of
  * the rail. A vehicle one stays in as it goes on as another line has one row
- * for the stop.
+ * for the stop. Once it is over nothing of it is a warning any more.
  *
  * What a row opens is in its data, for the page: a stop its departures
  * (data-station), where one gets off those from the arrival there while it is
@@ -910,13 +912,16 @@ export function connectionTimeline(data, context) {
   const wrong = troubles(data);
   const late = needingDelay(data, wrong, context);
   const comma = commaOf(lang);
+  const over = connectionArrives(connection) < now;
+  const warning = (text) => (over ? text : warned(text, context));
+  const alert = over ? 'more' : 'more alert';
   const track = (what, half = '') => (what ? h('span', { class: `track${half}${what === 'walk' ? ' walk' : ''}`, 'data-mode': what === 'walk' ? null : kindOf(what) }) : null);
 
   /** The minutes to change before a ride, shown and said: null where there is nothing to say of them. */
   const changeOf = (k, walked) => {
     const leg = legs[k];
     if (leg?.kind !== 'ride' || leg.change === null || leg.rideOn || !wrong.get(k).promised) return null;
-    if (wrong.get(k).missed) return { missed: true, shown: warned(t('connection.missed'), context), said: t('connection.missed') };
+    if (wrong.get(k).missed) return { missed: true, shown: warning(t('connection.missed')), said: t('connection.missed') };
     if (leg.change < change) return { shown: `${t('arrival.short', { count: leg.change })} ${t('arrival.change')}`, said: t('arrival.shortSaid', { count: leg.change }) };
     return { shown: walked ? t('connection.then', { count: leg.change }) : t('connection.change', { count: leg.change }), said: [walked ? t('journeys.then') : null, t('arrival.said', { count: leg.change })].filter(Boolean).join(' ') };
   };
@@ -928,13 +933,13 @@ export function connectionTimeline(data, context) {
     return h('div', { class: `row walk${past(legs[k + 1] ? rideLeaves(legs[k + 1]) : connectionArrives(connection))}` }, h('span', { class: 'rail' }, track('walk')),
       h('span', { class: 'what', 'aria-hidden': 'true' },
         h('span', { class: 'top' }, iconOf(mdiWalk), h('span', {}, t('walk.minutes', { count: leg.minutes })), h('span', { class: 'more' }, ` · ${metres}`)),
-        next ? h('span', { class: next.missed ? 'more alert' : 'more' }, next.shown) : null),
+        next ? h('span', { class: next.missed ? alert : 'more' }, next.shown) : null),
       h('span', { class: 'spoken' }, [t('walk.said', { count: leg.minutes }), metres, next?.said].filter(Boolean).join(comma)));
   };
 
   const changeRow = (leg, gap) => h('div', { class: `row change${past(rideLeaves(leg))}` }, h('span', { class: 'rail' }),
     // (a sign that is missed says so itself, the minutes in words)
-    gap.missed ? h('span', { class: 'what more alert' }, gap.shown) : [h('span', { class: 'what more', 'aria-hidden': 'true' }, gap.shown), h('span', { class: 'spoken' }, gap.said)]);
+    gap.missed ? h('span', { class: `what ${alert}` }, gap.shown) : [h('span', { class: 'what more', 'aria-hidden': 'true' }, gap.shown), h('span', { class: 'spoken' }, gap.said)]);
 
   const rideRow = (leg, k, number) => {
     const { cancelled } = wrong.get(k);
@@ -945,7 +950,7 @@ export function connectionTimeline(data, context) {
     return h('button', { type: 'button', class: `row ride${past(rideArrives(leg))}${cancelled ? ' cancelled' : ''}`, 'data-ride': number, 'data-focus': `ride ${number}` }, h('span', { class: 'rail' }, track(leg.mode)),
       h('span', { class: 'what', 'aria-hidden': 'true' },
         h('span', { class: 'top' }, lineBadge(leg.line, leg.mode, context, leg.twoKinds), h('span', { class: 'to' }, towards(leg.to))),
-        cancelled ? h('span', { class: 'more alert' }, warned(t('trip.cancelled'), context)) : h('span', { class: 'more' }, `${count} · ${long.shown}`),
+        cancelled ? h('span', { class: alert }, warning(t('trip.cancelled'))) : h('span', { class: 'more' }, `${count} · ${long.shown}`),
         late.has(k) ? h('span', { class: 'more why' }, warned(t('connection.lateWhy', { line, count: Math.round(leg.from.depDelay / 60) }), context)) : null),
       h('span', { class: 'spoken' }, firstUp(said, lang)), iconOf(mdiChevronRight));
   };
@@ -1021,7 +1026,8 @@ export function journeysHead({ from, to }, context, ...more) {
     h('p', { class: 'facts journey-facts' }, t('board.from', { stop: from.name }), ' · ',
       h('span', { id: 'least-said', hidden: true }, t('arrival.leastSaid', { count: change })), link('least', `${t('arrival.least', { count: change })} ${t('arrival.change')}`), ' · ',
       h('span', { id: 'pace-said', hidden: true }, t('journeys.change', { what: firstUp(paceSaid, lang) })), link('pace', paceSaid)),
-    ...more);
+    ...more,
+    context.ran ? h('p', { class: 'ran' }, t('connection.gone', { time: context.time(context.ran) })) : null);
 }
 
 // ---------- the lines of a stop ----------

@@ -345,6 +345,9 @@ export default {
   'connection.lateWhy': 'Ehtii vain, koska {line} on {count} min myöhässä',
   'connection.missed': 'Vaihtoon ei ehdi',
   'connection.back': 'Takaisin yhteyksiin, määränpää {stop}',
+  'connection.ran': 'Tämä yhteys on jo lähtenyt.',
+  'connection.fromNow': 'Näytä yhteydet nyt alkaen',
+  'connection.gone': 'Jaettu yhteys klo {time} on jo lähtenyt.',
 
   'address.stopTitle': '{stop}: lähdöt reaaliajassa',
   'address.stopWithTown': '{stop}, {town}',

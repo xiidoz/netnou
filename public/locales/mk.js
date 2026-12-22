@@ -345,6 +345,9 @@ export default {
   'connection.lateWhy': 'Се стигнува само затоа што {line} доцни {count} мин.',
   'connection.missed': 'Прекачувањето е пропуштено',
   'connection.back': 'Назад кон врските до {stop}',
+  'connection.ran': 'Оваа врска веќе тргна.',
+  'connection.fromNow': 'Прикажи врски од сега',
+  'connection.gone': 'Споделената врска во {time} веќе тргна.',
 
   'address.stopTitle': '{stop}: поаѓања во живо',
   'address.stopWithTown': '{stop}, {town}',

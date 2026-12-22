@@ -345,6 +345,9 @@ export default {
   'connection.lateWhy': 'Stihnete jen proto, že {line} má {count} min zpoždění',
   'connection.missed': 'Přípoj ujede',
   'connection.back': 'Zpět na spojení do {stop}',
+  'connection.ran': 'Toto spojení už odjelo.',
+  'connection.fromNow': 'Zobrazit spojení od teď',
+  'connection.gone': 'Sdílené spojení v {time} už odjelo.',
 
   'address.stopTitle': '{stop}: odjezdy živě',
   'address.stopWithTown': '{stop}, {town}',

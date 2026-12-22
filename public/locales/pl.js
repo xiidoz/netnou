@@ -345,6 +345,9 @@ export default {
   'connection.lateWhy': 'Do złapania tylko dlatego, że {line} ma {count} min opóźnienia',
   'connection.missed': 'Przesiadka ucieknie',
   'connection.back': 'Wróć do połączeń do {stop}',
+  'connection.ran': 'To połączenie już odjechało.',
+  'connection.fromNow': 'Pokaż połączenia od teraz',
+  'connection.gone': 'Udostępnione połączenie o {time} już odjechało.',
 
   'address.stopTitle': '{stop}: odjazdy na żywo',
   'address.stopWithTown': '{stop}, {town}',

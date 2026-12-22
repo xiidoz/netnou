@@ -345,6 +345,9 @@ export default {
   'connection.lateWhy': 'صرف اس لیے مل سکے گی کہ {line} {count} منٹ لیٹ ہے',
   'connection.missed': 'اگلی سواری چھوٹ جائے گی',
   'connection.back': '{stop} تک کے راستوں پر واپس جائیں',
+  'connection.ran': 'یہ سفر پہلے ہی شروع ہو چکا ہے۔',
+  'connection.fromNow': 'اب سے راستے دکھائیں',
+  'connection.gone': '{time} کا شیئر کیا گیا سفر پہلے ہی شروع ہو چکا ہے۔',
 
   'address.stopTitle': '{stop} سے لائیو روانگیاں',
   'address.stopWithTown': '{stop}، {town}',

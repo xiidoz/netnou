@@ -344,6 +344,9 @@ export default {
   'connection.lateWhy': 'Se prinde doar pentru că {line} are {count} min întârziere',
   'connection.missed': 'Transfer pierdut',
   'connection.back': 'Înapoi la legăturile spre {stop}',
+  'connection.ran': 'Această legătură a plecat deja.',
+  'connection.fromNow': 'Arată legăturile de acum',
+  'connection.gone': 'Legătura distribuită de la {time} a plecat deja.',
 
   'address.stopTitle': 'Plecări din {stop} în timp real',
   'address.stopWithTown': '{stop}, {town}',

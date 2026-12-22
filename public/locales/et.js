@@ -345,6 +345,9 @@ export default {
   'connection.lateWhy': 'Jõuab ainult seetõttu, et {line} hilineb {count} min',
   'connection.missed': 'Ümberistumine jääb maha',
   'connection.back': 'Tagasi marsruutide juurde, sihtkoht {stop}',
+  'connection.ran': 'See marsruut on juba väljunud.',
+  'connection.fromNow': 'Näita marsruute praegusest',
+  'connection.gone': 'Jagatud marsruut kell {time} on juba väljunud.',
 
   'address.stopTitle': '{stop}: väljumised reaalajas',
   'address.stopWithTown': '{stop}, {town}',

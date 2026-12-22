@@ -344,6 +344,9 @@ export default {
   'connection.lateWhy': 'Suspėsite tik todėl, kad {line} vėluoja {count} min.',
   'connection.missed': 'Persėsti nespėsite',
   'connection.back': 'Atgal į maršrutus į stotelę {stop}',
+  'connection.ran': 'Šis maršrutas jau išvyko.',
+  'connection.fromNow': 'Rodyti maršrutus nuo dabar',
+  'connection.gone': 'Bendrintas {time} maršrutas jau išvyko.',
 
   'address.stopTitle': '{stop}: išvykimai realiuoju laiku',
   'address.stopWithTown': '{stop}, {town}',

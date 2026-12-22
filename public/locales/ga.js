@@ -344,6 +344,9 @@ export default {
   'connection.lateWhy': 'Ní éiríonn leat ach toisc go bhfuil {line} {count} nóim. déanach',
   'connection.missed': 'Nasc caillte',
   'connection.back': 'Ar ais chuig na turais go {stop}',
+  'connection.ran': 'Tá an turas seo imithe cheana.',
+  'connection.fromNow': 'Taispeáin turais as seo amach',
+  'connection.gone': 'Tá an turas roinnte ag {time} imithe cheana.',
 
   'address.stopTitle': '{stop}: imeachtaí beo',
   'address.stopWithTown': '{stop}, {town}',

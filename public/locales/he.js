@@ -344,6 +344,9 @@ export default {
   'connection.lateWhy': 'מספיקים רק כי {line} באיחור של {count} דק׳',
   'connection.missed': 'ההחלפה הוחמצה',
   'connection.back': 'חזרה למסלולים אל {stop}',
+  'connection.ran': 'המסלול הזה כבר יצא.',
+  'connection.fromNow': 'הצגת מסלולים מעכשיו',
+  'connection.gone': 'המסלול המשותף של {time} כבר יצא.',
 
   'address.stopTitle': 'יציאות מתחנת {stop} בזמן אמת',
   'address.stopWithTown': '{stop}, {town}',

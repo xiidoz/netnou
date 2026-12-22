@@ -345,6 +345,9 @@ export default {
   'connection.lateWhy': 'Csak azért érhető el, mert {line} {count} percet késik',
   'connection.missed': 'Az átszállás lekésve',
   'connection.back': 'Vissza az útvonalakhoz, úti cél: {stop}',
+  'connection.ran': 'Ez az útvonal már elindult.',
+  'connection.fromNow': 'Útvonalak mostantól',
+  'connection.gone': 'A megosztott, {time}-kor induló útvonal már elindult.',
 
   'address.stopTitle': '{stop}: indulások élőben',
   'address.stopWithTown': '{stop}, {town}',

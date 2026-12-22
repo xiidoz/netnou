@@ -345,6 +345,9 @@ export default {
   'connection.lateWhy': 'Rekkes bare fordi {line} er {count} min forsinket',
   'connection.missed': 'Rekker ikke byttet',
   'connection.back': 'Tilbake til reisene til {stop}',
+  'connection.ran': 'Denne reisen har allerede gått.',
+  'connection.fromNow': 'Vis reiser fra nå',
+  'connection.gone': 'Den delte reisen kl. {time} har allerede gått.',
 
   'address.stopTitle': 'Avganger live fra {stop}',
   'address.stopWithTown': '{stop}, {town}',

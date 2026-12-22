@@ -345,6 +345,9 @@ export default {
   'connection.lateWhy': '{line} {count} मि. उशिरा आहे म्हणूनच मिळेल',
   'connection.missed': 'पुढचे वाहन चुकेल',
   'connection.back': '{stop} पर्यंतच्या मार्गांकडे परत',
+  'connection.ran': 'हा प्रवास आधीच सुरू झाला आहे.',
+  'connection.fromNow': 'आतापासूनचे मार्ग दाखवा',
+  'connection.gone': '{time} चा शेअर केलेला प्रवास आधीच सुरू झाला आहे.',
 
   'address.stopTitle': '{stop} येथून लाइव्ह प्रस्थाने',
   'address.stopWithTown': '{stop}, {town}',

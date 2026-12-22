@@ -345,6 +345,9 @@ export default {
   'connection.lateWhy': 'Можна паспець, толькі бо {line} спазняецца на {count} хв',
   'connection.missed': 'Перасадка не атрымаецца',
   'connection.back': 'Назад да маршрутаў да {stop}',
+  'connection.ran': 'Гэты маршрут ужо пачаўся.',
+  'connection.fromNow': 'Паказаць маршруты з гэтага моманту',
+  'connection.gone': 'Маршрут, якім падзяліліся, на {time} ужо пачаўся.',
 
   'address.stopTitle': '{stop}: адпраўленні анлайн',
   'address.stopWithTown': '{stop}, {town}',

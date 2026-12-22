@@ -344,6 +344,9 @@ export default {
   'connection.lateWhy': 'Za a samu ne kawai saboda {line} ya makara da minti {count}',
   'connection.missed': 'An rasa abin sauyawa',
   'connection.back': 'Koma zuwa hanyoyin zuwa {stop}',
+  'connection.ran': 'Wannan hanya ta riga ta tashi.',
+  'connection.fromNow': 'Nuna hanyoyi daga yanzu',
+  'connection.gone': 'Hanyar da aka raba ta {time} ta riga ta tashi.',
 
   'address.stopTitle': '{stop}: lokutan tashi kai tsaye',
   'address.stopWithTown': '{stop}, {town}',

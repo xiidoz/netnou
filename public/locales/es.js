@@ -344,6 +344,9 @@ export default {
   'connection.lateWhy': 'Solo se llega porque {line} va con {count} min de retraso',
   'connection.missed': 'Enlace perdido',
   'connection.back': 'Volver a los trayectos a {stop}',
+  'connection.ran': 'Este trayecto ya ha salido.',
+  'connection.fromNow': 'Mostrar trayectos desde ahora',
+  'connection.gone': 'El trayecto compartido de las {time} ya ha salido.',
 
   'address.stopTitle': 'Salidas de {stop} en directo',
   'address.stopWithTown': '{stop}, {town}',

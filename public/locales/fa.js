@@ -345,6 +345,9 @@ export default {
   'connection.lateWhy': 'فقط چون {line} {count} دقیقه تأخیر دارد می‌رسید',
   'connection.missed': 'به تعویض نمی‌رسید',
   'connection.back': 'بازگشت به مسیرهای {stop}',
+  'connection.ran': 'این مسیر دیگر حرکت کرده است.',
+  'connection.fromNow': 'نمایش مسیرها از اکنون',
+  'connection.gone': 'مسیر هم‌رسانی‌شدهٔ ساعت {time} دیگر حرکت کرده است.',
 
   'address.stopTitle': 'زمان حرکت از {stop} به‌صورت زنده',
   'address.stopWithTown': '{stop}، {town}',

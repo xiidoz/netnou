@@ -375,3 +375,28 @@ test('the walk alone, where one gets there on foot as well, is a row to tap: the
   const out = html(journeyLists(answer([DIRECT], { walk: { minutes: 9, metres: 700 } }), drawing()));
   assert.match(out, /<button type="button" class="row journey walk-only" data-focus="walk">/);
 });
+
+// ---------- once it has run ----------
+
+test('a connection opened after it has run says so, with a way to those from now; one that turned past while it was open does not', () => {
+  const head = (more) => html(connectionHead(opened(OPEN), drawing({ now: T('14:20'), ...more })));
+  assert.match(head({ ran: true }), /<p class="ran">This connection has already left\.<\/p><button type="button" class="retry from-now" data-focus="from-now">Show connections from now<\/button>/);
+  assert.doesNotMatch(head(), /class="ran"|from-now/);
+});
+
+test('a connection that has run has every row past and no warnings: what did not work is said quietly', () => {
+  // (the bus got there 5 minutes late, and the S1 had left on time)
+  const missed = connection(legOf('10', 'bus', 'A', '13:47', 'B', '13:49', { late: 5 }), walk(1), legOf('S1', 'suburban', 'C', '13:53', 'D', '14:17', { change: -2 }));
+  const at = (now, one = missed) => html(connectionHead(opened(one), drawing({ now }))) + html(connectionTimeline(opened(one), drawing({ now })));
+  assert.match(at(T('13:37')), /class="[^"]*alert/);
+  const after = at(T('14:20'));
+  assert.doesNotMatch(after, /alert|class="icon sign"/);
+  assert.ok(after.includes('Connection missed'), after);
+  assert.deepEqual([...after.matchAll(/class="row ([^"]*)"/g)].map(([, name]) => name).filter((name) => !name.includes('past')), []);
+});
+
+test('the list in place of a shared connection that has run says when that left', () => {
+  const head = (more) => html(journeysHead(answer([DIRECT]), drawing(more)));
+  assert.match(head({ ran: T('13:47') }), /<p class="ran">The shared connection at 13:47 has already left\.<\/p>/);
+  assert.doesNotMatch(head(), /class="ran"/);
+});

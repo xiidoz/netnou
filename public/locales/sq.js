@@ -344,6 +344,9 @@ export default {
   'connection.lateWhy': 'Arrihet vetëm sepse {line} ka {count} min vonesë',
   'connection.missed': 'Ndërrimi humbet',
   'connection.back': 'Kthehu te lidhjet për në {stop}',
+  'connection.ran': 'Kjo lidhje është nisur tashmë.',
+  'connection.fromNow': 'Shfaq lidhjet nga tani',
+  'connection.gone': 'Lidhja e ndarë e orës {time} është nisur tashmë.',
 
   'address.stopTitle': '{stop}: nisjet në kohë reale',
   'address.stopWithTown': '{stop}, {town}',

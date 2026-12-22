@@ -344,6 +344,9 @@ export default {
   'connection.lateWhy': '{line} {count} நிமி. தாமதமாக வருவதால் மட்டுமே பிடிக்க முடியும்',
   'connection.missed': 'இணைப்பு தவறும்',
   'connection.back': 'திரும்பிச் செல்: {stop} செல்லும் வழிகள்',
+  'connection.ran': 'இந்தப் பயணம் ஏற்கெனவே புறப்பட்டுவிட்டது.',
+  'connection.fromNow': 'இப்போதிலிருந்து வழிகளைக் காட்டு',
+  'connection.gone': 'பகிரப்பட்ட {time} பயணம் ஏற்கெனவே புறப்பட்டுவிட்டது.',
 
   'address.stopTitle': '{stop}: நேரலைப் புறப்பாடுகள்',
   'address.stopWithTown': '{stop}, {town}',

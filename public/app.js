@@ -6048,8 +6048,9 @@ async function openAddress(loaded = false) {
   // (where the connection is known to be lost, what the page holds of the address at once, not after a question that hangs)
   const held = heldAt(path);
   // (and connections at once in any case, which take the server a moment to search for: what they were, while they are
-  // asked for anew, #430; and one of them, open, which the list had at once as well)
-  if (held && (connectionLost() || state.selection?.failing || ofJourney(held.selection))) {
+  // asked for anew, #430; and one of them, open, which the list had at once as well; not one that has run: whether it is
+  // still the one it was, or the list from now has its place, the server says)
+  if (held && (connectionLost() || state.selection?.failing || (ofJourney(held.selection) && stillAhead(held)))) {
     restoreHeld(held, path);
     return true;
   }
@@ -6116,7 +6117,7 @@ function openFound(found, path, loaded, answer = null) {
   // (the connections between two stops, #430: the map on the one they start from, as for that stop, where the page is opened at them)
   if (found.type === 'journeys') {
     if (loaded && !state.viewAsked) map.easeTo({ center: [found.from.lon, found.from.lat], zoom: Math.max(map.getZoom(), SEARCH_ZOOM), offset: stopOffset(), duration: 0 });
-    select('journeys', null, { start: found.from, goal: found.to, counted: loaded, addressed: true, from: history.state?.from });
+    select('journeys', null, { start: found.from, goal: found.to, ran: found.ran, counted: loaded, addressed: true, from: history.state?.from });
     return;
   }
   // (one of them, as it is now: the map on the step ahead once it is there, see fitConnection)
@@ -6191,7 +6192,8 @@ function takeSent() {
 /**
  * Puts the map, now that it is there, on the details the page was sent with
  * (takeSent), as openAddress puts it on what it opens: a stop above the
- * sheet, the stops of a board, a line where it runs, a trip where it is.
+ * sheet, the stops of a board, a line where it runs, a trip where it is, a
+ * connection at its step ahead.
  */
 function placeSent(selection) {
   selection.unplaced = false;
@@ -6213,7 +6215,8 @@ function placeSent(selection) {
     else selection.fitOnAnswer = true;
   } else if (!selection.kept) {
     selection.fit = true;
-    fitTrip({ ...selection.data, now: now() });
+    if (selection.type === 'connection') fitConnection(selection.data);
+    else fitTrip({ ...selection.data, now: now() });
   }
 }
 
@@ -6625,7 +6628,9 @@ async function loadSelection(first = false) {
       }
       if (takeAnswer(selection, data, first)) return;
     } else if (selection.type === 'connection' && selection.data && res.status === 404) {
-      // (its trips are in the timetable no more, as after a new one: its address, which finds it by its lines and times, asked again)
+      // (its trips are in the timetable no more, as after a new one: its address, which finds it by its lines and times, asked
+      // again, and not answered with what the page holds of it)
+      visited.delete(selection.path);
       state.selection = null;
       openAddress();
       return;
@@ -6875,6 +6880,20 @@ function openStopOfConnection(row) {
   select('station', station, { from: sheetName(), hint: { name: row.querySelector('.name').title }, ...(trip && !state.display ? { arrival: { trip, call: Number(call) } } : {}), row: focus });
 }
 
+/**
+ * The connections from now in place of one that has run: the list it was
+ * opened from, one step back, or a new one that takes its step.
+ */
+function connectionsFromNow() {
+  const { start, goal, from } = state.selection;
+  if (from) {
+    history.back();
+    return;
+  }
+  stepHeld = true;
+  select('journeys', null, { start, goal });
+}
+
 /** The walk between the two stops, where one gets there on foot as well, on the map, which the card and the sheet make room for. */
 function showWalk() {
   const { from, to } = state.selection.data;
@@ -7082,6 +7101,7 @@ panel.addEventListener('click', (event) => {
   else if (event.target.closest('.connection [data-call]')) openStopOfConnection(event.target.closest('[data-call]'));
   else if (event.target.closest('[data-journey]')) openConnection(event.target.closest('[data-journey]').dataset.journey);
   else if (event.target.closest('.later')) loadLaterConnections(event.detail === 0);
+  else if (event.target.closest('.from-now')) connectionsFromNow();
   else if (event.target.closest('[data-focus="other"]')) openWhere(state.selection.start, state.selection.goal.name);
   else if (event.target.closest('.arrival .clear')) departuresFromNow();
   else if (event.target.closest('.choice-open')) openChoice();
@@ -8604,9 +8624,9 @@ function otherLinesHeld() {
  * list was asked for with others and the new one is still to come.
  */
 function journeysContext() {
-  const { askedWith, busy, loadingLater, laterBusy } = state.selection ?? {};
+  const { askedWith, busy, loadingLater, laterBusy, ran } = state.selection ?? {};
   const waiting = askedWith !== undefined && askedWith !== `${state.change} ${state.pace}`;
-  return { ...drawing(), change: state.change, pace: state.pace, settingsOpen: !settings.hidden, waiting, busy: busy ? (busy <= BUSY_MS.length ? 'again' : 'last') : null, loadingLater, laterBusy };
+  return { ...drawing(), change: state.change, pace: state.pace, settingsOpen: !settings.hidden, waiting, busy: busy ? (busy <= BUSY_MS.length ? 'again' : 'last') : null, loadingLater, laterBusy, ran };
 }
 
 /** The connections from a stop to another (#430), as panel.js draws them; as they come, a screen reader hears the first of them, or that there are none. */
@@ -8617,18 +8637,22 @@ function renderJourneys(shown, first) {
   const notYet = context.waiting && context.lost ? [el('p', { class: 'panel-empty', text: t('panel.loadFailed') }), retryButton(() => state.selection?.asking?.catch(() => {}) ?? loadSelection())] : [];
   fillPanel([toDom(journeysHead(shown, context, notesList([])))], ...notYet, ...journeyLists(shown, context).map((node) => toDom(node)));
   panelBody.scrollTop = scrollTop;
-  if (first) say(panelBody.querySelector('.row.journey > .spoken')?.textContent ?? (shown.connections.length ? '' : t('journeys.none', { stop: shown.to.name })));
+  const heard = panelBody.querySelector('.row.journey > .spoken')?.textContent ?? (shown.connections.length ? '' : t('journeys.none', { stop: shown.to.name }));
+  if (first) say([panelHead.querySelector('.ran')?.textContent, heard].filter(Boolean).join(' '));
 }
 
 /**
  * An open connection (#430), as panel.js draws it. Opened under way, as from
- * its address, with the row of its next stop in view.
+ * its address, with the row of its next stop in view; after it has run, it
+ * says so, but not where that was while it was open.
  */
 function renderConnection(shown, first) {
   const { scrollTop } = panelBody;
-  const context = { ...drawing(), change: state.change };
+  const over = connectionArrives(shown.connection) < now();
+  state.selection.ran ??= over;
+  const context = { ...drawing(), change: state.change, ran: state.selection.ran && over };
   fillPanel([toDom(connectionHead(shown, context, notesList([])))], toDom(connectionTimeline(shown, context)));
-  if (first && panelBody.querySelector('.row.stop.past')) showRows(panelBody.querySelector('.row.stop:not(.past)'));
+  if (first && !over && panelBody.querySelector('.row.stop.past')) showRows(panelBody.querySelector('.row.stop:not(.past)'));
   else panelBody.scrollTop = scrollTop;
   fitConnection(shown);
 }
