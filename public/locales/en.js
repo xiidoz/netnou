@@ -105,7 +105,7 @@ export default {
   // Without realtime data, once it is clear that there is none:
   'status.outage': 'No delay data right now, all by timetable',
   'status.noTimetable': 'No timetable data',
-  'status.noConnection': 'No connection to the server',
+  'status.noConnection': 'Offline right now',
 
   // While the server has no timetable yet: what it is doing, by the state and step it reports.
   'loading.starting': 'The server is starting …',
@@ -137,6 +137,8 @@ export default {
   'search.none': 'No town, stop or line of that name.',
   'search.loading': 'Loading stops and lines …',
   'search.failed': 'Stops and lines could not be loaded.',
+  // the field where a stop alone is searched for: one for a board, or to go to (#430)
+  'search.stop': 'Search for a stop',
 
   'modes.label': 'Show or hide modes of transport',
   // U-Bahn and S-Bahn are what the signs say
@@ -234,7 +236,7 @@ export default {
   // The one tip, once, on landing at the address of a stop, above its departures; with a mouse the second.
   'tip.departure': 'Tap a departure to see its vehicle on the map',
   'tip.departureMouse': 'Click a departure to see its vehicle on the map',
-  'map.vehiclesLoad': 'Vehicles load once the connection is back.',
+  'map.vehiclesLoad': 'Vehicles load once back online.',
   // Where the address asks for another language than the visitor's browser (#287): written in this language, offering it
   // on a page in another one. The switch does what choosing the language in the settings does; the other ends the offer.
   'offer.text': 'This page is also available in English.',
@@ -248,7 +250,7 @@ export default {
   'languages.none': 'Not in the list.',
   'languages.count': { one: '{count} language', other: '{count} languages' },
   // on the row of a language chosen without a connection, and in the bubble below
-  'languages.offline': 'No connection right now',
+  'languages.offline': 'Offline right now',
   // under the language in use where the browser keeps nothing a page stores (all its site data blocked)
   'languages.notKept': 'Not kept in this browser',
   // After a language was chosen that the browser asks for none like: the bubble with the way back, written in the
@@ -265,13 +267,13 @@ export default {
   'panel.loading': 'Loading …',
   'panel.noData': 'There is no data on this right now.',
   // in place of details that did not load for want of a connection, with panel.retry below it: the page tries again by itself as well
-  'panel.loadFailed': 'No connection right now – loads once it’s back.',
+  'panel.loadFailed': 'Offline right now – loads once back online.',
   // the first note under the name of a stop, a trip or a line while their answers do not come: how old what they show is,
   // the time of their last answer ("as of"), whether or not the page saw the connection go
-  'panel.offline': 'As of {time} · no connection',
+  'panel.offline': 'As of {time} · offline',
   // panel.offline a while after the last answer, once the delays the details show are grey: the last ones known, for as
   // long as the connection stays away
-  'panel.offlineStale': 'As of {time} · no connection · delays not current',
+  'panel.offlineStale': 'As of {time} · offline · delays not current',
   // in place of panel.offline where the page shows what it held at a start without a connection and has not yet asked
   // the server itself: whether there is a connection is not known yet
   'panel.connecting': 'As of {time} · connecting …',
@@ -304,6 +306,8 @@ export default {
   // beside it, how long the walk to that stop is from the one whose list it is (#430), and spoken, in words
   'walk.minutes': '{count} min walk',
   'walk.said': { one: '{count} minute\'s walk', other: '{count} minutes\' walk' },
+  // how long a walk is, after its minutes: "7 min walk · 510 m"
+  'walk.metres': '{metres} m',
   'board.lines': 'Lines',
   // in place of a stop of the board the timetable does not have
   'board.gone': '{stop} is not in the timetable.',
@@ -404,7 +408,7 @@ export default {
   'choice.direction': '{line} to {to}',
   'departures.none': 'No departures in the next 24 hours.',
   // after the last departure the page holds while the connection is lost, or alone where all have left: it holds only those of its last answer
-  'departures.whenBack': 'More departures once the connection is back.',
+  'departures.whenBack': 'More departures once back online.',
   'departures.cancelled': 'cancelled',
   // how long until a departure leaves: under a minute, and in whole minutes
   'departures.now': 'now',
@@ -436,6 +440,43 @@ export default {
   'arrival.rowSaid': '{line} arrives here at {time}. Departures from then.',
   'arrival.leastSaid': { one: 'At least {count} minute to change, change it', other: 'At least {count} minutes to change, change it' },
   'arrival.fromNow': 'Show departures from now',
+  // the band at the foot of the details of a stop that leads there, what it leads to, and what the search says while one looks for the stop to go to
+  'where.title': 'Where to?',
+  'where.from': 'Connections from here',
+  'where.mode': 'Where to from {stop}?',
+  // where the search for that stop finds none: "other", as the stop one starts from and those around it are left out
+  'where.none': 'No other stop of that name.',
+  // The connections from a stop to another (#430). The heading of their list, and the way back to it
+  'journeys.to': 'To {stop}',
+  // under the heading, after the stop they start from and the minutes to change: the walking pace, {step} one of pace.verySlow to pace.veryFast in small letters; and what a screen reader hears of it as the link it is ({what} the same text)
+  'journeys.pace': '{step} walking pace',
+  'journeys.change': '{what}, change it',
+  // how long a connection takes, from an hour on, and the hours as spoken
+  'journeys.hours': '{hours} h',
+  'journeys.hoursMinutes': '{hours} h {minutes} min',
+  'journeys.hoursSaid': { one: '{count} hour', other: '{count} hours' },
+  // how often one changes on the way
+  'journeys.changes': { 0: 'direct', one: '{count} change', other: '{count} changes' },
+  // on the right of a connection, how long until it leaves (in this list alone: other minutes stand beside it), and spoken
+  'journeys.in': 'in {count} min',
+  'journeys.inSaid': { one: 'in {count} minute', other: 'in {count} minutes' },
+  // spoken: between the steps of the way, a ride that is late or early, and the sign of a ride that can only be caught because it is late
+  'journeys.then': 'then',
+  'journeys.lateSaid': { one: '{line} running {count} minute late', other: '{line} running {count} minutes late' },
+  'journeys.earlySaid': { one: '{line} running {count} minute early', other: '{line} running {count} minutes early' },
+  'journeys.onlyLate': 'you only make it because of the delay',
+  // spoken: a whole connection. {way} is its steps, {when} "in 4 minutes" or "now"
+  'journeys.rowSaid': '{way}. Leaves {dep}, arrives {arr}, {duration}, {changes}. {when}.',
+  // at the end of the list, the next connections
+  'journeys.later': 'Later connections',
+  // in place of the list: none found, with a button to look for another stop
+  'journeys.none': 'No connections to {stop} found in the next 24 hours.',
+  'journeys.other': 'Another destination',
+  // in place of the list: the server has too many questions for connections just now, and that the page asks again by itself, as long as it does
+  'journeys.busy': 'Lots of people are searching right now.',
+  'journeys.again': 'Trying again shortly …',
+  // in place of journeys.later while the connection is lost
+  'journeys.whenBack': 'More connections once back online.',
 
   // the page of an address of a stop or a line (#37), for search engines and previews
   'address.stopTitle': '{stop} departures live',
@@ -469,6 +510,8 @@ export default {
   // a trip (#178): its line and where it goes, where and when it starts (the time and the day as the language writes them)
   'address.tripTitle': '{line} to {to} live',
   'address.tripDescription': '{line} to {to}, from {from} at {time} on {day}: live on the map, with its delay at every stop.',
+  // the title of the page of the connections between two stops (#430)
+  'address.journeysTitle': 'Connections from {from} to {to}',
   'address.tripGone': 'This trip is not in the timetable.',
   'address.gone': 'This page does not exist.',
   // (the kinds of transport within a sentence)

@@ -573,6 +573,30 @@ export const weigh = (service, lat, lon, near) => {
 
 const nameOf = (index, i) => index.names.slice(index.nameStarts[i], index.nameStarts[i + 1] - 1);
 
+// How many of the stops of a town are looked through for its station (stationOfTown).
+const TOWN_STOPS = 1000;
+const TRAINS = ['suburban', 'regional', 'longdistance'];
+
+/**
+ * How much a stop is the station of the town that was typed (#430), as its
+ * trams and buses run far more often than its trains: first where it has the
+ * town's name alone, "Erlangen", then as its main station by name, with
+ * long-distance trains before others, "München Hbf" before the stop of the
+ * trams there, then with long-distance trains, then any other. A station of
+ * exactly the name typed also where the list knows no town of it, as beyond
+ * the area; no stop without trains then, as a "Rathaus" is.
+ * @param town whether what was typed is the name of a town the list knows
+ */
+function stationOfTown(index, i, query, town) {
+  const name = nameOf(index, i);
+  const has = (mode) => index.modes.includes(mode) && Boolean(index.kinds[i] & (1 << index.modes.indexOf(mode)));
+  if (name.toLowerCase() === query.trim().toLowerCase() && (town || TRAINS.some(has))) return 4;
+  if (!town) return 0;
+  const far = has('longdistance');
+  if (wordsOf(name).some((word) => word === 'hbf' || word === 'hauptbahnhof') && TRAINS.some(has)) return far ? 3 : 2;
+  return far ? 1 : 0;
+}
+
 /** The order of stops found: the closer matches first, then the more service, then by name. */
 const inOrder = (index) => (a, b) => a.match - b.match || b.weight - a.weight || nameOf(index, a.i).localeCompare(nameOf(index, b.i));
 
@@ -707,11 +731,26 @@ export function stopOf(index, i) {
  *   the middle of what the map shows, with `km`, how far it reaches from there
  * @param view what the map shows, [south, west, north, east], null if not known
  * @param favourites the numbers of the stops that are favourites (favouritesIn)
+ * @param away a place whose stops are left out, { lat, lon, m }: those within
+ *   `m` metres of it, as where one looks for a stop to go to from there
+ *   (#430): then once a town is typed in full its station comes first
+ *   (stationOfTown), as whoever goes to Erlangen or to München means that
  * @returns up to `limit` of { name, lat, lon, modes, town, favourite } (stopOf),
  *   and more where more favourites match; `favourite` only where it is one
  */
-export function search(index, query, { near = null, view = null, limit = 8, favourites = [] } = {}) {
+export function search(index, query, { near = null, view = null, limit = 8, favourites: all = [], away = null } = {}) {
   if (limit < 1) return [];
+  const left = new Set();
+  if (away) for (let i = 0; i < index.lat.length; i++) if (kilometres(away.lat, away.lon, index.lat[i], index.lon[i]) * 1000 <= away.m) left.add(i);
+  const favourites = all.filter((i) => !left.has(i));
+  // (as many more looked for as are left out)
+  const typed = away ? wordsOf(query).join(' ') : '';
+  const town = away !== null && index.towns.names.some((name) => wordsOf(name).join(' ') === typed);
+  const matching = (level) => {
+    const found = find(index, forms, level, near, away ? TOWN_STOPS : limit).filter(({ i }) => !left.has(i));
+    if (away) found.sort((a, b) => stationOfTown(index, b.i, query, town) - stationOfTown(index, a.i, query, town));
+    return found.slice(0, limit);
+  };
   const result = (i) => ({ ...stopOf(index, i), ...(favourites.includes(i) ? { favourite: true } : {}) });
   const forms = wordsOf(query).sort((a, b) => b.length - a.length).map(formsOf);
   if (!forms.length) {
@@ -721,11 +760,11 @@ export function search(index, query, { near = null, view = null, limit = 8, favo
   // Single letters first by what begins with them alone: that fills the
   // list as a rule, and then nothing found another way would be on it.
   let level = BEGINNING;
-  let best = forms[0].word.length === 1 ? find(index, forms, level, near, limit) : [];
-  if (best.length < limit) best = find(index, forms, (level = INSIDE), near, limit);
+  let best = forms[0].word.length === 1 ? matching(level) : [];
+  if (best.length < limit) best = matching((level = INSIDE));
   // Close spellings only where nothing is found without them: they bring in
   // what was not meant as well ("feuer" is nearly the beginning of "Fürth").
-  if (!best.length) best = find(index, forms, (level = SPELLING), near, limit);
+  if (!best.length) best = matching((level = SPELLING));
   // The favourites that match as closely as the search went, first.
   const first = [];
   for (const i of favourites) {

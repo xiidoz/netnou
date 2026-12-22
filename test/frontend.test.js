@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
-import { ATTRIBUTES, commaOf, dayOf, dayStartOf, formatNumber, formatsFrom, formatTime, formatWhen, isolatedEach, LANGUAGES, languageToOffer, listedIn, loadLanguage, pageTexts, pickLanguage, plainLocale, READMES, RIGHT_TO_LEFT_CODES, sentInAnother, setTimeZone, t, textDirection, textsIn, textsOf, timeRange, withoutIsolates, withPlainMarks } from '../public/i18n.js';
+import { ATTRIBUTES, commaOf, dayOf, dayStartOf, formatDayAhead, formatNumber, formatsFrom, formatTime, formatWhen, isolatedEach, LANGUAGES, languageToOffer, listedIn, loadLanguage, pageTexts, pickLanguage, plainLocale, READMES, RIGHT_TO_LEFT_CODES, sentInAnother, setTimeZone, t, textDirection, textsIn, textsOf, timeRange, withoutIsolates, withPlainMarks } from '../public/i18n.js';
 import { serviceDayStart, setTimeZone as setServerZone } from '../server/lib/time.js';
 import en from '../public/locales/en.js';
 import { languageFound, languageOrder, nameAlone, nameIn, secondName } from '../public/languages.js';
@@ -125,7 +125,7 @@ test('the thread the page starts is a script of its own that is precached', () =
 // the search found, which opens by its place, opens what the page holds of it.
 test('the search is told whether the connection is known to be lost, and a stop it found opens what the page holds of it without one', () => {
   const app = withoutComments(read('app.js'));
-  assert.match(app, /finder\.postMessage\(\{ turn: \+\+turn, query, near, view, limits, modeNames, favourites, lost: connectionLost\(\) \}\);/);
+  assert.match(app, /finder\.postMessage\(\{ turn: \+\+turn, query, near: where \? null : near, view, limits, modeNames, favourites, lost: connectionLost\(\), away:/);
   assert.match(app, /selection\.type === 'station' && Boolean\(selection\.at\?\.name\) && board === null && kept\.data\?\.name === selection\.at\.name\s*&& metres\(kept\.data\.lat, kept\.data\.lon, selection\.at\.lat, selection\.at\.lon\) <= SAME_PLACE_M\);\s*const held = \[\.\.\.visited\]\.find\(\(\[, kept\]\) => same\(kept\)\);/);
   // (at the same place: a stop of the same name 300 m away is another, #299)
   assert.match(app, /const SAME_PLACE_M = 25;/);
@@ -195,7 +195,7 @@ test('a stop asks for its departures after those listed now and then, keeps them
   assert.match(app, /const LATER_MS = 5 \* 60_000;/);
   assert.match(app, /return selection\.type === 'station' && !first && \(selection\.laterLines !== choiceValue\(lines\) \|\| !\(Date\.now\(\) - selection\.laterAt < LATER_MS\)\);/);
   // (not with the first question, which comes as small as before; right after its answer; of all lines where they can be shown)
-  assert.match(app, /panelTimer = setTimeout\(loadSelection, selection\.failing && selection\.unanswered \? retryIn\(begun, \+\+detailTries\) : selection\.laterSoon \? LATER_FIRST_MS : PANEL_REFRESH_MS\);/);
+  assert.match(app, /const pause = selection\.busy \? [^;]* : selection\.failing && selection\.unanswered \? retryIn\(begun, \+\+detailTries\) : selection\.laterSoon \? LATER_FIRST_MS : selection\.type === 'journeys' \? JOURNEYS_REFRESH_MS : PANEL_REFRESH_MS;/);
   assert.match(app, /\(state\.view === 'lines' \|\| \(later && !FIXED\)\) && state\.board === null \? '&list=lines' : ''/);
   assert.match(app, /\$\{later \? '&later=1' : ''\}`;/);
   assert.match(app, /connected\(selection\);\s*if \(selection\.type === 'station'\) keepLater\(selection, data\);/);
@@ -415,8 +415,8 @@ test('every key in use has a text and every text is in use', () => {
 test('a change of the minutes is a new question at once: an answer asked with the minutes before is not shown, nor its start kept (#428)', () => {
   const app = withoutComments(read('app.js'));
   // (the minutes only where the list is from an arrival; the walking pace also after the cross, where the stops close by stay, #430)
-  assert.match(app, /saveSetting\('change', change\);\s*if \(state\.selection\?\.arrival\) askAfresh\(\);/);
-  assert.match(app, /saveSetting\('pace', pace\);\s*if \(state\.selection\?\.arrival \|\| state\.selection\?\.near\) askAfresh\(\);/);
+  assert.match(app, /saveSetting\('change', change\);\s*if \(state\.selection\?\.arrival \|\| state\.selection\?\.type === 'journeys'\) askAfresh\(\);/);
+  assert.match(app, /saveSetting\('pace', pace\);\s*if \(state\.selection\?\.arrival \|\| state\.selection\?\.near \|\| state\.selection\?\.type === 'journeys'\) askAfresh\(\);/);
   const body = app.slice(app.indexOf('function askAfresh() {'), app.indexOf('askTimer = setTimeout('));
   // (+ tapped twice, more than ASK_MS apart: the answer for the first may come after the second, and would put back the start it cleared)
   assert.match(body, /if \(selection\.left\) return;\s*selection\.turn = \(selection\.turn \?\? 0\) \+ 1;/);
@@ -461,6 +461,94 @@ test('the documentation names everything the page keeps in the browser, and how 
   for (const key of kept) assert.ok(doc.includes(`\`netnou.${key}\``), `netnou.${key} is not in docs/deployment.md`);
   const [, number, list] = /The page stores (\w+) settings in the browser's `localStorage` \(([^)]*)\)/.exec(doc);
   assert.equal(list.split(',').length, ['eight', 'nine', 'ten', 'eleven', 'twelve'].indexOf(number) + 8, `${number}: ${list}`);
+});
+
+test('where a stop alone is searched for, for a board or to go to, the field says so, and its own words again after (#430)', () => {
+  const app = withoutComments(read('app.js'));
+  assert.match(app, /function startSearchMode\(adding, text\) \{\s*state\.adding = adding;[\s\S]*?labelSearch\(t\('search\.stop'\)\);/);
+  assert.match(app, /function endAdding\(\) \{[\s\S]*?labelSearch\(t\('search\.label'\)\);[\s\S]*?return adding;/);
+  assert.match(app, /const labelSearch = \(text\) => \{\s*searchField\.placeholder = text;\s*searchField\.setAttribute\('aria-label', text\);/);
+  // (to go to: nothing for being near the map, nothing near it suggested, not the stop itself nor those around it)
+  assert.match(app, /const where = state\.adding\?\.where \?\? null;/);
+  assert.match(app, /near: where \? null : near, /);
+  assert.match(app, /away: where \? \{ lat: where\.start\.lat, lon: where\.start\.lon, m: AROUND_START_M \} : null/);
+});
+
+test('"Where to?" is a step of its own that Back ends alone, and that the list of connections takes the place of (#430)', () => {
+  const app = withoutComments(read('app.js'));
+  // (at the foot of a stop's details, not on a board, nor where the page is a display)
+  assert.match(app, /const band = state\.display \? \[\] : \[toDom\(whereBand\(drawn\)\)\];/);
+  assert.match(app, /function openWhere\(start, name = ''\) \{\s*history\.pushState\(\{ \.\.\.\(history\.state \?\? \{\}\), where: true \}, '', location\.href\);/);
+  // Back in it: the search shuts, and the details stay as they are; the page's own step back does no more than what waits for it
+  assert.match(app, /addEventListener\('popstate', \(\) => \{\s*if \(stepBack\) \{\s*const after = stepBack;\s*stepBack = null;\s*after\(\);\s*return;\s*\}\s*if \(state\.adding\?\.where\) \{\s*state\.adding\.where\.step = false;\s*closeSearch\(\);\s*return;\s*\}/);
+  // shut any other way, the step goes too
+  assert.match(app, /if \(adding\.where\?\.step\) \{\s*adding\.where\.step = false;\s*goStepBack\(\);\s*\}/);
+});
+
+test('while the page goes a step back by itself, what writes an address waits for it: the click that shut the search, and the details closing (#430)', () => {
+  const app = withoutComments(read('app.js'));
+  // (the browser goes back a moment later, and would undo what was written meanwhile; a finger's click comes before that)
+  assert.match(app, /function afterStepBack\(action\) \{\s*if \(!stepBack\) return false;\s*const before = stepBack;\s*stepBack = \(\) => \{\s*before\(\);\s*action\(\);\s*\};\s*return true;\s*\}/);
+  assert.match(app, /document\.addEventListener\('click', \(event\) => \{\s*const \{ target \} = event;\s*if \(!afterStepBack\(\(\) => target\.dispatchEvent\(new event\.constructor\(event\.type, event\)\)\)\) return;\s*event\.stopImmediatePropagation\(\);\s*event\.preventDefault\(\);\s*\}, true\);/);
+  assert.match(app, /function closePanel\(\) \{\s*if \(state\.adding\) closeSearch\(\);\s*if \(afterStepBack\(closePanel\)\) return;/);
+});
+
+test('back at a list of connections the page shows it as it was, and says that it is offline only where it is (#430)', () => {
+  const app = withoutComments(read('app.js'));
+  assert.match(app, /if \(held && \(connectionLost\(\) \|\| state\.selection\?\.failing \|\| held\.selection\.type === 'journeys'\)\) \{\s*restoreHeld\(held, path\);\s*return true;/);
+  assert.match(app, /const lost = !connecting && \(lostNow \|\| connectionLost\(\) \|\| Boolean\(state\.selection\?\.failing\)\);/);
+});
+
+test('an address of connections whose stop is gone looks for the one that is (#430)', () => {
+  const app = withoutComments(read('app.js'));
+  assert.match(app, /const \{ gone \} = await res\.json\(\)\.catch\(\(\) => \(\{\}\)\);/);
+  assert.match(app, /addressGone\(path, gone\);/);
+  assert.match(app, /function addressGone\(path, stop = path\) \{/);
+  assert.match(app, /const named = parseAddress\(stop\);/);
+});
+
+test('later connections on their way or refused are said as long as they are, not until the list is drawn again (#430)', () => {
+  const app = withoutComments(read('app.js'));
+  // (asked for with a pace that has changed meanwhile: not taken, and the button is itself again)
+  assert.match(app, /const open = state\.selection === selection && !selection\.left;\s*if \(selection\.askedWith !== askedWith\) \{\s*if \(open\) showSelection\(\);\s*return;\s*\}/);
+  assert.match(app, /function takeConnections\(selection, data\) \{[\s\S]*?selection\.laterBusy = false;[\s\S]*?return mergeConnections\(kept, data\);/);
+});
+
+test('the list of connections asks again by itself, with its own minutes and pace, and keeps nothing of an answer with others (#430)', () => {
+  const app = withoutComments(read('app.js'));
+  assert.match(app, /if \(type === 'journeys'\) return `api\/journeys\?\$\{new URLSearchParams\(\{ from: placeAsked\(start\), to: placeAsked\(goal\), change: state\.change, pace: state\.pace, \.\.\.\(since \? \{ since \} : \{\}\) \}\)\}`;/);
+  assert.match(app, /selection\.type === 'journeys' \? JOURNEYS_REFRESH_MS : /);
+  // (where a rider goes is kept in the page alone: not in the browser for a start without a connection)
+  assert.match(app, /if \(entry\.board === null && selection\.type !== 'journeys' && !selection\.arrival && !selection\.near\) holdDetails\(/);
+  assert.match(app, /holdLast\(entry\.board === null && selection\.type !== 'journeys' \? path : ''\)/);
+});
+
+test('while the server has too many questions for connections, the page asks again after 5, 10 and 20 s, and then waits for the button (#430)', () => {
+  const app = withoutComments(read('app.js'));
+  assert.match(app, /const BUSY_MS = \[5000, 10_000, 20_000\];/);
+  assert.match(app, /else if \(first && selection\.type === 'journeys' && res\.status === 503\) showBusy\(selection\);\s*else if \(selection\.type === 'journeys' && res\.status === 503\) \{[\s\S]*?\}\s*else if \(first\) \{/);
+  // (that it asks again only while it does)
+  assert.match(app, /const again = \(selection\.busy = \(selection\.busy \?\? 0\) \+ 1\) <= BUSY_MS\.length;/);
+  assert.match(app, /const text = busyText\(again, \{ t \}\);\s*say\(text\);/);
+  // (a list that is there goes on being asked for as ever after that)
+  assert.match(app, /const pause = selection\.busy \? BUSY_MS\[selection\.busy - 1\] \?\? \(selection\.data \? JOURNEYS_REFRESH_MS : undefined\) : /);
+  // (an answer ends it, and the button begins anew)
+  assert.match(app, /selection\.loaded = true;\s*delete selection\.busy;/);
+});
+
+test('what a search for connections comes to is heard, once: that it takes a while, the first of them, that there are none (#430)', () => {
+  const app = withoutComments(read('app.js'));
+  assert.match(app, /if \(first\) say\(panelBody\.querySelector\('\.row\.journey > \.spoken'\)\?\.textContent \?\? \(shown\.connections\.length \? '' : t\('journeys\.none', \{ stop: shown\.to\.name \}\)\)\);/);
+  assert.match(app, /said\.textContent = t\('panel\.loading'\);\s*say\(t\('panel\.loading'\)\);/);
+  // (back from the trip of a connection by the keyboard: on that connection)
+  assert.match(app, /if \(selection\.journey\) return \(\) => \[\.\.\.panelBody\.querySelectorAll\('\[data-journey\]'\)\]\.find\(\(node\) => node\.dataset\.journey === selection\.journey\);/);
+});
+
+test('the page says "offline" of its own connection, not a word that connections to travel have as well (#430)', async () => {
+  for (const key of ['panel.offline', 'panel.offlineStale', 'panel.loadFailed', 'departures.whenBack', 'languages.offline', 'status.noConnection', 'map.vehiclesLoad']) {
+    assert.doesNotMatch(en[key], /connection/i, key);
+    assert.doesNotMatch((await import('../public/locales/de.js')).default[key], /Verbindung/, key);
+  }
 });
 
 test('the walk to a stop close by stays on one line where it fits on one (#430)', () => {
@@ -1073,6 +1161,20 @@ test('texts with placeholders and plural forms, numbers and times in the languag
   assert.equal(formatTime(0), '01:00');
 });
 
+test('a day to come is said as a heading: tomorrow, the weekday within a week, later its date (#430)', async () => {
+  const at = (iso) => Date.parse(iso) / 1000;
+  setTimeZone('Europe/Berlin');
+  // (Tuesday, 17 November, 15:37 in Nürnberg)
+  const now = at('2026-11-17T14:37:00Z');
+  await loadLanguage('de', ['de-DE']);
+  // (by the dates where the area is: 0:10 is tomorrow at 15:37, in 8 hours)
+  assert.deepEqual(['2026-11-17T23:10:00Z', '2026-11-18T12:37:00Z', '2026-11-19T06:10:00Z', '2026-11-23T06:10:00Z', '2026-11-24T06:10:00Z'].map((iso) => formatDayAhead(at(iso), now)), ['morgen', 'morgen', 'Donnerstag', 'Montag', '24. November']);
+  // (the night the clocks go back has 25 hours, and is one day)
+  assert.equal(formatDayAhead(at('2026-10-25T22:37:00Z'), at('2026-10-24T12:37:00Z')), 'morgen');
+  await loadLanguage('en', ['en-GB']);
+  assert.deepEqual(['2026-11-18T12:37:00Z', '2026-11-19T06:10:00Z', '2026-11-24T06:10:00Z'].map((iso) => formatDayAhead(at(iso), now)), ['tomorrow', 'Thursday', '24 November']);
+});
+
 test('a time of another day than now is said with its day: yesterday, a weekday of the week before, earlier its date (#375)', async () => {
   const plain = (text) => text.replace(/\s/g, ' ');
   const at = (iso) => Date.parse(iso) / 1000;
@@ -1093,7 +1195,7 @@ test('a time of another day than now is said with its day: yesterday, a weekday 
   // a time ahead of the page's clock, where the server's runs ahead: the time alone
   assert.equal(formatWhen(at('2026-11-17T15:37:00Z'), now), '16:37');
   // the note as it reads
-  assert.equal(t('panel.offline', { time: formatWhen(at('2026-11-16T12:37:00Z'), now) }), 'Stand gestern 13:37 · keine Verbindung');
+  assert.equal(t('panel.offline', { time: formatWhen(at('2026-11-16T12:37:00Z'), now) }), 'Stand gestern 13:37 · offline');
   // in English, in the visitor's regional variant
   await loadLanguage('en', ['en-US']);
   assert.equal(plain(formatWhen(at('2026-11-16T12:37:00Z'), now)), 'yesterday, 1:37 PM');
@@ -1485,8 +1587,8 @@ test('long without an answer, the details show their delays grey for as long as 
   // the note is never cut: it goes on in a second line, between its parts, with its dot
   assert.match(app, /if \(!item\.classList\.contains\('connection'\)\) open\(item\);/);
   assert.match(css, /\.panel-head \.notes \.connection \.part \{ display: inline; padding: 0; white-space: nowrap; overflow: visible; \}/);
-  assert.match(read('locales/de.js'), /'panel\.offline': 'Stand \{time\} · keine Verbindung',\s*'panel\.offlineStale': 'Stand \{time\} · keine Verbindung · Verspätungen veraltet',/);
-  assert.match(read('locales/en.js'), /'panel\.offline': 'As of \{time\} · no connection',[^]*'panel\.offlineStale': 'As of \{time\} · no connection · delays not current',/);
+  assert.match(read('locales/de.js'), /'panel\.offline': 'Stand \{time\} · offline',\s*'panel\.offlineStale': 'Stand \{time\} · offline · Verspätungen veraltet',/);
+  assert.match(read('locales/en.js'), /'panel\.offline': 'As of \{time\} · offline',[^]*'panel\.offlineStale': 'As of \{time\} · offline · delays not current',/);
   assert.match(css, /#panel\.stale \.delay \{ color: var\(--text-muted\); \}/);
   // the folded card does not say what the head says, and a sheet up to it stays below it as it grows
   assert.match(css, /:root\[data-lost\] \.status\[data-state="error"\] \{ display: none; \}/);
@@ -1570,7 +1672,7 @@ test('a start without a connection opens what the page holds for its address, sa
   // at the map, what was open last, where any of it lies ahead
   assert.match(app, /const fits = held && readBoard\(location\.search\) === null && \(atMap \|\| asked === choiceValue\(held\.lines \?\? \[\]\)\);\s*if \(fits && \(!atMap \|\| stillAhead\(held\)\)\) \{/);
   // each answer stored, not a board's nor a list from a trip's arrival (#428), with which address is open, the map alone too; the area with the server's clock
-  assert.match(app, /if \(entry\.board === null && !selection\.arrival && !selection\.near\) holdDetails\(path, \{ \.\.\.entry, selection: storable\(selection\) \}\);/);
+  assert.match(app, /if \(entry\.board === null && selection\.type !== 'journeys' && !selection\.arrival && !selection\.near\) holdDetails\(path, \{ \.\.\.entry, selection: storable\(selection\) \}\);/);
   assert.match(app, /showAddress\('', null\);\s*holdLast\(''\);/);
   assert.match(app, /holdArea\(area, state\.clockOffset\);/);
   assert.match(app, /const VISITED = HELD;/);

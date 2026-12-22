@@ -138,6 +138,14 @@ export function isOpened(req) {
   return site === undefined || site === 'same-origin';
 }
 
+/**
+ * The path a visit of the page at a path is reported as: its own; that of the
+ * connections from a stop to another (stop/…/to/…, #430) as the stop they
+ * start from, also where the timetable does not have the other, or there is
+ * none yet to look in: where a rider goes is theirs.
+ */
+export const reportedAs = (path) => /^(stop\/.+?)\/to\//i.exec(path)?.[1] ?? path;
+
 /** An IP address without its end: an IPv4 address with its last number 0, of an IPv6 address the first 48 bits. */
 export function shortIp(ip) {
   if (net.isIPv4(ip)) return ip.replace(/\d+$/, '0');
@@ -290,7 +298,9 @@ export class Visits {
    * Reports the visit of a request for the page, if it is one, once the
    * answer to it has been written; where the pattern asks whether the page
    * started, once that shows, or START_MS after.
-   * @param page { pathname, query, title } of the page as it was sent
+   * @param page { pathname, query, title } of the page as it was sent; `asked`
+   *   the path it was asked for by, where the visit is reported as one of
+   *   another (that of a stop for the connections from it, #430)
    */
   seen(req, res, page) {
     if (!isVisit(req)) return;
@@ -300,7 +310,7 @@ export class Visits {
       res.once('finish', () => this.report(facts));
       return;
     }
-    const visit = { facts, page: pathWith(page.pathname, page.query), timer: null };
+    const visit = { facts, page: pathWith(page.asked ?? page.pathname, page.query), timer: null };
     // (from now on: the browser asks for what the page needs while the rest of it is still on its way)
     this.waiting.add(visit);
     if (this.waiting.size > MOST_WAITING) this.settle(this.waiting.values().next().value, null);

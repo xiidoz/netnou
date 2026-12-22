@@ -972,6 +972,26 @@ otherwise a server would load a file written by older code:
   transform set every frame, a layer of its own or an animation moved it;
   a canvas draws it where it is. Each opens its trip, and from a trip the
   line opens in its direction.
+- **Where to?** ([#430](https://github.com/xiidoz/netnou/issues/430)).
+  At the foot of a stop's details a band opens the search for the stop to go
+  to, which lists stops alone: not the one the visitor starts from nor those
+  within 400 m of it, which one walks to, none raised for being near the map,
+  and once the name of a town is typed in full its station first, as the
+  trams and buses of a town run far more often than its trains
+  (`stationOfTown` in `search.js`). The search is a step of the history of
+  its own at the same address, so that Back ends it and nothing else; the
+  list takes the step's place. The list (`journeyLists` in `panel.js`) is
+  details of their own, at `stop/<from>/to/<to>`: what `/api/journeys` answers
+  from now on, asked again every minute, as often as the realtime feed is
+  fetched. The later ones a visitor has asked for stay after the new answer
+  as they came (`mergeConnections`), unless they were for other minutes to
+  change or another walking pace; each day to come has its own heading. A ride has its delay as the flag a vehicle has on the
+  map, and the sign of a warning where one only catches it because it is
+  late: whoever gets off the ride before, walks and has the minutes to change
+  is there after it was planned to leave (`caughtOnlyLate`). Where a visitor
+  goes is theirs: the search is in the browser, of the address the server
+  reports the visit as one of the stop it starts from, and the list is not
+  among what the browser keeps for a start without a connection.
 - **The board of a stop.** The button with outward arrows in the corner of
   a stop's details, between the heart and the share button, makes them a
   board of its departures; in the same place on the board, its arrows
@@ -1251,8 +1271,8 @@ otherwise a server would load a file written by older code:
   is said only as far as the two hours held reach. The details are drawn anew
   as a day begins and as the held one ends, without a screen reader hearing the
   note again; the line it heard is emptied where it says an older note (#375).
-- **Saying that the connection is lost.** The card's line says it, "Keine
-  Verbindung zum Server", which holds whether the internet or the server is
+- **Saying that the connection is lost.** The card's line says it, "Gerade
+  offline", which holds whether the internet or the server is
   away, as dark as the text while it does; nothing covers the map, which goes
   on with what it has (#382). A screen reader hears the line once as the
   connection goes (`#status-said`), where no details are open, which say it

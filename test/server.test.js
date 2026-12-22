@@ -528,6 +528,34 @@ test('/api/departures from an arrival that has been, or of a trip or stop it doe
   // (and without a trip, as before)
   assert.equal((await get('/api/departures?station=B')).json.arrival, undefined);
 });
+test('the address of the connections between two stops (#430): what it names, its page, and where it sends the browser on', async () => {
+  await until(async () => (await get('/api/departures?station=B')).json.departures, 'the timetable');
+  const alpha = { name: 'Alpha', lat: 49.4, lon: 11, path: 'stop/alpha' };
+  const beta = { name: 'Beta', lat: 49.5, lon: 11, path: 'stop/beta' };
+  assert.deepEqual((await get('/api/address?path=stop/alpha/to/beta')).json, { type: 'journeys', from: alpha, to: beta, path: 'stop/alpha/to/beta' });
+  // (to the stop itself: the stop)
+  assert.deepEqual((await get('/api/address?path=stop/alpha/to/alpha')).json, { type: 'stop', ...alpha });
+  // (where one of them is gone, which: the page looks for it)
+  for (const gone of ['stop/alpha/to/nirgends', 'stop/nirgends/to/beta', 'stop/nirgends/to/nirgendwo']) {
+    const { status, json } = await get(`/api/address?path=${gone}`);
+    assert.deepEqual([status, json], [404, { error: 'not found', gone: 'stop/nirgends' }], gone);
+  }
+  assert.deepEqual((await get('/api/address?path=stop/nirgends')).json, { error: 'not found' });
+  const page = await request('/stop/alpha/to/beta?lang=en');
+  assert.equal(page.status, 200);
+  const html = page.body.toString();
+  assert.match(html, /<title>Connections from Alpha to Beta – [^<]+<\/title>/);
+  assert.match(html, /<base href="\.\.\/\.\.\/\.\.\/">/);
+  // (as many as there are pairs of stops, each of this very minute: not for search engines)
+  assert.equal(page.headers['x-robots-tag'], 'noindex');
+  assert.ok(!/<link rel="canonical"/.test(html));
+  for (const [asked, to] of [['/stop/Alpha/to/beta', '../../../stop/alpha/to/beta'], ['/stop/alpha/to/alpha', '../../../stop/alpha'], ['/stop/alpha/to/beta/', '../../../../stop/alpha/to/beta']]) {
+    const sent = await request(asked);
+    assert.deepEqual([sent.status, sent.headers.location], [301, to], asked);
+  }
+  assert.equal((await request('/stop/alpha/to/nirgends')).status, 404);
+});
+
 test('/api/journeys: the connections between two stations (#429)', async () => {
   await until(async () => (await get('/api/departures?station=B')).json.departures, 'the timetable');
   // (an hour ahead, so that the answers compared are for one minute whenever they are asked)
@@ -544,6 +572,15 @@ test('/api/journeys: the connections between two stations (#429)', async () => {
   const [ride] = first.legs;
   assert.deepEqual([ride.kind, ride.line, ride.mode, ride.from.station, ride.from.name, ride.until.station, ride.until.name, ride.change, ride.rideOn], ['ride', 'U1', 'subway', 'A', 'Alpha', 'B', 'Beta', null, false]);
   assert.match(ride.trip, /^T1_\d{8}$/);
+  // (the two stops as they are to be named and drawn, and the address of the list, #430)
+  assert.deepEqual([json.from, json.to, json.path], [
+    { id: 'A', name: 'Alpha', town: null, lat: 49.4, lon: 11, modes: ['subway'], path: 'stop/alpha' }, { id: 'B', name: 'Beta', town: null, lat: 49.5, lon: 11, modes: ['subway', 'longdistance'], path: 'stop/beta' }, 'stop/alpha/to/beta',
+  ]);
+  // (a stop asked for by its place, as the search of the page has it, which knows no ids)
+  const placed = await get(`/api/journeys?from=A&to=49.50000,11.00000&since=${since}`);
+  assert.deepEqual([placed.status, placed.json.to, placed.json.connections], [200, json.to, json.connections]);
+  assert.equal((await get('/api/journeys?from=49.40000,11.00000&to=A')).json.error, 'from and to are the same');
+  assert.equal((await get('/api/journeys?from=A&to=1.00000,1.00000')).status, 404);
   // (a pace or minutes to change not offered are read as the nearest offered: the answer is given all the same)
   for (const more of ['&pace=9', '&pace=3&change=0', '&change=99']) {
     const other = await get(`/api/journeys?from=A&to=B&since=${since}${more}`);
@@ -1324,6 +1361,20 @@ test('a visit of the page is reported to the analytics service the operator name
     await request('/stop/alpha', { headers: opened });
     await reported(3);
     assert.equal(JSON.parse(reports[2].body).payload.url, '/live/stop/alpha');
+
+    // the page of the connections between two stops is one of the stop they start from: where a rider goes is theirs (#430)
+    await request('/stop/alpha/to/beta?lang=en', { headers: opened });
+    await reported(4);
+    const list = JSON.parse(reports[3].body).payload;
+    assert.equal(list.url, '/live/stop/alpha?lang=en');
+    assert.match(list.title, /Alpha/);
+    assert.ok(!/beta/i.test(reports[3].body + reports[3].url + JSON.stringify(reports[3].headers)), reports[3].body);
+    // (also where the timetable does not have the one they go to, as after a new one: its page says so, and the visit nothing of it)
+    assert.equal((await request('/stop/alpha/to/frauenarzt-dr-mueller?lang=en', { headers: opened })).status, 404);
+    await reported(5);
+    assert.equal(JSON.parse(reports[4].body).payload.url, '/live/stop/alpha?lang=en');
+    assert.ok(!/frauenarzt/i.test(reports[4].body + reports[4].url + JSON.stringify(reports[4].headers)), reports[4].body);
+    reports.length = 3;
 
     // no visits: the worker filling its cache, a script fetching the page, a prefetch, HEAD, Do Not Track and GPC, a script's request for data
     for (const headers of [

@@ -878,7 +878,7 @@ realtime feed going.
 
 | Parameter | Meaning |
 | --- | --- |
-| `from`, `to` | the ids of the two stations, as [`/api/departures`](#get-apidepartures) takes `station` |
+| `from`, `to` | the two stations: the id of each, as [`/api/departures`](#get-apidepartures) takes `station`, or where it is, `latitude,longitude`, as it takes `at` |
 | `change` | the minutes to change, as `/api/departures` takes them: whole minutes from 1 to 60, the nearest of them for less or more; 3 where it is missing or no number |
 | `pace` | the walking pace in km/h: 3, 4, 5, 6 or 7; 5 where it is another or none |
 | `since` | leaving no earlier than this, in epoch seconds; now where it is earlier, missing or not a number, and a year ahead at the most. To ask for the next connections, `later` of the answer before |
@@ -894,6 +894,9 @@ An answer, with the first of its five connections:
 ```json
 {
   "now": 1797840000,
+  "from": { "id": "93194", "name": "Nürnberg Plärrer", "town": "Nürnberg", "lat": 49.44809, "lon": 11.0648, "modes": ["subway", "tram", "bus"], "path": "stop/nuernberg-plaerrer" },
+  "to": { "id": "332347", "name": "Erlangen", "town": "Erlangen", "lat": 49.59589, "lon": 11.00201, "modes": ["bus", "suburban", "regional", "longdistance"], "path": "stop/erlangen" },
+  "path": "stop/nuernberg-plaerrer/to/erlangen",
   "connections": [
     {
       "departure": 1797840240,
@@ -933,6 +936,8 @@ An answer, with the first of its five connections:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
+| `from`, `to` | object | the two stations: `id`, `name`, `town` (`null` where none is known), `lat`, `lon`, `modes` as [`/api/stations`](#get-apistations) has them and `path`, the address of its page (#430) |
+| `path` | string | the address of the page with these connections, from where the instance is: `stop/nuernberg-plaerrer/to/erlangen` |
 | `connections` | array | the connections, in the order they leave; none where the 24 hours hold none |
 | `departure`, `arrival` | integer | when the connection leaves the station `from` (with a walk at the start, when that walk begins) and gets to `to` (with a walk at the end, when it ends), as expected with the delays reported, epoch seconds |
 | `changes` | integer | how many times the rider changes; riding on in the same vehicle is none |
@@ -949,6 +954,7 @@ A ride (`"kind": "ride"`):
 | `from`, `until` | object | where the ride begins and ends: `station`, `name` and `platform` as a stop of a trip has them, and `dep` and `arr` as planned, epoch seconds, with `depDelay` and `arrDelay` the delays reported in seconds, `null` where none is |
 | `change` | integer or null | the minutes from the minute of the arrival before, and the walk after it, to the minute of this departure, as the page counts the minutes to change from an arrival (#428); `null` for the first ride and for riding on |
 | `rideOn` | boolean | the vehicle of the ride before goes on as this trip (`block_id` in the timetable): the rider stays on, needing no minutes to change |
+| `twoKinds` | `true` | only where the station `from` has the name of the line in more than one kind that day, such as tram 10 and bus 10 |
 
 A walk (`"kind": "walk"`) from one station to another: `from` and `to` with
 `station` and `name`, `metres` how long it is, taken as the straight line
@@ -987,7 +993,7 @@ its day and when and where it starts.
 
 | Parameter | Meaning |
 | --- | --- |
-| `path` | the address from where the instance is: `stop/<name>`, with `/<number>` after it where stops of the name are more than one in a town (see below), or as addresses of stops were written until #288, `stop/<name>@<latitude>,<longitude>` with the place to four decimals; `line/<operator>/<kind>/<name>`, with `@<latitude>,<longitude>` after it where lines of the name are in places apart; or `trip/<operator>/<kind>/<line>/<YYYY-MM-DD>/<HHMM>-<first stop>`, the day and the time those of the clock where the instance is, of the planned departure from its first stop |
+| `path` | the address from where the instance is: `stop/<name>`, with `/<number>` after it where stops of the name are more than one in a town (see below), or as addresses of stops were written until #288, `stop/<name>@<latitude>,<longitude>` with the place to four decimals; `line/<operator>/<kind>/<name>`, with `@<latitude>,<longitude>` after it where lines of the name are in places apart; or `trip/<operator>/<kind>/<line>/<YYYY-MM-DD>/<HHMM>-<first stop>`, the day and the time those of the clock where the instance is, of the planned departure from its first stop; or `stop/<name>/to/<name>` for the connections between two stops, each name as in its own address, with its number (#430) |
 
 ```json
 { "type": "stop", "name": "Nürnberg Plärrer", "lat": 49.44809, "lon": 11.0648, "path": "stop/nuernberg-plaerrer" }
@@ -1000,6 +1006,12 @@ its day and when and where it starts.
 ```json
 { "type": "trip", "id": "671753_20261004", "path": "trip/verkehrsag-nuernberg/tram/10/2026-10-04/1546-nuernberg-am-wegfeld" }
 ```
+
+```json
+{ "type": "journeys", "from": { "name": "Nürnberg Plärrer", "lat": 49.44809, "lon": 11.0648, "path": "stop/nuernberg-plaerrer" }, "to": { "name": "Erlangen", "lat": 49.59589, "lon": 11.00201, "path": "stop/erlangen" }, "path": "stop/nuernberg-plaerrer/to/erlangen" }
+```
+
+From a stop to itself it names the stop.
 
 The address of a stop is its name as the title of its page has it: with
 its town after it where the name does not say it, `stop/bruck-er-rotes-kreuz-erlangen`
@@ -1033,7 +1045,9 @@ lasts as long as the timetable. `path` is the address of what was
 found as it is now, which may differ from the one asked for. A name in an
 address is written in small letters, with ä as ae and the words joined by
 hyphens; the kind of a line is one of the [modes](#modes). 404
-`{ "error": "not found" }` for an address that names nothing.
+`{ "error": "not found" }` for an address that names nothing; of the
+connections between two stops with `gone`, the address of the one that is
+not in the timetable: `{ "error": "not found", "gone": "stop/erlangen" }`.
 
 ## Knots
 

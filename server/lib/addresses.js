@@ -521,8 +521,8 @@ export class Addresses {
     return stopPath(this.renamed.get(i) ?? this.keyOf(i), this.numbers[i] || 1);
   }
 
-  /** The address of the station that is stop number s of the timetable (Timetable.stops), as answers name stops. */
-  stopAddress(s) {
+  /** The number in timetable.stations of the station that is stop number s of the timetable (Timetable.stops), or -1 for one beyond the area. */
+  stationNumber(s) {
     if (!this.stationOfStop) {
       const { stations, stopIndex, stops } = this.timetable;
       this.stationOfStop = new Int32Array(stops.name.length).fill(-1);
@@ -530,7 +530,12 @@ export class Addresses {
         this.stationOfStop[stopIndex.get(station.id)] = i;
       });
     }
-    const i = this.stationOfStop[s];
+    return this.stationOfStop[s];
+  }
+
+  /** The address of the station that is stop number s of the timetable (Timetable.stops), as answers name stops. */
+  stopAddress(s) {
+    const i = this.stationNumber(s);
     if (i >= 0) return this.stationPath(i);
     // (one beyond the area, as a line that leaves it has: by its name, as the page of a stop would be named)
     const { stops, towns } = this.timetable;
@@ -594,6 +599,22 @@ export class Addresses {
       heading: stop,
       sub: t('departures.title', {}, texts),
     };
+  }
+
+  /**
+   * What the page of the connections between two stations, by their numbers,
+   * says of them (#430). Of this very minute, and as many as there are pairs
+   * of stops: not for search engines (unlisted).
+   */
+  journeysWords(from, to, language, texts) {
+    const { stations, stationTown, towns } = this.timetable;
+    const said = (i) => {
+      const stop = stations[i].name;
+      const town = townToShow(stop, towns[stationTown[i]]?.name ?? null);
+      return town ? t('address.stopWithTown', { stop, town }, texts) : stop;
+    };
+    const title = t('address.journeysTitle', { from: said(from), to: said(to) }, texts);
+    return { title, description: title, heading: t('journeys.to', { stop: stations[to].name }, texts), sub: t('board.from', { stop: stations[from].name }, texts), unlisted: true };
   }
 
   /**

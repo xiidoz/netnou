@@ -175,7 +175,7 @@ async function answer() {
   while (asked) {
     // The questions that came in while the last one was answered are taken first: the last of them counts.
     await new Promise((resolve) => { setTimeout(resolve); });
-    const { turn, query, near, view = null, limits, modeNames, favourites: kept, lost = false } = asked;
+    const { turn, query, near, view = null, limits, modeNames, favourites: kept, lost = false, away = null } = asked;
     asked = null;
     if (!index) {
       try {
@@ -193,10 +193,11 @@ async function answer() {
     const key = JSON.stringify(kept ?? null);
     if (favourites.of !== key || !favourites.in) favourites = { of: key, in: favouritesIn(index, kept ?? undefined) };
     const { stops, lines } = favourites.in;
-    const found = { towns: searchTowns(index, query, { near, limit: limits.towns }), lines: searchLines(index, query, { near, limit: limits.lines, favourites: lines }), stops: search(index, query, { near, view, limit: limits.stops, favourites: stops }) };
-    // (with nothing typed, as many below the favourites as the list has room for, and none that is one of them)
+    const found = { towns: searchTowns(index, query, { near, limit: limits.towns }), lines: searchLines(index, query, { near, limit: limits.lines, favourites: lines }), stops: search(index, query, { near, view, limit: limits.stops, favourites: stops, away }) };
+    // (with nothing typed, as many below the favourites as the list has room for, and none that is one of them; not where one
+    // looks for a stop away from here)
     let suggested = [];
-    if (!wordsOf(query).length && limits.stops > 0) {
+    if (!wordsOf(query).length && limits.stops > 0 && !away) {
       places ??= placesOf(index);
       suggested = nearby(places, near, { limit: nearbyBeside(found.lines.length + found.stops.length), except: stops }).map((i) => stopOf(index, i));
     }
