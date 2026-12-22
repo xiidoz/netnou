@@ -997,13 +997,15 @@ otherwise a server would load a file written by older code:
   from now on, asked again every minute, as often as the realtime feed is
   fetched. The later ones a visitor has asked for stay after the new answer
   as they came (`mergeConnections`), unless they were for other minutes to
-  change or another walking pace; each day to come has its own heading. A ride has its delay as the flag a vehicle has on the
-  map, and the sign of a warning where one only catches it because it is
-  late: whoever gets off the ride before, walks and has the minutes to change
-  is there after it was planned to leave (`caughtOnlyLate`). Where a visitor
-  goes is theirs: the search is in the browser, of the address the server
-  reports the visit as one of the stop it starts from, and the list is not
-  among what the browser keeps for a start without a connection.
+  change or another walking pace; each day to come has its own heading. A
+  ride has its delay as the flag a vehicle has on the map, and the sign of a
+  warning where one only catches it because it is late: without its delay
+  less than a minute would be left to change to it, after the ride and the
+  walk before (`caughtOnlyLate`). Fewer minutes than the visitor wants to
+  change bring no sign: the ride is caught all the same. Where a visitor goes
+  is theirs: the search is in the browser, of the address the server reports
+  the visit as one of the stop it starts from, and the list is not among what
+  the browser keeps for a start without a connection.
 - **An open connection** ([#430](https://github.com/xiidoz/netnou/issues/430)).
   A connection of the list opens with all its rides, as details at an address
   of their own (`connectionHead`, `connectionTimeline`): the stops where one

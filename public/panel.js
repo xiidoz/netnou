@@ -573,17 +573,18 @@ export const connectionOver = (connection, now) => connectionArrives(connection)
 
 /**
  * The rides of a connection, by their place in its legs, that a rider only
- * catches because they leave late: who gets to their stop, after the ride
- * and the walk before and the minutes to change, is there later than they
- * were planned to leave. Not the first ride where the connection begins with
- * it, nor one in the vehicle the rider is in already (rideOn), nor one that is
- * not late: there may be few minutes to change to it, or none, but not
- * because of its delay. To the first ride a rider may set out on foot at once, not only when the list says to go
- * for it as late as it is.
- * @param change the minutes to change, in seconds
+ * catches because they leave late: planned as they were, there would be less
+ * than CHANGE_MIN left to change to them after the ride and the walk before.
+ * Not by the minutes a rider wants to change: with fewer of them left the
+ * ride is caught all the same, and the sign would say it is not. Not the first
+ * ride where the connection begins with it, nor one in the vehicle the rider
+ * is in already (rideOn), nor one that is not late: there may be few minutes
+ * to change to it, or none, but not because of its delay. To the first ride a
+ * rider may set out on foot at once, not only when the list says to go for it
+ * as late as it is.
  * @param now the time it is, in epoch seconds
  */
-export function caughtOnlyLate(connection, change, now) {
+export function caughtOnlyLate(connection, now) {
   const late = new Set();
   let there = connection.legs[0].kind === 'walk' ? minutesOf(now) * 60 : connectionLeaves(connection);
   let ridden = false;
@@ -592,7 +593,7 @@ export function caughtOnlyLate(connection, change, now) {
       there += leg.minutes * 60;
       return;
     }
-    if (k > 0 && !leg.rideOn && minutesOf(rideLeaves(leg)) > minutesOf(leg.from.dep) && minutesOf(there + (ridden ? change : 0)) > minutesOf(leg.from.dep)) late.add(k);
+    if (k > 0 && !leg.rideOn && minutesOf(rideLeaves(leg)) > minutesOf(leg.from.dep) && minutesOf(there) + (ridden ? CHANGE_MIN : 0) > minutesOf(leg.from.dep)) late.add(k);
     there = rideArrives(leg);
     ridden = true;
   });
@@ -663,8 +664,8 @@ function until(leaves, { t, now }) {
  * how many minutes it leaves. Said as one sentence.
  */
 function journeyRow(connection, context) {
-  const { t, time, lang, live, change } = context;
-  const late = caughtOnlyLate(connection, change * 60, context.now);
+  const { t, time, lang, live } = context;
+  const late = caughtOnlyLate(connection, context.now);
   const steps = connection.legs.map((leg, k) => {
     if (leg.kind === 'walk') return { shown: h('span', { class: 'walk' }, iconOf(mdiWalk), t('departures.minutes', { count: leg.minutes })), said: t('walk.said', { count: leg.minutes }) };
     const both = leg.twoKinds || Boolean(context.twoKinds?.has(leg.line));
@@ -774,11 +775,11 @@ function troubles({ connection: { legs }, rides }) {
  * they are late (caughtOnlyLate): without those one misses all the same, and
  * without the first once one is to have set out for it.
  */
-function needingDelay({ connection }, wrong, { change, now }) {
+function needingDelay({ connection }, wrong, { now }) {
   const { legs } = connection;
   const leaves = connectionLeaves(connection);
   const first = legs.findIndex((leg) => leg.kind === 'ride');
-  return new Set([...caughtOnlyLate(connection, change * 60, Math.min(now, leaves))]
+  return new Set([...caughtOnlyLate(connection, Math.min(now, leaves))]
     .filter((k) => wrong.get(k).promised && !wrong.get(k).missed && rideLeaves(legs[k]) >= now - GONE_S && !(k === first && leaves < now - GONE_S)));
 }
 

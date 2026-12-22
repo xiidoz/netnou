@@ -35,27 +35,38 @@ const words = (texts, lang) => ({ t: (key, params) => translate(key, params, tex
 const drawing = (more = {}) => ({ ...words(en, 'en'), time: (at) => new Date(at * 1000).toISOString().slice(11, 16), day: (at) => new Date(at * 1000).toISOString().slice(0, 10), dayAhead: (at, now) => (Math.floor(at / 86_400) - Math.floor(now / 86_400) === 1 ? 'tomorrow' : `on the ${new Date(at * 1000).getUTCDate()}`), list: (all) => all.join(' and '), now: T('13:37'), live: true, change: 1, pace: 5, ...more });
 const html = (nodes) => [nodes].flat().map(toHtml).join('');
 
-test('a ride caught only because it is late: the rider is at its stop after it was planned to leave', () => {
+test('a ride caught only because it is late: without its delay there would be less than a minute to change to it', () => {
   // (bus 10 arrives at 13:49, a minute's walk and one to change: 13:51, the S1 was planned for 13:43)
-  assert.deepEqual([...caughtOnlyLate(BUS_THEN_S1, 60)], [2]);
+  assert.deepEqual([...caughtOnlyLate(BUS_THEN_S1)], [2]);
   // (on time at 14:02, there at 14:02 on foot)
-  assert.deepEqual([...caughtOnlyLate(WALK_THEN_S1, 60, T('13:37'))], []);
+  assert.deepEqual([...caughtOnlyLate(WALK_THEN_S1, T('13:37'))], []);
   // (a walk at the start may begin at once: at 13:37 it gets there at 13:47, after 13:43, and needs the delay; at 13:33 it
   // does not, though the list says to go at 13:41, for the train as late as it is)
   const onFoot = connection(walk(10), ride('S1', 'suburban', '13:43', '14:07', { late: 8 }));
-  assert.deepEqual([[...caughtOnlyLate(onFoot, 60, T('13:37'))], [...caughtOnlyLate(onFoot, 60, T('13:33') + 40)], [...caughtOnlyLate(onFoot, 60, T('13:34'))]], [[1], [], [1]]);
-  // (late, but there before it was planned to leave: in at 13:40, a minute to change, planned for 13:43; with 5 minutes to
-  // change it needs the delay)
-  const early = connection(ride('U1', 'subway', '13:38', '13:40'), ride('S1', 'suburban', '13:43', '14:07', { late: 8 }));
-  assert.deepEqual([[...caughtOnlyLate(early, 60)], [...caughtOnlyLate(early, 300)]], [[], [1]]);
+  assert.deepEqual([[...caughtOnlyLate(onFoot, T('13:37'))], [...caughtOnlyLate(onFoot, T('13:33') + 40)], [...caughtOnlyLate(onFoot, T('13:34'))]], [[1], [], [1]]);
+  // (in at 13:40: planned for a minute later it is caught without its delay as well, planned for that very minute only with it)
+  const late = (dep, ...between) => [...caughtOnlyLate(connection(ride('U1', 'subway', '13:38', '13:40'), ...between, ride('S1', 'suburban', dep, '14:07', { late: 8 })))];
+  assert.deepEqual([late('13:43'), late('13:41'), late('13:40'), late('13:39')], [[], [], [1], [1]]);
+  // (the same after a walk of 2 minutes: there at 13:42)
+  assert.deepEqual([late('13:43', walk(2)), late('13:42', walk(2))], [[], [2]]);
   // (the ride before late as well: by when it is expected in, not when planned)
-  assert.deepEqual([...caughtOnlyLate(connection(ride('U1', 'subway', '13:38', '13:40', { late: 5 }), ride('S1', 'suburban', '13:43', '14:07', { late: 8 })), 60)], [1]);
+  assert.deepEqual([...caughtOnlyLate(connection(ride('U1', 'subway', '13:38', '13:40', { late: 5 }), ride('S1', 'suburban', '13:43', '14:07', { late: 8 })))], [1]);
   // (the first ride waits for nobody, and the vehicle one stays in goes with one)
-  assert.deepEqual([...caughtOnlyLate(connection(ride('S1', 'suburban', '13:43', '14:00', { late: 8 }), ride('S2', 'suburban', '14:01', '14:20', { late: 8, rideOn: true })), 60)], []);
-  // (and never one that is not late itself: a connection that is open keeps its rides as the first gets later, and a shared
-  // one may be of someone with fewer minutes to change)
-  const onTime = (late) => connection(ride('U1', 'subway', '13:38', '13:40', { late: 2 }), ride('ICE 28', 'longdistance', '13:43', '14:07', { late }));
-  assert.deepEqual([0, null, -1, 1].map((late) => [...caughtOnlyLate(onTime(late), 180)]), [[], [], [], [1]]);
+  assert.deepEqual([...caughtOnlyLate(connection(ride('S1', 'suburban', '13:43', '14:00', { late: 8 }), ride('S2', 'suburban', '14:01', '14:20', { late: 8, rideOn: true })))], []);
+  // (and never one that is not late itself: a connection that is open keeps its rides as the first gets later)
+  const onTime = (delay) => connection(ride('U1', 'subway', '13:38', '13:40', { late: 3 }), ride('ICE 28', 'longdistance', '13:43', '14:07', { late: delay }));
+  assert.deepEqual([0, null, -1, 1].map((delay) => [...caughtOnlyLate(onTime(delay))]), [[], [], [], [1]]);
+});
+
+test('a ride that would be caught without its delay has no sign, however many minutes to change the rider wants', () => {
+  // (in at 13:50, the S1 planned for 13:53 and 5 minutes late: 3 minutes without the delay, 8 with it)
+  const needed = (dep, change) => {
+    const one = connection(legOf('U1', 'subway', 'A', '13:40', 'B', '13:50'), legOf('S1', 'suburban', 'B', dep, 'C', '14:20', { late: 5, change: 8 }));
+    const context = drawing({ change });
+    return [html(journeyLists(answer([one]), context)), html(connectionHead(opened(one), context)), html(connectionTimeline(opened(one), context))].map((part) => part.includes('class="icon sign"'));
+  };
+  assert.deepEqual([1, 5].map((change) => needed('13:53', change)), [[false, false, false], [false, false, false]]);
+  assert.deepEqual([1, 5].map((change) => needed('13:50', change)), [[true, true, true], [true, true, true]]);
 });
 
 test('a list asked for again keeps the later ones shown before, none twice and none missing between', () => {
