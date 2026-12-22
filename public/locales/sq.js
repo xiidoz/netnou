@@ -341,7 +341,7 @@ export default {
   'journeys.whenBack': 'Më shumë lidhje sapo të jeni sërish në linjë.',
   'connection.change': '{count} min për ndërrim',
   'connection.then': 'pastaj {count} min për ndërrim',
-  'connection.lateWhy': 'Arrihet vetëm sepse {line} ka {count} min vonesë',
+  'connection.lateWhy': 'Arrihet vetëm falë vonesës prej {count} min ({line})',
   'connection.missed': 'Ndërrimi humbet',
   'connection.back': 'Kthehu te lidhjet për në {stop}',
   'connection.ran': 'Kjo lidhje është nisur tashmë.',

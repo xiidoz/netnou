@@ -344,9 +344,9 @@ export default {
   'connection.lateWhy': 'Var paspēt tikai tāpēc, ka {line} kavējas {count} min',
   'connection.missed': 'Pārsēšanās nokavēta',
   'connection.back': 'Atpakaļ uz savienojumiem uz pieturu {stop}',
-  'connection.ran': 'Šis savienojums jau ir atiets.',
+  'connection.ran': 'Šis savienojums jau ir atgājis.',
   'connection.fromNow': 'Rādīt savienojumus no šī brīža',
-  'connection.gone': 'Kopīgotais savienojums plkst. {time} jau ir atiets.',
+  'connection.gone': 'Kopīgotais savienojums plkst. {time} jau ir atgājis.',
 
   'address.stopTitle': '{stop}: atiešana reāllaikā',
   'address.stopWithTown': '{stop}, {town}',

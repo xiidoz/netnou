@@ -315,7 +315,7 @@ export default {
   'arrival.missedOnArrival': 'изпуснат, тръгва при пристигане',
   'arrival.rowSaid': '{line} пристига тук в {time}. Заминавания оттогава.',
   'arrival.leastSaid': { one: 'Поне {count} минута за прекачване, промяна', other: 'Поне {count} минути за прекачване, промяна' },
-  'arrival.fromNow': 'Покажи заминаванията от сега',
+  'arrival.fromNow': 'Покажи заминаванията отсега',
   'where.title': 'Накъде?',
   'where.from': 'Връзки оттук',
   'where.mode': 'Накъде от {stop}?',
@@ -346,7 +346,7 @@ export default {
   'connection.missed': 'Изпусната връзка',
   'connection.back': 'Обратно към връзките до {stop}',
   'connection.ran': 'Тази връзка вече е заминала.',
-  'connection.fromNow': 'Покажи връзките от сега',
+  'connection.fromNow': 'Покажи връзките отсега',
   'connection.gone': 'Споделената връзка в {time} вече е заминала.',
 
   'address.stopTitle': '{stop}: заминавания на живо',

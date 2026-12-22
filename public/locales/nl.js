@@ -341,7 +341,7 @@ export default {
   'journeys.whenBack': 'Meer verbindingen zodra weer online.',
   'connection.change': '{count} min overstaptijd',
   'connection.then': 'daarna {count} min overstaptijd',
-  'connection.lateWhy': 'Alleen te halen omdat {line} {count} min vertraging heeft',
+  'connection.lateWhy': 'Alleen te halen omdat {line} met {count} min vertraging rijdt',
   'connection.missed': 'Overstap gemist',
   'connection.back': 'Terug naar de verbindingen naar {stop}',
   'connection.ran': 'Deze verbinding is al vertrokken.',

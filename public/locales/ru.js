@@ -345,9 +345,9 @@ export default {
   'connection.lateWhy': 'Успеете только потому, что {line} опаздывает на {count} мин',
   'connection.missed': 'На пересадку не успеть',
   'connection.back': 'Назад к маршрутам до {stop}',
-  'connection.ran': 'Этот маршрут уже начался.',
+  'connection.ran': 'Этот маршрут уже завершён.',
   'connection.fromNow': 'Показать маршруты с текущего момента',
-  'connection.gone': 'Маршрут на {time}, которым поделились, уже начался.',
+  'connection.gone': 'Маршрут на {time}, которым поделились, уже завершён.',
 
   'address.stopTitle': '{stop}: отправления онлайн',
   'address.stopWithTown': '{stop}, {town}',

@@ -343,7 +343,7 @@ export default {
   'connection.change': '{count} min skiftetid',
   'connection.then': 'derefter {count} min skiftetid',
   'connection.lateWhy': 'Kan kun nås, fordi {line} er {count} min forsinket',
-  'connection.missed': 'Forbindelsen mistes',
+  'connection.missed': 'Skiftet nås ikke',
   'connection.back': 'Tilbage til forbindelserne til {stop}',
   'connection.ran': 'Denne forbindelse er allerede kørt.',
   'connection.fromNow': 'Vis forbindelser fra nu',

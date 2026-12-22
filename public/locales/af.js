@@ -341,7 +341,7 @@ export default {
   'journeys.whenBack': 'Meer verbindings sodra weer aanlyn.',
   'connection.change': '{count} min om oor te klim',
   'connection.then': 'daarna {count} min om oor te klim',
-  'connection.lateWhy': 'Slegs haalbaar omdat {line} {count} min laat is',
+  'connection.lateWhy': 'Slegs haalbaar weens die vertraging van {count} min ({line})',
   'connection.missed': 'Aansluiting gemis',
   'connection.back': 'Terug na die verbindings na {stop}',
   'connection.ran': 'Hierdie verbinding het reeds vertrek.',

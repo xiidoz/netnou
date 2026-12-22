@@ -342,7 +342,7 @@ export default {
   'journeys.whenBack': 'Περισσότερα δρομολόγια μόλις συνδεθείτε ξανά.',
   'connection.change': '{count} λεπ. για αλλαγή',
   'connection.then': 'μετά {count} λεπ. για αλλαγή',
-  'connection.lateWhy': 'Προλαβαίνετε μόνο επειδή {line} έχει καθυστέρηση {count} λεπ.',
+  'connection.lateWhy': 'Προλαβαίνετε μόνο επειδή το {line} έχει καθυστέρηση {count} λεπ.',
   'connection.missed': 'Η ανταπόκριση χάνεται',
   'connection.back': 'Πίσω στα δρομολόγια προς {stop}',
   'connection.ran': 'Αυτό το δρομολόγιο έχει ήδη αναχωρήσει.',

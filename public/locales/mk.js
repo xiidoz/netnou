@@ -315,7 +315,7 @@ export default {
   'arrival.missedOnArrival': 'пропуштено, поаѓа при пристигнување',
   'arrival.rowSaid': '{line} пристигнува тука во {time}. Поаѓања оттогаш.',
   'arrival.leastSaid': { one: 'Најмалку {count} минута за прекачување, промени', other: 'Најмалку {count} минути за прекачување, промени' },
-  'arrival.fromNow': 'Прикажи поаѓања од сега',
+  'arrival.fromNow': 'Прикажи поаѓања отсега',
   'where.title': 'Накаде?',
   'where.from': 'Врски оттука',
   'where.mode': 'Накаде од {stop}?',
@@ -346,7 +346,7 @@ export default {
   'connection.missed': 'Прекачувањето е пропуштено',
   'connection.back': 'Назад кон врските до {stop}',
   'connection.ran': 'Оваа врска веќе тргна.',
-  'connection.fromNow': 'Прикажи врски од сега',
+  'connection.fromNow': 'Прикажи врски отсега',
   'connection.gone': 'Споделената врска во {time} веќе тргна.',
 
   'address.stopTitle': '{stop}: поаѓања во живо',

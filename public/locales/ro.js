@@ -341,7 +341,7 @@ export default {
   'journeys.whenBack': 'Mai multe legături după revenirea online.',
   'connection.change': '{count} min pentru transfer',
   'connection.then': 'apoi {count} min pentru transfer',
-  'connection.lateWhy': 'Se prinde doar pentru că {line} are {count} min întârziere',
+  'connection.lateWhy': 'Se prinde doar datorită întârzierii de {count} min ({line})',
   'connection.missed': 'Transfer pierdut',
   'connection.back': 'Înapoi la legăturile spre {stop}',
   'connection.ran': 'Această legătură a plecat deja.',

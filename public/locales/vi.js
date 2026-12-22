@@ -347,7 +347,7 @@ export default {
   'connection.back': 'Quay lại các hành trình đến {stop}',
   'connection.ran': 'Hành trình này đã khởi hành.',
   'connection.fromNow': 'Hiện các hành trình từ bây giờ',
-  'connection.gone': 'Hành trình được chia sẻ lúc {time} đã khởi hành.',
+  'connection.gone': 'Hành trình lúc {time} được chia sẻ đã khởi hành.',
 
   'address.stopTitle': 'Giờ khởi hành trực tiếp tại {stop}',
   'address.stopWithTown': '{stop}, {town}',

@@ -341,7 +341,7 @@ export default {
   'journeys.whenBack': 'Mais ligações quando voltar a estar online.',
   'connection.change': '{count} min de transbordo',
   'connection.then': 'depois {count} min de transbordo',
-  'connection.lateWhy': 'Só dá tempo porque {line} está com {count} min de atraso',
+  'connection.lateWhy': 'Só dá tempo por causa do atraso de {count} min ({line})',
   'connection.missed': 'Transbordo perdido',
   'connection.back': 'Voltar às ligações para {stop}',
   'connection.ran': 'Esta ligação já partiu.',

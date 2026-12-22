@@ -342,7 +342,7 @@ export default {
   'journeys.whenBack': 'Lisää yhteyksiä, kun olet taas verkossa.',
   'connection.change': '{count} min vaihtoon',
   'connection.then': 'sitten {count} min vaihtoon',
-  'connection.lateWhy': 'Ehtii vain, koska {line} on {count} min myöhässä',
+  'connection.lateWhy': 'Ehtii vain siksi, että {line} on {count} min myöhässä',
   'connection.missed': 'Vaihtoon ei ehdi',
   'connection.back': 'Takaisin yhteyksiin, määränpää {stop}',
   'connection.ran': 'Tämä yhteys on jo lähtenyt.',

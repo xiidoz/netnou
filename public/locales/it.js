@@ -341,7 +341,7 @@ export default {
   'journeys.whenBack': 'Altri collegamenti appena torni online.',
   'connection.change': '{count} min per il cambio',
   'connection.then': 'poi {count} min per il cambio',
-  'connection.lateWhy': 'Si prende solo perché {line} ha {count} min di ritardo',
+  'connection.lateWhy': 'Si prende solo grazie al ritardo di {count} min ({line})',
   'connection.missed': 'Coincidenza persa',
   'connection.back': 'Torna ai collegamenti per {stop}',
   'connection.ran': 'Questo collegamento è già partito.',

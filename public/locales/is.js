@@ -343,7 +343,7 @@ export default {
   'connection.change': '{count} mín. til að skipta',
   'connection.then': 'síðan {count} mín. til að skipta',
   'connection.lateWhy': 'Næst aðeins af því að {line} er {count} mín. á eftir áætlun',
-  'connection.missed': 'Tenging næst ekki',
+  'connection.missed': 'Næst ekki að skipta',
   'connection.back': 'Til baka í ferðir til {stop}',
   'connection.ran': 'Þessi ferð er þegar farin.',
   'connection.fromNow': 'Sýna ferðir frá núna',

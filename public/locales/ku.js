@@ -342,7 +342,7 @@ export default {
   'journeys.whenBack': 'Zêdetir girêdan dema tu dîsa online bî.',
   'connection.change': '{count} deq ji bo guhertinê',
   'connection.then': 'paşê {count} deq ji bo guhertinê',
-  'connection.lateWhy': 'Tenê ji ber ku {line} {count} deq dereng e digihîjî',
+  'connection.lateWhy': 'Tenê ji ber derengketina {count} deq digihîjî ({line})',
   'connection.missed': 'Guhertin ji dest çû',
   'connection.back': 'Vegere girêdanên ber bi {stop}',
   'connection.ran': 'Ev girêdan jixwe çûye.',
