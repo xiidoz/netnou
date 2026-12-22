@@ -343,6 +343,7 @@ export default {
   'connection.then': 'பிறகு மாறுவதற்கு {count} நிமி.',
   'connection.lateWhy': '{line} {count} நிமி. தாமதமாக வருவதால் மட்டுமே பிடிக்க முடியும்',
   'connection.missed': 'இணைப்பு தவறும்',
+  'connection.back': 'திரும்பிச் செல்: {stop} செல்லும் வழிகள்',
 
   'address.stopTitle': '{stop}: நேரலைப் புறப்பாடுகள்',
   'address.stopWithTown': '{stop}, {town}',

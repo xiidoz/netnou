@@ -343,6 +343,7 @@ export default {
   'connection.then': 'pastaj {count} min për ndërrim',
   'connection.lateWhy': 'Arrihet vetëm sepse {line} ka {count} min vonesë',
   'connection.missed': 'Ndërrimi humbet',
+  'connection.back': 'Kthehu te lidhjet për në {stop}',
 
   'address.stopTitle': '{stop}: nisjet në kohë reale',
   'address.stopWithTown': '{stop}, {town}',

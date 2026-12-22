@@ -344,6 +344,7 @@ export default {
   'connection.then': 'zatim {count} min za presjedanje',
   'connection.lateWhy': 'Stiže se samo zato što {line} kasni {count} min',
   'connection.missed': 'Presjedanje propušteno',
+  'connection.back': 'Nazad na veze do {stop}',
 
   'address.stopTitle': '{stop}: polasci uživo',
   'address.stopWithTown': '{stop}, {town}',

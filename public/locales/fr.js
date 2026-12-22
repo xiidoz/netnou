@@ -343,6 +343,7 @@ export default {
   'connection.then': 'puis {count} min pour changer',
   'connection.lateWhy': 'Possible uniquement parce que {line} a {count} min de retard',
   'connection.missed': 'Correspondance manquée',
+  'connection.back': 'Retour aux itinéraires vers {stop}',
 
   'address.stopTitle': '{stop} : départs en direct',
   'address.stopWithTown': '{stop}, {town}',

@@ -343,6 +343,7 @@ export default {
   'connection.then': 'després {count} min de transbord',
   'connection.lateWhy': 'Només s’agafa perquè {line} va amb {count} min de retard',
   'connection.missed': 'Enllaç perdut',
+  'connection.back': 'Torna als trajectes a {stop}',
 
   'address.stopTitle': '{stop}: sortides en directe',
   'address.stopWithTown': '{stop}, {town}',

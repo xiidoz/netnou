@@ -343,6 +343,7 @@ export default {
   'connection.then': 'kisha dak {count} za kubadilisha',
   'connection.lateWhy': 'Utawahi tu kwa sababu {line} imechelewa dak {count}',
   'connection.missed': 'Muunganisho umekosekana',
+  'connection.back': 'Rudi kwenye safari kwenda {stop}',
 
   'address.stopTitle': '{stop}: kuondoka mubashara',
   'address.stopWithTown': '{stop}, {town}',

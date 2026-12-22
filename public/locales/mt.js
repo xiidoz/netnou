@@ -343,6 +343,7 @@ export default {
   'connection.then': 'imbagħad {count} min biex tibdel',
   'connection.lateWhy': 'Tilħqu biss għax {line} għandu dewmien ta’ {count} min',
   'connection.missed': 'Il-konnessjoni mitlufa',
+  'connection.back': 'Lura għall-konnessjonijiet lejn {stop}',
 
   'address.stopTitle': 'Tluq minn {stop} fid-dirett',
   'address.stopWithTown': '{stop}, {town}',

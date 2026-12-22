@@ -344,6 +344,7 @@ export default {
   'connection.then': 'nato {count} min za prestop',
   'connection.lateWhy': 'Ujamete samo zato, ker {line} zamuja {count} min',
   'connection.missed': 'Prestop zamujen',
+  'connection.back': 'Nazaj na povezave do {stop}',
 
   'address.stopTitle': '{stop}: odhodi v živo',
   'address.stopWithTown': '{stop}, {town}',

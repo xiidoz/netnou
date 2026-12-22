@@ -344,6 +344,7 @@ export default {
   'connection.then': '그다음 환승 {count}분',
   'connection.lateWhy': '{line} {count}분 지연 덕분에만 탈 수 있어요',
   'connection.missed': '환승 불가',
+  'connection.back': '돌아가기: {stop}까지 가는 경로',
 
   'address.stopTitle': '{stop} 실시간 출발 정보',
   'address.stopWithTown': '{stop}, {town}',

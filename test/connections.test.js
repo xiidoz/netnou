@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { t as translate } from '../public/i18n.js';
 import de from '../public/locales/de.js';
 import en from '../public/locales/en.js';
-import { appendConnections, caughtOnlyLate, connectionHead, connectionsShown, connectionTimeline, journeyLists, journeysHead, mergeConnections, toHtml, whereBand } from '../public/panel.js';
+import { appendConnections, caughtOnlyLate, connectionHead, connectionsShown, connectionTimeline, connectionTitle, connectionWay, journeyLists, journeysHead, mergeConnections, ridesAsked, stepAhead, toHtml, tripsAsked, whereBand } from '../public/panel.js';
 
 const T = (hhmm, day = 16) => Date.parse(`2026-11-${day}T${hhmm}:00Z`) / 1000;
 /** A ride: line, kind, from – to as planned, with the delays in minutes (null: none reported) where it is late. */
@@ -137,7 +137,7 @@ test('each day of a list has its own heading: the later ones asked for go on bey
 test('a destination in walking distance has the walk first; without any connection that is all, and the word that there is none', () => {
   const near = { walk: { metres: 510, minutes: 7 } };
   const first = html(journeyLists(answer([DIRECT], near), drawing()));
-  assert.match(first, /^<ul class="rows journeys"><li><div class="row journey walk-only"><svg[^>]*><path[^>]*><\/path><\/svg><span aria-hidden="true"><b>7 min walk<\/b> · 510 m<\/span><span class="spoken">7 minutes&#39; walk, 510 m<\/span><\/div><\/li><li><button/);
+  assert.match(first, /^<ul class="rows journeys"><li><button type="button" class="row journey walk-only" data-focus="walk"><svg[^>]*><path[^>]*><\/path><\/svg><span aria-hidden="true"><b>7 min walk<\/b> · 510 m<\/span><span class="spoken">7 minutes&#39; walk, 510 m<\/span><\/button><\/li><li><button/);
   const only = html(journeyLists(answer([], { ...near, later: null }), drawing()));
   assert.ok(only.includes('walk-only') && only.includes('<p class="panel-empty">No connections to Erlangen found in the next 24 hours.</p><button type="button" class="retry" data-focus="other">Another destination</button>'), only);
 });
@@ -283,7 +283,7 @@ test('the stops of an open connection as the details of a trip have them: the ki
   const stops = [{ stops: [stopAt('Rathaus', { modes: ['subway', 'bus'] }), stopAt('Bahnhof', { town: 'Fürth' })] }];
   const one = connection(legOf('U1', 'subway', 'Rathaus', '13:40', 'Bahnhof', '13:50'));
   const out = html(connectionTimeline(opened(one, stops), drawing({ favourite: (stop) => stop.name === 'Bahnhof' })));
-  assert.ok(out.includes('<span class="name"><span class="stop">Bahnhof</span><span class="town">Fürth</span></span>'), out);
+  assert.ok(out.includes('<span class="name" title="Bahnhof"><span class="stop">Bahnhof</span><span class="town">Fürth</span></span>'), out);
   assert.match(out, /<circle data-mode="subway"[^>]*><\/circle><circle data-mode="bus"/);
   assert.ok(out.includes('stop-sign loved'), out);
   // (before the stops are there, from the list's own answer: the same rows, by what it says)
@@ -306,4 +306,72 @@ test('the head of an open connection: when it leaves and arrives, how long, how 
   assert.match(head({ now: T('12:00') }, DIRECT), /<span aria-hidden="true">15 min · direct<\/span><span class="spoken">15 minutes, direct<\/span>/);
   assert.match(head({ now: T('13:48') + 40, change: 1 }, connection(DIRECT.legs[0])), /in <\/span>22 min/);
   assert.match(head({ now: T('14:12') }, DIRECT), /<span aria-hidden="true">15 min · direct<\/span>/);
+});
+
+// ---------- what the map and the page take of it ----------
+
+/** An open connection with the places of its stops: from 49.0 on, a hundredth of a degree for each stop of a ride. */
+const placed = (one, more = []) => {
+  let lat = 49;
+  const rides = one.legs.filter((leg) => leg.kind === 'ride').map((leg, k) => {
+    lat += 0.1;
+    const stops = [leg.from, leg.until].map((at, i) => stopAt(at.name, { station: at.station, lat: lat + i / 100, lon: 11 }));
+    return { path: [lat, 11, lat + 0.005, 11.001, lat + 0.01, 11], stops, at: null, ...more[k] };
+  });
+  const data = opened(one, rides);
+  return { ...data, from: { ...data.from, lat: 49, lon: 11 }, to: { ...data.to, lat: 49.5, lon: 11 } };
+};
+const near = (points) => points.map((n) => Math.round(n * 1e4) / 1e4);
+
+test('a connection is asked for by its rides: each by its trip and where one gets on and off', () => {
+  assert.equal(ridesAsked(OPEN), '10-13:47.3.5,S1-13:43.10.18');
+  assert.equal(ridesAsked(connection(walk(10), legOf('S1', 'suburban', 'A', '14:02', 'B', '14:26', { calls: [0, 2] }), walk(3))), 'S1-14:02.0.2');
+  // (and the trips of what was asked for, for their vehicles: an id may have a full stop or a comma in it)
+  assert.deepEqual(tripsAsked('10.TA.1_20261116.3.5,a,b_1_20261117.0.12'), ['10.TA.1_20261116', 'a,b_1_20261117']);
+  assert.deepEqual(tripsAsked(''), []);
+});
+
+test('the title of an open connection: when it leaves and arrives, from where to where', () => {
+  const title = (lang) => connectionTitle(opened(OPEN), drawing(words(...lang)));
+  assert.equal(title([de, 'de']), '13:47 – 14:15 von Nürnberg Plärrer nach Erlangen');
+  assert.equal(title([en, 'en']), '13:47 – 14:15 from Nürnberg Plärrer to Erlangen');
+  // (with the town where the name does not say it, as the page the server sends has it)
+  const data = opened(OPEN);
+  assert.equal(connectionTitle({ ...data, to: { ...data.to, name: 'Bahnhof' } }, drawing(words(de, 'de'))), '13:47 – 14:15 von Nürnberg Plärrer nach Bahnhof, Erlangen');
+});
+
+test('the way of a connection on the map: each ride from where one gets on to where one gets off, and each walk between them', () => {
+  const { rides, walks } = connectionWay(placed(OPEN));
+  assert.deepEqual(rides.map(({ path, mode, stops }) => [near(path), mode, stops.map(({ station }) => station)]), [
+    [[49.1, 11, 49.105, 11.001, 49.11, 11], 'bus', ['Plärrer', 'Steinbühl Bahnhof']],
+    [[49.2, 11, 49.205, 11.001, 49.21, 11], 'suburban', ['Steinbühl', 'Erlangen']],
+  ]);
+  assert.deepEqual(walks.map((ends) => ends.map(({ lat }) => near([lat])[0])), [[49.11, 49.2]]);
+  // (a walk at its start is from the stop one sets out from, one at its end to the one one goes to)
+  const onFoot = connectionWay(placed(connection(walk(10), legOf('S1', 'suburban', 'A', '14:02', 'B', '14:26'), walk(3))));
+  assert.deepEqual(onFoot.walks.map((ends) => ends.map(({ lat }) => near([lat])[0])), [[49, 49.1], [49.11, 49.5]]);
+  // (as the list has it, without its rides: nothing to draw yet)
+  assert.deepEqual(connectionWay({ ...placed(OPEN), rides: undefined }), { rides: [], walks: [] });
+});
+
+test('what the map is put on as a connection opens: the step ahead, with where its vehicle is now', () => {
+  const bus = [49.1, 11, 49.105, 11.001, 49.11, 11];
+  const train = [49.2, 11, 49.205, 11.001, 49.21, 11];
+  // (the first ride with its vehicle on its way there; without one, the ride alone)
+  assert.deepEqual(near(stepAhead(placed(OPEN, [{ at: [49.13, 11.02] }]), T('13:37'))), [...bus, 49.13, 11.02]);
+  assert.deepEqual(near(stepAhead(placed(OPEN), T('13:37'))), bus);
+  // (a walk with the vehicle it leads to)
+  assert.deepEqual(near(stepAhead(placed(OPEN, [{}, { at: [49.19, 11] }]), T('13:50'))), [49.11, 11, 49.2, 11, 49.19, 11]);
+  // (under way in the second)
+  assert.deepEqual(near(stepAhead(placed(OPEN, [{}, { at: [49.205, 11.001] }]), T('13:55'))), [...train, 49.205, 11.001]);
+  // (not a vehicle so far off that the step would be a speck beside it)
+  assert.deepEqual(near(stepAhead(placed(OPEN, [{ at: [50.4, 11] }]), T('13:37'))), bus);
+  assert.deepEqual(near(stepAhead(placed(OPEN, [{ at: [49.1, 12.9] }]), T('13:37'))), bus);
+  // (over: all of it)
+  assert.deepEqual(near(stepAhead(placed(OPEN), T('15:00'))), [...bus, 49.11, 11, 49.2, 11, ...train]);
+});
+
+test('the walk alone, where one gets there on foot as well, is a row to tap: the map shows it', () => {
+  const out = html(journeyLists(answer([DIRECT], { walk: { minutes: 9, metres: 700 } }), drawing()));
+  assert.match(out, /<button type="button" class="row journey walk-only" data-focus="walk">/);
 });

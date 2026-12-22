@@ -343,6 +343,7 @@ export default {
   'connection.then': 'ثم {count} د للتبديل',
   'connection.lateWhy': 'ممكن فقط لأن {line} يتأخر {count} د',
   'connection.missed': 'فات التبديل',
+  'connection.back': 'العودة إلى الرحلات إلى {stop}',
 
   'address.stopTitle': 'المغادرات من {stop} مباشرة',
   'address.stopWithTown': '{stop}، {town}',

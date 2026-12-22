@@ -343,6 +343,7 @@ export default {
   'connection.then': 'daarna {count} min om oor te klim',
   'connection.lateWhy': 'Slegs haalbaar omdat {line} {count} min laat is',
   'connection.missed': 'Aansluiting gemis',
+  'connection.back': 'Terug na die verbindings na {stop}',
 
   'address.stopTitle': '{stop}: regstreekse vertrekke',
   'address.stopWithTown': '{stop}, {town}',

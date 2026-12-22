@@ -344,6 +344,7 @@ export default {
   'connection.then': 'rồi {count} phút để chuyển tuyến',
   'connection.lateWhy': 'Chỉ kịp vì {line} trễ {count} phút',
   'connection.missed': 'Lỡ chuyến nối tiếp',
+  'connection.back': 'Quay lại các hành trình đến {stop}',
 
   'address.stopTitle': 'Giờ khởi hành trực tiếp tại {stop}',
   'address.stopWithTown': '{stop}, {town}',

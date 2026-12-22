@@ -344,6 +344,7 @@ export default {
   'connection.then': 'derefter {count} min skiftetid',
   'connection.lateWhy': 'Kan kun nås, fordi {line} er {count} min forsinket',
   'connection.missed': 'Forbindelsen mistes',
+  'connection.back': 'Tilbage til forbindelserne til {stop}',
 
   'address.stopTitle': 'Afgange live fra {stop}',
   'address.stopWithTown': '{stop}, {town}',

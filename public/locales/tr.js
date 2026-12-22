@@ -343,6 +343,7 @@ export default {
   'connection.then': 'sonra aktarma için {count} dk',
   'connection.lateWhy': 'Yalnızca {line} {count} dk geciktiği için yetişilir',
   'connection.missed': 'Aktarma kaçırıldı',
+  'connection.back': 'Bağlantılara geri dön, varış: {stop}',
 
   'address.stopTitle': '{stop}: canlı kalkışlar',
   'address.stopWithTown': '{stop}, {town}',

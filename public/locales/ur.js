@@ -344,6 +344,7 @@ export default {
   'connection.then': 'پھر بدلنے کے لیے {count} منٹ',
   'connection.lateWhy': 'صرف اس لیے مل سکے گی کہ {line} {count} منٹ لیٹ ہے',
   'connection.missed': 'اگلی سواری چھوٹ جائے گی',
+  'connection.back': '{stop} تک کے راستوں پر واپس جائیں',
 
   'address.stopTitle': '{stop} سے لائیو روانگیاں',
   'address.stopWithTown': '{stop}، {town}',

@@ -344,6 +344,7 @@ export default {
   'connection.then': 'så {count} min byttetid',
   'connection.lateWhy': 'Rekkes bare fordi {line} er {count} min forsinket',
   'connection.missed': 'Rekker ikke byttet',
+  'connection.back': 'Tilbake til reisene til {stop}',
 
   'address.stopTitle': 'Avganger live fra {stop}',
   'address.stopWithTown': '{stop}, {town}',

@@ -594,6 +594,12 @@ export function caughtOnlyLate(connection, change, now) {
 /** What tells a connection from the others of a list, also once its delays have changed: its trips, and where one gets on each. */
 export const connectionKey = ({ legs }) => legs.filter((leg) => leg.kind === 'ride').map((leg) => `${leg.trip} ${leg.from.station}`).join(' ');
 
+/** The rides of a connection as api/connection is asked for them: each by its trip and the calls where one gets on and off. */
+export const ridesAsked = ({ legs }) => legs.filter((leg) => leg.kind === 'ride').map((leg) => `${leg.trip}.${leg.from.call}.${leg.until.call}`).join(',');
+
+/** The trips of these rides (ridesAsked), as api/vehicles has their vehicles; an id of a feed may have any letter in it. */
+export const tripsAsked = (rides) => [...rides.matchAll(/(.+?_\d{8})\.\d+\.\d+(?:,|$)/g)].map(([, trip]) => trip);
+
 /** A list with the connections after its last ones, as asked for from its `later` on. */
 export function appendConnections(data, more) {
   const has = new Set(data.connections.map(connectionKey));
@@ -705,7 +711,7 @@ export function journeyLists(data, context) {
   const drawn = { ...context, twoKinds: twoKinds([], rides) };
   const rows = shown.map((connection) => h('li', {}, journeyRow(connection, drawn)));
   const { walk } = data;
-  const onFoot = walk ? h('li', {}, h('div', { class: 'row journey walk-only' }, iconOf(mdiWalk),
+  const onFoot = walk ? h('li', {}, h('button', { type: 'button', class: 'row journey walk-only', 'data-focus': 'walk' }, iconOf(mdiWalk),
     h('span', { 'aria-hidden': 'true' }, h('b', {}, t('walk.minutes', { count: walk.minutes })), ' · ', t('walk.metres', { metres: walk.metres })),
     h('span', { class: 'spoken' }, [t('walk.said', { count: walk.minutes }), t('walk.metres', { metres: walk.metres })].join(commaOf(context.lang))))) : null;
   const list = (part) => h('ul', context.waiting ? { class: 'rows journeys waiting', 'aria-busy': 'true' } : { class: 'rows journeys' }, part);
@@ -769,6 +775,75 @@ function needingDelay({ connection }, wrong, { change, now }) {
 }
 
 const warned = (text, { t }) => [warningSign(null, { t }), h('span', {}, text)];
+
+/** The title of the page with a connection open (#430), as the server writes it (connectionWords in server/lib/addresses.js). */
+export function connectionTitle({ from, to, connection }, { t, time }) {
+  const said = ({ name, town }) => {
+    const shown = townToShow(name, town);
+    return shown ? t('address.stopWithTown', { stop: name, town: shown }) : name;
+  };
+  return t('address.connectionTitle', { times: `${time(connectionLeaves(connection))} – ${time(connectionArrives(connection))}`, from: said(from), to: said(to) });
+}
+
+/**
+ * The way of an open connection on the map (#430): each ride with its way and
+ * its stops, from where one gets on to where one gets off, and the two ends
+ * of each walk. Without its rides, as the list has it, there is none yet.
+ * @param data as api/connection answers
+ * @returns { rides: [{ path, mode, stops }], walks: [[{ lat, lon }, { lat, lon }]] }
+ */
+export function connectionWay({ from, to, connection: { legs }, rides }) {
+  if (!rides) return { rides: [], walks: [] };
+  const drawn = [];
+  const walks = [];
+  let at = from; // where one is before the leg
+  legs.forEach((leg) => {
+    if (leg.kind === 'walk') {
+      const next = rides[drawn.length]?.stops[0] ?? to;
+      walks.push([at, next]);
+      return;
+    }
+    const { path, stops } = rides[drawn.length];
+    drawn.push({ path, mode: leg.mode, stops });
+    at = stops.at(-1);
+  });
+  return { rides: drawn, walks };
+}
+
+// How many times the size of the step ahead the map may show for its vehicle, and the least that size counts as, in degrees
+// of latitude (about 1 km): from further off, the step would be a speck beside where the vehicle is.
+const VEHICLE_FAR = 10;
+const STEP_LEAST = 0.01;
+
+/**
+ * The places the map is put on as a connection opens (#430), as a flat list
+ * [lat, lon, …]: of the step ahead – the first ride or walk that is not over
+ * – a ride's way with where its vehicle is now, or a walk's two ends with
+ * where the vehicle it leads to is; not where that is so far off that the
+ * step would be a speck beside it. All of it once it is over.
+ * @param data as api/connection answers
+ */
+export function stepAhead(data, now) {
+  const { legs } = data.connection;
+  const { rides, walks } = connectionWay(data);
+  const steps = [];
+  let [ridden, walked] = [0, 0];
+  legs.forEach((leg, k) => {
+    if (leg.kind === 'ride') steps.push({ over: rideArrives(leg), points: rides[ridden].path, vehicle: data.rides[ridden++].at });
+    // (a walk is over as what it leads to leaves)
+    else steps.push({ over: legs[k + 1] ? rideLeaves(legs[k + 1]) : connectionArrives(data.connection), points: walks[walked++].flatMap(({ lat, lon }) => [lat, lon]), vehicle: data.rides[ridden]?.at });
+  });
+  const step = steps.find(({ over }) => over >= now);
+  if (!step) return steps.flatMap(({ points }) => points);
+  if (!step.vehicle) return step.points;
+  /** The size of what holds these places, in degrees of latitude. */
+  const size = (points) => {
+    const [lats, lons] = [0, 1].map((k) => points.filter((_, i) => i % 2 === k));
+    return Math.max(Math.max(...lats) - Math.min(...lats), (Math.max(...lons) - Math.min(...lons)) * Math.cos((lats[0] * Math.PI) / 180));
+  };
+  const both = [...step.points, ...step.vehicle];
+  return size(both) > VEHICLE_FAR * Math.max(STEP_LEAST, size(step.points)) ? step.points : both;
+}
 
 /**
  * The head of an open connection: when it leaves and arrives, and below it
@@ -910,10 +985,10 @@ export function connectionTimeline(data, context) {
     // (where one sets out or gets to on foot there is no delay)
     const sum = planned === undefined || gone ? h('span', { class: 'delay' }) : context.live && (delay === null || delay === undefined) ? unknownDelay(context) : delaySum(planned, delay, context);
     const said = stopSaid(stop.modes, own, favourite, context);
-    return h('button', { type: 'button', class: `row stop${past(at)}${skipped ? ' cancelled' : ''}${off ? ' off' : ''}${town ? ' in-town' : ''}`, 'data-station': stop.id, 'data-call': call ?? null, 'data-arrival': trip && !gone && at >= now ? `${trip} ${call}` : null, 'data-focus': `stop ${i}` },
+    return h('button', { type: 'button', class: `row stop${past(at)}${skipped ? ' cancelled' : ''}${off ? ' off' : ''}${town ? ' in-town' : ''}`, 'data-station': stop.id, 'data-call': call ?? '', 'data-arrival': trip && !gone && at >= now ? `${trip} ${call}` : null, 'data-focus': `stop ${i}` },
       h('span', { class: 'rail' }, track(up, ' up'), track(down, ' down'), stopSign(stop.modes, own, favourite)),
       h('span', { class: 'time' }, time(at)), sum,
-      h('span', { class: 'name' }, town ? [h('span', { class: 'stop' }, stop.name), h('span', { class: 'town' }, town)] : stop.name),
+      h('span', { class: 'name', title: stop.name }, town ? [h('span', { class: 'stop' }, stop.name), h('span', { class: 'town' }, town)] : stop.name),
       said ? h('span', { class: 'spoken' }, said) : null,
       h('span', { class: 'platform' }, skipped ? t('stop.skipped') : platform ? t('stop.platform', { platform }) : ''));
   };

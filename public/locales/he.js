@@ -343,6 +343,7 @@ export default {
   'connection.then': 'ואז {count} דק׳ להחלפה',
   'connection.lateWhy': 'מספיקים רק כי {line} באיחור של {count} דק׳',
   'connection.missed': 'ההחלפה הוחמצה',
+  'connection.back': 'חזרה למסלולים אל {stop}',
 
   'address.stopTitle': 'יציאות מתחנת {stop} בזמן אמת',
   'address.stopWithTown': '{stop}, {town}',

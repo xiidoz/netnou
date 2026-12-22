@@ -192,7 +192,7 @@ keeps it going.
 | `zoom` | the zoom of the map the answer is for, as MapLibre counts it (the world is 512 px wide at zoom 0): where a screen cannot take every vehicle, the answer is [thinned out](#zoomed-out) |
 | `modes` | the [modes](#modes) a map shows, separated by commas: the answer has no others, and where it is thinned out they take no room |
 | `line`, `mode`, `agency`, `at` | a line as `/api/line` takes it (`line` for its `name`): its vehicles are in the answer whatever is left out |
-| `vehicle` | the id of a vehicle: it is in the answer whatever is left out, also outside `bbox`, so that a map can keep it in sight |
+| `vehicle` | the id of a vehicle: it is in the answer whatever is left out, also outside `bbox`, so that a map can keep it in sight; up to eight times, for each vehicle of a connection |
 
 Without a valid `bbox`, all vehicles are returned, always in a reduced
 form.
@@ -1003,7 +1003,7 @@ them. Keeps the fetching of the realtime feed going.
   "path": "stop/nuernberg-plaerrer/to/erlangen/2026-12-21/0904-u1/nuernberg-plaerrer/nuernberg-hbf/0920-063/nuernberg-zob/regensburg-hbf",
   "connection": { "departure": 1797840240, "arrival": 1797843000, "changes": 1, "path": "…", "legs": [ … ] },
   "rides": [
-    { "trip": "2716400051_20261221", "realtime": true, "cancelled": false, "path": [49.44809, 11.0648, …], "stops": [ … ] },
+    { "trip": "2716400051_20261221", "realtime": true, "cancelled": false, "path": [49.44809, 11.0648, …], "stops": [ … ], "at": [49.45213, 11.05127] },
     …
   ]
 }
@@ -1015,7 +1015,7 @@ them. Keeps the fetching of the realtime feed going.
 | `list` | string | the address of the page with the connections between them |
 | `path` | string | the address of the page with this connection |
 | `connection` | object | the connection, as one of `/api/journeys` |
-| `rides` | array | what [`/api/trip`](#get-apitrip) says of each ride, in their order, from where one gets on to where one gets off: `realtime`, `cancelled` and `stops` as there, and `path`, the way between them |
+| `rides` | array | what [`/api/trip`](#get-apitrip) says of each ride, in their order, from where one gets on to where one gets off: `realtime`, `cancelled` and `stops` as there, and `path`, the way between them; and `at`, where its vehicle is now as `[latitude, longitude]`, `null` while it is not on its way |
 
 Nothing is searched for: where a ride is late, `change` of the one after it
 can fall below the minutes to change and below 0, and then it leaves before

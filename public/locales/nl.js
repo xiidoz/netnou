@@ -343,6 +343,7 @@ export default {
   'connection.then': 'daarna {count} min overstaptijd',
   'connection.lateWhy': 'Alleen te halen omdat {line} {count} min vertraging heeft',
   'connection.missed': 'Overstap gemist',
+  'connection.back': 'Terug naar de verbindingen naar {stop}',
 
   'address.stopTitle': '{stop}: live vertrektijden',
   'address.stopWithTown': '{stop}, {town}',

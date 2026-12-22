@@ -344,6 +344,7 @@ export default {
   'connection.then': 'потоа {count} мин. за прекачување',
   'connection.lateWhy': 'Се стигнува само затоа што {line} доцни {count} мин.',
   'connection.missed': 'Прекачувањето е пропуштено',
+  'connection.back': 'Назад кон врските до {stop}',
 
   'address.stopTitle': '{stop}: поаѓања во живо',
   'address.stopWithTown': '{stop}, {town}',

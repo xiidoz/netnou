@@ -343,6 +343,7 @@ export default {
   'connection.then': 'ansin {count} nóim. le hathrú',
   'connection.lateWhy': 'Ní éiríonn leat ach toisc go bhfuil {line} {count} nóim. déanach',
   'connection.missed': 'Nasc caillte',
+  'connection.back': 'Ar ais chuig na turais go {stop}',
 
   'address.stopTitle': '{stop}: imeachtaí beo',
   'address.stopWithTown': '{stop}, {town}',

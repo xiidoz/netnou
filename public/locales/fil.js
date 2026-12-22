@@ -344,6 +344,7 @@ export default {
   'connection.then': 'pagkatapos {count} min para lumipat',
   'connection.lateWhy': 'Aabot lang dahil huli ng {count} min ang {line}',
   'connection.missed': 'Hindi aabot sa lilipatan',
+  'connection.back': 'Bumalik sa mga biyahe papuntang {stop}',
 
   'address.stopTitle': 'Live na mga alis sa {stop}',
   'address.stopWithTown': '{stop}, {town}',

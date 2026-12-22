@@ -344,6 +344,7 @@ export default {
   'connection.then': 'μετά {count} λεπ. για αλλαγή',
   'connection.lateWhy': 'Προλαβαίνετε μόνο επειδή {line} έχει καθυστέρηση {count} λεπ.',
   'connection.missed': 'Η ανταπόκριση χάνεται',
+  'connection.back': 'Πίσω στα δρομολόγια προς {stop}',
 
   'address.stopTitle': '{stop}: αναχωρήσεις ζωντανά',
   'address.stopWithTown': '{stop}, {town}',

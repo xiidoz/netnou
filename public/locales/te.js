@@ -343,6 +343,7 @@ export default {
   'connection.then': 'తర్వాత మారడానికి {count} నిమి.',
   'connection.lateWhy': '{line} {count} నిమి. ఆలస్యంగా నడుస్తున్నందునే అందుకోగలరు',
   'connection.missed': 'కనెక్షన్ తప్పిపోతుంది',
+  'connection.back': 'వెనక్కి: {stop} వైపు మార్గాలు',
 
   'address.stopTitle': '{stop}: బయలుదేరే సమయాలు లైవ్',
   'address.stopWithTown': '{stop}, {town}',

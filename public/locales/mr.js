@@ -344,6 +344,7 @@ export default {
   'connection.then': 'मग बदलण्यासाठी {count} मि.',
   'connection.lateWhy': '{line} {count} मि. उशिरा आहे म्हणूनच मिळेल',
   'connection.missed': 'पुढचे वाहन चुकेल',
+  'connection.back': '{stop} पर्यंतच्या मार्गांकडे परत',
 
   'address.stopTitle': '{stop} येथून लाइव्ह प्रस्थाने',
   'address.stopWithTown': '{stop}, {town}',

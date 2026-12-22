@@ -344,6 +344,7 @@ export default {
   'connection.then': 'после {count} мин. за прекачване',
   'connection.lateWhy': 'Възможно само защото {line} закъснява с {count} мин.',
   'connection.missed': 'Изпусната връзка',
+  'connection.back': 'Обратно към връзките до {stop}',
 
   'address.stopTitle': '{stop}: заминавания на живо',
   'address.stopWithTown': '{stop}, {town}',

@@ -344,6 +344,7 @@ export default {
   'connection.then': 'sitten {count} min vaihtoon',
   'connection.lateWhy': 'Ehtii vain, koska {line} on {count} min myöhässä',
   'connection.missed': 'Vaihtoon ei ehdi',
+  'connection.back': 'Takaisin yhteyksiin, määränpää {stop}',
 
   'address.stopTitle': '{stop}: lähdöt reaaliajassa',
   'address.stopWithTown': '{stop}, {town}',

@@ -344,6 +344,7 @@ export default {
   'connection.then': 'siis {count} min ümberistumiseks',
   'connection.lateWhy': 'Jõuab ainult seetõttu, et {line} hilineb {count} min',
   'connection.missed': 'Ümberistumine jääb maha',
+  'connection.back': 'Tagasi marsruutide juurde, sihtkoht {stop}',
 
   'address.stopTitle': '{stop}: väljumised reaalajas',
   'address.stopWithTown': '{stop}, {town}',

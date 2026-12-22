@@ -344,6 +344,7 @@ export default {
   'connection.then': 'sedan {count} min för byte',
   'connection.lateWhy': 'Hinns bara för att {line} är {count} min försenad',
   'connection.missed': 'Bytet hinns inte',
+  'connection.back': 'Tillbaka till resorna till {stop}',
 
   'address.stopTitle': 'Avgångar live från {stop}',
   'address.stopWithTown': '{stop}, {town}',

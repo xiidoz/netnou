@@ -343,6 +343,7 @@ export default {
   'connection.then': 'sannan minti {count} don sauyawa',
   'connection.lateWhy': 'Za a samu ne kawai saboda {line} ya makara da minti {count}',
   'connection.missed': 'An rasa abin sauyawa',
+  'connection.back': 'Koma zuwa hanyoyin zuwa {stop}',
 
   'address.stopTitle': '{stop}: lokutan tashi kai tsaye',
   'address.stopWithTown': '{stop}, {town}',

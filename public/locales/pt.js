@@ -343,6 +343,7 @@ export default {
   'connection.then': 'depois {count} min de transbordo',
   'connection.lateWhy': 'Só dá tempo porque {line} está com {count} min de atraso',
   'connection.missed': 'Transbordo perdido',
+  'connection.back': 'Voltar às ligações para {stop}',
 
   'address.stopTitle': 'Partidas de {stop} em direto',
   'address.stopWithTown': '{stop}, {town}',

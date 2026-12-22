@@ -344,6 +344,7 @@ export default {
   'connection.then': 'paşê {count} deq ji bo guhertinê',
   'connection.lateWhy': 'Tenê ji ber ku {line} {count} deq dereng e digihîjî',
   'connection.missed': 'Guhertin ji dest çû',
+  'connection.back': 'Vegere girêdanên ber bi {stop}',
 
   'address.stopTitle': 'Rêketinên {stop} bi zindî',
   'address.stopWithTown': '{stop}, {town}',

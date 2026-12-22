@@ -484,6 +484,8 @@ export default {
   'connection.lateWhy': 'You only make it because {line} is running {count} min late',
   // in place of the minutes to change, where the next ride leaves before one is there
   'connection.missed': 'Connection missed',
+  // what a screen reader hears of the way back to the list, which shows "To Erlangen"
+  'connection.back': 'Back to the connections to {stop}',
 
   // the page of an address of a stop or a line (#37), for search engines and previews
   'address.stopTitle': '{stop} departures live',

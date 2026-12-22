@@ -344,6 +344,7 @@ export default {
   'connection.then': 'その後、乗り換え{count}分',
   'connection.lateWhy': '{line}が{count}分遅れているため間に合います',
   'connection.missed': '乗り継ぎに間に合いません',
+  'connection.back': '{stop}への経路に戻る',
 
   'address.stopTitle': '{stop}のリアルタイム発車情報',
   'address.stopWithTown': '{stop}（{town}）',

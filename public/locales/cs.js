@@ -344,6 +344,7 @@ export default {
   'connection.then': 'potom {count} min na přestup',
   'connection.lateWhy': 'Stihnete jen proto, že {line} má {count} min zpoždění',
   'connection.missed': 'Přípoj ujede',
+  'connection.back': 'Zpět na spojení do {stop}',
 
   'address.stopTitle': '{stop}: odjezdy živě',
   'address.stopWithTown': '{stop}, {town}',

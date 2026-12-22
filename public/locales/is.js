@@ -344,6 +344,7 @@ export default {
   'connection.then': 'síðan {count} mín. til að skipta',
   'connection.lateWhy': 'Næst aðeins af því að {line} er {count} mín. á eftir áætlun',
   'connection.missed': 'Tenging næst ekki',
+  'connection.back': 'Til baka í ferðir til {stop}',
 
   'address.stopTitle': '{stop}: brottfarir í rauntíma',
   'address.stopWithTown': '{stop}, {town}',

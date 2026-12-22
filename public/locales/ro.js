@@ -343,6 +343,7 @@ export default {
   'connection.then': 'apoi {count} min pentru transfer',
   'connection.lateWhy': 'Se prinde doar pentru că {line} are {count} min întârziere',
   'connection.missed': 'Transfer pierdut',
+  'connection.back': 'Înapoi la legăturile spre {stop}',
 
   'address.stopTitle': 'Plecări din {stop} în timp real',
   'address.stopWithTown': '{stop}, {town}',

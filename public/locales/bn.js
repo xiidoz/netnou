@@ -344,6 +344,7 @@ export default {
   'connection.then': 'তারপর বদলের জন্য {count} মিনিট',
   'connection.lateWhy': 'ধরা যাবে শুধু {line} {count} মিনিট দেরিতে চলছে বলে',
   'connection.missed': 'সংযোগ ধরা যাবে না',
+  'connection.back': '{stop} পর্যন্ত যাত্রার তালিকায় ফিরুন',
 
   'address.stopTitle': '{stop} থেকে লাইভ প্রস্থান',
   'address.stopWithTown': '{stop}, {town}',

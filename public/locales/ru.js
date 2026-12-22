@@ -344,6 +344,7 @@ export default {
   'connection.then': 'затем {count} мин на пересадку',
   'connection.lateWhy': 'Успеете только потому, что {line} опаздывает на {count} мин',
   'connection.missed': 'На пересадку не успеть',
+  'connection.back': 'Назад к маршрутам до {stop}',
 
   'address.stopTitle': '{stop}: отправления онлайн',
   'address.stopWithTown': '{stop}, {town}',

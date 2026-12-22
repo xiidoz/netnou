@@ -343,6 +343,7 @@ export default {
   'connection.then': 'poi {count} min per il cambio',
   'connection.lateWhy': 'Si prende solo perché {line} ha {count} min di ritardo',
   'connection.missed': 'Coincidenza persa',
+  'connection.back': 'Torna ai collegamenti per {stop}',
 
   'address.stopTitle': 'Partenze da {stop} in diretta',
   'address.stopWithTown': '{stop}, {town}',

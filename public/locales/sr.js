@@ -344,6 +344,7 @@ export default {
   'connection.then': 'затим {count} мин за преседање',
   'connection.lateWhy': 'Стиже се само зато што {line} касни {count} мин',
   'connection.missed': 'Преседање пропуштено',
+  'connection.back': 'Назад на везе до {stop}',
 
   'address.stopTitle': '{stop}: поласци уживо',
   'address.stopWithTown': '{stop}, {town}',

@@ -343,6 +343,7 @@ export default {
   'connection.then': 'tada {count} min. persėsti',
   'connection.lateWhy': 'Suspėsite tik todėl, kad {line} vėluoja {count} min.',
   'connection.missed': 'Persėsti nespėsite',
+  'connection.back': 'Atgal į maršrutus į stotelę {stop}',
 
   'address.stopTitle': '{stop}: išvykimai realiuoju laiku',
   'address.stopWithTown': '{stop}, {town}',

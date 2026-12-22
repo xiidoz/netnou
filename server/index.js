@@ -18,7 +18,7 @@ import { facts } from './lib/facts.js';
 import { FeedUpdater } from './lib/feed.js';
 import { publicPath } from './lib/files.js';
 import { answerOf, JourneyThread, stationFor } from './lib/journeys-thread.js';
-import { PACE, paceOf, walksTo } from './lib/journeys.js';
+import { MAX_RIDES, PACE, paceOf, walksTo } from './lib/journeys.js';
 import { RealtimePoller } from './lib/realtime.js';
 import { addressTitle, inlineHashes, LANGUAGE_CODES, languageFor, ownFiles, PAGE_INLINE, pageVersion, panelHtml, pictureSize, renderManifest, renderPage, robotsTxt, securityPolicy, serviceWorker, shellOf, sitemapFiles, titleOf, versionsOfFiles } from './lib/page.js';
 import { localDate, momentOf, setTimeZone, timeZone } from './lib/time.js';
@@ -494,7 +494,13 @@ function connectionAnswer(rides, from, to, pace, now) {
   if (!connection) return null;
   const ends = endsOf(from, to);
   const { connections: [given], list } = connectionsAnswer({ timetable, connections: [connection], walk: null, later: null }, ends, now);
-  return { now, ...ends, list, path: given.path, connection: given, rides: numbered.map(({ t, date, board, alight }) => timetable.ride(t, date, board, alight, realtime.snapshot)) };
+  return { now, ...ends, list, path: given.path, connection: given, rides: numbered.map(({ t, date, board, alight }) => ({ ...timetable.ride(t, date, board, alight, realtime.snapshot), at: placeNow(t, date) })) };
+}
+
+/** Where the vehicle of a trip is now, as the map has it, or null while it is not on its way. */
+function placeNow(t, date) {
+  const run = vehicles().all.find((v) => v.is(t, date));
+  return run ? [run.lat, run.lon] : null;
 }
 
 /** The two stops that connections are between, as the page names and draws them, with their addresses. */
@@ -1011,12 +1017,12 @@ function handleApi(req, res, url) {
       const wanted = new Set(MODES.filter((mode, k) => counted[k]));
       const thin = /^\d+(\.\d+)?$/.test(zoom) ? thinned(Number(zoom), counted) : null;
       const line = url.searchParams.has('line') ? timetable.lineNumber({ name: url.searchParams.get('line'), mode: url.searchParams.get('mode') ?? '', agency: url.searchParams.get('agency') ?? '' }, parsePlace(url.searchParams.get('at'))) : undefined;
-      const picked = /^(.+)_(\d{8})$/.exec(url.searchParams.get('vehicle') ?? '');
-      const pickedTrip = picked ? timetable.tripIndex.get(picked[1]) : undefined;
+      // (no more of them than a connection has rides, #430)
+      const picked = url.searchParams.getAll('vehicle').slice(0, MAX_RIDES).map((id) => /^(.+)_(\d{8})$/.exec(id)).map((id) => ({ t: timetable.tripIndex.get(id?.[1]), date: id?.[2] })).filter(({ t }) => t !== undefined);
       const list = [];
       for (let i = 0; i < all.length; i++) {
         const v = all[i];
-        const chosen = pickedTrip !== undefined && v.is(pickedTrip, picked[2]);
+        const chosen = picked.some(({ t, date }) => v.is(t, date));
         if (box && !chosen && !inBox(box, v.lat, v.lon)) continue;
         const left = !wanted.has(v.mode) || (thin && !thin.shown[i]);
         if (left && v.lineIndex !== line && !chosen) continue;

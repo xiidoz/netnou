@@ -15,7 +15,7 @@ import { FAVOURITE_NAME_ZOOM, HEART_MIDDLE, NAME_HEIGHT, PLACES_ZOOM, RAIL_MODES
 import { favouritesFrom, isFavourite, lineFavourite, metres, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from './favourites.js';
 import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choice.js';
 import { HELD, heldArea, heldDetails, heldLast, heldPaths, holdArea, holdDetails, holdLast } from './held.js';
-import { appendConnections, busyText, connectionKey, connectionsShown, journeyLists, journeysHead, mergeConnections, whereBand, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
+import { appendConnections, busyText, connectionArrives, connectionHead, connectionKey, connectionLeaves, connectionsShown, connectionTimeline, connectionTitle as connectionTitleOf, connectionWay, ridesAsked, stepAhead, tripsAsked, journeyLists, journeysHead, mergeConnections, whereBand, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
 import { BOARD_MAX, BOARD_SHARE, BOARD_STOPS, boardBlocks, boardQuery, boardShare, displayQuery, ledBy, readBoard, readDisplay, readStops } from './display.js';
 import { mdiAppleKeyboardShift, mdiArrowCollapse, mdiArrowExpand, mdiArrowRight, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiCityVariantOutline, mdiCrosshairs, mdiFullscreen, mdiFullscreenExit, mdiHeart, mdiHeartOutline, mdiMinusCircleOutline, mdiNavigation, mdiPlus } from './vendor/material-design-icons/icons.js';
 import { AttributionControl, MapLibreMap, NavigationControl } from './vendor/maplibre-gl/maplibre-gl.mjs';
@@ -603,14 +603,17 @@ function modesQuery() {
   return on.length === MODES.length ? '' : `&modes=${on.join(',')}`;
 }
 
+/** The trips whose vehicles are chosen on the map, each with a ring: that of an open trip, or those of an open connection's rides (#430). */
+const chosenTrips = (selection) => (selection?.type === 'trip' ? [selection.id] : selection?.type === 'connection' ? tripsAsked(selection.id) : []);
+
 /**
  * What a visitor has picked, for the request for the vehicles: a line shown
- * alone and the vehicle of an open trip are on the map at every zoom, also
+ * alone and the vehicle of an open trip or connection are on the map at every zoom, also
  * where the answer is thinned out.
  */
 function pickedQuery() {
   const selection = state.selection;
-  if (selection?.type === 'trip') return `&vehicle=${encodeURIComponent(selection.id)}`;
+  if (selection?.type === 'trip' || selection?.type === 'connection') return chosenTrips(selection).map((id) => `&vehicle=${encodeURIComponent(id)}`).join('');
   if (selection?.type === 'line') return `&${new URLSearchParams({ line: selection.line.name, mode: selection.line.mode, agency: selection.line.agency, ...(selection.line.at ? { at: selection.line.at.join(',') } : {}) })}`;
   return '';
 }
@@ -1167,39 +1170,50 @@ function stationShown(station, zoom) {
 /**
  * The route the map draws for what is selected (#148): of a trip, its path
  * and its stops at their platforms; of a line, the paths of its trips of the
- * day and the stations they call at. Each stop has a key by which the
+ * day and the stations they call at; of a connection (#430), each of its
+ * rides as of a trip, from where one gets on to where one gets off, and its
+ * walks, as of a list of connections where one gets there on foot as well.
+ * Each stop has a key by which the
  * stations of the map are told to be one of them (`calls`, `keyOf`): the id
  * of its station, or for a line, whose route has the places of its stations
  * alone, that place, as api/stations has it too. Null where nothing with a
  * route is selected.
  * @param selection state.selection
- * @returns { paths, mode, stops: [{ lat, lon, key }], keyOf, calls } or null
+ * @returns { parts: [{ paths, mode, stops: [{ lat, lon, key }], keyOf, calls }], walks: [[{ lat, lon }, { lat, lon }]] } or null
  */
 function routeShown(selection) {
-  let route = null;
-  if (selection?.type === 'trip' && selection.data) {
-    const { path, stops, mode } = selection.data;
-    route = { paths: [path], mode, stops: stops.map(({ lat, lon, station }) => ({ lat, lon, key: station })), keyOf: (station) => station.id };
-  } else if (selection?.type === 'line' && selection.route) {
+  const parts = [];
+  const walks = [];
+  const ride = ({ path, stops, mode }) => parts.push({ paths: [path], mode, stops: stops.map(({ lat, lon, station }) => ({ lat, lon, key: station })), keyOf: (station) => station.id });
+  if (selection?.type === 'trip' && selection.data) ride(selection.data);
+  else if (selection?.type === 'connection' && selection.data) {
+    const way = connectionWay(selection.data);
+    way.rides.forEach(ride);
+    walks.push(...way.walks);
+  } else if (selection?.type === 'journeys' && selection.data?.walk) walks.push([selection.data.from, selection.data.to]);
+  else if (selection?.type === 'line' && selection.route) {
     const { paths, stations } = selection.route;
     const keyOf = (station) => `${station.lat},${station.lon}`;
     const stops = [];
     for (let i = 0; i < stations.length; i += 2) stops.push({ lat: stations[i], lon: stations[i + 1], key: keyOf({ lat: stations[i], lon: stations[i + 1] }) });
-    route = { paths, mode: selection.line.mode, stops, keyOf };
+    parts.push({ paths, mode: selection.line.mode, stops, keyOf });
   }
-  if (!route) return null;
-  const keys = new Set(route.stops.map((stop) => stop.key));
-  return { ...route, calls: (station) => keys.has(route.keyOf(station)) };
+  if (!parts.length && !walks.length) return null;
+  return { parts: parts.map((part) => {
+    const keys = new Set(part.stops.map((stop) => stop.key));
+    return { ...part, calls: (station) => keys.has(part.keyOf(station)) };
+  }), walks };
 }
 
 /**
  * The ring of the mark of a stop of the selected route: in the colour of its
- * mode, ROUTE_RING_GAP out from the pill and with white edges, as the ring of
+ * mode, or where one changes there of both in turn, ROUTE_RING_GAP out from
+ * the pill and with white edges, as the ring of
  * an open stop has them; round a heart, the heart's own ring.
  */
-function routeRing(mark, mode, big) {
+function routeRing(mark, modes, big) {
   if (mark.favourite) {
-    heartRing(mark.x, mark.y, [mode], big);
+    heartRing(mark.x, mark.y, modes, big);
     return;
   }
   const pill = stopMark(mark.kinds.length, big);
@@ -1207,7 +1221,7 @@ function routeRing(mark, mode, big) {
   ctx.strokeStyle = '#fff';
   ctx.lineWidth = RING_WIDTH + 2 * RING_EDGE;
   ctx.stroke();
-  ctx.strokeStyle = colors.mode[mode] ?? colors.mode.other;
+  ctx.strokeStyle = kindsRing(mark.x, mark.y, modes);
   ctx.lineWidth = RING_WIDTH;
   ctx.stroke();
 }
@@ -1291,10 +1305,12 @@ function draw() {
   // the platform of a trip is not where the mark of its station is, between
   // its platforms – or on it. Where the map has no mark of the station, a dot
   // where the route stops; a station it passes keeps its mark as it is.
+  // Of a connection each ride so, and its walks as the marks of a station are
+  // joined (drawJoins).
   const route = routeShown(selection);
-  if (route) {
+  for (const { paths, mode } of route?.parts ?? []) {
     ctx.beginPath();
-    for (const path of route.paths) {
+    for (const path of paths) {
       for (let i = 0; i < path.length; i += 2) {
         const [x, y] = project(path[i], path[i + 1]);
         if (i) ctx.lineTo(x, y);
@@ -1303,13 +1319,20 @@ function draw() {
     }
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
-    ctx.strokeStyle = colors.mode[route.mode] ?? colors.mode.other;
+    ctx.strokeStyle = colors.mode[mode] ?? colors.mode.other;
     ctx.globalAlpha = 0.8;
     ctx.lineWidth = 4;
     ctx.stroke();
     ctx.globalAlpha = 1;
   }
-  const routeStops = route !== null && zoom >= ROUTE_STOPS_ZOOM;
+  drawJoins((route?.walks ?? []).map((ends) => ends.map(({ lat, lon }) => {
+    const [x, y] = project(lat, lon);
+    return { x, y };
+  })));
+  const routeParts = zoom >= ROUTE_STOPS_ZOOM ? route?.parts ?? [] : [];
+  // (the stops with the ring of an open one, below: the one a trip or line was opened from, the two ends of a connection)
+  const ends = selection?.type === 'connection' && selection.data ? [selection.data.from.id, selection.data.to.id] : [];
+  const isOpen = (id) => ends.includes(id) || id === selection?.fromStop?.id;
 
   const big = zoom >= 15;
   const above = zoom < ALL_STATIONS_ZOOM;
@@ -1327,22 +1350,21 @@ function draw() {
     drawn.add(station.id);
     for (const [a, b] of joiningLines(parts)) joins.push([parts[a], parts[b]]);
     // (of a station the route calls at, the mark of the place of its mode: those of its other modes stay as they are)
-    const calledAt = routeStops && route.calls(station);
+    const calledAt = isOpen(station.id) ? [] : routeParts.filter((ride) => ride.calls(station));
     for (const part of parts) {
       const hit = { x: part.x, y: part.y, r: STOP_HIT_PX, station };
       hits.push(hit);
-      // (not the stop the trip or line was opened from: it has the ring of an open stop, below)
-      const ringed = calledAt && part.modes.includes(route.mode) && station.id !== selection?.fromStop?.id;
-      marks.push({ x: part.x, y: part.y, kinds: part.modes, id: station.id, name: station.name, modes: station.modes, favourite, hit, ...(ringed ? { ringed, key: route.keyOf(station), space: ROUTE_RING_GAP + RING_WIDTH + 4 } : {}) });
+      const rides = calledAt.filter(({ mode }) => part.modes.includes(mode));
+      marks.push({ x: part.x, y: part.y, kinds: part.modes, id: station.id, name: station.name, modes: station.modes, favourite, hit, ...(rides.length ? { ringed: true, rides, space: ROUTE_RING_GAP + RING_WIDTH + 4 } : {}) });
     }
   }
   // (the dots where the route stops, of the stations whose mark is not on the map: under the marks of others)
-  if (routeStops) {
-    const marked = new Set(marks.filter((mark) => mark.ringed).map((mark) => mark.key));
+  for (const ride of routeParts) {
+    const marked = new Set(marks.filter((mark) => mark.rides?.includes(ride)).map((mark) => ride.keyOf(mark.hit.station)));
     ctx.lineWidth = 2;
-    ctx.strokeStyle = colors.mode[route.mode] ?? colors.mode.other;
-    for (const stop of route.stops) {
-      if (marked.has(stop.key)) continue;
+    ctx.strokeStyle = colors.mode[ride.mode] ?? colors.mode.other;
+    for (const stop of ride.stops) {
+      if (marked.has(stop.key) || ends.includes(stop.key)) continue;
       const [x, y] = project(stop.lat, stop.lon);
       if (!onScreen(x, y)) continue;
       ctx.beginPath();
@@ -1354,7 +1376,7 @@ function draw() {
   }
   drawJoins(joins);
   for (const mark of marks) {
-    if (mark.ringed) routeRing(mark, route.mode, big);
+    if (mark.ringed) routeRing(mark, mark.rides.map(({ mode }) => mode), big);
     Object.assign(mark, (mark.favourite ? drawHeartStop : drawStop)(mark.x, mark.y, mark.kinds, big));
   }
   // The station whose departures are open, at any zoom, and the further stops
@@ -1367,7 +1389,7 @@ function draw() {
     ? [selection.data, ...(state.board === null ? [] : state.extra.map((stop) => boardStopData.get(stop.path)).filter((place) => place && !place.gone))]
     : (selection?.type === 'trip' || selection?.type === 'line') && selection.fromStop ? [selection.fromStop]
       // (of the connections between two stops both, #430)
-      : selection?.type === 'journeys' ? [selection.start, selection.goal].filter((place) => place.lat !== undefined) : [];
+      : ofJourney(selection) ? [selection.start, selection.goal].filter((place) => place.lat !== undefined) : [];
   for (const place of openPlaces) {
     const { id, modes, places } = openStop(place);
     const parts = marksOf({ lat: place.lat, lon: place.lon, modes }, places, zoom, big, project);
@@ -1537,8 +1559,11 @@ function draw() {
   ctx.textBaseline = 'middle';
   // The chosen one has a ring around it and is drawn after the others of its
   // kind, so that none of them lies on it. Where it is drawn, if it is in view: { x, y }.
+  // (of a connection each of its rides', #430)
   let chosen = null;
-  const isChosen = (v) => selection?.type === 'trip' && selection.id === v.id;
+  const chosenIds = chosenTrips(selection);
+  const isChosen = (v) => chosenIds.includes(v.id);
+  const chosenDots = [];
   const named = []; // those that are drawn with their name: { v, x, y, a }
   let peeked = null; // the one a pointer rests on, zoomed out: { v, x, y, a }
   // under way: the direction, towards the next stop
@@ -1588,7 +1613,7 @@ function draw() {
       }
       hits.push({ x, y, r: Math.max(r + 3, 10), ring: VEHICLE_RING_PX, vehicle: v });
       // (the chosen one after the loop)
-      if (isChosen(v)) chosen = { x, y, dot: v };
+      if (isChosen(v)) chosenDots.push(chosen = { x, y, dot: v });
       else drawDisc(x, y, r, v, false);
       continue;
     }
@@ -1596,9 +1621,9 @@ function draw() {
   }
   mapNote(left, selection);
   quietMs = Math.max(soonest, Math.min(Math.max(soonest, QUIET_MAX_MS), fastest > 0 ? (1000 * still) / fastest : Infinity));
-  if (chosen?.dot) {
-    drawRing(chosen.x, chosen.y, r, 0, vehicleColor(chosen.dot));
-    drawDisc(chosen.x, chosen.y, r, chosen.dot, false);
+  for (const { x, y, dot } of chosenDots) {
+    drawRing(x, y, r, 0, vehicleColor(dot));
+    drawDisc(x, y, r, dot, false);
   }
   // The peek: the dot a pointer rests on is drawn as it is zoomed in, with
   // its line, the arrowhead of where it heads and its delay, over the dots
@@ -1776,17 +1801,17 @@ function draw() {
 
     const cellAt = (i) => [bx + pad + cell / 2 + (i % perRow) * across, by + padTop + down - cell / 2 + Math.floor(i / perRow) * down];
     // (its ring under all the markers: they are too close to each other for a ring to go between them)
-    const picked = members.findIndex(isChosen);
-    if (picked >= 0) {
+    members.forEach((member, picked) => {
+      if (!isChosen(member)) return;
       const [cx, cy] = cellAt(picked);
       // (kept within the bubble: at its edge the white of the ring would stand out over it by a hair)
       ctx.save();
       roundedBox(bx, by, w, h, 9);
       ctx.clip();
-      drawRing(cx, cy, r, 0, vehicleColor(members[picked]));
+      drawRing(cx, cy, r, 0, vehicleColor(member));
       ctx.restore();
       chosen = { x: cx, y: cy };
-    }
+    });
     members.forEach((member, i) => {
       const [cx, cy] = cellAt(i);
       drawDisc(cx, cy, r, member, true);
@@ -1823,7 +1848,8 @@ function draw() {
   state.hits = hits;
   state.nameHits = nameHits;
   state.covers = covers;
-  state.chosenAt = chosen;
+  // (one alone is kept above the sheet, restSheet: the map of a connection is on the step ahead)
+  state.chosenAt = chosenIds.length === 1 && selection.type === 'trip' ? chosen : null;
   // (what the crosshair aims at, among what this frame has drawn: see "the crosshair"; placed first where the keyboard came by a
   // click and Escape; not between a change of the map's size and its placing anew, when what is on it has moved and it not yet)
   if (keysOnMap()) {
@@ -5406,7 +5432,7 @@ function setChange(change) {
   showChange();
   if (!changed) return;
   saveSetting('change', change);
-  if (state.selection?.arrival || state.selection?.type === 'journeys') askAfresh();
+  if (state.selection?.arrival || ofJourney(state.selection)) askAfresh();
 }
 /**
  * Asks for the open list of a stop with the stops close by, or of the
@@ -5432,7 +5458,7 @@ function askAfresh() {
   // (asked once the steps pause: Up held from 1 to 60 is one question, not 59)
   clearTimeout(askTimer);
   askTimer = setTimeout(() => {
-    if (state.selection === selection && (selection.arrival || selection.near || selection.type === 'journeys') && !selection.left) loadSelection();
+    if (state.selection === selection && (selection.arrival || selection.near || ofJourney(selection)) && !selection.left) loadSelection();
   }, ASK_MS);
 }
 /** Takes the figure typed into the field, or puts back the one before where it is none. */
@@ -5496,7 +5522,7 @@ function setPace(pace) {
   state.pace = pace;
   showPace();
   saveSetting('pace', pace);
-  if (state.selection?.arrival || state.selection?.near || state.selection?.type === 'journeys') askAfresh();
+  if (state.selection?.arrival || state.selection?.near || ofJourney(state.selection)) askAfresh();
 }
 paceField.addEventListener('keydown', (event) => {
   const pace = stepPace(state.pace, event.key);
@@ -5950,7 +5976,7 @@ function lineTitle({ name, mode }) {
 }
 
 /** The title of the page with these details open, from what the server said of them last. */
-const detailsTitle = ({ type, data }) => (type === 'journeys' ? journeysTitle(data) : type === 'trip' ? tripTitle(data) : type === 'line' ? lineTitle(data) : stopTitle(data.name, data.town));
+const detailsTitle = ({ type, data }) => (type === 'journeys' ? journeysTitle(data) : type === 'connection' ? connectionTitle(data) : type === 'trip' ? tripTitle(data) : type === 'line' ? lineTitle(data) : stopTitle(data.name, data.town));
 
 /** The title of the page of the connections between two stops (#430), as the server writes it (journeysWords in server/lib/addresses.js). */
 function journeysTitle({ from, to }) {
@@ -5960,6 +5986,9 @@ function journeysTitle({ from, to }) {
   };
   return `${t('address.journeysTitle', { from: said(from), to: said(to) })} – ${siteName}`;
 }
+
+/** The title of the page of one of them, open (panel.js). */
+const connectionTitle = (data) => `${connectionTitleOf(data, drawing())} – ${siteName}`;
 
 /** The title of the page of a trip (#178), as the server writes it (tripWords in server/lib/addresses.js). */
 function tripTitle({ line: name, mode, to }) {
@@ -6018,8 +6047,9 @@ async function openAddress(loaded = false) {
   const moves = state.moves;
   // (where the connection is known to be lost, what the page holds of the address at once, not after a question that hangs)
   const held = heldAt(path);
-  // (and connections at once in any case, which take the server a moment to search for: what they were, while they are asked for anew, #430)
-  if (held && (connectionLost() || state.selection?.failing || held.selection.type === 'journeys')) {
+  // (and connections at once in any case, which take the server a moment to search for: what they were, while they are
+  // asked for anew, #430; and one of them, open, which the list had at once as well)
+  if (held && (connectionLost() || state.selection?.failing || ofJourney(held.selection))) {
     restoreHeld(held, path);
     return true;
   }
@@ -6087,6 +6117,12 @@ function openFound(found, path, loaded, answer = null) {
   if (found.type === 'journeys') {
     if (loaded && !state.viewAsked) map.easeTo({ center: [found.from.lon, found.from.lat], zoom: Math.max(map.getZoom(), SEARCH_ZOOM), offset: stopOffset(), duration: 0 });
     select('journeys', null, { start: found.from, goal: found.to, counted: loaded, addressed: true, from: history.state?.from });
+    return;
+  }
+  // (one of them, as it is now: the map on the step ahead once it is there, see fitConnection)
+  if (found.type === 'connection') {
+    if (state.selection?.type === 'connection' && state.selection.id === found.rides && !state.selection.left) return;
+    select('connection', found.rides, { start: found.from, goal: found.to, counted: loaded, addressed: true, fit: !(loaded && state.viewAsked), from: history.state?.from });
     return;
   }
   // (the board of the stop, where the address has one: a line has none; and its further stops, read before the board is written into the address again)
@@ -6466,9 +6502,9 @@ function select(type, id, more = {}) {
   panel.hidden = false;
   markLost();
   // (the page of an address, with their first answer in it, #333: shown as it came, the map on them once it is there, and
-  // asked for anew at once)
+  // asked for anew at once; a connection as its list has it, #430, whose map waits for its rides, see fitConnection)
   if (more.answer) {
-    state.selection.unplaced = true;
+    state.selection.unplaced = type !== 'connection';
     takeAnswer(state.selection, more.answer, true, more.answer.now ?? null);
     loadSelection();
     return;
@@ -6527,6 +6563,8 @@ const placeAsked = ({ lat, lon }) => `${lat.toFixed(5)},${lon.toFixed(5)}`;
 function selectionUrl({ type, id, line, at, route, fromTrip, arrival, near, start, goal, since }, open = false, first = false, lines = state.lines, later = false) {
   // (the connections from a stop to another, #430, from now or, for the later ones, from `since` on; not counted as a visit)
   if (type === 'journeys') return `api/journeys?${new URLSearchParams({ from: placeAsked(start), to: placeAsked(goal), change: state.change, pace: state.pace, ...(since ? { since } : {}) })}`;
+  // (one of them, by its rides: not counted either)
+  if (type === 'connection') return `api/connection?${new URLSearchParams({ rides: id, from: placeAsked(start), to: placeAsked(goal), pace: state.pace })}`;
   if (type === 'trip') return `api/trip?id=${encodeURIComponent(id)}${open ? '&open=1' : ''}`;
   // (a line is its name, its mode and its operator together, and its place where lines of the name are in places
   // apart, #152; where it runs is asked for until it is known, #148)
@@ -6586,6 +6624,11 @@ async function loadSelection(first = false) {
         if (choiceDialog.open) renderChoice();
       }
       if (takeAnswer(selection, data, first)) return;
+    } else if (selection.type === 'connection' && selection.data && res.status === 404) {
+      // (its trips are in the timetable no more, as after a new one: its address, which finds it by its lines and times, asked again)
+      state.selection = null;
+      openAddress();
+      return;
     } else if (first && selection.type === 'journeys' && res.status === 503) showBusy(selection);
     // (a list for other minutes or another pace that the server has no room for: said above the one there is, which is quiet)
     else if (selection.type === 'journeys' && res.status === 503) {
@@ -6737,8 +6780,9 @@ function takeAnswer(selection, data, first, sentAt = null) {
     showAddress(data.address, tripTitle(data), selection.from, selection.fromStop);
     shareable(true);
   }
-  if (first && selection.type === 'journeys') {
-    showAddress(data.path, journeysTitle(data), selection.from);
+  if (selection.type === 'connection') Object.assign(selection, { start: data.from, goal: data.to });
+  if (first && ofJourney(selection)) {
+    showAddress(data.path, detailsTitle({ ...selection, data }), selection.from);
     shareable(true);
   }
   // (and with the step of the history, for Back, Forward and a reload: never in the address, #428)
@@ -6797,16 +6841,45 @@ async function loadLaterConnections(byKeyboard) {
   else if (!more) loadSelection();
 }
 
+/** Whether these details are the connections between two stops, or one of them (#430). */
+function ofJourney(selection) {
+  return selection?.type === 'journeys' || selection?.type === 'connection';
+}
+
 /**
- * Opens a connection of the list. Until it has details of its own, the trip
- * of its first ride, with the stop one gets on chosen where that is the start.
+ * Opens a connection of the list: at once as the list has it, and once the
+ * server has said it, with the platforms, the towns and the kinds of its
+ * stops, and its way on the map.
  */
 function openConnection(key) {
   const { data } = state.selection;
-  const ride = data.connections.find((one) => connectionKey(one) === key)?.legs.find((leg) => leg.kind === 'ride');
-  if (!ride) return;
-  const { id, name, lat, lon } = data.from;
-  select('trip', ride.trip, { fit: 'unseen', from: sheetName(), fromStop: ride.from.station === id ? { id, name, lat, lon } : null, hint: { line: ride.line, mode: ride.mode, to: ride.to }, journey: key });
+  const connection = data.connections.find((one) => connectionKey(one) === key);
+  if (!connection) return;
+  const { from, to, now: at } = data;
+  select('connection', ridesAsked(connection), { start: from, goal: to, fit: true, from: sheetName(), answer: { now: at, from, to, list: data.path, path: connection.path, connection } });
+}
+
+/** Opens the trip of a ride of the open connection, with the stop where one gets on chosen. */
+function openRide(number) {
+  const { connection, rides } = state.selection.data;
+  const leg = connection.legs.filter(({ kind }) => kind === 'ride')[number];
+  if (!leg) return;
+  const on = rides?.[number]?.stops[0];
+  select('trip', leg.trip, { fit: 'unseen', from: sheetName(), fromStop: on ? { id: on.station, name: on.name, lat: on.lat, lon: on.lon } : null, hint: { line: leg.line, mode: leg.mode, to: leg.to }, ride: number });
+}
+
+/** Opens a stop of the open connection: where one gets off there, with what leaves after that (#428), as from the trip. */
+function openStopOfConnection(row) {
+  const { station, arrival, focus } = row.dataset;
+  const [, trip, call] = /^(.+) (\d+)$/.exec(arrival ?? '') ?? [];
+  select('station', station, { from: sheetName(), hint: { name: row.querySelector('.name').title }, ...(trip && !state.display ? { arrival: { trip, call: Number(call) } } : {}), row: focus });
+}
+
+/** The walk between the two stops, where one gets there on foot as well, on the map, which the card and the sheet make room for. */
+function showWalk() {
+  const { from, to } = state.selection.data;
+  roomForCross();
+  fitPoints([from.lat, from.lon, to.lat, to.lon]);
 }
 
 /**
@@ -6866,6 +6939,7 @@ function showSelection(first = false) {
   if (heldShown(state.selection) && type === 'line') shown = { ...shown, counted: false };
   if (type === 'trip') renderTrip(shown, first);
   else if (type === 'journeys') renderJourneys(shown, first);
+  else if (type === 'connection') renderConnection(shown, first);
   // (a line the page was sent with is put on the map once the map is there: placeSent)
   else if (type === 'line') renderLine(shown, first && !state.selection.unplaced);
   else renderStation(shown);
@@ -6957,8 +7031,9 @@ function openedBy(selection) {
     });
   }
   if (selection.type === 'journeys') return () => panelBody.querySelector('[data-focus="where"]');
-  // (the trip of a connection by that connection)
-  if (selection.journey) return () => [...panelBody.querySelectorAll('[data-journey]')].find((node) => node.dataset.journey === selection.journey);
+  // (an open connection by its row in the list; what it opened by that row of it, where a stop may be on two)
+  if (selection.type === 'connection' && selection.data) return () => [...panelBody.querySelectorAll('[data-journey]')].find((node) => node.dataset.journey === connectionKey(selection.data.connection));
+  if (selection.row !== undefined || selection.ride !== undefined) return () => panelBody.querySelector(`[data-focus="${selection.row ?? `ride ${selection.ride}`}"]`);
   const id = selection.type === 'trip' ? selection.id : selection.id ?? selection.data?.id;
   if (id === null || id === undefined) return null;
   const call = selection.call === undefined ? '' : `[data-call="${selection.call}"]`;
@@ -7002,6 +7077,9 @@ panel.addEventListener('click', (event) => {
   else if (event.target.closest('.journey-facts .least')) openSettingsAt(changeField, '.journey-facts .least', event);
   else if (event.target.closest('.journey-facts .pace')) openSettingsAt(paceField, '.journey-facts .pace', event);
   else if (event.target.closest('[data-focus^="where"]')) openWhere(startOf(state.selection.data));
+  else if (event.target.closest('[data-focus="walk"]')) showWalk();
+  else if (event.target.closest('[data-ride]')) openRide(Number(event.target.closest('[data-ride]').dataset.ride));
+  else if (event.target.closest('.connection [data-call]')) openStopOfConnection(event.target.closest('[data-call]'));
   else if (event.target.closest('[data-journey]')) openConnection(event.target.closest('[data-journey]').dataset.journey);
   else if (event.target.closest('.later')) loadLaterConnections(event.detail === 0);
   else if (event.target.closest('[data-focus="other"]')) openWhere(state.selection.start, state.selection.goal.name);
@@ -7086,9 +7164,13 @@ function sheetName() {
   if (!data) return null;
   const said = (name, mode) => { const words = lineSaid(name, mode); return `${words.charAt(0).toUpperCase()}${words.slice(1)}`; };
   if (type === 'journeys') return t('journeys.to', { stop: data.to.name });
+  if (type === 'connection') return connectionTimes(data);
   if (type === 'trip') return towards(data.to, said(data.line, data.mode));
   return type === 'line' ? said(data.name, data.mode) : data.name ?? null;
 }
+
+/** When an open connection leaves and arrives, as its heading has it: "13:47 – 14:15". */
+const connectionTimes = ({ connection }) => `${formatTime(connectionLeaves(connection))} – ${formatTime(connectionArrives(connection))}`;
 
 /**
  * The stop whose details are open, as a trip or a line opened from them keeps
@@ -7107,7 +7189,7 @@ function showWayBack() {
   const head = panelHead.querySelector('.panel-head');
   if (!from || !head || state.board !== null || state.display) return;
   // (from details that did not load, whose address the page never went to: back to those they were opened from)
-  head.prepend(el('button', { type: 'button', class: 'panel-back', 'aria-label': t('panel.back', { name: from }), data: { focus: 'back' }, onclick: (event) => {
+  head.prepend(el('button', { type: 'button', class: 'panel-back', 'aria-label': state.selection.type === 'connection' ? t('connection.back', { stop: state.selection.goal.name }) : t('panel.back', { name: from }), data: { focus: 'back' }, onclick: (event) => {
     if (state.selection?.left) return;
     // (by the keyboard, Escape too: on what the details left were opened by, once those they go back to are there; fillPanel)
     if (event.detail === 0 && (panel.contains(document.activeElement) || document.activeElement === document.body)) focusBack = openedBy(state.selection);
@@ -7236,6 +7318,7 @@ function showsDelays(selection) {
   const known = (delay) => delay !== null && delay !== undefined;
   const at = now();
   if (selection.type === 'trip') return data.stops.some((stop) => known(stop.arrDelay) || known(stop.depDelay));
+  if (selection.type === 'connection') return data.connection.legs.some((leg) => leg.kind === 'ride' && (known(leg.from.depDelay) || known(leg.until.arrDelay)));
   if (selection.type === 'journeys') return connectionsShown(data, at).some(({ legs }) => legs.some((leg) => leg.kind === 'ride' && known(leg.from.depDelay)));
   if (selection.type === 'line') {
     const drawn = (delay) => known(delay) && (state.colorBy === 'delay' || (state.flags && Math.round(delay / 60) !== 0));
@@ -7336,8 +7419,10 @@ function focusRetry() {
  * knew of them (hint), as their head will have it, else nothing but the way
  * back. A trip's badge leads nowhere: its line would not load either.
  */
-function failedHead({ type, hint, line, at, start, goal }) {
+function failedHead({ type, hint, line, at, start, goal, failing }) {
   if (type === 'journeys') return toDom(journeysHead({ from: start, to: goal }, journeysContext()));
+  // (one connection at its address: between which stops, once it is known that it does not come; its times are its heading)
+  if (type === 'connection' && failing) return toDom(panelHeadOf(t('journeys.to', { stop: goal.name }), el('p', { class: 'facts', text: t('board.from', { stop: start.name }) })));
   const kind = (mode) => t(`mode.${DRAW_ORDER.includes(mode) ? mode : 'other'}`);
   if (type === 'trip' && hint) return el('div', { class: 'panel-head' }, [el('h1', {}, [badge(hint.line, hint.mode), el('span', { text: towards(hint.to) })])]);
   if (type === 'line' && line) return el('div', { class: 'panel-head' }, [el('h1', {}, [badge(line.name, line.mode), el('span', { text: kind(line.mode) })])]);
@@ -7359,8 +7444,10 @@ function openPlace(id, time) {
   const selection = state.selection;
   if (!selection?.data) return null;
   const track = [];
-  if (selection.type === 'trip' && selection.id === id) {
-    for (const stop of selection.data.stops) {
+  // (of a ride of a connection, by the stops of it the page holds: from where one gets on to where one gets off)
+  const stops = selection.type === 'trip' && selection.id === id ? selection.data.stops : selection.type === 'connection' ? selection.data.rides?.find((ride) => ride.trip === id)?.stops : null;
+  if (stops) {
+    for (const stop of stops) {
       if (stop.skipped || stop.lat === undefined) continue;
       const arrives = stop.arr + (stop.arrDelay ?? stop.depDelay ?? 0);
       const leaves = Math.max(arrives, stop.dep + (stop.depDelay ?? stop.arrDelay ?? 0));
@@ -7475,8 +7562,8 @@ function remember(selection) {
  * it need, not what the page holds of the moment (whether an answer is on its
  * way, what the map is fitted to, which hours of a timetable are open).
  */
-function storable({ type, id, path, line, at, way, route, data, answeredAt, liveAt, linesShown, linesAsked }) {
-  return { type, id, path, line, at, way, route, data, answeredAt, liveAt, linesShown, linesAsked };
+function storable({ type, id, path, line, at, way, route, start, goal, data, answeredAt, liveAt, linesShown, linesAsked }) {
+  return { type, id, path, line, at, way, route, start, goal, data, answeredAt, liveAt, linesShown, linesAsked };
 }
 
 /** Details as stored, as the page holds them: loaded, and their visit counted already. */
@@ -7528,7 +7615,8 @@ function heldHead(path) {
   const held = visited.get(path)?.selection;
   if (!held?.data) return el('div', { class: 'panel-head' });
   return failedHead({
-    type: held.type,
+    ...held,
+    failing: true,
     hint: held.type === 'trip' ? { line: held.data.line, mode: held.data.mode, to: held.data.to } : { name: held.data.name, town: held.data.town },
     line: held.type === 'line' ? { name: held.data.name, mode: held.data.mode } : null,
   });
@@ -7576,6 +7664,8 @@ function restore(back, path = here(), lostNow = false, connecting = false) {
   panel.hidden = false;
   showAddress(path, detailsTitle(back.selection), back.selection.from, back.selection.fromStop);
   // (a stop on the map, as opening it puts it: above the sheet; of connections the one they start from)
+  // (of one of them the step ahead, as when it opened: fitConnection)
+  if (type === 'connection') back.selection.fit = true;
   const place = type === 'station' ? data : type === 'journeys' ? data.from : {};
   if (place.lat !== undefined) map.easeTo({ center: [place.lon, place.lat], zoom: Math.max(map.getZoom(), SEARCH_ZOOM), offset: stopOffset(), duration: 0 });
   askDraw();
@@ -7621,6 +7711,7 @@ function backFromFailed() {
 function stillAhead({ selection: { type, data } }) {
   const at = now();
   if (type === 'trip') return data.stops.some((stop) => stop.arr + (stop.arrDelay ?? stop.depDelay ?? 0) + GONE_S > at);
+  if (type === 'connection') return connectionArrives(data.connection) + GONE_S > at;
   // (of a stop, those held for while the connection is lost as well, #364)
   if (type === 'station') return heldDepartures(data, at, true).departures.length > 0;
   return true;
@@ -8168,6 +8259,11 @@ function fitTrip(trip) {
   if (unseen && next <= 0) return;
   const points = next > 0 ? [trip.stops[next - 1], trip.stops[next]].flatMap((stop) => [stop.lat, stop.lon]) : trip.path;
   if (points.length < 2 || (unseen && inSight(points))) return;
+  fitPoints(points);
+}
+
+/** The map on these places (latitude, longitude, latitude, …), clear of the cards, no closer than LINE_ZOOM. */
+function fitPoints(points) {
   const lats = points.filter((_, i) => i % 2 === 0);
   const lons = points.filter((_, i) => i % 2 === 1);
   fitMap([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: clearOfCards(), maxZoom: LINE_ZOOM, duration: 0 });
@@ -8438,6 +8534,11 @@ function tickTimes() {
     if (Math.floor(now() / 60) !== Math.floor(drawnAt / 60) || connectionsShown(data, now()).length !== connectionsShown(data, drawnAt).length) showSelection();
     return;
   }
+  // (one of them, open, as well: and what of it has passed)
+  if (state.selection?.type === 'connection' && state.selection.data && !state.selection.left) {
+    if (Math.floor(now() / 60) !== Math.floor(state.selection.drawnAt / 60)) showSelection();
+    return;
+  }
   // (one that has left goes: the details drawn anew without it, GONE_S; at most every few seconds, should one stay. By
   // its minutes, or where the rows show the time of day, by the departures held: goneSinceDrawn)
   const at = now();
@@ -8517,6 +8618,31 @@ function renderJourneys(shown, first) {
   fillPanel([toDom(journeysHead(shown, context, notesList([])))], ...notYet, ...journeyLists(shown, context).map((node) => toDom(node)));
   panelBody.scrollTop = scrollTop;
   if (first) say(panelBody.querySelector('.row.journey > .spoken')?.textContent ?? (shown.connections.length ? '' : t('journeys.none', { stop: shown.to.name })));
+}
+
+/**
+ * An open connection (#430), as panel.js draws it. Opened under way, as from
+ * its address, with the row of its next stop in view.
+ */
+function renderConnection(shown, first) {
+  const { scrollTop } = panelBody;
+  const context = { ...drawing(), change: state.change };
+  fillPanel([toDom(connectionHead(shown, context, notesList([])))], toDom(connectionTimeline(shown, context)));
+  if (first && panelBody.querySelector('.row.stop.past')) showRows(panelBody.querySelector('.row.stop:not(.past)'));
+  else panelBody.scrollTop = scrollTop;
+  fitConnection(shown);
+}
+
+/**
+ * Once, when a connection is opened: the map on the step ahead, the first
+ * ride with its vehicle or the walk to it (stepAhead), as soon as the server
+ * has said where that is.
+ */
+function fitConnection(data) {
+  const { selection } = state;
+  if (!selection?.fit || !data.rides) return;
+  selection.fit = false;
+  fitPoints(stepAhead(data, now()));
 }
 
 /** The open stop as the start of connections: as the map has it, with its kinds for its ring. */

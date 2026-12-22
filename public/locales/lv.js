@@ -343,6 +343,7 @@ export default {
   'connection.then': 'tad {count} min, lai pārsēstos',
   'connection.lateWhy': 'Var paspēt tikai tāpēc, ka {line} kavējas {count} min',
   'connection.missed': 'Pārsēšanās nokavēta',
+  'connection.back': 'Atpakaļ uz savienojumiem uz pieturu {stop}',
 
   'address.stopTitle': '{stop}: atiešana reāllaikā',
   'address.stopWithTown': '{stop}, {town}',
