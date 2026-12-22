@@ -563,6 +563,58 @@ test('the map draws every ride and walk of an open connection, rings its vehicle
   assert.match(app, /return chosenTrips\(selection\)\.map\(\(id\) => `&vehicle=\$\{encodeURIComponent\(id\)\}`\)\.join\(''\);/);
 });
 
+test('an open connection lies on top of everything else on the map: other vehicles run behind its way, its stops and its own (#430)', () => {
+  const app = read('app.js');
+  const part = (from, to) => {
+    const at = app.indexOf(from), end = app.indexOf(to, at);
+    assert.ok(at > 0 && end > at, from);
+    return app.slice(at, end);
+  };
+  const layers = vm.runInNewContext(`${part('function layers(', '\n/**')}\nlayers;`, {});
+  const drawn = (split) => {
+    const order = [];
+    const { paint, release } = layers(split);
+    paint(true, () => order.push('way'));
+    paint(false, () => order.push('stop'));
+    paint(true, () => order.push('its stop'));
+    order.push('vehicle');
+    release();
+    release();
+    order.push('its vehicle');
+    return order;
+  };
+  assert.deepEqual(drawn(true), ['stop', 'vehicle', 'way', 'its stop', 'its vehicle']);
+  assert.deepEqual(drawn(false), ['way', 'stop', 'its stop', 'vehicle', 'its vehicle']);
+
+  // (a tap finds what is drawn over the rest, though something under it is nearer)
+  const context = { state: { covers: [], nameHits: [], hits: [] }, onFreeMap: () => true, STOP_HIT_PX: 14, NAME_REACH_PX: 6 };
+  const hitTest = vm.runInNewContext(`${part('function hiddenByBubble(', '\n/** Whether what is drawn')}\n${part('function hitTest(', '\nconst tooltip')}\nhitTest;`, context);
+  const found = (...hits) => {
+    context.state.hits = hits.map((hit) => ({ y: 0, r: 12, ...hit }));
+    return hitTest({ x: 0, y: 0 })?.is;
+  };
+  const other = { is: 'other', x: 0, vehicle: {} }, stop = { is: 'stop', x: 1, station: {} };
+  const own = { is: 'own', x: 6, vehicle: {}, over: true }, call = { is: 'call', x: 3, station: {}, over: true }, loved = { is: 'loved', x: 7, station: {}, above: true };
+  assert.deepEqual([found(other, own), found(other, call), found(stop, call), found(own, call), found(loved, own, call)], ['own', 'call', 'call', 'own', 'loved']);
+  assert.deepEqual([found(other, stop), found(stop), found(loved, other)], ['other', 'stop', 'loved']);
+  // (the bubble of other vehicles lies under it as well and hides nothing of it; any other bubble hides all but what is in it)
+  const inBubble = { is: 'in bubble', x: 2, vehicle: {}, top: true };
+  context.state.covers = [[-50, -20, 100, 40, true]];
+  assert.deepEqual([found(other), found(inBubble, other), found(inBubble, own), found(inBubble, call), found(inBubble, loved)], [undefined, 'in bubble', 'own', 'call', 'loved']);
+  context.state.covers = [[-50, -20, 100, 40, false]];
+  assert.deepEqual([found(own), found(call), found(loved), found(inBubble, call, loved)], [undefined, undefined, undefined, 'in bubble']);
+
+  const code = withoutComments(app);
+  assert.match(code, /const onTop = selection\?\.type === 'connection' \? new Set\(chosenIds\) : null;/);
+  assert.match(code, /const \{ paint, release \} = layers\(Boolean\(onTop\)\);/);
+  // (its own vehicles whatever kinds the map shows, and with their line at any zoom, as those of a line)
+  assert.match(code, /if \(only \? !only\.has\(v\.id\) : !onTop\?\.has\(v\.id\) && !state\.enabled\.has\(v\.mode\)\) continue;/);
+  assert.match(code, /if \(!labeled && !onTop\?\.has\(v\.id\)\) \{/);
+  // (first the other vehicles, then what was held back, then its own)
+  const order = ['paint(true, () => drawRoute(', 'for (const v of state.drawList) {', 'if (!labeled) release();', 'if (onTop) for (const group of bubbles.splice(0)) drawBubble(group);', 'if (!risen && holdsChosen(group)) rise();', 'if (!risen) rise();', 'for (const group of bubbles) drawBubble(group);'].map((step) => code.indexOf(step));
+  assert.ok(order.every((at, i) => at > (order[i - 1] ?? 0)), String(order));
+});
+
 test('a connection says that it has run only where it is shown anew after that, and leads to those from now in its own place (#430)', () => {
   const app = withoutComments(read('app.js'));
   assert.match(app, /const over = connectionOver\(shown\.connection, now\(\)\);\s*state\.selection\.ran \?\?= over;/);
@@ -1412,12 +1464,12 @@ test('a finger finds what it means on every touch screen: vehicles, the names of
   assert.equal(app.match(/ring: VEHICLE_RING_PX, vehicle:/g)?.length, 4);
   // (not a vehicle out of sight, under the card, the details or the map's buttons)
   assert.match(app, /const ringed = d > hit\.r && finger && hit\.ring && d <= hit\.ring && onFreeMap\(hit\);/);
-  assert.match(app, /score = ringed \? 2000 \+ d - hit\.r : d \+ \(hit\.above \? -1000 : hit\.station \? 1000 : 0\);/);
+  assert.match(app, /score = ringed \? 2000 \+ d - hit\.r : d \+ layerOf\(hit\);/);
   assert.match(app, /fingerOnMap = event\.pointerType === 'touch';/);
   assert.match(app, /const hit = hitTest\(event\.point, \{ finger: fingerOnMap \}\);/);
   // a stop's name opens it: its letters after a vehicle drawn over them and after a stop's mark, a finger a little past them
   assert.match(app, /nameHits\.push\(\{ x: mark\.x, y: mark\.y, r: 0, box: \[lefts\[i\] - 2, mark\.y - NAME_HEIGHT \/ 2, mark\.width \+ 4, NAME_HEIGHT\], station, named: true/);
-  assert.match(app, /if \(dx === 0 && dy === 0\) score = \(hit\.above \? -1000 : 1000\) \+ STOP_HIT_PX;\s*else if \(finger && dx <= NAME_REACH_PX && dy <= \(44 - h\) \/ 2\) score = 2000 \+ Math\.hypot\(dx, dy\);/);
+  assert.match(app, /if \(dx === 0 && dy === 0\) score = layerOf\(hit\) \+ STOP_HIT_PX;\s*else if \(finger && dx <= NAME_REACH_PX && dy <= \(44 - h\) \/ 2\) score = 2000 \+ Math\.hypot\(dx, dy\);/);
   assert.match(read('stops.js'), /export const NAME_HEIGHT = 16;/);
   // the phone's one row of chips also on a touch screen as low as a phone on its side; the chips, the switch of the
   // details and Filter 44 px high on every touch screen, the rows of chips as far apart where they wrap
@@ -1439,7 +1491,7 @@ test('a finger finds what it means on every touch screen: vehicles, the names of
   // (a board's grip on a touch screen on its side 44 px wide, over the board and not the map)
   assert.match(css, /@media \(pointer: coarse\) and \(orientation: landscape\) \{\s*:root\[data-board\] \.handle \{ inset-inline-start: -10px; width: 44px; \}/);
   // (and no ring reaches a vehicle out of sight, under a bubble as well)
-  assert.match(app, /if \(state\.covers\.some\(\(\[left, top, w, h\]\) => x >= left && x <= left \+ w && y >= top && y <= top \+ h\)\) return false;/);
+  assert.match(app, /function onFreeMap\(hit\) \{\s*if \(hiddenByBubble\(hit\)\) return false;/);
 });
 
 test('a dialog that says something opens on its text, which the keys scroll and which is a stop of its own while it is long', () => {
@@ -1506,7 +1558,7 @@ test('the map with the keyboard has its crosshair in the middle of its free part
   // (what a step goes for is the aim at once, held while it comes)
   assert.match(app, /function aimStep\(hit\) \{\s*cross\.aim = hit;\s*cross\.hushed = null;\s*cross\.step = \{ key: hitKey\(hit\), until: performance\.now\(\) \+ 400 \};/);
   // (of several on one spot, the one a tap opens first; a further press goes to the others before moving on)
-  assert.match(app, /const order = \(hit\) => \(hit\.above \? 0 : hit\.vehicle \? 1 : 2\);/);
+  assert.equal(app.match(/\.sort\(\(a, b\) => layerOf\(a\) - layerOf\(b\)\)\[0\]/g)?.length, 2);
   assert.match(app, /const stacked = state\.hits\.filter\(\(hit\) => onSpot\(at, hit\) && !cross\.seen\.has\(hitKey\(hit\)\)\)/);
   // (held while it comes, until its glide ends; the free map from where a sheet comes to rest; what was just aimed at moves
   // with the crosshair where that moves after all)
