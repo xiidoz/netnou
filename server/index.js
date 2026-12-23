@@ -13,7 +13,7 @@ import { kilometres } from '../public/search.js';
 import { townToShow } from '../public/stops.js';
 import { loadConfig, parseBox, parsePlace } from './config.js';
 import { Addresses, KeptNumbers, stopTitle } from './lib/addresses.js';
-import { connectionOf, hasRun, readRides } from './lib/connection.js';
+import { alongRides, connectionOf, hasRun, readRides } from './lib/connection.js';
 import { facts } from './lib/facts.js';
 import { FeedUpdater } from './lib/feed.js';
 import { publicPath } from './lib/files.js';
@@ -484,9 +484,9 @@ function journeysAnswer(answer, from, to, now) {
 /**
  * What api/connection answers (#430): one connection as it is now, as
  * api/journeys has it, the two stops it is between, and each ride's stops and
- * way (Timetable.ride); all vehicles under way on the lines it takes; its
- * address, and that of the list it is of. Null where the timetable does not
- * have it.
+ * way (Timetable.ride); when the vehicles of the lines it takes are on the way
+ * one rides (alongRides); its address, and that of the list it is of. Null
+ * where the timetable does not have it.
  * @param rides as readRides() has them
  */
 function connectionAnswer(rides, from, to, pace, now) {
@@ -495,7 +495,6 @@ function connectionAnswer(rides, from, to, pace, now) {
   if (!connection) return null;
   const ends = endsOf(from, to);
   const { connections: [given], list } = connectionsAnswer({ timetable, connections: [connection], walk: null, later: null }, ends, now);
-  const lines = tripLines(numbered);
   return {
     now,
     ...ends,
@@ -503,7 +502,7 @@ function connectionAnswer(rides, from, to, pace, now) {
     path: given.path,
     connection: given,
     rides: numbered.map(({ t, date, board, alight }) => timetable.ride(t, date, board, alight, realtime.snapshot)),
-    vehicles: vehicles().all.filter((v) => lines.has(v.lineIndex)).map((v) => v.id),
+    vehicles: alongRides(timetable, numbered, vehicles().all),
   };
 }
 

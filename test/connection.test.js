@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { connectionPath, parseAddress } from '../public/address.js';
 import { Addresses } from '../server/lib/addresses.js';
-import { connectionOf, hasRun, readRides } from '../server/lib/connection.js';
+import { alongRides, connectionOf, hasRun, readRides } from '../server/lib/connection.js';
 import { answerOf } from '../server/lib/journeys-thread.js';
 import { Journeys } from '../server/lib/journeys.js';
 import { addDays, momentOf, setTimeZone } from '../server/lib/time.js';
@@ -64,6 +64,46 @@ test('a connection stays the one it is when its first ride gets later than the n
   // (and where its trip does not run, or passes a stop: the times it would have)
   const gone = live(timetable, { a1: { cancelled: true }, b1: { skipped: [1, 0] } });
   assert.deepEqual([rebuilt(timetable, gone, ridesOf(first), asked)].map(({ departure, arrival, changes }) => [departure, arrival, changes]), [[at('08:00'), at('08:40'), 1]]);
+});
+
+test('beside a connection the vehicles of its lines count while they are on a stretch one rides, either way, and not before or after', async () => {
+  const timetable = await network({
+    stops: { W: 49.38, A: 49.40, B: 49.42, C: 49.44, D: 49.46, X: 49.48 },
+    trips: [
+      ['4', 'ridden', ['A 08:00', 'B 08:10', 'C 08:20', 'D 08:30']],
+      ['4', 'behind', ['W 07:58', 'A 08:08/08:09', 'B 08:18', 'C 08:28/08:30', 'D 08:40']],
+      ['4', 'back', ['D 07:55', 'C 08:07', 'B 08:15', 'A 08:25/08:26', 'W 08:35']],
+      ['4', 'express', ['W 07:50', 'A 08:01', 'C 08:14', 'D 08:24']],
+      // (only one stop of the stretch: it crosses it)
+      ['4', 'crossing', ['W 07:50', 'B 08:07', 'X 08:20']],
+      ['4', 'gone', ['A 07:30', 'B 07:40', 'C 07:50', 'D 08:20']],
+      ['4', 'twice', ['A 07:55', 'B 08:06/08:07', 'X 08:20', 'B 08:30', 'C 08:40']],
+      ['4', 'starts', ['B 08:05', 'C 08:15']],
+      ['9', 'other', ['A 08:00', 'B 08:10', 'C 08:20']],
+      ['9', 'on', ['C 08:25', 'D 08:35']],
+    ],
+  });
+  const now = at('08:05') - 20;
+  const rides = [ride(timetable, 'ridden', 0, 2), ride(timetable, 'on', 0, 1)];
+  const along = (realtime, asked = rides) => Object.groupBy(alongRides(timetable, asked, timetable.vehicles(now, realtime)).map(({ id, from, until }) => ({ trip: id.replace(`_${MONDAY}`, ''), times: [from, until] })), ({ trip }) => trip);
+  const times = (found) => Object.fromEntries(Object.entries(found).map(([trip, list]) => [trip, list.map((one) => one.times)]));
+  assert.deepEqual(times(along(null)), {
+    ridden: [[at('08:00'), at('08:20')]],
+    behind: [[at('08:08'), at('08:30')]],
+    back: [[at('08:07'), at('08:26')]],
+    express: [[at('08:01'), at('08:14')]],
+    // (twice on it, and off it in between; at its last stop it stands a moment longer)
+    twice: [[at('07:55'), at('08:07')], [at('08:30'), at('08:40') + 15]],
+    // (as it waits at its first stop)
+    starts: [[at('08:05') - 30, at('08:15') + 15]],
+  });
+  // (late, it is there later)
+  const late = live(timetable, { behind: { delays: [0, 120, 120, 180, 180] }, gone: { delays: [0, 0, 960, 960] } });
+  const { behind, gone } = times(along(late));
+  assert.deepEqual([behind, gone], [[[at('08:10'), at('08:33')]], [[at('07:40'), at('08:06')]]]);
+  // (a line one takes twice: on each of its stretches)
+  const again = [ride(timetable, 'ridden', 0, 1), ride(timetable, 'behind', 3, 4)];
+  assert.deepEqual(times(along(null, again)).behind, [[at('08:08'), at('08:18')], [at('08:28'), at('08:40') + 15]]);
 });
 
 test('rides that are none, or that do not join, are no connection', async () => {
