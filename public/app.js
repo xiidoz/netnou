@@ -611,6 +611,18 @@ function modesQuery() {
 const chosenTrips = (selection) => (selection?.type === 'trip' ? [selection.id] : selection?.type === 'connection' ? tripsAsked(selection.id) : []);
 
 /**
+ * The vehicles that stand out on the map at a time, all others being faded:
+ * with a line open its own (#442), with a connection those it rides with,
+ * wherever they are, and of the others of its lines those that are on a
+ * stretch one rides, either way (#430). Null where none is faded.
+ */
+function standingOut(selection, time) {
+  if (selection?.type !== 'connection') return selection?.ids ?? null;
+  if (!selection.along) return null;
+  return new Set([...chosenTrips(selection), ...selection.along.filter(({ from, until }) => from <= time && time <= until).map(({ id }) => id)]);
+}
+
+/**
  * What a visitor has picked, for the request for the vehicles: those of an
  * open line, the one of an open trip and those of the lines an open
  * connection takes are on the map at every zoom, also where the answer is
@@ -1489,11 +1501,10 @@ function draw() {
     }
   }
 
-  // With a line open its vehicles stand out, whatever the filters say (#442),
-  // and with a connection those of the lines it takes (#430): all others are
-  // faded, and lie under them. The ones a connection rides with have the ring
-  // as well.
-  const own = selection?.ids ?? null;
+  // With a line or a connection open the vehicles on it stand out, whatever
+  // the filters say (standingOut): all others are faded, and lie under them.
+  // The ones a connection rides with have the ring as well.
+  const own = standingOut(selection, time);
   // How large the vehicles are, with their name (r) and as dots. Those that
   // stand out are few and what the map is about: they carry their name at any
   // zoom.
@@ -8910,8 +8921,8 @@ function renderJourneys(shown, first) {
  */
 function renderConnection(shown, first) {
   const { scrollTop } = panelBody;
-  // (what stands out on the map, see draw(): all vehicles of the lines it takes, once the server has said which)
-  if (shown.vehicles) state.selection.ids = new Set([...chosenTrips(state.selection), ...shown.vehicles]);
+  // (which vehicles of its lines are on the way one rides, and when: these stand out on the map, once the server has said so)
+  if (shown.vehicles) state.selection.along = shown.vehicles;
   const over = connectionOver(shown.connection, now());
   state.selection.ran ??= over;
   const context = { ...drawing(), change: state.change, ran: state.selection.ran && over, alone: !state.selection.from };

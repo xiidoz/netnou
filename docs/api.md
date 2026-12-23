@@ -979,7 +979,9 @@ How the connections are found:
   to a departure; the minute of an arrival is never enough. Stations whose
   nearest platforms are within 1 km of each other can be walked between: at a
   change the walk and then `change` minutes, at the start or the end the walk
-  alone.
+  alone. Where `to` is a walk away itself, only rides that spare a part of
+  that walk are offered beside it (`walk`): none with as many minutes on foot,
+  or more.
 - **Live data.** The times are those expected with the delays reported; a
   cancelled trip is not used, and at a stop a trip skips nobody gets on or
   off. Answers are kept for 30 seconds, so delays can be that old.
@@ -1007,7 +1009,7 @@ them. Keeps the fetching of the realtime feed going.
     { "trip": "2716400051_20261221", "realtime": true, "cancelled": false, "path": [49.44809, 11.0648, …], "stops": [ … ] },
     …
   ],
-  "vehicles": ["2716400051_20261221", "2716400062_20261221", …]
+  "vehicles": [{ "id": "2716400051_20261221", "from": 1797840240, "until": 1797840480 }, …]
 }
 ```
 
@@ -1018,7 +1020,7 @@ them. Keeps the fetching of the realtime feed going.
 | `path` | string | the address of the page with this connection |
 | `connection` | object | the connection, as one of `/api/journeys` |
 | `rides` | array | what [`/api/trip`](#get-apitrip) says of each ride, in their order, from where one gets on to where one gets off: `realtime`, `cancelled` and `stops` as there, and `path`, the way between them |
-| `vehicles` | array | the ids of all vehicles under way on the lines of its rides, as in [`/api/vehicles`](#get-apivehicles), so that a map can make them stand out |
+| `vehicles` | array | the vehicles under way on the lines of its rides, in either direction, as far as they are or come between the stops where one gets on and off: `id` as in [`/api/vehicles`](#get-apivehicles), and `from` and `until`, the times it is there, so that a map can make it stand out for as long. One that is there twice is in the list twice |
 
 Nothing is searched for: where a ride is late, `change` of the one after it
 can fall below the minutes to change and below 0, and then it leaves before

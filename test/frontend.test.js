@@ -650,7 +650,7 @@ test('the map draws every ride and walk of an open connection, rings its vehicle
   assert.match(app, /const picked = chosenTrips\(selection\)\.map\(\(id\) => `&vehicle=\$\{encodeURIComponent\(id\)\}`\)\.join\(''\);/);
 });
 
-test('beside an open connection the map fades all vehicles but those of its lines, which lie over the others and win a tap (#430)', () => {
+test('beside an open connection the map fades all vehicles but those it rides with and those on the stretches it takes, which lie over the others and win a tap (#430)', () => {
   const app = read('app.js');
   const part = (from, to) => {
     const at = app.indexOf(from), end = app.indexOf(to, at);
@@ -676,8 +676,16 @@ test('beside an open connection the map fades all vehicles but those of its line
 
   const code = withoutComments(app);
   // (which they are the server says, with each answer for the connection; until the first one nothing is faded)
-  assert.match(code, /if \(shown\.vehicles\) state\.selection\.ids = new Set\(\[\.\.\.chosenTrips\(state\.selection\), \.\.\.shown\.vehicles\]\);/);
-  assert.match(code, /const own = selection\?\.ids \?\? null;/);
+  assert.match(code, /if \(shown\.vehicles\) state\.selection\.along = shown\.vehicles;/);
+  assert.match(code, /const own = standingOut\(selection, time\);/);
+  // (at each moment those it rides with, wherever they are, and of the others of its lines those that are on a stretch it takes then)
+  const standingOut = vm.runInNewContext(`const chosenTrips = () => ['ridden', 'later'];\n${part('function standingOut(', '\n/**')}\nstandingOut;`);
+  const along = [{ id: 'ridden', from: 10, until: 20 }, { id: 'behind', from: 15, until: 30 }, { id: 'twice', from: 0, until: 12 }, { id: 'twice', from: 25, until: 40 }];
+  const out = (time) => [...standingOut({ type: 'connection', along }, time)].toSorted();
+  assert.deepEqual([10, 14, 15, 22, 30, 31].map(out), [['later', 'ridden', 'twice'], ['later', 'ridden'], ['behind', 'later', 'ridden'], ['behind', 'later', 'ridden'], ['behind', 'later', 'ridden', 'twice'], ['later', 'ridden', 'twice']]);
+  const ids = new Set(['a']);
+  assert.equal(standingOut({ type: 'line', ids }, 0), ids);
+  assert.deepEqual([standingOut(null, 0), standingOut({ type: 'trip' }, 0), standingOut({ type: 'connection' }, 0)], [null, null, null]);
   // (whatever kinds the map shows, and with their line at any zoom)
   assert.match(code, /if \(!own\?\.has\(v\.id\) && !state\.enabled\.has\(v\.mode\)\) continue;/);
   assert.match(code, /if \(!labeled && !own\?\.has\(v\.id\)\) \{/);
@@ -698,9 +706,9 @@ test('beside an open connection the map fades all vehicles but those of its line
 test('beside an open line the others are faded as well, not gone, and only its own count for the note that vehicles load once the connection is back (#442)', () => {
   const app = read('app.js');
   const code = withoutComments(app);
-  // (what stands out are the vehicles of the open line, or those of the lines of the open connection: nothing else has any)
+  // (what stands out are the vehicles of the open line, or those on the way of the open connection: nothing else has any)
   assert.match(code, /selection\.ids = new Set\(line\.vehicles\.map\(\(v\) => v\.id\)\);/);
-  assert.equal(code.match(/selection\.ids = /g).length, 2);
+  assert.equal(code.match(/selection\.(ids|along) = /g).length, 2);
   assert.doesNotMatch(code, /\bonly\.has\(|const only = selection/);
   assert.match(code, /const labeled = zoom >= LABEL_ZOOM;/);
   // (the others beside a line are not counted: with them the note would wait until those have left the map too)

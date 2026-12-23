@@ -623,11 +623,12 @@ test('a connection is asked for by its rides, and has an address (#430)', async 
   const trip = (await get(`/api/trip?id=${leg.trip}`)).json;
   assert.deepEqual(json.rides, [{ trip: leg.trip, realtime: trip.realtime, cancelled: false, path: [49.4, 11, 49.5, 11], stops: trip.stops.slice(leg.from.call, leg.until.call + 1) }]);
   assert.ok(json.now >= now);
-  // (and the vehicles under way on the lines of its rides, whatever trip they run: those the page does not fade)
+  // (and the vehicles of the lines of its rides, whatever trip they run, with the time they are on the stretch one rides: the page fades all others)
   const { vehicles } = (await get('/api/vehicles')).json;
   const running = vehicles.filter((v) => v.line === 'U1').map((v) => v.id);
   assert.ok(running.length > 0 && running.length < vehicles.length, `${running.length} of ${vehicles.length}`);
-  assert.deepEqual(json.vehicles.toSorted(), running.toSorted());
+  assert.deepEqual([...new Set(json.vehicles.map((v) => v.id))].toSorted(), running.toSorted());
+  assert.ok(json.vehicles.every((v) => v.from < v.until && v.until >= json.now), JSON.stringify(json.vehicles));
   // (its address: the day and the time it is planned to leave, in the time zone of the instance)
   const leaves = new Date(leg.from.dep * 1000).toISOString();
   assert.equal(first.path, `stop/alpha/to/beta/${leaves.slice(0, 10)}/${leaves.slice(11, 13)}00-u1/alpha/beta`);
