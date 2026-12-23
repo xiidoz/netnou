@@ -106,6 +106,9 @@ async function get(pathname) {
 }
 
 before(async () => {
+  // (today's run of T1 leaves at midnight with a delay of two minutes: a test begun in those waits until it is under way)
+  const early = 125_000 - (Date.now() % 86_400_000);
+  if (early > 0) await new Promise((resolve) => setTimeout(resolve, early));
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'netnou-server-'));
   const feed = { zip: makeZip(FEED), etag: '"v1"', realtime: REALTIME, hold: new Promise((resolve) => { release = resolve; }) };
   upstream = await startUpstream(feed);
@@ -567,7 +570,9 @@ test('/api/journeys: the connections between two stations (#429)', async () => {
   assert.equal(json.connections.length, 5);
   const [first] = json.connections;
   assert.equal(first.changes, 0);
-  assert.ok(first.departure >= since && first.departure < since + 3600, `leaves ${first.departure - since} s after since`);
+  // (departures are by the minute: one in the minute of `since` is listed, whatever its second)
+  const minute = Math.floor(since / 60) * 60;
+  assert.ok(first.departure >= minute && first.departure < since + 3600, `leaves ${first.departure - minute} s after the minute of since`);
   assert.equal(first.arrival, first.legs[0].until.arr + (first.legs[0].until.arrDelay ?? 0));
   const [ride] = first.legs;
   assert.deepEqual([ride.kind, ride.line, ride.mode, ride.from.station, ride.from.name, ride.until.station, ride.until.name, ride.change, ride.rideOn], ['ride', 'U1', 'subway', 'A', 'Alpha', 'B', 'Beta', null, false]);
