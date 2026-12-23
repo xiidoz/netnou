@@ -62,6 +62,8 @@ if (osm.urls.length) {
     }
   });
   networks = await loadNetworks({ dataDir, urls: osm.urls, area: region, scope, maxAgeMs: osm.maxAgeMs, timeoutMs: downloadTimeoutMs, onProgress });
+  // (the footpaths alone could not be had, once more: the stored dataset has all there is from these networks)
+  if (mode === 'routes' && networks && !networks.footpaths && data.source.networks === NETWORKS_VERSION && data.source.osm === networks.fetchedAt) networks = null;
   if (networks) {
     // (the kind of the routes the timetable gives as a tram or a U-Bahn, from the tracks at their stops, before any
     // route is looked for: a bus is looked for on the roads, #358; and trains run coupled with trains, not with buses)

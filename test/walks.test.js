@@ -142,25 +142,57 @@ test('the way of a walk for the map goes along the footpaths, from the platform 
   const ways = new WalkWays({ way: (...args) => ((asked += 1), paths.way(...args)) }, data.stops);
   /** A way in metres north and east, to 10 m. */
   const drawn = (way) => way && Array.from({ length: way.length / 2 }, (_, i) => [(way[2 * i] - 49.45) * 111_320, (way[2 * i + 1] - 11.07) * 111_320 * Math.cos((49.45 * Math.PI) / 180)].map((metres) => Math.round(metres / 10) * 10 + 0));
-  const all = drawn(ways.way([east], [north]));
+  const all = drawn(ways.way([east], [north], 1520));
   assert.deepEqual([all[0], all.at(-1)], [[10, 0], [310, 0]]);
   assert.ok(all.some(([, x]) => x === -600), JSON.stringify(all));
   // from the other platform, half of it; from any of the two, that one
-  const half = drawn(ways.way([west], [north]));
+  const half = drawn(ways.way([west], [north], 1520));
   assert.deepEqual(half[0], [-10, -600]);
-  assert.deepEqual(drawn(ways.way([east, west], [north])), half);
+  assert.deepEqual(drawn(ways.way([east, west], [north], 1520)), half);
   // the way back is the same one
-  assert.deepEqual(drawn(ways.way([north], [east])), all.toReversed());
+  assert.deepEqual(drawn(ways.way([north], [east], 1520)), all.toReversed());
   // (looked for once each: an open connection is asked for again and again)
   asked = 0;
-  assert.deepEqual(drawn(ways.way([east], [north])), all);
+  assert.deepEqual(drawn(ways.way([east], [north], 1520)), all);
   assert.equal(asked, 0);
   // in whole 1e-5 degrees, as every way for the map
-  for (const degrees of ways.way([east], [north])) assert.equal(degrees, Math.round(degrees * 1e5) / 1e5);
+  for (const degrees of ways.way([east], [north], 1520)) assert.equal(degrees, Math.round(degrees * 1e5) / 1e5);
 });
 
-test('there is no way to draw where the footpaths have none, or are not kept', () => {
+test('a platform many kilometres from the others of its station does not count for its walks', () => {
+  const paths = footpaths(...HORSESHOE);
+  const boxes = [];
+  const { around } = paths;
+  paths.around = function (box) {
+    boxes.push(box);
+    return around.call(this, box);
+  };
+  // (the first of them, and one of three: the places of a feed may be wrong anywhere)
+  const data = stations({ South: { off: [-5_000_000, 0], here: [10, 0], there: [10, 1] }, North: { 1: [310, 0], 2: [290, 50], off: [80_000, 0] }, West: [-10, -500], There: [80_100, 0] });
+  const walks = buildWalks(data, { footpaths: paths });
+  assert.deepEqual(of(data, walks, 'South'), { West: 520, North: 1520 });
+  assert.deepEqual(of(data, walks, 'North'), { West: 1020, South: 1520 });
+  assert.deepEqual(of(data, walks, 'There'), {});
+  for (const [south, , north] of boxes) assert.ok(north - south < 0.1, `${south} to ${north}`);
+});
+
+test('the way of a walk is looked for no further than it can be, going by how long the walk is', () => {
+  const data = stations({ South: [10, 0], North: [310, 0] });
+  const limits = [];
+  const ways = new WalkWays({ way: (from, to, limit) => (limits.push(limit), null) }, data.stops);
+  ways.way([0], [1], 600);
+  // (a little further than it is long: the walk may be from another platform of the stop)
+  assert.ok(limits[0] >= 700 && limits[0] <= 1000, String(limits[0]));
+});
+
+test('there is no way to draw where the footpaths have none, are not kept, or cannot be read', () => {
   const data = stations({ South: [10, 0], North: [310, 0], Field: [150, 200] });
-  assert.equal(new WalkWays(footpaths(...HORSESHOE), data.stops).way([0], [2]), null);
-  assert.equal(new WalkWays(new Footpaths(path.join(dir, 'none.bin')), data.stops).way([0], [1]), null);
+  assert.equal(new WalkWays(footpaths(...HORSESHOE), data.stops).way([0], [2], 1500), null);
+  assert.equal(new WalkWays(new Footpaths(path.join(dir, 'none.bin')), data.stops).way([0], [1], 1500), null);
+  // (a file cut short, or damaged in the middle)
+  const damaged = footpaths(...HORSESHOE);
+  const whole = fs.readFileSync(damaged.file);
+  fs.writeFileSync(damaged.file, whole.subarray(0, whole.length - 128));
+  assert.equal(new WalkWays(damaged, data.stops).way([0], [1], 1500), null);
+  assert.equal(new WalkWays({ way: () => { throw new Error('dataset: unexpected end of file'); } }, data.stops).way([0], [1], 1500), null);
 });

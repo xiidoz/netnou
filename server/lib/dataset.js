@@ -218,7 +218,7 @@ export function datasetFrom(buffer, { lists = null } = {}) {
   });
 }
 
-/** The top of an open file written by writeDataset: { columns, head, base }, where the columns begin. */
+/** The top of an open file written by writeDataset: { columns, head, base }, where the columns begin. None where the file ends before they do. */
 function topOf(fd) {
   const length = Buffer.alloc(16);
   fs.readSync(fd, length, 0, 16, 0);
@@ -228,7 +228,11 @@ function topOf(fd) {
   if (fs.readSync(fd, top, 0, topLength, 16) !== topLength || top.toString('latin1', 0, MAGIC.length) !== MAGIC) throw new Error('not a dataset');
   const text = top.toString('utf8', MAGIC.length);
   const cut = text.indexOf('\n');
-  return { columns: JSON.parse(text.slice(0, cut)).columns, head: text.slice(cut + 1), base: 16 + topLength + pad(16 + topLength) };
+  const { columns } = JSON.parse(text.slice(0, cut));
+  const base = 16 + topLength + pad(16 + topLength);
+  const { size } = fs.fstatSync(fd);
+  if (columns.some(({ offset, bytes }) => size < base + offset + bytes)) throw new Error('dataset: unexpected end of file');
+  return { columns, head: text.slice(cut + 1), base };
 }
 
 /**

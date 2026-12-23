@@ -110,7 +110,11 @@ export async function loadNetworks({ dataDir, urls, area, scope = area.id, maxAg
     const footpaths = buildFootpaths(files.map((file) => readPbfWays(file, { keys: FOOT_KEYS, classify: footWay, keepNode, ids })));
     writeDataset(newFootpaths, { version: FOOTPATHS_VERSION, ...about, ...footpaths });
     giveBack(...Object.values(footpaths));
-    const readings = files.map((file) => readPbfWays(file, { keys: ['highway', 'railway', 'route', 'aerialway'], classify: classifyWay, keepNode, ids }));
+    const readings = files.map((file) => {
+      const reading = readPbfWays(file, { keys: ['highway', 'railway', 'route', 'aerialway'], classify: classifyWay, keepNode, ids });
+      fs.rmSync(file, { force: true }); // (as large as all that is written next)
+      return reading;
+    });
     const fresh = { version: NETWORKS_VERSION, ...about, nets: buildNetworks(readings) };
     readings.forEach(giveBackReading);
     if (!NETS.some((net) => fresh.nets[net].a.length)) throw new Error('no roads or tracks found in the area; do the extracts in NETNOU_OSM_PBF_URLS cover it?');

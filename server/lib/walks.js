@@ -21,13 +21,19 @@ const BLOCK = 0.25;
 // The squares the platforms are looked up by, in degrees.
 const CELL = 0.02;
 const STEP = 20_000; // (how many stations between two words on how far it is)
+// A platform further than this from the others of its station, in metres, is a
+// mistake of the timetable, or a place that has its name from another: of the
+// 248,000 stations of Germany two have one, and in the next largest all are
+// within 3.2 km of each other.
+const STATION_M = 5000;
 
 /**
  * The platforms of each station that a trip calls at: those of the station
- * with stop index i are list[start[i]] to list[start[i + 1] - 1].
- * @param parent, called the stations of the stops, and the stops of all stop sequences
+ * with stop index i are list[start[i]] to list[start[i + 1] - 1]. Without
+ * those that lie far from the others (STATION_M).
+ * @param stops, called the stops { lat, lon, parent }, and those of all stop sequences
  */
-export function platformsByStation(parent, called) {
+export function platformsByStation({ lat, lon, parent }, called) {
   const seen = new Uint8Array(parent.length);
   for (const stop of called) seen[stop] = 1;
   const start = new Int32Array(parent.length + 1);
@@ -37,7 +43,19 @@ export function platformsByStation(parent, called) {
   const next = start.slice(0, parent.length);
   const list = new Int32Array(start[parent.length]);
   for (let stop = 0; stop < seen.length; stop++) if (seen[stop]) list[next[stationOf(stop)]++] = stop;
-  return { start, list };
+
+  const near = (p, q) => Math.hypot(lat[p] - lat[q], (lon[p] - lon[q]) * Math.cos((lat[p] * Math.PI) / 180)) * M_PER_DEG <= STATION_M;
+  let count = 0;
+  for (let i = 0, from = 0; i < parent.length; i++) {
+    let own = list.subarray(from, start[i + 1]);
+    from = start[i + 1];
+    // (around the one that has the most of them near it)
+    if (!own.every((stop) => near(own[0], stop))) own = Array.from(own, (stop) => own.filter((other) => near(stop, other))).reduce((most, some) => (some.length > most.length ? some : most));
+    list.set(own, count);
+    count += own.length;
+    start[i + 1] = count;
+  }
+  return { start, list: list.slice(0, count) };
 }
 
 /**
@@ -56,7 +74,7 @@ export function platformsByStation(parent, called) {
 export function buildWalks({ stops, patterns }, { footpaths = null, longest = LONGEST_WALK_M, kept = null, onProgress = () => {} } = {}) {
   const { lat, lon, parent } = stops;
   const count = parent.length;
-  const platforms = platformsByStation(parent, patterns.stops);
+  const platforms = platformsByStation(stops, patterns.stops);
   const stations = [];
   for (let i = 0; i < count; i++) if (platforms.start[i + 1] > platforms.start[i]) stations.push(i);
   const ofStation = (station) => platforms.list.subarray(platforms.start[station], platforms.start[station + 1]);
@@ -126,7 +144,7 @@ export function buildWalks({ stops, patterns }, { footpaths = null, longest = LO
     if (network) {
       within(around(own, longest), (stop) => near.push(stop));
       network.stand(near.map((stop) => ({ lat: lat[stop], lon: lon[stop] })));
-      near.forEach((stop, i) => network.link[i] >= 0 && onNetwork.add(stationOf(stop)));
+      near.forEach((stop, i) => network.isOn(i) && onNetwork.add(stationOf(stop)));
     }
     const numberOf = new Map(near.map((stop, i) => [stop, i]));
     const off = network ? near.filter((stop) => !onNetwork.has(stationOf(stop))) : [];
@@ -240,6 +258,9 @@ function keep(file, about, stations, keys, walks) {
 
 // How many ways are kept of those that were looked for last.
 const WAYS_KEPT = 2000;
+// How much longer than a walk the way for the map may be, in metres: it is
+// from the platform where one gets off, the walk from the best one of its stop.
+const FURTHER_M = 300;
 const round5 = (degrees) => Math.round(degrees * 1e5) / 1e5;
 
 /**
@@ -260,14 +281,20 @@ export class WalkWays {
 
   /**
    * The shortest way from one of some stops to one of others.
-   * @returns [lat, lon, …] from the stop to the stop, or null where there is none on the footpaths
+   * @param metres how long the walk between their stations is: the longer, the more footpaths have to be read
+   * @returns [lat, lon, …] from the stop to the stop, or null where there is
+   *   none on the footpaths, or these cannot be read: the walk is then drawn straight
    */
-  way(from, to) {
+  way(from, to, metres) {
     const key = `${from.join(' ')} to ${to.join(' ')}`;
     let way = this.kept.get(key);
     if (way === undefined) {
-      const found = this.footpaths.way(Array.from(from, this.placeOf), Array.from(to, this.placeOf), LONGEST_WALK_M);
-      way = found && found.points.map(round5);
+      try {
+        const found = this.footpaths.way(Array.from(from, this.placeOf), Array.from(to, this.placeOf), metres + FURTHER_M);
+        way = found && found.points.map(round5);
+      } catch {
+        way = null;
+      }
       if (this.kept.size >= WAYS_KEPT) this.kept.delete(this.kept.keys().next().value);
       this.kept.set(key, way);
     }

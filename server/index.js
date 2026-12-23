@@ -483,7 +483,7 @@ const todayOf = (known) => ({ date: known.date, first: known.first, last: known.
 function journeysAnswer(answer, from, to, now) {
   const ends = endsOf(from, to);
   const { list, ...given } = connectionsAnswer(answer, ends, now);
-  const path = given.walk && walkWays.way(timetable.platformsOf(from), timetable.platformsOf(to));
+  const path = given.walk && walkWays.way(timetable.platformsOf(from), timetable.platformsOf(to), given.walk.metres);
   if (path) given.walk.path = path;
   return { ...given, ...ends, path: list };
 }

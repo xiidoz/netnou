@@ -5,7 +5,7 @@
 // search would find: also where a change no longer works out, or a trip of it
 // is cancelled.
 
-import { MAX_RIDES, walkSeconds } from './journeys.js';
+import { LONGEST_M, MAX_RIDES, walkSeconds } from './journeys.js';
 import { serviceDayStart } from './time.js';
 
 /**
@@ -71,7 +71,7 @@ export function connectionOf(timetable, realtime, rides, { from, to, pace }) {
   const goTo = (station) => {
     if (station === at) return true;
     const metres = timetable.metresBetween(at, station);
-    if (metres === null) return false;
+    if (metres === null || metres > LONGEST_M) return false;
     legs.push({ walk: { from: at, to: station, metres, seconds: walkSeconds(metres, pace) } });
     at = station;
     return true;
@@ -119,6 +119,6 @@ export function waysOnFoot(timetable, legs, ways) {
   return legs.map(({ walk }, k) => {
     if (!walk) return null;
     const [from, to] = [timetable.platformsOf(walk.from), timetable.platformsOf(walk.to)];
-    return ways.way(platform(legs[k - 1]?.ride, 'alight') ?? from, platform(legs[k + 1]?.ride, 'board') ?? to) ?? ways.way(from, to);
+    return ways.way(platform(legs[k - 1]?.ride, 'alight') ?? from, platform(legs[k + 1]?.ride, 'board') ?? to, walk.metres) ?? ways.way(from, to, walk.metres);
   });
 }

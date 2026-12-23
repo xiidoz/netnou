@@ -28,7 +28,7 @@ const FOOT = new Set([
   'living_street', 'residential', 'service', 'unclassified', 'road', 'tertiary', 'secondary', 'primary', 'trunk',
 ]);
 const MAY = ['yes', 'designated', 'permissive', 'official', 'destination', 'customers'];
-const MAY_NOT = ['no', 'private'];
+const MAY_NOT = ['no', 'private', 'military', 'emergency'];
 const FOOTPATH = { kind: 'foot' };
 
 /**
@@ -41,12 +41,12 @@ const FOOTPATH = { kind: 'foot' };
  */
 export function footWay(tags) {
   const may = MAY.includes(tags.foot);
-  if (!may && MAY_NOT.includes(tags.access)) return null;
+  if (MAY_NOT.includes(tags.foot) || (!may && MAY_NOT.includes(tags.access))) return null;
   if (tags.railway === 'platform' || tags.public_transport === 'platform') return FOOTPATH;
   const highway = tags.highway?.replace(/_link$/, '');
   if (!FOOT.has(highway)) return null;
   if (may) return FOOTPATH;
-  if (tags.foot === 'no' || tags.motorroad === 'yes') return null;
+  if (tags.motorroad === 'yes') return null;
   const pavement = tags.sidewalk !== undefined && tags.sidewalk !== 'no' && tags.sidewalk !== 'none';
   if (highway === 'cycleway' && tags.segregated === undefined && !pavement) return null;
   if (highway === 'trunk' && !pavement) return null;
@@ -259,6 +259,10 @@ function placeAmong(numbers, number) {
 
 /** How far a place may be from the nearest footpath, in metres. */
 export const ON_FOOT_M = 100;
+// A place is on the others as well that are no more than this further away, as
+// far as the lines may be off: which one is the nearest says nothing then, and
+// two ways side by side may meet only far away.
+const AS_NEAR_M = 2 * SIMPLIFY_M;
 
 /** The footpaths as they are kept in a file (buildFootpaths), of which the tiles that are wanted are read each time. */
 export class Footpaths {
@@ -353,11 +357,17 @@ export class Footpaths {
    * @returns { metres, points: [lat, lon, …] in degrees } or null where there is none
    */
   way(from, to, limit) {
-    const places = [...from, ...to];
-    if (!from.length || !to.length) return null;
+    // Of places far from each other those count that are no further than that from one of the others.
     let nearest = Infinity;
-    for (const p of from) for (const q of to) nearest = Math.min(nearest, Math.hypot((p.lon - q.lon) * Math.cos((p.lat * Math.PI) / 180), p.lat - q.lat) * M_PER_DEG);
-    if (nearest > limit) return null;
+    const isNear = (p, others) => {
+      const apart = Math.min(...others.map((q) => Math.hypot((p.lon - q.lon) * Math.cos((p.lat * Math.PI) / 180), p.lat - q.lat) * M_PER_DEG));
+      nearest = Math.min(nearest, apart);
+      return apart <= limit;
+    };
+    from = from.filter((p) => isNear(p, to));
+    to = to.filter((q) => isNear(q, from));
+    if (!from.length || !to.length) return null;
+    const places = [...from, ...to];
     // (a way of that length between two places as far apart goes no further aside than this)
     const aside = Math.sqrt(limit ** 2 - nearest ** 2) / 2 + ON_FOOT_M;
     const [lats, lons] = [places.map(({ lat }) => lat), places.map(({ lon }) => lon)];
@@ -415,22 +425,17 @@ export class FootNetwork {
 
   /**
    * Puts places, { lat, lon } each, on the network, for walkFrom: each on the
-   * footpath nearest to it, if there is one within ON_FOOT_M. For place i,
-   * link[i] is that one or -1, off[i] how far it is to it, along[i] how far
-   * from its node a one gets on it, after point piece[i] of it, at footX[i],
-   * footY[i].
+   * footpath nearest to it, if there is one within ON_FOOT_M, and on those
+   * about as near (AS_NEAR_M). Place i gets on at the spots spotStart[i] to
+   * spotStart[i + 1] - 1: spot s is on link[s], off[s] metres from place
+   * placeOf[s] and along[s] metres from node a of the link, after point
+   * piece[s] of it, at footX[s], footY[s].
    */
   stand(places) {
     const count = places.length;
     const { corner, kx, ky, a, b, length, links } = this;
     this.placeX = Float64Array.from(places, ({ lon }) => (lon * 1e6 - corner[1]) * kx);
     this.placeY = Float64Array.from(places, ({ lat }) => (lat * 1e6 - corner[0]) * ky);
-    this.link = new Int32Array(count).fill(-1);
-    this.piece = new Int32Array(count);
-    this.off = new Float64Array(count).fill(Infinity);
-    this.along = new Float64Array(count);
-    this.footX = new Float64Array(count);
-    this.footY = new Float64Array(count);
     const cell = (x, y) => Math.floor(x / ON_FOOT_M) * 1e6 + Math.floor(y / ON_FOOT_M);
     // The pieces of the links in the squares around the places, and the places in theirs.
     const around = new Map();
@@ -456,8 +461,12 @@ export class FootNetwork {
         [x0, y0] = [x1, y1];
       }
     }
+    const spots = [];
+    this.spotStart = new Int32Array(count + 1);
+    this.nearest = new Float64Array(count).fill(Infinity); // how far a place is from the nearest footpath
     for (let i = 0; i < count; i++) {
       const [x, y] = [this.placeX[i], this.placeY[i]];
+      const near = [];
       for (const key of this.cellsBy(i)) {
         const pieces = around.get(key);
         for (let k = 0; k < pieces.length; k += 2) {
@@ -467,43 +476,60 @@ export class FootNetwork {
           const share = square ? Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / square)) : 0;
           const [fx, fy] = [ax + share * (bx - ax), ay + share * (by - ay)];
           const off = Math.hypot(fx - x, fy - y);
-          if (off > ON_FOOT_M || off >= this.off[i]) continue;
-          this.off[i] = off;
-          this.link[i] = pieces[k];
-          this.piece[i] = pieces[k + 1];
-          this.footX[i] = fx;
-          this.footY[i] = fy;
+          if (off > ON_FOOT_M || off > this.nearest[i] + AS_NEAR_M) continue;
+          this.nearest[i] = Math.min(this.nearest[i], off);
+          near.push({ i, e: pieces[k], piece: pieces[k + 1], off, x: fx, y: fy });
         }
       }
+      const from = spots.length;
+      for (const spot of near) {
+        if (spot.off > this.nearest[i] + AS_NEAR_M) continue;
+        // (a piece in two of the squares, or two pieces of a link where they meet)
+        let known = false;
+        for (let s = from; s < spots.length; s++) known ||= spots[s].e === spot.e && spots[s].x === spot.x && spots[s].y === spot.y;
+        if (!known) spots.push(spot);
+      }
+      this.spotStart[i + 1] = spots.length;
     }
+    this.placeOf = Int32Array.from(spots, ({ i }) => i);
+    this.link = Int32Array.from(spots, ({ e }) => e);
+    this.piece = Int32Array.from(spots, ({ piece }) => piece);
+    this.off = Float64Array.from(spots, ({ off }) => off);
+    this.footX = Float64Array.from(spots, ({ x }) => x);
+    this.footY = Float64Array.from(spots, ({ y }) => y);
+    this.along = new Float64Array(spots.length);
     // How far along its link each is: its share of the line of it, of which points were left out, of its length.
-    for (let i = 0; i < count; i++) {
-      const e = this.link[i];
-      if (e < 0) continue;
+    for (let s = 0; s < spots.length; s++) {
+      const e = this.link[s];
       let [whole, before] = [0, 0];
       let [x0, y0] = this.point(e, 0);
       for (let k = 1; k < this.pointsOn(e); k++) {
         const [x1, y1] = this.point(e, k);
-        if (k - 1 === this.piece[i]) before = whole + Math.hypot(this.footX[i] - x0, this.footY[i] - y0);
+        if (k - 1 === this.piece[s]) before = whole + Math.hypot(this.footX[s] - x0, this.footY[s] - y0);
         whole += Math.hypot(x1 - x0, y1 - y0);
         [x0, y0] = [x1, y1];
       }
-      this.along[i] = whole ? (length[e] * before) / whole : 0;
+      this.along[s] = whole ? (length[e] * before) / whole : 0;
     }
-    // The places at each node: those on a link that begins or ends there.
+    // The spots at each node: those on a link that begins or ends there.
     this.first = new Int32Array(this.x.length).fill(-1);
-    this.after = new Int32Array(2 * count);
-    for (let i = 0; i < count; i++) {
-      if (this.link[i] < 0) continue;
+    this.after = new Int32Array(2 * spots.length);
+    for (let s = 0; s < spots.length; s++) {
       [a, b].forEach((ends, k) => {
-        const v = ends[this.link[i]];
-        this.after[2 * i + k] = this.first[v];
-        this.first[v] = 2 * i + k;
+        const v = ends[this.link[s]];
+        this.after[2 * s + k] = this.first[v];
+        this.first[v] = 2 * s + k;
       });
     }
     this.best = new Float64Array(count).fill(Infinity);
-    this.via = new Int32Array(count); // the node a place was got to from; or -(3 * i + ALONG or STRAIGHT) from place i
+    this.via = new Int32Array(count); // the node a place was got to from; or -(3 * s + ALONG) from spot s, -(3 * i + STRAIGHT) from place i
+    this.offAt = new Int32Array(count); // the spot one gets off at, where not straight
     this.reached = [];
+  }
+
+  /** Whether place i has a footpath near it. */
+  isOn(i) {
+    return this.spotStart[i + 1] > this.spotStart[i];
   }
 
   /**
@@ -512,7 +538,7 @@ export class FootNetwork {
    * best[j] is how long the way to place j is (Infinity for the others).
    */
   walkFrom(sources, limit) {
-    const { a, b, length, dist, by, touched, heap, best, via, reached, link, off, along, first, after, linkStart, linkAt } = this;
+    const { a, b, length, dist, by, touched, heap, best, via, offAt, reached, spotStart, placeOf, link, off, along, nearest, first, after, linkStart, linkAt } = this;
     for (const v of touched) dist[v] = Infinity;
     for (const j of reached) best[j] = Infinity;
     touched.length = reached.length = 0;
@@ -523,26 +549,29 @@ export class FootNetwork {
       by[v] = how;
       heap.push(metres, v);
     };
-    const reach = (j, metres, how) => {
+    const reach = (j, metres, how, spot) => {
       if (metres > limit || metres >= best[j]) return;
       if (best[j] === Infinity) reached.push(j);
       best[j] = metres;
       via[j] = how;
+      offAt[j] = spot;
     };
     for (const i of sources) {
-      const e = link[i];
-      if (e < 0) continue;
-      relax(a[e], off[i] + along[i], -1 - i);
-      relax(b[e], off[i] + length[e] - along[i], -1 - i);
-      for (let k = first[a[e]]; k >= 0; k = after[k]) {
-        const j = k >> 1;
-        if (link[j] === e) reach(j, off[i] + Math.abs(along[i] - along[j]) + off[j], -(3 * i + ALONG));
+      if (!this.isOn(i)) continue;
+      for (let s = spotStart[i]; s < spotStart[i + 1]; s++) {
+        const e = link[s];
+        relax(a[e], off[s] + along[s], -1 - s);
+        relax(b[e], off[s] + length[e] - along[s], -1 - s);
+        for (let k = first[a[e]]; k >= 0; k = after[k]) {
+          const q = k >> 1;
+          if (link[q] === e) reach(placeOf[q], off[s] + Math.abs(along[s] - along[q]) + off[q], -(3 * s + ALONG), q);
+        }
       }
       // (no footpath is mapped around a place as far as the nearest one: what lies closer is walked to straight)
       for (const key of this.cellsBy(i)) {
         for (const j of this.inCell.get(key) ?? []) {
           const straight = Math.hypot(this.placeX[i] - this.placeX[j], this.placeY[i] - this.placeY[j]);
-          if (link[j] >= 0 && straight <= Math.max(off[i], off[j])) reach(j, straight, -(3 * i + STRAIGHT));
+          if (this.isOn(j) && straight <= Math.max(nearest[i], nearest[j])) reach(j, straight, -(3 * i + STRAIGHT), -1);
         }
       }
     }
@@ -552,8 +581,8 @@ export class FootNetwork {
       const metres = heap.topKey;
       if (metres > dist[v]) continue;
       for (let k = first[v]; k >= 0; k = after[k]) {
-        const j = k >> 1;
-        reach(j, metres + (k & 1 ? length[link[j]] - along[j] : along[j]) + off[j], v);
+        const q = k >> 1;
+        reach(placeOf[q], metres + (k & 1 ? length[link[q]] - along[q] : along[q]) + off[q], v, q);
       }
       for (let k = linkStart[v]; k < linkStart[v + 1]; k++) {
         const e = linkAt[k];
@@ -564,35 +593,37 @@ export class FootNetwork {
 
   /** The way to place j that walkFrom found, from the place it begins at: [lat, lon, …] in degrees. */
   wayTo(j) {
-    const { a, b, by, via, link, piece, along, length, corner, kx, ky } = this;
+    const { a, b, by, via, offAt, placeOf, link, piece, along, length, corner, kx, ky } = this;
     // (put together from its end)
     const line = [];
     const go = (x, y) => {
       if (line.at(-2) !== x || line.at(-1) !== y) line.push(x, y);
     };
-    /** From where place i gets on its link to node v, or back from there. */
-    const onLink = (i, v) => {
-      const e = link[i];
-      const points = [[this.footX[i], this.footY[i]]];
-      const toA = a[e] === v && (b[e] !== v || along[i] <= length[e] / 2);
-      if (toA) for (let k = piece[i]; k >= 0; k--) points.push(this.point(e, k));
-      else for (let k = piece[i] + 1; k < this.pointsOn(e); k++) points.push(this.point(e, k));
+    /** From spot s on its link to node v. */
+    const onLink = (s, v) => {
+      const e = link[s];
+      const points = [[this.footX[s], this.footY[s]]];
+      const toA = a[e] === v && (b[e] !== v || along[s] <= length[e] / 2);
+      if (toA) for (let k = piece[s]; k >= 0; k--) points.push(this.point(e, k));
+      else for (let k = piece[s] + 1; k < this.pointsOn(e); k++) points.push(this.point(e, k));
       return points;
     };
     go(this.placeX[j], this.placeY[j]);
+    const end = offAt[j];
     let from;
     if (via[j] < 0) {
       from = Math.floor(-via[j] / 3);
       if (-via[j] % 3 === ALONG) {
-        const [p, q] = [piece[j], piece[from]];
-        go(this.footX[j], this.footY[j]);
-        if (p < q) for (let k = p + 1; k <= q; k++) go(...this.point(link[j], k));
-        else for (let k = p; k > q; k--) go(...this.point(link[j], k));
+        const [p, q] = [piece[end], piece[from]];
+        go(this.footX[end], this.footY[end]);
+        if (p < q) for (let k = p + 1; k <= q; k++) go(...this.point(link[end], k));
+        else for (let k = p; k > q; k--) go(...this.point(link[end], k));
         go(this.footX[from], this.footY[from]);
+        from = placeOf[from];
       }
     } else {
       let v = via[j];
-      for (const point of onLink(j, v)) go(...point);
+      for (const point of onLink(end, v)) go(...point);
       while (by[v] >= 0) {
         const e = by[v];
         const count = this.pointsOn(e);
@@ -600,8 +631,9 @@ export class FootNetwork {
         for (let k = 0; k < count; k++) go(...this.point(e, forwards ? k : count - 1 - k));
         v = forwards ? b[e] : a[e];
       }
-      from = -1 - by[v];
-      for (const point of onLink(from, v).reverse()) go(...point);
+      const begin = -1 - by[v];
+      for (const point of onLink(begin, v).reverse()) go(...point);
+      from = placeOf[begin];
     }
     go(this.placeX[from], this.placeY[from]);
     const points = [];

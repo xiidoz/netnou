@@ -1741,9 +1741,9 @@ export class Timetable extends Schedule {
     return null;
   }
 
-  /** The platforms of a station that a trip calls at. */
+  /** The platforms of a station that a trip calls at (platformsByStation). */
   platformsOf(station) {
-    const { start, list } = (this.calledAt ??= platformsByStation(this.stops.parent, this.patternStops));
+    const { start, list } = (this.calledAt ??= platformsByStation(this.stops, this.patternStops));
     return list.subarray(start[station], start[station + 1]);
   }
 

@@ -8,6 +8,7 @@ import { FeedUpdater } from '../server/lib/feed.js';
 import { readDataset, writeDataset } from '../server/lib/dataset.js';
 import { download, publicPath, publicUrl, reason } from '../server/lib/files.js';
 import { NETWORKS_VERSION } from '../server/lib/network.js';
+import { loadNetworks } from '../server/lib/shapes.js';
 import { makePbf, makeZip, startUpstream } from './helpers.js';
 
 // One line from A to B inside the area.
@@ -450,6 +451,14 @@ test('the walks between stations are as long as the footpaths in the OSM extract
   assert.deepEqual(walks(), { A: [], B: ['C 260'], C: ['B 260'] });
   assert.equal(updater.routesMissing, true);
   assert.match(log.at(-1), /^Routes: .+, next attempt in 60 min$/);
+  // (as long as nothing else comes of it, the timetable in use is left alone)
+  const loaded = timetables.length;
+  updater.routesRetryAt = Date.now();
+  await updater.check();
+  assert.equal(requests.osm, 4);
+  assert.equal(timetables.length, loaded);
+  assert.equal(updater.routesMissing, true);
+  assert.match(log.at(-1), /^Routes: .+, next attempt in 120 min$/);
   feed.osm = extract(paths.map(([id]) => id));
   updater.routesRetryAt = Date.now();
   await updater.check();
@@ -457,6 +466,18 @@ test('the walks between stations are as long as the footpaths in the OSM extract
   assert.equal(updater.routesMissing, false);
   assert.notEqual(readDataset(path.join(dir, 'osm-footpaths.bin')).fetchedAt, fetchedAt);
   assert.equal(readDataset(path.join(dir, 'osm-footpaths.bin')).fetchedAt, readDataset(path.join(dir, 'osm-networks.bin')).fetchedAt);
+});
+
+test('an extract is deleted once it has been read, before the networks are put together', async (t) => {
+  const { feed, url, dir } = await setup(t, FEED);
+  feed.osm = makePbf([[1, 49.4, 11.0001], [2, 49.5, 11.0001]], [[10, [1, 2], { railway: 'subway' }]]);
+  const there = {};
+  await loadNetworks({
+    dataDir: dir, urls: [`${url}/area.osm.pbf`, `${url}/area.osm.pbf`], area: AREA, maxAgeMs: 1e9, timeoutMs: 10_000,
+    onProgress: (text) => (there[text.replace(/ .*/, '')] = fs.readdirSync(dir).filter((name) => /^osm-\d\.pbf$/.test(name))),
+  });
+  assert.deepEqual(there.reading, ['osm-0.pbf', 'osm-1.pbf']);
+  assert.deepEqual(there['0'], []);
 });
 
 test('the platforms of a stop whose names an address writes alike once their town is known are one stop (#299)', async (t) => {

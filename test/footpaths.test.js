@@ -60,6 +60,7 @@ test('one walks on footpaths, squares, steps, platforms and streets, and not whe
   const no = [
     { highway: 'motorway' }, { highway: 'busway' }, { highway: 'construction' }, { highway: 'proposed' }, { railway: 'rail' }, { public_transport: 'station' }, {},
     { highway: 'footway', access: 'private' }, { highway: 'service', access: 'no' }, { highway: 'footway', foot: 'no' },
+    { highway: 'footway', foot: 'private' }, { highway: 'footway', access: 'yes', foot: 'private' }, { railway: 'platform', foot: 'no' }, { highway: 'track', access: 'military' }, { highway: 'service', access: 'emergency' },
     { highway: 'trunk', foot: 'use_sidepath' }, { highway: 'service', access: 'private', foot: 'use_sidepath' },
     { highway: 'primary', motorroad: 'yes' }, { highway: 'trunk' }, { highway: 'trunk', sidewalk: 'no' }, { highway: 'cycleway' }, { railway: 'platform', access: 'private' },
   ];
@@ -112,6 +113,38 @@ test('a place more than 100 m from any footpath is on none; one nearer than the 
   // of several places the two with the shortest way between them
   const way = footpaths.way([at(0, -50), at(400, 10)], [at(600, 10), at(900, 0)], 3000);
   near(way.metres, 220);
+});
+
+test('a place beside two footpaths about as near is on both, though they meet far away', () => {
+  // two ways side by side, 4 m apart, that meet 900 m north; and one way there and back again
+  const nodes = { 1: [0, 0], 2: [900, 0], 3: [900, 4], 4: [0, 4] };
+  for (const ways of [[[1, 2], [2, 3, 4]], [[1, 2, 3, 4]]]) {
+    const footpaths = kept([extract(nodes, ways.map((ids) => [ids, { highway: 'footway' }]))]);
+    // (1.8 m from the one, 2.2 m from the other)
+    const down = walk(footpaths, [100, 1.8], [10, 6]);
+    near(down.metres, 94);
+    assert.deepEqual(down.points, [[100, 2], [100, 4], [10, 4], [10, 6]]);
+    const back = walk(footpaths, [10, 6], [100, 1.8]);
+    near(back.metres, 94);
+    assert.deepEqual(back.points, [...down.points].reverse());
+    near(walk(footpaths, [100, 1.8], [10, -2]).metres, 94);
+    // … and where the other is no longer as near, it is on the nearest alone
+    near(walk(footpaths, [100, -1.4], [10, 6]).metres, 1 + 800 + 4 + 890 + 2, 3);
+  }
+});
+
+test('of places far from each other only those that are within a walk of one of the others count, and the network around those', () => {
+  const footpaths = kept([extract(CANAL.nodes, CANAL.ways)]);
+  const asked = [];
+  const { around } = footpaths;
+  footpaths.around = function (box) {
+    asked.push(box);
+    return around.call(this, box);
+  };
+  // (a platform 70 km away, as a feed may have one by mistake)
+  const way = footpaths.way([at(10, 20), at(70_000, 0)], [at(200, 10), at(-70_000, 0)], 3000);
+  near(way.metres, 20 + 190 + 10);
+  assert.ok(asked[0][2] - asked[0][0] < 0.05, asked[0].join(' '));
 });
 
 test('a part that hangs together with no other and is small is left out: a platform is walked to from the paths around it', () => {

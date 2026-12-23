@@ -61,6 +61,10 @@ test('the way of a walk is looked for from the platform where a ride ends to tha
   assert.deepEqual(legs.map((leg) => Object.keys(leg)[0]), ['walk', 'ride', 'walk', 'ride', 'walk']);
   const ids = (stops) => Array.from(stops, (s) => timetable.stops.id.get(s));
   assert.deepEqual(waysOnFoot(timetable, legs, { way: (from, to) => [ids(from), ids(to)] }), [[['A1', 'A2'], ['B2']], null, [['C1'], ['D1']], null, [['E'], ['F1', 'F2']]]);
+  // (each with how long the walk is, so that it is not looked for further away)
+  const lengths = [];
+  waysOnFoot(timetable, legs, { way: (from, to, metres) => (lengths.push(metres), []) });
+  assert.deepEqual(lengths, legs.flatMap(({ walk }) => (walk ? [walk.metres] : [])));
   // (no footpath near one of them: from any platform of the stop to any of the other)
   assert.deepEqual(waysOnFoot(timetable, legs, { way: (from, to) => (from.length + to.length > 2 ? [ids(from), ids(to)] : null) })[2], [['C1', 'C2'], ['D1', 'D2']]);
 });
@@ -137,6 +141,10 @@ test('rides that are none, or that do not join, are no connection', async () => 
   none([ride(timetable, 'a1', 1, 0), good[1], good[2]]);
   none([ride(timetable, 'a1', 1, 1), good[1], good[2]]);
   none([ride(timetable, 'a1', -1, 1), good[1], good[2]]);
+  // (a walk of 1.5 km that the timetable has: longer than any the search takes)
+  const afar = await network({ stops: { A: 49.40, B: 49.42, X: 49.43034, C: 49.45 }, trips: [['4', 'a1', ['A 08:00', 'B 08:10']], ['5', 'x1', ['X 08:50', 'C 09:00']]] });
+  assert.equal(afar.metresBetween(afar.stopIndex.get('B'), afar.stopIndex.get('X')), 1496);
+  assert.equal(rebuilt(afar, null, [ride(afar, 'a1', 0, 1), ride(afar, 'x1', 0, 1)], { from: 'A', to: 'C' }), null);
   // (further apart than one walks: B and C, the start, the destination)
   none([good[0], good[2]]);
   none(good, { from: 'C', to: 'D' });

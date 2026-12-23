@@ -74,6 +74,11 @@ test('what is small in a dataset is read without its columns', () => {
   assert.deepEqual(readDatasetHead(file), { version: 3, fetchedAt: '2026-10-14T00:00:00.000Z', sources: ['a', 'b'], nets: { road: { lat: null, f: null } }, ids: null, names: null });
   // and the whole of it with them, a column of 16 bits among them
   assert.deepEqual(readDataset(file).nets.road.f, Uint16Array.of(100, 130));
+  // … nor does a file count that was cut short, as by a computer that went out while it was written
+  const whole = fs.readFileSync(file);
+  fs.writeFileSync(file, whole.subarray(0, whole.length - 128));
+  assert.throws(() => readDatasetHead(file), /unexpected end of file/);
+  assert.throws(() => new ColumnFile(file), /unexpected end of file/);
   fs.writeFileSync(file, 'no dataset');
   assert.throws(() => readDatasetHead(file), /not a dataset/);
 });
