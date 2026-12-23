@@ -979,7 +979,9 @@ How the connections are found:
   to a departure; the minute of an arrival is never enough. Stations whose
   nearest platforms are within 1 km of each other can be walked between: at a
   change the walk and then `change` minutes, at the start or the end the walk
-  alone.
+  alone. Where `to` is a walk away itself, only rides that spare a part of
+  that walk are offered beside it (`walk`): none with as many minutes on foot,
+  or more.
 - **Live data.** The times are those expected with the delays reported; a
   cancelled trip is not used, and at a stop a trip skips nobody gets on or
   off. Answers are kept for 30 seconds, so delays can be that old.

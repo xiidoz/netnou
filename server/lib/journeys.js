@@ -754,13 +754,15 @@ export class Journeys {
     // Round 0: the start, and the stations a walk away. (Not the walk to the
     // destination alone: that is no connection, and the rides are offered
     // whether or not they are quicker, see connections.)
+    const direct = this.#allTheWay(origin, target, pace);
     walk[0][origin] = 0;
     walkFrom[0][origin] = -1;
     mark(origin);
     for (let w = walkStart[origin]; w < walkStart[origin + 1]; w++) {
       const o = walkTo[w];
-      if (o === target) continue;
-      walk[0][o] = walkSeconds(walkMetres[w], pace);
+      const seconds = walkSeconds(walkMetres[w], pace);
+      if (o === target || seconds >= direct) continue;
+      walk[0][o] = seconds;
       walkFrom[0][o] = origin;
       mark(o);
     }
@@ -881,7 +883,9 @@ export class Journeys {
         mark(c);
         for (let w = walkStart[c]; w < walkStart[c + 1]; w++) {
           const o = walkTo[w];
-          const a = vk[c] + walkSeconds(walkMetres[w], pace);
+          const seconds = walkSeconds(walkMetres[w], pace);
+          if (seconds >= direct) continue;
+          const a = vk[c] + seconds;
           if (a < wk[o] && a < vk[o] && inTime(o, a)) {
             wk[o] = a;
             walkFrom[k][o] = c;
@@ -944,6 +948,9 @@ export class Journeys {
         }
         next = Math.min(next, best.departure);
         if (best.departure > end) continue;
+        // (two walks that are as long together as the one all the way spare nobody anything: as one such, #allTheWay)
+        const walked = best.legs.reduce((seconds, leg) => seconds + (leg.walk?.seconds ?? 0), 0);
+        if (walk && walked > 0 && walked >= walk.seconds) continue;
         const key = legsKey(best.legs);
         if (seen.has(key)) continue;
         seen.add(key);
@@ -1057,12 +1064,14 @@ export class Journeys {
     // Round 0: at the destination, or a walk from it, by the arrival asked for.
     const by = arriveBy - since;
     if (by < least) return null;
+    const direct = this.#allTheWay(origin, target, pace);
     need[0][target] = by;
     mark(target);
     for (let w = walkStart[target]; w < walkStart[target + 1]; w++) {
       const o = walkTo[w];
-      if (o === origin) continue;
-      const at = by - walkSeconds(walkMetres[w], pace);
+      const seconds = walkSeconds(walkMetres[w], pace);
+      if (o === origin || seconds >= direct) continue;
+      const at = by - seconds;
       if (at < least) continue;
       need[0][o] = at;
       mark(o);
@@ -1150,6 +1159,7 @@ export class Journeys {
         for (let w = walkStart[c]; w < walkStart[c + 1]; w++) {
           const o = walkTo[w];
           const seconds = walkSeconds(walkMetres[w], pace);
+          if (seconds >= direct) continue;
           if (o === origin && bk[c] - seconds >= 0) latest = Math.max(latest, bk[c] - seconds);
           least = Math.max(least, latest);
           if (bk[c] - change - seconds > nk[o] && bk[c] - change - seconds >= least + away[o]) {
@@ -1267,6 +1277,16 @@ export class Journeys {
   /** The trips of route r in the order they leave. */
   tripsOfRoute(r) {
     return [...this.routeTrips.subarray(this.routeTripStart[r], this.routeTripStart[r + 1])];
+  }
+
+  /**
+   * How long the walk all the way takes, in seconds, where the destination
+   * is a walk away from the start, else INF: a connection with a walk as long
+   * would spare the rider nothing, so none is looked for by way of one.
+   */
+  #allTheWay(origin, target, pace) {
+    for (let w = this.walkStart[origin]; w < this.walkStart[origin + 1]; w++) if (this.walkTo[w] === target) return walkSeconds(this.walkMetres[w], pace);
+    return INF;
   }
 
   /** The stations a walk away from a station (a stop index), each with the metres between their nearest platforms. */
