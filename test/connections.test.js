@@ -497,6 +497,10 @@ test('the way of a connection on the map: each ride from where one gets on to wh
   // (a walk at its start is from the stop one sets out from, one at its end to the one one goes to)
   const onFoot = connectionWay(placed(connection(walk(10), legOf('S1', 'suburban', 'A', '14:02', 'B', '14:26'), walk(3))));
   assert.deepEqual(onFoot.walks.map((ends) => ends.map(({ lat }) => near([lat])[0])), [[49, 49.1], [49.11, 49.5]]);
+  // (along the footpaths, where the server says its way)
+  const along = walk(3);
+  along.path = [49.11, 11, 49.3, 11.2, 49.5, 11];
+  assert.deepEqual(connectionWay(placed(connection(legOf('S1', 'suburban', 'A', '14:02', 'B', '14:26'), along))).walks, [[{ lat: 49.11, lon: 11 }, { lat: 49.3, lon: 11.2 }, { lat: 49.5, lon: 11 }]]);
   // (as the list has it, without its rides: nothing to draw yet)
   assert.deepEqual(connectionWay({ ...placed(OPEN), rides: undefined }), { rides: [], walks: [] });
 });
@@ -513,6 +517,10 @@ test('what the map is put on as a connection opens: all of it, from where one se
   const beside = placed(OPEN);
   beside.rides[1].stops[1].lon = 11.02;
   assert.deepEqual(box(beside), [49, 11, 49.5, 11.02]);
+  // (and the way of a walk, which can go round a lake)
+  const round = placed(OPEN);
+  round.connection = { ...round.connection, legs: round.connection.legs.map((leg) => (leg.kind === 'walk' ? { ...leg, path: [49.11, 11, 49.15, 10.9, 49.2, 11] } : leg)) };
+  assert.deepEqual(box(round), [49, 10.9, 49.5, 11.001]);
 });
 
 test('the walk alone, where one gets there on foot as well, is a row to tap: the map shows it', () => {

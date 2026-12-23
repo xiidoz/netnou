@@ -273,14 +273,14 @@ test('route geometry: straight lines first, OSM data retried with growing waits,
   await updater.check();
   assert.deepEqual([requests.head, requests.get, requests.osm], [6, 2, 4]);
   assert.equal(updater.status.message, '1 trips, 2 stations, 1 routed hops');
-  assert.deepEqual(routesLog().slice(-5), ['Routes: downloading OSM extract URL', 'Routes: reading OSM extract (0 MB)', 'Routes: 0 towns in the OSM extracts', 'Routes: routing 1 hops', 'Routes: hops routed: road 0/0, rail 0/0, subway 1/1, tram 0/0, ferry 0/0, cable 0/0']);
+  assert.deepEqual(routesLog().slice(-6), ['Routes: downloading OSM extract URL', 'Routes: reading OSM extract (0 MB)', 'Routes: 0 towns in the OSM extracts', 'Routes: routing 1 hops', 'Routes: hops routed: road 0/0, rail 0/0, subway 1/1, tram 0/0, ferry 0/0, cable 0/0', 'Routes: finding the walks of 2 stations']);
   const routed = timetables.at(-1);
   assert.equal(routed.segmentCount, 1);
   // the trip runs over the bend at node 2 instead of straight from A to B
   assert.deepEqual(routed.trip('T1', '20261003', null).path.slice(2, 4), [49.45, 11.002]);
   assert.ok(!Number.isNaN(Date.parse(routed.source.osm)));
   assert.equal(updater.routesMissing, false);
-  assert.deepEqual(fs.readdirSync(dir).sort(), ['dataset.bin', 'osm-networks.bin', 'osm-routes.bin', 'osm-towns.json.gz']);
+  assert.deepEqual(fs.readdirSync(dir).sort(), ['dataset.bin', 'osm-footpaths.bin', 'osm-networks.bin', 'osm-routes.bin', 'osm-towns.json.gz', 'osm-walks.bin']);
 
   // nothing more to do at the next check
   await updater.check();
@@ -373,7 +373,7 @@ test('the stations get their towns from the borders in the OSM extract, with the
   assert.deepEqual(timetables.map(towns), [['Alpha: -', 'Beta: -'], ['Alpha: Alphastadt', 'Beta: -']]);
   assert.ok(log.includes('Routes: 1 towns in the OSM extracts'));
   assert.equal(timetables.at(-1).segmentCount, 1);
-  assert.deepEqual(fs.readdirSync(dir).sort(), ['dataset.bin', 'osm-networks.bin', 'osm-routes.bin', 'osm-towns.json.gz']);
+  assert.deepEqual(fs.readdirSync(dir).sort(), ['dataset.bin', 'osm-footpaths.bin', 'osm-networks.bin', 'osm-routes.bin', 'osm-towns.json.gz', 'osm-walks.bin']);
   assert.deepEqual([requests.get, requests.osm], [1, 1]);
 
   // The next timetable, with one more station in the town: placed by the borders that were kept.
@@ -391,7 +391,72 @@ test('the stations get their towns from the borders in the OSM extract, with the
   assert.equal(updater.status.error, null);
   assert.deepEqual(towns(timetables.at(-1)), ['Alpha: Alphastadt', 'Beta: -', 'Gamma: Alphastadt']);
   assert.deepEqual([requests.get, requests.osm], [3, 2]);
-  assert.deepEqual(fs.readdirSync(dir).sort(), ['dataset.bin', 'osm-networks.bin', 'osm-routes.bin', 'osm-towns.json.gz']);
+  assert.deepEqual(fs.readdirSync(dir).sort(), ['dataset.bin', 'osm-footpaths.bin', 'osm-networks.bin', 'osm-routes.bin', 'osm-towns.json.gz', 'osm-walks.bin']);
+});
+
+test('the walks between stations are as long as the footpaths in the OSM extract, and by the straight line until those are read', async (t) => {
+  // Gamma is 200 m north of Beta, and the path there goes 300 m east first and back again (of more than 100 points, as
+  // a part of the network has to have)
+  const files = {
+    ...FEED,
+    'stops.txt': `${FEED['stops.txt']}C,Gamma,49.5018,11.00\n`,
+    'trips.txt': `${FEED['trips.txt']}R1,DAILY,T2\n`,
+    'stop_times.txt': `${FEED['stop_times.txt']}T2,11:00:00,11:00:00,A,0\nT2,11:12:00,11:12:00,C,1\n`,
+  };
+  const { feed, url, requests, dir, make } = await setup(t, files);
+  const east = 300 / (111_320 * Math.cos((49.5 * Math.PI) / 180));
+  const line = (from, a, b, n) => Array.from({ length: n }, (_, i) => [from + i, a[0] + ((b[0] - a[0]) * i) / (n - 1), a[1] + ((b[1] - a[1]) * i) / (n - 1)]);
+  const paths = [...line(100, [49.5, 11], [49.5, 11 + east], 60), ...line(200, [49.5018, 11 + east], [49.5018, 11], 60)];
+  const track = [[1, 49.4, 11.0001], [2, 49.45, 11.002], [3, 49.5018, 11.0001]];
+  const extract = (way) => makePbf([...track, ...paths], [[10, [1, 2, 3], { railway: 'subway' }], [11, way, { highway: 'footway' }]]);
+  feed.osm = extract(paths.map(([id]) => id));
+  const { updater, timetables, log } = make({ osmUrls: [`${url}/area.osm.pbf`] });
+  const walks = () => {
+    const { stops, walks: { start, to, metres } } = readDataset(path.join(dir, 'dataset.bin'));
+    return Object.fromEntries(['A', 'B', 'C'].map((id) => {
+      const i = Array.from({ length: stops.id.length }, (_, k) => stops.id.get(k)).indexOf(id);
+      return [id, Array.from({ length: start[i + 1] - start[i] }, (_, w) => `${stops.id.get(to[start[i] + w])} ${metres[start[i] + w]}`)];
+    }));
+  };
+
+  feed.osm = null;
+  await updater.check();
+  assert.deepEqual(walks(), { A: [], B: ['C 260'], C: ['B 260'] });
+  feed.osm = extract(paths.map(([id]) => id));
+  updater.routesRetryAt = Date.now();
+  await updater.check();
+  assert.equal(updater.status.error, null);
+  assert.deepEqual(walks(), { A: [], B: ['C 800'], C: ['B 800'] });
+  assert.ok(log.includes('Routes: finding the walks of 3 stations'));
+  assert.equal(updater.routesMissing, false);
+  assert.equal(requests.osm, 2);
+
+  // The next timetable: the walks are kept.
+  feed.etag = '"v2"';
+  await updater.check();
+  assert.deepEqual(walks(), { A: [], B: ['C 800'], C: ['B 800'] });
+  assert.equal(log.filter((text) => text.includes('finding the walks')).at(-1), 'Routes: finding the walks of 0 stations, 3 kept from before');
+  assert.equal(requests.osm, 2);
+
+  // Footpaths that are missing are read again, from the extract with everything else …
+  const { fetchedAt } = readDataset(path.join(dir, 'osm-footpaths.bin'));
+  fs.rmSync(path.join(dir, 'osm-footpaths.bin'));
+  feed.osm = null;
+  feed.etag = '"v3"';
+  await updater.check();
+  // … and while that cannot be had, the routes stay on the networks there are; it is tried again
+  assert.equal(requests.osm, 3);
+  assert.equal(timetables.at(-1).segmentCount, 2);
+  assert.deepEqual(walks(), { A: [], B: ['C 260'], C: ['B 260'] });
+  assert.equal(updater.routesMissing, true);
+  assert.match(log.at(-1), /^Routes: .+, next attempt in 60 min$/);
+  feed.osm = extract(paths.map(([id]) => id));
+  updater.routesRetryAt = Date.now();
+  await updater.check();
+  assert.deepEqual(walks(), { A: [], B: ['C 800'], C: ['B 800'] });
+  assert.equal(updater.routesMissing, false);
+  assert.notEqual(readDataset(path.join(dir, 'osm-footpaths.bin')).fetchedAt, fetchedAt);
+  assert.equal(readDataset(path.join(dir, 'osm-footpaths.bin')).fetchedAt, readDataset(path.join(dir, 'osm-networks.bin')).fetchedAt);
 });
 
 test('the platforms of a stop whose names an address writes alike once their town is known are one stop (#299)', async (t) => {

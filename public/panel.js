@@ -246,30 +246,36 @@ export function stepPace(pace, key) {
 /** How many minutes a pace takes for 1 km, as a figure to compare it by: the way itself, nothing on top. */
 export const kmMinutes = (pace) => Math.round(60 / pace);
 
-/** How far apart the two ends of a walk may be, in metres: the nearest platforms of two stations, or where a rider is and a stop. */
+/** How far apart the two ends of a walk may be where only the straight line between them is known, in metres: where a rider is and a stop. */
 export const WALK_M = 1000;
 
 /**
- * How long a walk takes, in seconds: the straight line between its two ends
- * made 30 % longer for the way around buildings and across streets, at the
- * pace in km/h, in whole minutes, rounded up. A pace that is not offered
- * counts as the usual one.
+ * How long the way of a walk is where only the straight line between its two
+ * ends is known, in whole metres: 30 % longer, for the way around buildings
+ * and across streets. On the footpaths of OpenStreetMap (#449) it is that on
+ * average.
+ */
+export const estimated = (straight) => Math.round((Math.round(straight) * 13) / 10);
+
+/**
+ * How long a walk takes, in seconds, by the metres of its way at the pace in
+ * km/h: in whole minutes, rounded up. A pace that is not offered counts as
+ * the usual one.
  */
 export function walkSeconds(metres, pace) {
   const kmh = PACES.includes(pace) ? pace : PACE;
-  // (metres × 1.3 / (km/h ÷ 3.6) seconds is metres × 39 / (500 × km/h) minutes:
-  // in whole numbers, so that 26 minutes do not come out as 26.0000001)
-  return Math.ceil((Math.round(metres) * 39) / (500 * kmh)) * 60;
+  // (metres / (km/h ÷ 3.6) seconds is metres × 3 / (50 × km/h) minutes: in
+  // whole numbers, so that 26 minutes do not come out as 26.0000001)
+  return Math.ceil((Math.round(metres) * 3) / (50 * kmh)) * 60;
 }
 
 /**
- * How long a walk is said to be, in metres: what its minutes are counted from
- * (walkSeconds), the straight line made 30 % longer, to 10 m, so that the
- * metres and the minutes agree (#430). At least 10: the platforms of two
+ * How long a walk is said to be, in metres: the way its minutes are counted
+ * from (walkSeconds), to 10 m (#430). At least 10: the platforms of two
  * stations on one spot are still two platforms.
  */
 export function countedMetres(metres) {
-  return Math.max(10, Math.round((Math.round(metres) * 13) / 100) * 10);
+  return Math.max(10, Math.round(metres / 10) * 10);
 }
 
 /** Where the list from a trip's arrival starts: the minute it is shown to arrive in (leavesAt), plus the minutes to change. */
@@ -672,7 +678,7 @@ const THERE_M = 30;
  */
 export function fromPlace(data, place, pace) {
   const apart = ({ lat, lon }) => metresBetween(place.lat, place.lon, lat, lon);
-  const onFoot = (metres) => ({ metres: countedMetres(metres), minutes: walkSeconds(metres, pace) / 60 });
+  const onFoot = (straight) => ({ metres: countedMetres(estimated(straight)), minutes: walkSeconds(estimated(straight), pace) / 60 });
   const walked = (connection) => {
     const first = connection.legs.findIndex((leg) => leg.kind === 'ride');
     const metres = apart(connection.legs[first].from);
@@ -706,7 +712,7 @@ const AT_STOP_M = 150;
 export function startFrom(position, goal, near, pace) {
   if (position.accuracy > VAGUE_M) return { why: 'vague' };
   const metres = metresBetween(position.lat, position.lon, goal.lat, goal.lon);
-  const walk = { metres: countedMetres(metres), minutes: walkSeconds(metres, pace) / 60 };
+  const walk = { metres: countedMetres(estimated(metres)), minutes: walkSeconds(estimated(metres), pace) / 60 };
   if (metres < AT_STOP_M) return { why: 'there', walk };
   if (near[0]?.metres <= WALK_M) return { start: near[0] };
   return metres <= WALK_M ? { why: 'walk', walk } : { why: 'far' };
@@ -913,12 +919,16 @@ export function connectionTitle({ from, to, connection }, { t, time }) {
   return t('address.connectionTitle', { times: `${time(connectionLeaves(connection))} – ${time(connectionArrives(connection))}`, from: said(from), to: said(to) });
 }
 
+/** The points of a way [lat, lon, …] as { lat, lon } each. */
+export const pointsOf = (path) => Array.from({ length: path.length / 2 }, (_, i) => ({ lat: path[2 * i], lon: path[2 * i + 1] }));
+
 /**
  * The way of an open connection on the map (#430): each ride with its way and
- * its stops, from where one gets on to where one gets off, and the two ends
- * of each walk. Without its rides, as the list has it, there is none yet.
+ * its stops, from where one gets on to where one gets off, and each walk
+ * along its way, or straight from its one end to the other where the server
+ * says none. Without its rides, as the list has it, there is none yet.
  * @param data as api/connection answers
- * @returns { rides: [{ path, mode, stops }], walks: [[{ lat, lon }, { lat, lon }]] }
+ * @returns { rides: [{ path, mode, stops }], walks: [[{ lat, lon }, …]] }
  */
 export function connectionWay({ from, to, place, connection: { legs }, rides }) {
   if (!rides) return { rides: [], walks: [] };
@@ -928,7 +938,7 @@ export function connectionWay({ from, to, place, connection: { legs }, rides }) 
   legs.forEach((leg) => {
     if (leg.kind === 'walk') {
       const next = rides[drawn.length]?.stops[0] ?? to;
-      walks.push([at, next]);
+      walks.push(leg.path ? pointsOf(leg.path) : [at, next]);
       return;
     }
     const { path, stops } = rides[drawn.length];
@@ -941,13 +951,13 @@ export function connectionWay({ from, to, place, connection: { legs }, rides }) 
 /**
  * The places the map is put on as a connection opens (#430), as a flat list
  * [lat, lon, …]: all of it, as a line's – the way of each ride with its
- * stops, and the two stops it is between, whose marks can be beside where the
- * rides stop, or a walk away; from where the rider is, that place for the
+ * stops, that of each walk, and the two stops it is between, whose marks can be
+ * beside where the rides stop, or a walk away; from where the rider is, that place for the
  * first of them.
  * @param data as api/connection answers, with its rides
  */
 export function wholeWay({ from, to, place, connection, rides }) {
-  return [...rides.flatMap(({ path }) => path), ...[connection.legs[0].own ? place : from, ...rides.flatMap(({ stops }) => stops), to].flatMap(({ lat, lon }) => [lat, lon])];
+  return [...rides.flatMap(({ path }) => path), ...connection.legs.flatMap(({ kind, path }) => (kind === 'walk' && path) || []), ...[connection.legs[0].own ? place : from, ...rides.flatMap(({ stops }) => stops), to].flatMap(({ lat, lon }) => [lat, lon])];
 }
 
 /**

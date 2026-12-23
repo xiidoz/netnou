@@ -24,6 +24,7 @@ import { leavesAt } from '../../public/panel.js';
 import { NETS } from './network.js';
 import { searchList } from './search-list.js';
 import { addDays, localDate, serviceDayStart } from './time.js';
+import { platformsByStation } from './walks.js';
 
 // The ids are part of the API; the page has a colour and a label for each.
 // 'cable' stands for cable cars and monorails, funiculars and rack railways
@@ -130,17 +131,14 @@ const HORIZON_S = 90;
 // In the reduced form of a vehicle (see lite()) the browser gets its position
 // now and this many seconds ahead.
 export const LITE_AHEAD_S = 60;
-// A stop is close enough to change to on foot where one of its platforms is
-// this near one of the stop's (#428; the connection search of #429 too).
-export const NEARBY_M = 400;
+// A stop is close enough to change to on foot, for the departures of another
+// (#428), where the way there is no longer than this.
+export const NEARBY_M = 520;
 // With the stops close by, a list has as many of a stop's own departures as it
 // would alone and theirs in that time, at most this many times as many in all
 // (#428): at a hub its own 40 departures reach 17 minutes ahead, all 40 of
 // them together 8.
 const NEAR_TIMES = 3;
-// The squares of the platforms by place (nearbyStations): 0.005°, about 550 m
-// north to south and less east to west, 360 m at 49°.
-const NEARBY_CELL = 0.005;
 
 const round5 = (x) => Math.round(x * 1e5) / 1e5;
 // Modes of a station whose stops are this near each other are at one of its
@@ -620,6 +618,10 @@ export class Schedule {
     const stopCount = this.stops.id.length;
     this.stationOf = new Int32Array(stopCount);
     for (let i = 0; i < stopCount; i++) this.stationOf[i] = this.stops.parent[i] >= 0 ? this.stops.parent[i] : i;
+    // The walks between them (#449, walks.js): from station s to the stations
+    // to[start[s]] to to[start[s + 1] - 1], nearest first, each with the metres
+    // of the way.
+    this.walks = data.walks ?? { start: new Int32Array(stopCount + 1), to: new Int32Array(0), metres: new Uint16Array(0) };
   }
 
   /** The stops of trip t, as indexes of stops, in the order it calls at them. */
@@ -1721,44 +1723,28 @@ export class Timetable extends Schedule {
 
   /**
    * The stations close enough to a station to change to on foot (#428): those
-   * something leaves from with a platform within `metres` of one of its
-   * platforms, nearest first, each with how far it is for a walk
-   * (metresBetween), as a connection between the two has it.
+   * something leaves from with a way there of no more than `metres`, nearest
+   * first, each with how long the way is, as a connection between the two has
+   * it.
    */
   nearbyStations(station, metres = NEARBY_M) {
-    const { cells, platformsOf } = (this.nearbyIndex ??= this.#nearbyIndex());
-    const { lat, lon } = this.stops;
-    const best = new Map(); // station → metres of its nearest platform
-    for (const from of platformsOf.get(station) ?? [station]) {
-      const [row, col] = [Math.floor(lat[from] / NEARBY_CELL), Math.floor(lon[from] / NEARBY_CELL)];
-      // (how many squares each way: a degree of longitude is the shorter the further north)
-      const reach = Math.ceil(metres / (NEARBY_CELL * 111_320));
-      const across = Math.ceil(metres / (NEARBY_CELL * 111_320 * Math.cos((lat[from] * Math.PI) / 180)));
-      for (let r = row - reach; r <= row + reach; r++) {
-        for (let c = col - across; c <= col + across; c++) {
-          for (const to of cells.get(`${r} ${c}`) ?? []) {
-            const other = this.stationOf[to];
-            if (other === station) continue;
-            const far = metresApart(lat[from], lon[from], lat[to], lon[to]);
-            if (far <= metres && !(best.get(other) <= far)) best.set(other, far);
-          }
-        }
-      }
-    }
-    return [...best.keys()].map((found) => ({ station: found, metres: this.metresBetween(station, found) })).sort((a, b) => a.metres - b.metres || a.station - b.station);
+    const { start, to, metres: ways } = this.walks;
+    const near = [];
+    for (let w = start[station]; w < start[station + 1] && ways[w] <= metres; w++) if (this.#leavesFrom(to[w])) near.push({ station: to[w], metres: ways[w] });
+    return near;
   }
 
-  /**
-   * How far apart two stations are for a walk between them, in metres: their
-   * nearest platforms of those a trip calls at, as the search measures the
-   * walks of a connection (#429). Null where no trip calls at one of them.
-   */
+  /** How long the way on foot from one station to another is, in metres, or null where it is longer than any that is kept (walks.js), or no trip calls at one of them. */
   metresBetween(station, other) {
-    const { platformsOf } = (this.nearbyIndex ??= this.#nearbyIndex());
-    const { lat, lon } = this.stops;
-    let least = Infinity;
-    for (const from of platformsOf.get(station) ?? []) for (const to of platformsOf.get(other) ?? []) least = Math.min(least, metresApart(lat[from], lon[from], lat[to], lon[to]));
-    return least === Infinity ? null : Math.round(least);
+    const { start, to, metres } = this.walks;
+    for (let w = start[station]; w < start[station + 1]; w++) if (to[w] === other) return metres[w];
+    return null;
+  }
+
+  /** The platforms of a station that a trip calls at. */
+  platformsOf(station) {
+    const { start, list } = (this.calledAt ??= platformsByStation(this.stops.parent, this.patternStops));
+    return list.subarray(start[station], start[station + 1]);
   }
 
   /**
@@ -1775,27 +1761,16 @@ export class Timetable extends Schedule {
     return true;
   }
 
-  /** The platforms something leaves from, in squares by place; and every platform a trip calls at, by its station. */
-  #nearbyIndex() {
-    const cells = new Map();
-    const platformsOf = new Map();
-    const leaves = new Set();
-    for (let pattern = 0; pattern + 1 < this.patternStart.length; pattern++) {
-      for (let k = this.patternStart[pattern]; k < this.patternStart[pattern + 1]; k++) {
-        const stop = this.patternStops[k];
-        const station = this.stationOf[stop];
-        if (!platformsOf.has(station)) platformsOf.set(station, new Set());
-        platformsOf.get(station).add(stop);
-        // (the last stop of a pattern: nothing leaves from there)
-        if (k + 1 < this.patternStart[pattern + 1]) leaves.add(stop);
+  /** Whether anything leaves from a station: trips may only end there. */
+  #leavesFrom(station) {
+    if (!this.leaves) {
+      this.leaves = new Uint8Array(this.stationOf.length);
+      // (all stops of a pattern but its last)
+      for (let pattern = 0; pattern + 1 < this.patternStart.length; pattern++) {
+        for (let k = this.patternStart[pattern]; k + 1 < this.patternStart[pattern + 1]; k++) this.leaves[this.stationOf[this.patternStops[k]]] = 1;
       }
     }
-    for (const stop of leaves) {
-      const key = `${Math.floor(this.stops.lat[stop] / NEARBY_CELL)} ${Math.floor(this.stops.lon[stop] / NEARBY_CELL)}`;
-      if (!cells.has(key)) cells.set(key, []);
-      cells.get(key).push(stop);
-    }
-    return { cells, platformsOf };
+    return this.leaves[station] === 1;
   }
 
   /**

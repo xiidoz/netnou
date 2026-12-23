@@ -567,6 +567,7 @@ function assemble({ area, stops, towns = [], districts = [], routes, headsigns, 
       block: column(block),
     },
     segments: null,
+    walks: null,
   };
   // (what was only needed to get here; the search that follows needs room of its own)
   collector.index.clear();
@@ -606,8 +607,10 @@ export function packDataset({ area = null, stops, towns = [], districts = [], ro
 //   version    DATASET_VERSION
 //   area       what the dataset was cut for: the area and the operators
 //              (scopeId in area.js)
-//   source     { etag, lastModified, importedAt, osm } – which feed and OSM
-//              data it was made from; added by import-worker.js
+//   source     { etag, lastModified, importedAt, osm, networks, footpaths }
+//              – which feed and OSM data it was made from, and the versions
+//              of the networks and footpaths read from the latter; added by
+//              import-worker.js
 //   stops      { id: texts, byId: the stops in the order of their ids,
 //                name, platform, lat, lon, parent: stop index or -1,
 //                region: 1 if in the area or within NEAR.region of it, else
@@ -652,6 +655,9 @@ export function packDataset({ area = null, stops, towns = [], districts = [], ro
 //              { nets, net, key, start, origin, step, share }, each point
 //              as its step from the one before, see buildSegments in
 //              shapes.js
+//   walks      the stations one can walk to from each and how long the way
+//              is, or null; added by import-worker.js: { start, to,
+//              metres }, see buildWalks in walks.js
 
 /**
  * @param options.area the area, or null for an instance without one: every stop of the feed counts

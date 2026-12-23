@@ -15,6 +15,8 @@ import { Marks } from './osmpbf.js';
 // Bump when footWay or anything in the file changes: the extracts are then
 // read again, and all walks found anew.
 export const FOOTPATHS_VERSION = 1;
+/** What they are kept in, in the data directory. */
+export const FOOTPATHS_FILE = 'osm-footpaths.bin';
 
 /** What of an extract footWay looks at (readPbfWays). */
 export const FOOT_KEYS = ['highway', 'railway', 'public_transport'];

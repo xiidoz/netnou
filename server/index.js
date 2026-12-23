@@ -13,10 +13,11 @@ import { kilometres } from '../public/search.js';
 import { townToShow } from '../public/stops.js';
 import { loadConfig, parseBox, parsePlace } from './config.js';
 import { Addresses, KeptNumbers, stopTitle } from './lib/addresses.js';
-import { alongRides, connectionOf, hasRun, readRides } from './lib/connection.js';
+import { alongRides, connectionOf, hasRun, readRides, waysOnFoot } from './lib/connection.js';
 import { facts } from './lib/facts.js';
 import { FeedUpdater } from './lib/feed.js';
 import { publicPath } from './lib/files.js';
+import { FOOTPATHS_FILE, Footpaths } from './lib/footpaths.js';
 import { answerOf, JourneyThread, stationFor } from './lib/journeys-thread.js';
 import { MAX_RIDES, PACE, paceOf, walksTo } from './lib/journeys.js';
 import { RealtimePoller } from './lib/realtime.js';
@@ -26,6 +27,7 @@ import { sharesFor, thinOut, ZOOM_ALL, ZOOM_MIN } from './lib/thinning.js';
 import { LITE_AHEAD_S, MODES, lite } from './lib/timetable.js';
 import { describeBuild, githubReleases, UpdateChecker } from './lib/update.js';
 import { reportedAs, Visits } from './lib/visits.js';
+import { WalkWays } from './lib/walks.js';
 
 const log = (message) => console.log(`${new Date().toISOString()} ${message}`);
 
@@ -45,6 +47,8 @@ const homepage = pkg.homepage.replace(/#.*$/, '');
 const userAgent = `Netnou/${build.version} (+${homepage})`;
 
 let timetable = null;
+// The ways of the walks between its stops, looked up on the footpaths the import keeps (#449).
+let walkWays = null;
 
 const realtime = new RealtimePoller({
   url: config.realtimeUrl,
@@ -79,6 +83,7 @@ const feed = new FeedUpdater({
   log,
   onTimetable(next) {
     timetable = next;
+    walkWays = new WalkWays(new Footpaths(path.join(config.dataDir, FOOTPATHS_FILE)), next.stops);
     // Trip ids are only valid within one feed version.
     realtime.reset();
     journeys.reset();
@@ -472,19 +477,21 @@ const todayOf = (known) => ({ date: known.date, first: known.first, last: known.
 /**
  * What api/journeys answers (#430): the connections found, each with its
  * address, the two stops as the page names and draws them and the address of
- * their list; and of each ride whether its stop has the name of its line in
+ * their list; the way of the walk all the way as its `path`; and of each ride whether its stop has the name of its line in
  * two kinds that day, whose badge then says the kind (todayOf).
  */
 function journeysAnswer(answer, from, to, now) {
   const ends = endsOf(from, to);
   const { list, ...given } = connectionsAnswer(answer, ends, now);
+  const path = given.walk && walkWays.way(timetable.platformsOf(from), timetable.platformsOf(to));
+  if (path) given.walk.path = path;
   return { ...given, ...ends, path: list };
 }
 
 /**
  * What api/connection answers (#430): one connection as it is now, as
- * api/journeys has it, the two stops it is between, and each ride's stops and
- * way (Timetable.ride); when the vehicles of the lines it takes are on the way
+ * api/journeys has it, the way of each of its walks as `path`, the two stops
+ * it is between, and each ride's stops and way (Timetable.ride); when the vehicles of the lines it takes are on the way
  * one rides (alongRides); its address, and that of the list it is of. Null
  * where the timetable does not have it.
  * @param rides as readRides() has them
@@ -495,6 +502,7 @@ function connectionAnswer(rides, from, to, pace, now) {
   if (!connection) return null;
   const ends = endsOf(from, to);
   const { connections: [given], list } = connectionsAnswer({ timetable, connections: [connection], walk: null, later: null }, ends, now);
+  waysOnFoot(timetable, connection.legs, walkWays).forEach((path, k) => path && (given.legs[k].path = path));
   return {
     now,
     ...ends,
