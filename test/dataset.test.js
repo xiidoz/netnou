@@ -8,7 +8,7 @@ import path from 'node:path';
 import { after, test } from 'node:test';
 import { Worker } from 'node:worker_threads';
 import { Area } from '../server/lib/area.js';
-import { SharedLists, Texts, byteOrder, datasetFrom, loadDataset, readDataset, readDatasetHead, writeDataset } from '../server/lib/dataset.js';
+import { ColumnFile, SharedLists, Texts, byteOrder, datasetFrom, loadDataset, readDataset, readDatasetHead, writeDataset } from '../server/lib/dataset.js';
 import { buildDataset, packDataset } from '../server/lib/importer.js';
 import { Timetable } from '../server/lib/timetable.js';
 import { makeZip } from './helpers.js';
@@ -76,6 +76,25 @@ test('what is small in a dataset is read without its columns', () => {
   assert.deepEqual(readDataset(file).nets.road.f, Uint16Array.of(100, 130));
   fs.writeFileSync(file, 'no dataset');
   assert.throws(() => readDatasetHead(file), /not a dataset/);
+});
+
+test('parts of the columns of a stored file are read without the rest of it, also once another file has its name', (t) => {
+  const file = path.join(dir, 'parts.bin');
+  const write = (first) => writeDataset(file, { version: 3, area: 'x', nested: { steps: Int16Array.from([-1, 2, -3, 4, 5]) }, far: Int32Array.from([first, 20, 30, 40]), none: new Int32Array(0) });
+  write(10);
+  const open = new ColumnFile(file);
+  t.after(() => open.close());
+  assert.deepEqual([open.data.version, open.data.area, open.data.far.count], [3, 'x', 4]);
+  assert.deepEqual(open.read(open.data.far, 1, 3), Int32Array.from([20, 30]));
+  assert.deepEqual(open.read(open.data.nested.steps, 2), Int16Array.from([-3, 4, 5]));
+  assert.deepEqual(open.read(open.data.nested.steps), Int16Array.from([-1, 2, -3, 4, 5]));
+  assert.equal(open.read(open.data.none).length, 0);
+  assert.throws(() => open.read({ type: 'Int32Array', offset: 0, count: 1e6 }), /unexpected end of file/);
+  assert.throws(() => new ColumnFile(import.meta.filename), /not a dataset/);
+  // (as an import does while the server reads the one before; Windows lets no open file be replaced)
+  if (process.platform === 'win32') return;
+  write(11);
+  assert.deepEqual(open.read(open.data.far, 0, 2), Int32Array.from([10, 20]));
 });
 
 test('a dataset is loaded into memory that threads share, and each lays its own over it', async () => {
