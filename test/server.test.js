@@ -1300,11 +1300,15 @@ test('a zoomed-out map of a large instance is thinned out', async () => {
     const stopsAt = async (more) => [...new Set((await get(`/api/departures?station=A100&near=1${more}`)).json.departures.flatMap((dep) => dep.stop ?? []))].toSorted();
     const [near5, near10] = [5, 7].map((n) => Array.from({ length: 2 * n + 1 }, (_, i) => `Anfang ${100 - n + i}`).filter((name) => name !== 'Anfang 100').toSorted());
     for (const [more, stops] of [['&walk=5', near5], ['&walk=5&pace=7', near10], ['', near10], ['&walk=10', near10], ['&walk=30', near10], ['&walk=x', near10]]) assert.deepEqual(await stopsAt(more), stops, more || 'no longest walk');
-    // (to a stop 9 minutes away along the road, and one 18 minutes away: the walk alone)
-    const walkTo = async (stop, more) => (await get(`/api/journeys?from=A100&to=${stop}${more}`)).json.walk;
-    for (const [more, near, far] of [['&walk=5', null, null], ['', 9, null], ['&walk=15', 9, null], ['&walk=20', 9, 18], ['&walk=30', 9, 18], ['&walk=17', 9, null]]) {
-      assert.deepEqual([(await walkTo('A90', more))?.minutes ?? null, (await walkTo('A80', more))?.minutes ?? null], [near, far], more || 'no longest walk');
+    // (to where a bus goes, 18 minutes away on foot: the walk alone beside it; and along the road, where none goes, the walk whatever is asked for)
+    const walk = async (from, to, more) => {
+      const { connections, walk: alone } = (await get(`/api/journeys?from=${from}&to=${to}${more}`)).json;
+      return [connections.length > 0, alone?.minutes ?? null];
+    };
+    for (const [more, minutes] of [['&walk=5', null], ['', null], ['&walk=15', null], ['&walk=20', 18], ['&walk=30', 18], ['&walk=17', null]]) {
+      assert.deepEqual(await walk('A100', 'B100', more), [true, minutes], more || 'no longest walk');
     }
+    assert.deepEqual([await walk('A100', 'A90', '&walk=5'), await walk('A100', 'A80', '&walk=5')], [[false, 9], [false, 18]]);
 
     // A line that a visitor has picked is on the map whole, and so is a vehicle.
     const line = (await get(`/api/vehicles?${everywhere}&detail=lite&zoom=5&line=2&mode=bus&agency=Testbetrieb`)).json;

@@ -263,9 +263,6 @@ export const reachOf = (minutes, pace) => Math.floor((minutes * 50 * paceOf(pace
 /** How many minutes a pace takes for 1 km, as a figure to compare it by: the way itself, nothing on top. */
 export const kmMinutes = (pace) => Math.round(60 / pace);
 
-/** How far apart the two ends of a walk may be where only the straight line between them is known, in metres: where a rider is and a stop. */
-export const WALK_M = 1000;
-
 /**
  * How long the way of a walk is where only the straight line between its two
  * ends is known, in whole metres: 30 % longer, for the way around buildings
@@ -596,9 +593,6 @@ function arrivalRow(arrival, context) {
 
 // ---------- the connections from a stop to another (#430) ----------
 
-// The names of the walking paces, in the order of PACES.
-const PACE_NAMES = ['pace.verySlow', 'pace.slow', 'pace.normal', 'pace.fast', 'pace.veryFast'];
-
 /** When a ride is shown to leave where one gets on, and to get to where one gets off (leavesAt). */
 const rideLeaves = ({ from }) => leavesAt({ planned: from.dep, delay: from.depDelay });
 const rideArrives = ({ until }) => leavesAt({ planned: until.arr, delay: until.arrDelay });
@@ -682,20 +676,35 @@ export function mergeConnections(shown, fresh) {
 // knows its place no better than that.
 const THERE_M = 30;
 
+/** A walk of which only the straight line is known, in metres, as it is reckoned at a pace: { metres, minutes }. */
+const reckoned = (straight, pace) => ({ metres: countedMetres(estimated(straight)), minutes: walkSeconds(estimated(straight), pace) / 60 });
+/** The longest walk that is offered where nothing is nearer, whatever a rider has set, in minutes (#449). */
+const FURTHEST = WALKS.at(-1);
+
 /**
  * An answer from the stop next to the rider, with where they are as its
  * beginning (#430): before the first ride the walk from there to where it
- * leaves (`own`), in place of one from the stop, and the walk alone where the
- * destination is within WALK_M of them, without the connections one would walk
- * as far for. The page reckons it by itself, for its list and for an open
- * connection: where a rider is goes to no server.
+ * leaves (`own`), in place of one from the stop, and the walk alone where
+ * that is not too long, without the connections one would walk as far for.
+ * The page reckons it by itself, for its list and for an open connection:
+ * where a rider is goes to no server.
+ *
+ * None of a list begins with a longer walk than they want (#449), but for
+ * those from the nearest stop, however far that is: then the list says so
+ * (`farther`, the minutes to it), and has no stop that is further still. What
+ * it has shown stays, as their position trembles. And where that leaves
+ * nothing, it has what there is rather than none.
  * @param data as api/journeys or api/connection answers
  * @param place { lat, lon } where the rider is
  * @param pace their walking pace in km/h
+ * @param walk their longest walk in minutes
+ * @param mine how far the stop was, in metres, as it was found to be the nearest to them
+ * @param seen the connections the list has shown, by connectionKey
+ * @param settled whether no later ones are looked for
  */
-export function fromPlace(data, place, pace) {
+export function fromPlace(data, place, { pace, walk: longest, mine = 0, seen = null, settled = false }) {
   const apart = ({ lat, lon }) => metresBetween(place.lat, place.lon, lat, lon);
-  const onFoot = (straight) => ({ metres: countedMetres(estimated(straight)), minutes: walkSeconds(estimated(straight), pace) / 60 });
+  const onFoot = (straight) => reckoned(straight, pace);
   const walked = (connection) => {
     const first = connection.legs.findIndex((leg) => leg.kind === 'ride');
     const metres = apart(connection.legs[first].from);
@@ -704,9 +713,20 @@ export function fromPlace(data, place, pace) {
     return { ...connection, legs: metres < THERE_M ? legs : [{ kind: 'walk', own: true, ...onFoot(metres) }, ...legs] };
   };
   if (data.connection) return { ...data, place, connection: walked(data.connection) };
-  const walk = apart(data.to) <= WALK_M ? onFoot(apart(data.to)) : null;
+  const [toStart, allTheWay] = [data.from, data.to].map((stop) => onFoot(apart(stop)));
+  const most = Math.max(longest, toStart.minutes || 0);
   const afoot = ({ legs }) => legs.reduce((sum, leg) => sum + (leg.kind === 'walk' ? leg.metres : 0), 0);
-  return { ...data, place, walk, connections: data.connections.map(walked).filter((one) => !walk || afoot(one) < walk.metres) };
+  const own = ({ legs }) => (legs[0].own ? legs[0].minutes : 0);
+  const fromStart = (one) => firstRide(one).from.station === data.from.id;
+  const all = data.connections.map(walked).filter((one) => !(afoot(one) >= allTheWay.metres));
+  const wanted = all.filter((one) => own(one) <= most || fromStart(one) || seen?.has(connectionKey(one)));
+  const connections = wanted.length || !settled ? wanted : all;
+  // (where it was that far as they started from it: they may have gone on since; to the platform a ride leaves from, as its row says)
+  const farther = onFoot(mine).minutes > longest ? Math.min(...(connections.length ? connections.map(own) : [toStart.minutes])) : 0;
+  return {
+    ...data, place, connections, farther: farther > longest ? farther : null,
+    walk: allTheWay.minutes <= (settled && !connections.length ? Math.max(most, FURTHEST) : most) ? allTheWay : null,
+  };
 }
 
 // How far from the true place a rider's own may be to start from: as they walk to a stop, a few streets.
@@ -724,15 +744,17 @@ const AT_STOP_M = 150;
  * @param pace their walking pace in km/h
  * @returns { start } or { why }: that the place is only roughly known
  *   ('vague'), that they are at the stop to go to ('there') or only that one
- *   is within WALK_M ('walk'), both with the `walk` there, or none ('far')
+ *   is no further than FURTHEST ('walk'), both with the `walk` there, or none
+ *   is ('far'). The nearest is started from also where it is a longer walk
+ *   than they want (#449, fromPlace)
  */
 export function startFrom(position, goal, near, pace) {
   if (position.accuracy > VAGUE_M) return { why: 'vague' };
   const metres = metresBetween(position.lat, position.lon, goal.lat, goal.lon);
-  const walk = { metres: countedMetres(estimated(metres)), minutes: walkSeconds(estimated(metres), pace) / 60 };
+  const walk = reckoned(metres, pace);
   if (metres < AT_STOP_M) return { why: 'there', walk };
-  if (near[0]?.metres <= WALK_M) return { start: near[0] };
-  return metres <= WALK_M ? { why: 'walk', walk } : { why: 'far' };
+  if (near.length && reckoned(near[0].metres, pace).minutes <= FURTHEST) return { start: near[0] };
+  return walk.minutes <= FURTHEST ? { why: 'walk', walk } : { why: 'far' };
 }
 
 const firstRide = ({ legs }) => legs.find((leg) => leg.kind === 'ride');
@@ -1181,17 +1203,17 @@ export const whereKeys = (context, name) => waysSaid(context, name).map((said, k
  * The head of the connections from a stop to another: the two in a box, start
  * above destination, each a button that asks for another one, and beside it
  * one that swaps them; the start is the rider's own place where the list is
- * from there (fromPlace). Below, the minutes to change and the walking pace
- * they are searched with, which open the settings at them. Each of these is
- * named by what it shows, which speech input says, and described by what it
- * does (WCAG 2.5.3). The heading is spoken only: the box says it to those who
+ * from there (fromPlace). Below, the minutes to change and the longest walk
+ * they are searched with, which open the settings at them; and where the
+ * nearest stop to the rider is further than that, so much, with a sign that
+ * draws the eye to it (#449). Each of these is named by what it shows, which
+ * speech input says, and described by what it does (WCAG 2.5.3). The heading is spoken only: the box says it to those who
  * see it; seen as well where no way back stands above the box (`alone`).
- * @param data { from: { name, town }, to: { name, town }, place }
- * @param context { change, pace, settingsOpen, alone }
+ * @param data { from: { name, town }, to: { name, town }, place, farther }
+ * @param context { change, walk, settingsOpen, alone }
  */
-export function journeysHead({ from, to, place }, context, ...more) {
-  const { t, lang, change, pace } = context;
-  const paceSaid = t('journeys.pace', { step: t(PACE_NAMES[PACES.indexOf(pace)]).toLocaleLowerCase(lang) });
+export function journeysHead({ from, to, place, farther }, context, ...more) {
+  const { t, lang, change, walk } = context;
   const link = (name, text) => h('button', { type: 'button', class: `link ${name}`, 'aria-expanded': String(Boolean(context.settingsOpen)), 'aria-controls': 'settings', 'aria-describedby': `${name}-said`, 'data-focus': name }, text);
   const townOf = ({ name, town }) => townToShow(name, town);
   const said = (stop) => (townOf(stop) ? t('address.stopWithTown', { stop: stop.name, town: townOf(stop) }) : stop.name);
@@ -1205,7 +1227,8 @@ export function journeysHead({ from, to, place }, context, ...more) {
       h('button', { type: 'button', class: 'swap', 'aria-label': t('journeys.swap'), title: t('journeys.swap'), 'data-focus': 'swap' }, iconOf(mdiSwapVertical))),
     h('p', { class: 'facts journey-facts' },
       h('span', { id: 'least-said', hidden: true }, t('arrival.leastSaid', { count: change })), link('least', `${t('arrival.least', { count: change })} ${t('arrival.change')}`), ' · ',
-      h('span', { id: 'pace-said', hidden: true }, t('journeys.change', { what: firstUp(paceSaid, lang) })), link('pace', paceSaid)),
+      h('span', { id: 'longest-said', hidden: true }, t('journeys.change', { what: [t('longest.label'), t('change.said', { count: walk })].join(commaOf(lang)) })), link('longest', t('journeys.longest', { count: walk }))),
+    farther ? h('p', { class: 'farther' }, iconOf(mdiInformationOutline), h('span', {}, t('place.farther', { count: farther }))) : null,
     ...more,
     context.ran ? h('p', { class: 'ran' }, t('connection.gone', { time: context.time(context.ran) })) : null);
 }

@@ -17,7 +17,7 @@
 // It is meant to run in a thread of its own (journeys-worker.js), which lays
 // a Schedule over the bytes of the dataset the server already has.
 
-import { countedMetres, PACE, PACES, paceOf, reachOf, WALK, walkOf, walkSeconds } from '../../public/panel.js';
+import { countedMetres, PACE, PACES, paceOf, reachOf, WALK, walkOf, WALKS, walkSeconds } from '../../public/panel.js';
 import { addDays, localDate, serviceDayStart } from './time.js';
 
 /** How many connections one answer holds. */
@@ -888,7 +888,8 @@ export class Journeys {
    * way; and the next search starts a minute after the earliest of them.
    * @returns { connections: [{ departure, arrival, changes, legs }],
    *   walk: { metres, seconds } where the destination is a walk of no more
-   *   than `longest` minutes away, or null; later: the time to ask from for the next ones, or null }
+   *   than `longest` minutes away, or of the longest one can set where there
+   *   is no connection, or null; later: the time to ask from for the next ones, or null }
    */
   connections({ from, to, since, change, pace, longest = WALK, realtime = null }) {
     const asked = { from, to, change, pace, longest, realtime };
@@ -933,7 +934,8 @@ export class Journeys {
     }
     found.sort((a, b) => a.departure - b.departure || a.arrival - b.arrival);
     const connections = found.slice(0, COUNT);
-    const walk = allTheWay && allTheWay.seconds <= longest * 60 ? allTheWay : null;
+    const most = connections.length ? longest : WALKS.at(-1);
+    const walk = allTheWay && allTheWay.seconds <= most * 60 ? allTheWay : null;
     return { connections, walk, later: connections.length === COUNT ? connections[COUNT - 1].departure + 60 : null };
   }
 

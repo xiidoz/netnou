@@ -708,6 +708,7 @@ going.
 | `since` | with `trip`: where the list from the arrival started when it was first asked for, in epoch seconds, as `arrival.start` said; a later start is not taken, so the list only ever starts earlier |
 | `near` | `1`: also the departures of the stops close by (below), as with `trip`; the page asks so for as long as a stop is open from a trip |
 | `pace` | with `trip` or `near`: the walking pace in km/h for the walks to those stops, as [`/api/journeys`](#get-apijourneys) takes it: 3, 4, 5, 6 or 7; 5 where it is another or none (#430) |
+| `walk` | with `trip` or `near`: the longest walk to those stops in minutes, as `/api/journeys` takes it: 5, 10, 15, 20 or 30; 10 where it is another or none (#449) |
 
 404 `{ "error": "station not found" }` for an unknown id and for a place
 without a station.
@@ -850,7 +851,7 @@ from that start without `since`. All of them leave out the trip itself
 (its other runs, on other days, are other trips). Otherwise
 they start at now, as without `trip`. Either way they include the
 departures of the stops close by: those that something leaves from with a
-way there of no more than 520 m on foot. All the
+way there of no more than 520 m on foot, nor more than `walk` minutes. All the
 station's own departures are listed. A trip of a stop close by is listed
 only where it goes on from there to a stop that is neither the station nor
 one of them, as a town bus that loops back to where it started does, and only from the nearest of the
@@ -884,6 +885,7 @@ realtime feed going.
 | `from`, `to` | the two stations: the id of each, as [`/api/departures`](#get-apidepartures) takes `station`, or where it is, `latitude,longitude`, as it takes `at` |
 | `change` | the minutes to change, as `/api/departures` takes them: whole minutes from 1 to 60, the nearest of them for less or more; 3 where it is missing or no number |
 | `pace` | the walking pace in km/h: 3, 4, 5, 6 or 7; 5 where it is another or none |
+| `walk` | the longest walk the rider wants, in minutes: to the first ride, for a change and after the last ride, each by itself; 5, 10, 15, 20 or 30; 10 where it is another or none (#449) |
 | `since` | leaving no earlier than this, in epoch seconds; now where it is earlier, missing or not a number, and a year ahead at the most. To ask for the next connections, `later` of the answer before |
 
 400 `{ "error": "from and to are needed" }` where one is missing, and
@@ -947,7 +949,7 @@ An answer, with the first of its five connections:
 | `changes` | integer | how many times the rider changes; riding on in the same vehicle is none |
 | `legs` | array | the rides and walks in their order |
 | `path` | string | in a connection its own address (#430), see [`/api/address`](#get-apiaddress) |
-| `walk` | object or null | `{ metres, minutes, path }` where `to` is a walk away: the walk alone, as long as a walk below says, apart from the connections, and its way for a map as in [`/api/connection`](#get-apiconnection) |
+| `walk` | object or null | `{ metres, minutes, path }` where `to` is a walk of no more than `walk` minutes away, or of 30 where there are no connections: the walk alone, as long as a walk below says, apart from the connections, and its way for a map as in [`/api/connection`](#get-apiconnection) |
 | `later` | integer or null | `since` for the next connections; `null` where the 24 hours hold no more |
 
 A ride (`"kind": "ride"`):
@@ -978,8 +980,8 @@ How the connections are found:
   arrives as early, so that none begins with a long wait on the way. The next
   search starts a minute after the earliest of them.
 - **Changing.** At a station the rider needs `change` minutes from an arrival
-  to a departure; the minute of an arrival is never enough. Stations with a way
-  of no more than 1.3 km between them can be walked between: at a
+  to a departure; the minute of an arrival is never enough. Stations no more
+  than `walk` minutes apart can be walked between: at a
   change the walk and then `change` minutes, at the start or the end the walk
   alone. Where `to` is a walk away itself, only rides that spare a part of
   that walk are offered beside it (`walk`): none with as many minutes on foot,
@@ -1033,8 +1035,9 @@ or off, has the times it would have; its stops in `rides` say so.
 eight or not written so, and as `/api/journeys` for `from` and `to`; 404
 `{ "error": "station not found" }`, and `{ "error": "connection not found" }`
 where the timetable does not have one of the trips on its day, or they are no
-connection of these two stations: no more than 1.3 km to walk to the first ride,
-between two and after the last. The server logs nothing of it.
+connection of these two stations: no more than 3.5 km to walk to the first ride,
+between two and after the last, half an hour at the fastest pace, however short
+the longest walk of whoever opens it is. The server logs nothing of it.
 
 ## `GET /api/address`
 

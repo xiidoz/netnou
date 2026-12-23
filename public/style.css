@@ -1525,6 +1525,9 @@ li:last-child > .row.stop .rail::before { bottom: 50%; }
 /* (that it has run, in its head or in that of the list in its place, and the button to those from now) */
 .panel-head .ran { margin: 8px 0 0; font-size: 13px; line-height: 1.35; }
 .panel-head .from-now { margin: 10px 0 4px; }
+/* (that the nearest stop is further than the longest walk one has set: the list goes beyond it all the same, #449) */
+.panel-head .farther { display: flex; align-items: flex-start; gap: 6px; margin: 8px 0 0; font-size: 13px; line-height: 1.35; }
+.panel-head .farther .icon { flex: none; width: 18px; height: 18px; color: var(--accent); }
 
 /* As text a delay is one class "hotter" than as a dot: the yellow is too pale to read on the card. */
 .delay { font-size: 12.5px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -1795,7 +1798,7 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
   .where .panel-back::after { inset: -8px; }
   .where .panel-back::before { content: none; }
 }
-/* (the minutes to change and the walking pace of a list of connections, side by side or one below the other) */
+/* (the minutes to change and the longest walk of a list of connections, side by side or one below the other) */
 .journey-facts .link::after { left: -4px; right: -4px; top: calc(50% - 22px); height: 44px; }
 .ends .swap::after { content: ""; position: absolute; inset: -4px; }
 /* (the chips of the lines to choose, in rows 15 px apart and 6 px side by side) */

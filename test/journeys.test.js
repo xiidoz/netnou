@@ -455,6 +455,16 @@ test('where the destination is a longer walk away than the longest one set, it i
   assert.deepEqual(further.said, answer.said);
 });
 
+test('where nothing goes to a destination a walk away, the walk is given though it is longer than the longest one set, up to half an hour (#449)', async () => {
+  // (A2 is 16 minutes from A, A3 31)
+  const timetable = await network({ stops: { A: 49.40, A2: 49.4090, A3: 49.4178 }, trips: [['4', 't1', ['A2 08:20', 'A 08:22']], ['5', 't2', ['A3 08:20', 'A 08:23']]] });
+  const journeys = new Journeys(timetable);
+  const walk = (to, more = {}) => connections(timetable, journeys, { from: 'A', to, since: '08:00', longest: 5, ...more }).walk;
+  assert.deepEqual(walk('A2'), { metres: 1303, seconds: 960 });
+  assert.equal(walk('A3'), null);
+  assert.equal(walk('A3', { pace: 6 }).seconds, 1560);
+});
+
 test('to a stop at the very place, the rides without a walk stay', async () => {
   const timetable = await network({ stops: { A: 49.40, A2: 49.40, B: 49.42 }, trips: [['4', 'a1', ['A 08:10', 'B 08:20', 'A2 08:30']]] });
   const answer = connections(timetable, new Journeys(timetable), { from: 'A', to: 'A2', since: '08:00' });
