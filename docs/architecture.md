@@ -987,14 +987,24 @@ otherwise a server would load a file written by older code:
   a canvas draws it where it is. Each opens its trip, and from a trip the
   line opens in its direction.
 - **Where to?** ([#430](https://github.com/xiidoz/netnou/issues/430)).
-  At the foot of a stop's details a band opens the search for the stop to go
-  to, which lists stops alone: not the one the visitor starts from nor those
-  within 400 m of it, which one walks to, none raised for being near the map,
-  and once the name of a town is typed in full its station first, as the
-  trams and buses of a town run far more often than its trains
-  (`stationOfTown` in `search.js`). The search is a step of the history of
-  its own at the same address, so that Back ends it and nothing else; the
-  list takes the step's place. The list (`journeyLists` in `panel.js`) is
+  At the foot of a stop's details a band asks for the stop to go to, in
+  those details, where the button was and where the answer comes
+  ([#445](https://github.com/xiidoz/netnou/issues/445)): the question lies
+  over them (`state.asking`), with a way back to them, and they stay as they
+  are under it. On a phone their sheet goes up as far as it can meanwhile,
+  as the keyboard takes the lower half of the screen; a screen as low as a
+  small phone held sideways has the sheet over the header card. The question
+  has a field of its own; one thread searches for it and for the header card
+  (`searchIn` in `app.js`). It lists stops alone: not the one the visitor
+  starts from, but those a short walk away, whose list begins with the walk
+  and has the rides that spare it; none raised for being near the map, and
+  once the name of a town is typed in full its station first, as the trams
+  and buses of a town run far more often than its trains (`stationOfTown` in
+  `search.js`). The question is a step of the history of its own at the same
+  address, so that Back ends it and nothing else; the list takes the step's
+  place. What is opened over it, from the map or the header card's search,
+  leaves the step with what was typed, and Back brings the question again.
+  The list (`journeyLists` in `panel.js`) is
   details of their own, at `stop/<from>/to/<to>`: what `/api/journeys` answers
   from now on, asked again every minute, as often as the realtime feed is
   fetched. The later ones a visitor has asked for stay after the new answer

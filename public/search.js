@@ -731,24 +731,23 @@ export function stopOf(index, i) {
  *   the middle of what the map shows, with `km`, how far it reaches from there
  * @param view what the map shows, [south, west, north, east], null if not known
  * @param favourites the numbers of the stops that are favourites (favouritesIn)
- * @param away a place whose stops are left out, { lat, lon, m }: those within
- *   `m` metres of it, as where one looks for a stop to go to from there
- *   (#430): then once a town is typed in full its station comes first
- *   (stationOfTown), as whoever goes to Erlangen or to München means that
+ * @param from the stop one starts from, { name, lat, lon }, where one looks
+ *   for a stop to go to (#430): that one is left out, as favouritesIn finds
+ *   it, those close by not, where a ride may spare the walk; and once a town
+ *   is typed in full its station comes first (stationOfTown), as whoever goes
+ *   to Erlangen or to München means that
  * @returns up to `limit` of { name, lat, lon, modes, town, favourite } (stopOf),
  *   and more where more favourites match; `favourite` only where it is one
  */
-export function search(index, query, { near = null, view = null, limit = 8, favourites: all = [], away = null } = {}) {
+export function search(index, query, { near = null, view = null, limit = 8, favourites: all = [], from = null } = {}) {
   if (limit < 1) return [];
-  const left = new Set();
-  if (away) for (let i = 0; i < index.lat.length; i++) if (kilometres(away.lat, away.lon, index.lat[i], index.lon[i]) * 1000 <= away.m) left.add(i);
-  const favourites = all.filter((i) => !left.has(i));
-  // (as many more looked for as are left out)
-  const typed = away ? wordsOf(query).join(' ') : '';
-  const town = away !== null && index.towns.names.some((name) => wordsOf(name).join(' ') === typed);
+  const start = from ? favouritesIn(index, { stops: [from] }).stops[0] : undefined;
+  const favourites = all.filter((i) => i !== start);
+  const typed = from ? wordsOf(query).join(' ') : '';
+  const town = from !== null && index.towns.names.some((name) => wordsOf(name).join(' ') === typed);
   const matching = (level) => {
-    const found = find(index, forms, level, near, away ? TOWN_STOPS : limit).filter(({ i }) => !left.has(i));
-    if (away) found.sort((a, b) => stationOfTown(index, b.i, query, town) - stationOfTown(index, a.i, query, town));
+    const found = find(index, forms, level, near, from ? TOWN_STOPS : limit).filter(({ i }) => i !== start);
+    if (from) found.sort((a, b) => stationOfTown(index, b.i, query, town) - stationOfTown(index, a.i, query, town));
     return found.slice(0, limit);
   };
   const result = (i) => ({ ...stopOf(index, i), ...(favourites.includes(i) ? { favourite: true } : {}) });
