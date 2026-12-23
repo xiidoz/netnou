@@ -243,6 +243,23 @@ export function stepPace(pace, key) {
   return PACES[Math.min(PACES.length - 1, Math.max(0, PACES.indexOf(pace) + PACE_KEYS[key]))];
 }
 
+// The longest walks a rider can set (#449), in minutes, and the one unless
+// set: none of a connection is longer, nor one to a stop close by.
+export const WALKS = [5, 10, 15, 20, 30];
+export const WALK = 10;
+
+/** The longest walk as kept in the browser or asked for (?walk=): one of WALKS, the usual one where it is another or none. */
+export function walkOf(value) {
+  const walk = value === null || value === '' ? NaN : Number(value);
+  return WALKS.includes(walk) ? walk : WALK;
+}
+
+/**
+ * How far one gets on foot in so many minutes at the pace, in metres of the
+ * way: the longest whose minutes (walkSeconds) are no more than those.
+ */
+export const reachOf = (minutes, pace) => Math.floor((minutes * 50 * paceOf(pace)) / 3);
+
 /** How many minutes a pace takes for 1 km, as a figure to compare it by: the way itself, nothing on top. */
 export const kmMinutes = (pace) => Math.round(60 / pace);
 

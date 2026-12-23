@@ -94,7 +94,8 @@ export class JourneyThread {
   /**
    * The connections for a question, searched in the timetable in use.
    * @param question { from, to: indexes of stations; since: epoch seconds;
-   *   change: seconds; pace: km/h } as connections() in journeys.js takes them
+   *   change: seconds; pace: km/h; longest: minutes } as connections() in
+   *   journeys.js takes them
    * @param snapshot the live data to count (Snapshot), or null
    * @returns a promise of the answer of connections(), with the timetable it
    *   was searched in; rejected where that timetable is no longer in use, or
@@ -109,7 +110,7 @@ export class JourneyThread {
       const thread = this.thread;
       // (a question is the same within its minute: departures are by the minute)
       const since = Math.floor(question.since / 60) * 60;
-      const key = `${question.from} ${question.to} ${question.change} ${question.pace} ${since}`;
+      const key = `${question.from} ${question.to} ${question.change} ${question.pace} ${question.longest} ${since}`;
       const now = Date.now();
       // (kept in the order they were asked: the oldest go first)
       for (const [old, kept] of thread.kept) {

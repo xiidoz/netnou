@@ -581,8 +581,8 @@ test('/api/journeys: the connections between two stations (#429)', async () => {
   assert.deepEqual([placed.status, placed.json.to, placed.json.connections], [200, json.to, json.connections]);
   assert.equal((await get('/api/journeys?from=49.40000,11.00000&to=A')).json.error, 'from and to are the same');
   assert.equal((await get('/api/journeys?from=A&to=1.00000,1.00000')).status, 404);
-  // (a pace or minutes to change not offered are read as the nearest offered: the answer is given all the same)
-  for (const more of ['&pace=9', '&pace=3&change=0', '&change=99']) {
+  // (a pace, minutes to change or a longest walk not offered are read as ones that are: the answer is given all the same)
+  for (const more of ['&pace=9', '&pace=3&change=0', '&change=99', '&walk=5', '&walk=12']) {
     const other = await get(`/api/journeys?from=A&to=B&since=${since}${more}`);
     assert.equal(other.status, 200, more);
     assert.deepEqual(other.json.connections, json.connections, more);
@@ -1293,6 +1293,17 @@ test('a zoomed-out map of a large instance is thinned out', async () => {
     const walkAt = async (pace) => (await get(`/api/departures?station=A100&near=1${pace}`)).json.departures.find((dep) => dep.stop === 'Anfang 97')?.walk;
     for (const [pace, minutes] of [['&pace=3', 5], ['&pace=5', 3], ['&pace=7', 2], ['&pace=5.5', 3], ['&pace=9', 3], ['&pace=x', 3], ['&pace=', 3], ['', 3]]) {
       assert.deepEqual(await walkAt(pace), { metres: 220, minutes }, pace || 'no pace');
+    }
+
+    // No walk is longer than the longest asked for, &walk= in minutes: 5, 10, 15, 20 or 30, 10 where it is none of
+    // them (#449). The stops of the road are 72 m of a way apart, and those listed are no further than 520 m.
+    const stopsAt = async (more) => [...new Set((await get(`/api/departures?station=A100&near=1${more}`)).json.departures.flatMap((dep) => dep.stop ?? []))].toSorted();
+    const [near5, near10] = [5, 7].map((n) => Array.from({ length: 2 * n + 1 }, (_, i) => `Anfang ${100 - n + i}`).filter((name) => name !== 'Anfang 100').toSorted());
+    for (const [more, stops] of [['&walk=5', near5], ['&walk=5&pace=7', near10], ['', near10], ['&walk=10', near10], ['&walk=30', near10], ['&walk=x', near10]]) assert.deepEqual(await stopsAt(more), stops, more || 'no longest walk');
+    // (to a stop 9 minutes away along the road, and one 18 minutes away: the walk alone)
+    const walkTo = async (stop, more) => (await get(`/api/journeys?from=A100&to=${stop}${more}`)).json.walk;
+    for (const [more, near, far] of [['&walk=5', null, null], ['', 9, null], ['&walk=15', 9, null], ['&walk=20', 9, 18], ['&walk=30', 9, 18], ['&walk=17', 9, null]]) {
+      assert.deepEqual([(await walkTo('A90', more))?.minutes ?? null, (await walkTo('A80', more))?.minutes ?? null], [near, far], more || 'no longest walk');
     }
 
     // A line that a visitor has picked is on the map whole, and so is a vehicle.

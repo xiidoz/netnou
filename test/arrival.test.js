@@ -5,9 +5,10 @@
 // and how the details of the stop list them.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { LONGEST_WALK_M } from '../server/lib/walks.js';
 import { t as translate } from '../public/i18n.js';
 import en from '../public/locales/en.js';
-import { changeRows, departureLists, kmMinutes, lineLists, PACE, paceOf, PACES, readChange, startOf, stepChange, stepPace, stopToday, toHtml } from '../public/panel.js';
+import { changeRows, departureLists, kmMinutes, lineLists, PACE, paceOf, PACES, reachOf, readChange, startOf, stepChange, stepPace, stopToday, toHtml, WALK, walkOf, WALKS, walkSeconds } from '../public/panel.js';
 
 const T = (hhmm, seconds = 0) => Date.parse(`2026-11-16T${hhmm}:00Z`) / 1000 + seconds;
 const dep = (trip, hhmm, delay = 0) => ({ trip, planned: T(hhmm), delay, line: trip, mode: 'tram', to: '', platform: '', cancelled: false, warnings: [] });
@@ -119,6 +120,16 @@ test('the walking pace: 3 to 7 km/h, 5 unless one of those is kept; up and down 
   assert.deepEqual(['a', 'Enter', 'Tab', 'ArrowLeft', 'toString'].map((key) => stepPace(5, key)), [null, null, null, null, null]);
   // (what a step means: how long 1 km takes)
   assert.deepEqual(PACES.map(kmMinutes), [20, 15, 12, 10, 9]);
+});
+
+test('the longest walk: 5, 10, 15, 20 or 30 minutes, 10 unless one of those is kept; as far as one gets in them at the pace (#449)', () => {
+  assert.deepEqual([WALKS, WALK], [[5, 10, 15, 20, 30], 10]);
+  assert.deepEqual([5, 30, '15', 12, 0, 'x', '', null, undefined].map(walkOf), [5, 30, 15, 10, 10, 10, 10, 10, 10]);
+  assert.deepEqual(WALKS.map((walk) => reachOf(walk, 5)), [416, 833, 1250, 1666, 2500]);
+  // (as far as the walks are kept: no setting reaches beyond them)
+  assert.equal(reachOf(30, 7), LONGEST_WALK_M);
+  // (exactly the ways whose minutes are no more than those: one metre on is a minute more)
+  for (const walk of WALKS) for (const pace of PACES) assert.deepEqual([walkSeconds(reachOf(walk, pace), pace), walkSeconds(reachOf(walk, pace) + 1, pace)], [walk * 60, walk * 60 + 60]);
 });
 
 test('a list from an arrival begins with the arrival, in a list of its own, said as one sentence, its minutes to change a button and a cross for the list from now', () => {
