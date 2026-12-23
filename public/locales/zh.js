@@ -158,7 +158,7 @@ export default {
   'about.useDepartureMouse': '点击发车信息：',
   'about.useDepartureText': '直接跳到地图上对应的车辆，看它现在在哪里。',
   'about.useSearch': '搜索：',
-  'about.useSearchText': '城镇、站点或线路。选中线路后，地图只显示这条线路的车辆。',
+  'about.useSearchText': '城镇、站点或线路。选中线路后，地图会突出显示这条线路的车辆。',
   'about.useFavourite': '点按爱心：',
   'about.useFavouriteMouse': '点击爱心：',
   'about.useFavouriteText': '收藏站点或线路。收藏的内容在搜索中排在最前，还没输入就会显示。',

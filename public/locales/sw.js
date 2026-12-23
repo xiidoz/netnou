@@ -157,7 +157,7 @@ export default {
   'about.useDepartureMouse': 'Bofya safari inayoondoka:',
   'about.useDepartureText': 'moja kwa moja hadi kwenye gari lake kwenye ramani, ili kuona liko wapi sasa.',
   'about.useSearch': 'Tafuta:',
-  'about.useSearchText': 'mji, kituo au njia. Kisha njia huonyesha magari yake pekee.',
+  'about.useSearchText': 'mji, kituo au njia. Kisha njia huangazia magari yake.',
   'about.useFavourite': 'Gusa moyo:',
   'about.useFavouriteMouse': 'Bofya moyo:',
   'about.useFavouriteText': 'hufanya kituo au njia kuwa kipendwa. Vipendwa huja kwanza katika utafutaji, hata kabla ya kuandika chochote.',

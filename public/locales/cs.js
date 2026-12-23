@@ -158,7 +158,7 @@ export default {
   'about.useDepartureMouse': 'Kliknout na odjezd:',
   'about.useDepartureText': 'rovnou k jeho vozidlu na mapě – je vidět, kde právě je.',
   'about.useSearch': 'Hledat:',
-  'about.useSearchText': 'obec, zastávku nebo linku. Linka pak ukazuje jen svá vozidla.',
+  'about.useSearchText': 'obec, zastávku nebo linku. Linka pak zvýrazní svá vozidla.',
   'about.useFavourite': 'Klepnout na srdce:',
   'about.useFavouriteMouse': 'Kliknout na srdce:',
   'about.useFavouriteText': 'přidá zastávku nebo linku do oblíbených. Oblíbené jsou ve vyhledávání úplně nahoře, ještě než něco napíšete.',

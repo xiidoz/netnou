@@ -157,7 +157,7 @@ export default {
   'about.useDepartureMouse': 'Klik op een vertrek:',
   'about.useDepartureText': 'meteen naar het voertuig op de kaart, om te zien waar het nu is.',
   'about.useSearch': 'Zoeken:',
-  'about.useSearchText': 'een plaats, halte of lijn. Een lijn toont dan alleen de eigen voertuigen.',
+  'about.useSearchText': 'een plaats, halte of lijn. Een lijn laat dan de eigen voertuigen opvallen.',
   'about.useFavourite': 'Tik op het hartje:',
   'about.useFavouriteMouse': 'Klik op het hartje:',
   'about.useFavouriteText': 'maakt een halte of lijn favoriet. Favorieten staan bovenaan bij het zoeken, al voordat je iets typt.',

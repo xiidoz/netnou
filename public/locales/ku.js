@@ -158,7 +158,7 @@ export default {
   'about.useDepartureMouse': 'Li rêketinekê bitikîne:',
   'about.useDepartureText': 'rasterast diçe wesayîta wê li ser nexşeyê, da ku diyar be niha li kû ye.',
   'about.useSearch': 'Lêgerîn:',
-  'about.useSearchText': 'bajarek, rawestgehek an xetek. Paşê xetek tenê wesayîtên xwe nîşan dide.',
+  'about.useSearchText': 'bajarek, rawestgehek an xetek. Paşê xetek wesayîtên xwe derdixe pêş.',
   'about.useFavourite': 'Pêl dil bike:',
   'about.useFavouriteMouse': 'Li dil bitikîne:',
   'about.useFavouriteText': 'rawestgehekê an xetekê dike bijare. Bijare di lêgerînê de pêşî tên, berî ku tiştek were nivîsîn jî.',

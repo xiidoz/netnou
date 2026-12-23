@@ -157,7 +157,7 @@ export default {
   'about.useDepartureMouse': 'Klikoni një nisje:',
   'about.useDepartureText': 'drejt te mjeti i saj në hartë, për të parë ku ndodhet tani.',
   'about.useSearch': 'Kërkoni:',
-  'about.useSearchText': 'një vend, stacion ose linjë. Një linjë shfaq pastaj vetëm mjetet e veta.',
+  'about.useSearchText': 'një vend, stacion ose linjë. Një linjë i nxjerr pastaj në pah mjetet e veta.',
   'about.useFavourite': 'Prekni zemrën:',
   'about.useFavouriteMouse': 'Klikoni zemrën:',
   'about.useFavouriteText': 'e shton një stacion ose linjë te të preferuarat. Të preferuarat dalin të parat në kërkim, edhe para se të shkruani diçka.',

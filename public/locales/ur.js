@@ -158,7 +158,7 @@ export default {
   'about.useDepartureMouse': 'کسی روانگی پر کلک کریں:',
   'about.useDepartureText': 'سیدھے نقشے پر اس کی گاڑی تک، تاکہ دیکھ سکیں کہ وہ اس وقت کہاں ہے۔',
   'about.useSearch': 'تلاش:',
-  'about.useSearchText': 'شہر، اسٹاپ یا لائن۔ لائن چننے پر صرف اسی کی گاڑیاں دکھائی دیتی ہیں۔',
+  'about.useSearchText': 'شہر، اسٹاپ یا لائن۔ لائن چننے پر اس کی گاڑیاں نمایاں دکھائی دیتی ہیں۔',
   'about.useFavourite': 'دل پر ٹیپ کریں:',
   'about.useFavouriteMouse': 'دل پر کلک کریں:',
   'about.useFavouriteText': 'اسٹاپ یا لائن پسندیدہ بن جاتی ہے۔ پسندیدہ چیزیں تلاش میں سب سے پہلے آتی ہیں، کچھ لکھنے سے پہلے بھی۔',

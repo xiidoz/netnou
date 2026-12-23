@@ -34,8 +34,9 @@ delay put it. It can be a little ahead of or behind its marker.
 - **See all lines** of a stop, each with its next departure in every
   direction, also a night bus that runs only at weekends. Tap a line to see
   its vehicles.
-- **Search** for a town, a stop or a line. A line then shows only its own
-  vehicles on the map, and its stops in order with its vehicles along them.
+- **Search** for a town, a stop or a line. A line then highlights its own
+  vehicles on the map, and shows its stops in order with its vehicles along
+  them.
   Before anything is typed, the search suggests the big stations near the
   map.
 - **Tap the heart** to make a stop or a line a favourite. Favourites come

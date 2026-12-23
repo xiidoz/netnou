@@ -157,7 +157,7 @@ export default {
   'about.useDepartureMouse': 'Clicar numa partida:',
   'about.useDepartureText': 'vai direto ao seu veículo no mapa, para ver onde está agora.',
   'about.useSearch': 'Procurar:',
-  'about.useSearchText': 'uma localidade, uma paragem ou uma linha. Uma linha mostra então só os seus próprios veículos.',
+  'about.useSearchText': 'uma localidade, uma paragem ou uma linha. Uma linha destaca então os seus próprios veículos.',
   'about.useFavourite': 'Tocar no coração:',
   'about.useFavouriteMouse': 'Clicar no coração:',
   'about.useFavouriteText': 'torna uma paragem ou uma linha favorita. Os favoritos aparecem primeiro na pesquisa, mesmo antes de se escrever alguma coisa.',

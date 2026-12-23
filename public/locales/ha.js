@@ -157,7 +157,7 @@ export default {
   'about.useDepartureMouse': 'Danna lokacin tashi:',
   'about.useDepartureText': 'kai tsaye zuwa abin hawansa a taswira, don ganin inda yake yanzu.',
   'about.useSearch': 'Bincika:',
-  'about.useSearchText': 'gari, tasha ko layi. Sai layin ya nuna ababen hawansa kawai.',
+  'about.useSearchText': 'gari, tasha ko layi. Sai layin ya haskaka ababen hawansa.',
   'about.useFavourite': 'Taɓa zuciya:',
   'about.useFavouriteMouse': 'Danna zuciya:',
   'about.useFavouriteText': 'yana mai da tasha ko layi abin da aka fi so. Waɗanda aka fi so suna zuwa farko a bincike, tun kafin a rubuta komai.',

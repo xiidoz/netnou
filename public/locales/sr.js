@@ -158,7 +158,7 @@ export default {
   'about.useDepartureMouse': 'Кликните на полазак:',
   'about.useDepartureText': 'право до његовог возила на мапи, да се види где је сада.',
   'about.useSearch': 'Претражите:',
-  'about.useSearchText': 'место, стајалиште или линију. Линија тада приказује само своја возила.',
+  'about.useSearchText': 'место, стајалиште или линију. Линија тада истиче своја возила.',
   'about.useFavourite': 'Додирните срце:',
   'about.useFavouriteMouse': 'Кликните на срце:',
   'about.useFavouriteText': 'ставља стајалиште или линију међу омиљене. Омиљени су први у претрази, и пре него што се било шта укуца.',

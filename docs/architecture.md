@@ -751,8 +751,10 @@ otherwise a server would load a file written by older code:
   those that stand near each other part when the map is zoomed in.
 - **Detail panel.** A click on a vehicle shows its trip, a click on a station
   its departures, a line chosen in the search its vehicles under way; all
-  refresh every 15 seconds. While a line is shown, the map draws its
-  vehicles alone, with their names at any zoom and whatever the filters say.
+  refresh every 15 seconds. While a line is shown, its vehicles stand out on
+  the map, with their names at any zoom and whatever the filters say; all
+  others are faded and lie under them (`own` in `draw`), and a tap takes them
+  last.
   The badge at the top of a trip leads to its line, however the trip was
   opened. What the details are of, their head, stays at the top while what
   is listed scrolls below it.

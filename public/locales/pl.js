@@ -158,7 +158,7 @@ export default {
   'about.useDepartureMouse': 'Kliknij odjazd:',
   'about.useDepartureText': 'prosto do jego pojazdu na mapie, żeby zobaczyć, gdzie teraz jest.',
   'about.useSearch': 'Szukaj:',
-  'about.useSearchText': 'miejscowości, przystanku lub linii. Linia pokazuje wtedy tylko swoje pojazdy.',
+  'about.useSearchText': 'miejscowości, przystanku lub linii. Linia wyróżnia wtedy swoje pojazdy.',
   'about.useFavourite': 'Dotknij serca:',
   'about.useFavouriteMouse': 'Kliknij serce:',
   'about.useFavouriteText': 'dodaje przystanek lub linię do ulubionych. Ulubione są na samej górze wyszukiwania, jeszcze zanim cokolwiek wpiszesz.',

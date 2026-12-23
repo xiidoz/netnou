@@ -158,7 +158,7 @@ export default {
   'about.useDepartureMouse': 'কোনো প্রস্থানে ক্লিক করুন:',
   'about.useDepartureText': 'সোজা ম্যাপে তার গাড়িতে, সেটা এখন কোথায় তা দেখতে।',
   'about.useSearch': 'খুঁজুন:',
-  'about.useSearchText': 'শহর, স্টপ বা লাইন। লাইন বাছলে শুধু তার নিজের গাড়িগুলো দেখা যায়।',
+  'about.useSearchText': 'শহর, স্টপ বা লাইন। লাইন বাছলে তার নিজের গাড়িগুলো আলাদা করে ফুটে ওঠে।',
   'about.useFavourite': 'হার্ট চিহ্নে ট্যাপ করুন:',
   'about.useFavouriteMouse': 'হার্ট চিহ্নে ক্লিক করুন:',
   'about.useFavouriteText': 'কোনো স্টপ বা লাইনকে প্রিয় করে। প্রিয়গুলো খোঁজে সবার আগে আসে, কিছু টাইপ করার আগেই।',

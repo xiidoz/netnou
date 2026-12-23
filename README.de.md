@@ -37,9 +37,9 @@ Ein Fahrzeug kann also etwas vor oder hinter seiner Markierung sein.
 - **Alle Linien:** zu jeder Linie einer Haltestelle die nächste Abfahrt in
   jede Richtung, auch für den Nachtbus, der nur am Wochenende fährt. Ein Tipp
   auf die Linie zeigt ihre Fahrzeuge.
-- **Suchen:** Ort, Haltestelle oder Linie. Eine Linie zeigt dann nur ihre
-  eigenen Fahrzeuge auf der Karte, und ihre Haltestellen der Reihe nach mit
-  den Fahrzeugen dazwischen. Bevor man etwas tippt, schlägt die Suche die
+- **Suchen:** Ort, Haltestelle oder Linie. Eine Linie hebt dann ihre eigenen
+  Fahrzeuge auf der Karte hervor und zeigt ihre Haltestellen der Reihe nach
+  mit den Fahrzeugen dazwischen. Bevor man etwas tippt, schlägt die Suche die
   großen Haltestellen in der Nähe der Karte vor.
 - **Herz antippen:** favorisiert eine Haltestelle oder Linie. Favoriten
   stehen in der Suche ganz oben, schon bevor man etwas tippt.

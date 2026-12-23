@@ -157,7 +157,7 @@ export default {
   'about.useDepartureMouse': 'النقر على مغادرة:',
   'about.useDepartureText': 'انتقال مباشر إلى مركبتها على الخريطة، لمعرفة مكانها الآن.',
   'about.useSearch': 'البحث:',
-  'about.useSearchText': 'عن مدينة أو محطة أو خط. ويعرض الخط بعدها مركباته فقط.',
+  'about.useSearchText': 'عن مدينة أو محطة أو خط. ويُبرز الخط بعدها مركباته.',
   'about.useFavourite': 'الضغط على القلب:',
   'about.useFavouriteMouse': 'النقر على القلب:',
   'about.useFavouriteText': 'يضيف المحطة أو الخط إلى المفضلة. وتظهر المفضلة أولًا في البحث، حتى قبل كتابة أي شيء.',

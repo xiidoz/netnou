@@ -154,7 +154,7 @@ const LABEL_ZOOM = 12;
 // The radius of a vehicle that carries its line, at LABEL_ZOOM, and of one that is a dot, below it.
 const LABEL_R = 10;
 const DOT_R = 4.5;
-// How strong the other vehicles are while a connection is open (draw).
+// How strong the other vehicles are while a line or a connection is open (draw).
 const FADED = 0.35;
 // Stations appear from STATION_ZOOM (rail only) and from ALL_STATIONS_ZOOM (all).
 const STATION_ZOOM = 12;
@@ -610,8 +610,8 @@ function modesQuery() {
 const chosenTrips = (selection) => (selection?.type === 'trip' ? [selection.id] : selection?.type === 'connection' ? tripsAsked(selection.id) : []);
 
 /**
- * What a visitor has picked, for the request for the vehicles: a line shown
- * alone, the vehicle of an open trip and those of the lines an open
+ * What a visitor has picked, for the request for the vehicles: those of an
+ * open line, the one of an open trip and those of the lines an open
  * connection takes are on the map at every zoom, also where the answer is
  * thinned out.
  */
@@ -1488,16 +1488,15 @@ function draw() {
     }
   }
 
-  // While a line is looked at, its vehicles are the only ones, whatever the filters say.
-  const only = selection?.type === 'line' ? selection.ids : null;
-  // With a connection open those of the lines it takes stand out, whatever the
-  // filters say (#430): all others are faded, and lie under them. The ones it
-  // rides with have the ring as well.
-  const own = selection?.type === 'connection' ? selection.ids ?? null : null;
-  // How large the vehicles are, with their name (r) and as dots. Those of a
-  // line that is looked at, or of the lines of a connection, are few and what
-  // the map is about: they carry their name at any zoom.
-  const labeled = zoom >= LABEL_ZOOM || Boolean(only);
+  // With a line open its vehicles stand out, whatever the filters say (#442),
+  // and with a connection those of the lines it takes (#430): all others are
+  // faded, and lie under them. The ones a connection rides with have the ring
+  // as well.
+  const own = selection?.ids ?? null;
+  // How large the vehicles are, with their name (r) and as dots. Those that
+  // stand out are few and what the map is about: they carry their name at any
+  // zoom.
+  const labeled = zoom >= LABEL_ZOOM;
   const r = zoom >= 14 ? 11 : LABEL_R;
   // A vehicle without a reported delay carries a sign of that – while others
   // have one. Without any realtime data the card says so once (updateStatus).
@@ -1586,16 +1585,17 @@ function draw() {
   };
 
   const left = { all: 0, open: 0 };
+  const counted = selection?.type === 'line' ? own : null;
   ctx.globalAlpha = own ? FADED : 1;
   for (const v of state.drawList) {
-    if (only ? !only.has(v.id) : !own?.has(v.id) && !state.enabled.has(v.mode)) continue;
+    if (!own?.has(v.id) && !state.enabled.has(v.mode)) continue;
     // (without a connection, one whose known way has ended is not where that ended: it leaves the map; the open trip's goes
     // on by the stops the page holds, where its list puts it. See "a connection lost")
     const beyond = !state.online && time > v.knots[v.knots.length - 3];
     const target = beyond ? openPlace(v.id, time) : positionAt(v.knots, time);
     if (!target) continue;
-    // (how many are still on it, and how many of them are the open trip's own, mapNote)
-    left.all++;
+    // (how many are still on it, of an open line only its own, and how many of them are the open trip's or connection's, mapNote)
+    if (!counted || counted.has(v.id)) left.all++;
     if (beyond || isChosen(v)) left.open++;
     if (v.lat === null || Math.abs(target.lat - v.lat) + Math.abs(target.lon - v.lon) > JUMP_DEG) {
       v.lat = target.lat;
@@ -4885,10 +4885,10 @@ function mapNote(left, selection) {
   // (only where the connection is lost: not while the page waits for its first answers, nor while the server loads its
   // timetable, nor once an answer has come back; on the map alone, or where the head of the details says it, #382. Of
   // the kinds shown, and not where none is, as it would say that vehicles come: by the chips the card has, as the kinds
-  // of none are not on the map; an open line's vehicles, which show whatever is chosen, are its own)
-  const kinds = () => selection?.type === 'line' || [...chipCounts].some(([mode, node]) => state.enabled.has(mode) && !node.parentElement.hidden);
+  // of none are not on the map; an open line's vehicles and a connection's show whatever is chosen)
+  const kinds = () => selection?.type === 'line' || selection?.type === 'connection' || [...chipCounts].some(([mode, node]) => state.enabled.has(mode) && !node.parentElement.hidden);
   const lost = state.lost && (panel.hidden || Boolean(selection?.failing)) && state.board === null && !state.display && tip.hidden && (offer.hidden || offerWaits()) && kinds();
-  const text = lost && (left.all === 0 || (selection?.type === 'trip' && left.all === left.open)) ? t('map.vehiclesLoad') : null;
+  const text = lost && (left.all === 0 || ((selection?.type === 'trip' || selection?.type === 'connection') && left.all === left.open)) ? t('map.vehiclesLoad') : null;
   if (text === mapNoteText) return;
   mapNoteText = text;
   mapNoteNode.hidden = text === null;
@@ -6530,7 +6530,7 @@ function select(type, id, more = {}) {
   state.view = type === 'station' && more.view === 'lines' ? 'lines' : 'departures';
   state.selection.linesAsked = more.lines !== undefined;
   delete state.selection.lines;
-  // (the ring around the chosen vehicle, or a line's vehicles alone, with the next frame: not with the server's answer)
+  // (the ring around the chosen vehicle, with the next frame: not with the server's answer)
   askDraw();
   pickedChanged(picked);
   // (a stop and a line have their addresses once the server has said what they are: loadSelection; a trip has none)
@@ -8407,7 +8407,7 @@ function stopOffset() {
 function renderLine(line, first) {
   const scrollTop = panelBody.scrollTop;
   const selection = state.selection;
-  selection.ids = new Set(line.vehicles.map((v) => v.id)); // the map shows these alone, see draw()
+  selection.ids = new Set(line.vehicles.map((v) => v.id)); // these stand out on the map, see draw()
 
   // (as the server writes them into the page of the line: panel.js)
   const drawn = drawing();

@@ -157,7 +157,7 @@ export default {
   'about.useDepartureMouse': 'Bir kalkışa tıklayın:',
   'about.useDepartureText': 'doğrudan haritadaki aracına gider; şu an nerede olduğunu görmek için.',
   'about.useSearch': 'Arama:',
-  'about.useSearchText': 'bir yer, durak veya hat. Seçilen hat yalnızca kendi araçlarını gösterir.',
+  'about.useSearchText': 'bir yer, durak veya hat. Seçilen hat kendi araçlarını öne çıkarır.',
   'about.useFavourite': 'Kalbe dokunun:',
   'about.useFavouriteMouse': 'Kalbe tıklayın:',
   'about.useFavouriteText': 'bir durağı ya da hattı favorilere ekler. Favoriler aramada en üstte çıkar, daha bir şey yazılmadan bile.',

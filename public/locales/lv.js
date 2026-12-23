@@ -157,7 +157,7 @@ export default {
   'about.useDepartureMouse': 'Noklikšķiniet uz atiešanas:',
   'about.useDepartureText': 'uzreiz pie tās transportlīdzekļa kartē, lai redzētu, kur tas ir tagad.',
   'about.useSearch': 'Meklējiet:',
-  'about.useSearchText': 'apdzīvotu vietu, pieturu vai maršrutu. Izvēlētam maršrutam karte rāda tikai tā transportlīdzekļus.',
+  'about.useSearchText': 'apdzīvotu vietu, pieturu vai maršrutu. Izvēlētam maršrutam karte izceļ tā transportlīdzekļus.',
   'about.useFavourite': 'Pieskarieties sirsniņai:',
   'about.useFavouriteMouse': 'Noklikšķiniet uz sirsniņas:',
   'about.useFavouriteText': 'pievieno pieturu vai maršrutu izlasei. Izlase meklēšanā ir pirmajā vietā, vēl pirms kaut kas ievadīts.',

@@ -158,7 +158,7 @@ export default {
   'about.useDepartureMouse': 'Klõpsa väljumisel:',
   'about.useDepartureText': 'otse selle sõidukini kaardil, et näha, kus see praegu on.',
   'about.useSearch': 'Otsi:',
-  'about.useSearchText': 'koht, peatus või liin. Liin näitab siis ainult oma sõidukeid.',
+  'about.useSearchText': 'koht, peatus või liin. Liin tõstab siis esile oma sõidukid.',
   'about.useFavourite': 'Puuduta südant:',
   'about.useFavouriteMouse': 'Klõpsa südamel:',
   'about.useFavouriteText': 'teeb peatusest või liinist lemmiku. Lemmikud on otsingus esimesena, juba enne kui midagi on kirjutatud.',
