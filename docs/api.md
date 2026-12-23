@@ -1003,7 +1003,7 @@ them. Keeps the fetching of the realtime feed going.
   "path": "stop/nuernberg-plaerrer/to/erlangen/2026-12-21/0904-u1/nuernberg-plaerrer/nuernberg-hbf/0920-063/nuernberg-zob/regensburg-hbf",
   "connection": { "departure": 1797840240, "arrival": 1797843000, "changes": 1, "path": "…", "legs": [ … ] },
   "rides": [
-    { "trip": "2716400051_20261221", "realtime": true, "cancelled": false, "path": [49.44809, 11.0648, …], "stops": [ … ], "at": [49.45213, 11.05127] },
+    { "trip": "2716400051_20261221", "realtime": true, "cancelled": false, "path": [49.44809, 11.0648, …], "stops": [ … ] },
     …
   ]
 }
