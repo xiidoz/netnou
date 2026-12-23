@@ -386,6 +386,36 @@ test('where the destination is a walk away, the walk is given apart, and the rid
   assert.deepEqual(far.said, []);
 });
 
+test('where the destination is a walk away, no connection has one walk as far, nor further in all: only rides that spare a walk are offered', async () => {
+  // (A2 601 m north of A: 10 minutes at 5 km/h; S 390 m south of A and N 390 m north of A2: 7 minutes each)
+  const stops = { S: 49.3965, A: 49.40, A2: 49.4054, N: 49.4089 };
+  const said = async (trips) => {
+    const timetable = await network({ stops, trips });
+    return connections(timetable, new Journeys(timetable), { from: 'A', to: 'A2', since: '08:00' });
+  };
+  const tram = ['4', 'a1', ['A 08:20', 'A2 08:22']];
+  // (past it and 7 minutes back: 3 fewer than all the way)
+  const answer = await said([tram, ['5', 'n1', ['A 08:05', 'N 08:07']]]);
+  assert.deepEqual(answer.walk, { metres: 601, seconds: 600 });
+  assert.deepEqual(answer.said, ['5 A 08:05 N 08:07, walk N A2 7', '4 A 08:20 A2 08:22']);
+  // a last walk as long as the one all the way, though one gets there sooner than by the tram
+  const far = await network({ stops: { A: 49.40, A2: 49.4054, B: 49.4108 }, trips: [['5', 'b1', ['A 08:01', 'B 08:02']], tram] });
+  assert.deepEqual(connections(far, new Journeys(far), { from: 'A', to: 'A2', since: '08:00' }).said, ['4 A 08:20 A2 08:22']);
+  // a first walk as long, to a ride back
+  const back = await network({ stops: { B: 49.3946, A: 49.40, A2: 49.4054 }, trips: [['5', 'b1', ['B 08:12', 'A2 08:14']], tram] });
+  assert.deepEqual(connections(back, new Journeys(back), { from: 'A', to: 'A2', since: '08:00' }).said, ['4 A 08:20 A2 08:22']);
+  // two shorter ones, as long together
+  const both = await said([tram, ['6', 's1', ['S 08:08', 'N 08:10']]]);
+  assert.deepEqual(both.said, ['4 A 08:20 A2 08:22']);
+});
+
+test('to a stop at the very place, the rides without a walk stay', async () => {
+  const timetable = await network({ stops: { A: 49.40, A2: 49.40, B: 49.42 }, trips: [['4', 'a1', ['A 08:10', 'B 08:20', 'A2 08:30']]] });
+  const answer = connections(timetable, new Journeys(timetable), { from: 'A', to: 'A2', since: '08:00' });
+  assert.equal(answer.walk.seconds, 0);
+  assert.deepEqual(answer.said, ['4 A 08:10 A2 08:30']);
+});
+
 test('the answer names each ride and walk: stations, platforms, times as planned with the delays apart, the minutes to change and to walk', async () => {
   // (Z 557 m north of B: 9 minutes at 5 km/h; z1 and c1 are one vehicle)
   const timetable = await network({
