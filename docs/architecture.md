@@ -986,21 +986,23 @@ otherwise a server would load a file written by older code:
   transform set every frame, a layer of its own or an animation moved it;
   a canvas draws it where it is. Each opens its trip, and from a trip the
   line opens in its direction.
-- **To and from a stop** ([#430](https://github.com/xiidoz/netnou/issues/430)).
-  At the foot of a stop's details are two buttons, for the connections to it
-  and from it. Each asks for the other end in those details, where the
-  button was and where the answer comes
+- **To and from a stop**
+  ([#430](https://github.com/xiidoz/netnou/issues/430)). At the foot of a
+  stop's details are two buttons, for the connections to it and from it. They
+  do without its name, which can be long and stays in sight in the heading; a
+  screen reader gets it. Each asks for the other end in those details, where
+  the button was and where the answer comes
   ([#445](https://github.com/xiidoz/netnou/issues/445)): the question lies
   over them (`state.asking`), with a way back to them, and they stay as they
-  are under it. On a phone their sheet goes up as far as it can meanwhile,
-  as the keyboard takes the lower half of the screen; a screen as low as a
-  small phone held sideways has the sheet over the header card. The question
-  has a field of its own; one thread searches for it and for the header card
-  (`searchIn` in `app.js`). It lists stops alone: not the one that is
-  the other end, but those a short walk away, whose list begins with the walk
-  and has the rides that spare it; none raised for being near the map, and
-  once the name of a town is typed in full its station first, as the trams
-  and buses of a town run far more often than its trains (`stationOfTown` in
+  are under it. On a phone their sheet goes up as far as it can meanwhile, as
+  the keyboard takes the lower half of the screen; a screen as low as a small
+  phone held sideways has the sheet over the header card. The question has a
+  field of its own; one thread searches for it and for the header card
+  (`searchIn` in `app.js`). It lists stops alone: not the one that is the
+  other end, but those a short walk away, whose list begins with the walk and
+  has the rides that spare it; none raised for being near the map, and once
+  the name of a town is typed in full its station first, as the trams and
+  buses of a town run far more often than its trains (`stationOfTown` in
   `search.js`). The question is a step of the history of its own at the same
   address, so that Back ends it and nothing else; the list takes the step's
   place. What is opened over it, from the map or the header card's search,

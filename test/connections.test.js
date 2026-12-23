@@ -167,12 +167,11 @@ test('the end of the list: the later ones, that they are on their way, that they
   assert.equal(html(journeyLists(answer([DIRECT]), drawing({ lost: true, now: T('15:00') }))), '<p class="panel-empty when-back">More connections once back online.</p>');
 });
 
-test('the band at the foot of a stop\'s details has two buttons, to it and from it, each with its sign and the name of the stop', () => {
+test('the band at the foot of a stop\'s details has two buttons, to it and from it, each with its sign and short whatever the stop is called; its name is spoken', () => {
   const out = html(whereBand(drawing(), 'Erlangen'));
-  assert.match(out, /^<div class="timetable-head where-foot"><button type="button" class="way-to" data-focus="whence"><svg class="icon"[^>]*><path[^>]*><\/path><\/svg><span>To Erlangen<\/span><\/button><button type="button" class="way-from" data-focus="where"><svg class="icon"[^>]*><path[^>]*><\/path><\/svg><span>From Erlangen<\/span><\/button><\/div>$/);
-  // (as approved, without the questions)
+  assert.match(out, /^<div class="timetable-head where-foot"><button type="button" class="way-to" data-focus="whence"><svg class="icon"[^>]*><path[^>]*><\/path><\/svg><span class="way">To this stop<small>Connections<\/small><\/span><span class="spoken">To Erlangen<\/span><\/button><button type="button" class="way-from" data-focus="where"><svg class="icon"[^>]*><path[^>]*><\/path><\/svg><span class="way">From this stop<small>Connections<\/small><\/span><span class="spoken">From Erlangen<\/span><\/button><\/div>$/);
   const german = html(whereBand(drawing(words(de, 'de')), 'Erlangen'));
-  assert.ok(german.includes('<span>Nach Erlangen</span>') && german.includes('<span>Ab Erlangen</span>'), german);
+  assert.ok(german.includes('<span class="way">Hierher<small>Verbindungen</small></span><span class="spoken">Nach Erlangen</span>') && german.includes('<span class="way">Ab hier<small>Verbindungen</small></span><span class="spoken">Ab Erlangen</span>'), german);
 });
 
 test('a list asked for with other minutes or another pace is not shown as what the head says: quiet while the new one comes, not at all without a connection; and where the server has too many questions, that', () => {

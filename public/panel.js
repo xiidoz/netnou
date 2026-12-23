@@ -1134,13 +1134,16 @@ export function connectionTimeline(data, context) {
 /**
  * The band at the foot of the details of a stop, over its departures as they
  * scroll, that leads to the connections: to it, and from it, each a button of
- * its own with its sign and where that is.
+ * its own with its sign. Not with the name of the stop, which is long at
+ * times and in the head above them: that is spoken.
  */
 export function whereBand(context, name) {
+  const { t } = context;
   const [to, from] = waysSaid(context, name);
+  const way = (text, said) => [h('span', { class: 'way' }, text, h('small', {}, t('where.what'))), h('span', { class: 'spoken' }, said)];
   return h('div', { class: 'timetable-head where-foot' },
-    h('button', { type: 'button', class: 'way-to', 'data-focus': 'whence' }, iconOf(mdiLocationEnter), h('span', {}, to)),
-    h('button', { type: 'button', class: 'way-from', 'data-focus': 'where' }, iconOf(mdiLocationExit), h('span', {}, from)));
+    h('button', { type: 'button', class: 'way-to', 'data-focus': 'whence' }, iconOf(mdiLocationEnter), way(t('where.to'), to)),
+    h('button', { type: 'button', class: 'way-from', 'data-focus': 'where' }, iconOf(mdiLocationExit), way(t('where.from'), from)));
 }
 const waysSaid = ({ t, lang }, name) => [t('journeys.to', { stop: name }), firstUp(t('board.from', { stop: name }), lang)];
 

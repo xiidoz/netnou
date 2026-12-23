@@ -3162,7 +3162,7 @@ test('with a position that has grown old the question where from asks the browse
 test('to and from a stop: two buttons as wide as each other at its foot, the ring of the keys of the band on them; start and destination in a box, each with room for a finger; the visitor\'s own place as the map shows it', () => {
   const css = read('style.css');
   assert.match(css, /\.where-foot button \{ display: flex; flex: 1 1 0; [^}]*min-width: 0; min-height: 52px;/);
-  assert.match(css, /\.where-foot button > span \{[^}]*-webkit-line-clamp: 2; \}/);
+  assert.match(css, /\.where-foot small \{ display: block; [^}]*color: var\(--text-muted\); font-size: 12\.5px; font-weight: 400; \}/);
   assert.match(css, /\.panel:has\(\.whence-key:focus-visible\) \.way-to, \.panel:has\(\.where-key:focus-visible\) \.way-from \{ outline: 2px solid var\(--accent\);/);
   assert.match(css, /\.ends \.end \{[^}]*min-height: 44px;/);
   assert.match(css, /\.ends \.swap \{[^}]*width: 36px; height: 36px;/);
