@@ -498,12 +498,17 @@ test('"Where to?" is a step of its own that Back ends alone, and that the list o
   assert.match(app, /function openWhere\(start, name = ''\) \{\s*history\.pushState\(\{ \.\.\.\(history\.state \?\? \{\}\), where: true \}, '', location\.href\);\s*showQuestion\(start, name\);/);
   // Back in it: the question goes, and the details are there as they are, as Forward brings it again over them; the page's own
   // step back does no more than what waits for it
-  assert.match(app, /addEventListener\('popstate', \(\) => \{\s*if \(stepBack\) \{\s*const after = stepBack;\s*stepBack = null;\s*after\(\);\s*return;\s*\}\s*const asked = Boolean\(state\.asking\);[\s\S]*?hideQuestion\(\);\s*if \(state\.selection\?\.data && state\.selection\.path === here\(\) && asked !== Boolean\(history\.state\?\.where\)\) \{\s*if \(!asked\) askAgain\(\);/);
+  assert.match(app, /addEventListener\('popstate', \(\) => \{\s*if \(stepBack\) \{\s*const after = stepBack;\s*stepBack = null;\s*after\(\);\s*return;\s*\}\s*const asked = Boolean\(state\.asking\);[\s\S]*?hideQuestion\(\);\s*if \(shownAtStep\(\) && asked !== Boolean\(history\.state\?\.where\)\) \{\s*if \(!asked\) askAgain\(\);/);
+  // (only where the details open are what the step names, and still answer: not the stop's board, other lines of it, a list from
+  // another arrival, nor details Forward has left)
+  assert.match(app, /return Boolean\(selection\?\.data\) && !selection\.left && selection\.path === here\(\)\s*&& readBoard\(location\.search\) === state\.board && \(new URLSearchParams\(location\.search\)\.get\('lines'\) \?\? ''\) === choiceValue\(state\.lines\)\s*&& arrival\?\.trip === selection\.arrival\?\.trip && arrival\?\.call === selection\.arrival\?\.call;/);
   // its way back and Escape take its step with it, and the keyboard gets back to the button
   assert.match(app, /function cancelQuestion\(keyboard\) \{\s*hideQuestion\(\);\s*goStepBack\(\);\s*if \(keyboard\) focusWhere\(\);\s*\}/);
   assert.match(app, /\} else if \(state\.asking\) \{\s*cancelQuestion\(true\);\s*\} else if \(state\.selection\) \{/);
   // the list takes its place, as it takes that of a list without a connection it was asked in
   assert.match(app, /const go = \(\) => \{\s*stepHeld = true;\s*select\('journeys', null, \{ start, goal, from \}\);\s*\};\s*hideQuestion\(\);\s*if \(state\.selection\.type === 'journeys'\) goStepBack\(go\);\s*else go\(\);/);
+  // (the same list again: the step that was held for it is the one it is at, and what is opened from it gets one of its own)
+  assert.match(app, /if \(path === here\(\)\) \{\s*stepHeld = false;\s*return;\s*\}/);
 });
 
 test('what is opened over "Where to?" or closed with it leaves its step, and Back brings the question again with what was typed (#445)', () => {
@@ -512,8 +517,14 @@ test('what is opened over "Where to?" or closed with it leaves its step, and Bac
   assert.match(app, /if \(keep && history\.state\?\.where && !stepBack\) history\.replaceState\(\{ \.\.\.history\.state, where: \{ typed: field\.value \} \}, '', location\.href\);/);
   assert.match(app, /function select\(type, id, more = \{\}\) \{[\s\S]{0,500}?hideQuestion\(true\);/);
   assert.match(app, /function askAgain\(\) \{\s*const step = history\.state\?\.where;[\s\S]*?if \(!step \|\| state\.asking \|\| stepBack \|\| stepHeld \|\|[^)]*selection\.path !== here\(\)\) return;/);
-  assert.match(app, /if \(start\) showQuestion\(start, step\.typed \?\? '', matchMedia\('\(hover: hover\) and \(pointer: fine\)'\)\.matches\);/);
+  // (the keyboard only from the map or the details, not from what is typed elsewhere meanwhile)
+  assert.match(app, /const idle = \[document\.body, map\.getCanvas\(\)\]\.includes\(document\.activeElement\) \|\| panel\.contains\(document\.activeElement\);\s*if \(start\) showQuestion\(start, step\.typed \?\? '', idle && matchMedia\('\(hover: hover\) and \(pointer: fine\)'\)\.matches\);/);
   assert.match(app, /askAgain\(\);\s*\}/);
+  // (with the first answer of the details, whose address is known by then, not only with their next)
+  assert.match(app, /selection\.path \?\?= here\(\);\s*showSelection\(first\);/);
+  // (and what was typed stays too where a favourite on the map is gone, or the stop has another id in a new timetable)
+  assert.match(app, /function addressGone\(path, stop = path\) \{\s*hideQuestion\(true\);/);
+  assert.match(app, /if \(res\.status === 404\) \{\s*hideQuestion\(true\);\s*state\.selection = null;\s*openAddress\(\);/);
 });
 
 test('while "Where to?" is asked the details lie under it, not to be reached, and the search of the card and the map stay what they are (#445)', () => {
@@ -524,8 +535,12 @@ test('while "Where to?" is asked the details lie under it, not to be reached, an
   assert.match(css, /\.where \{ position: absolute; z-index: 1; inset: 0; [^}]*background: var\(--bg\); \}/);
   // (a sign of a row that is visible in itself would show through: each of the two is a layer of its own)
   assert.match(css, /\.panel\.asking :is\(#panel-head, #panel-body\) \{ isolation: isolate; \}/);
-  // (the stop one asks from, tapped on the map: its departures, which are there under the question)
-  assert.match(app, /if \(state\.asking && hit\.station\.id && state\.selection\.type === 'station' && state\.selection\.data\.id === hit\.station\.id\) \{\s*cancelQuestion\(false\);\s*return true;/);
+  // (the stop one asks from, tapped on the map or chosen in the search: its departures, which are there under the question)
+  assert.match(app, /function backToAsked\(stop\) \{\s*const \{ type, data \} = state\.selection \?\? \{\};\s*if \(!state\.asking \|\| type !== 'station' \|\| !\(stop\.id \? stop\.id === data\.id : sameStop\(stop, data\)\)\) return false;\s*cancelQuestion\(false\);\s*return true;/);
+  assert.match(app, /if \(backToAsked\(hit\.station\)\) return true;/);
+  assert.match(app, /if \(backToAsked\(stop\)\) return;\s*select\('station', null, \{ at: stop \}\);/);
+  // (where the list of stops cannot be loaded, there is none to count)
+  assert.match(app, /if \(search === goalSearch\) sayFound\(!failed && typed \? stops\.length : 0\);/);
 });
 
 test('the result the arrow keys have reached is seen in a system\'s own colours as well, for the card\'s search and "Where to?" (#445)', () => {
@@ -536,7 +551,10 @@ test('on a phone the sheet goes up as far as it can while "Where to?" is asked, 
   const app = withoutComments(read('app.js'));
   const css = withoutComments(read('style.css'));
   assert.match(app, /state\.asking = \{ start, sheet: panel\.classList\.contains\('sized'\) \? panel\.offsetHeight : null \};/);
-  assert.match(app, /if \(asking\.sheet === null\) restNatural\(false\);\s*else restSheet\(Math\.min\(asking\.sheet, sheetHeights\(\)\[2\]\)\);/);
+  // (no longer at its highest from then on, also for the card, which may shrink meanwhile as its search shuts)
+  assert.match(app, /if \(asking\.sheet === null\) \{\s*sheetAtTop = false;\s*restNatural\(false\);\s*\} else restSheet\(Math\.min\(asking\.sheet, sheetHeights\(\)\[2\]\)\);/);
+  // (the last row above the bar a phone has at its foot)
+  assert.match(css, /\.where \{ top: 20px; bottom: var\(--safe-bottom\); \}/);
   assert.match(app, /field\.addEventListener\('focus', \(\) => \{\s*raiseSheet\(\);/);
   // pulled down, the keyboard goes: a tap on the field brings both again
   assert.match(app, /panel\.classList\.add\('dragging'\);\s*if \(state\.asking && question\.node\.contains\(document\.activeElement\)\) document\.activeElement\.blur\(\);/);
@@ -545,6 +563,8 @@ test('on a phone the sheet goes up as far as it can while "Where to?" is asked, 
   assert.match(app, /if \(state\.asking && lowSheet\.matches\) return viewSize\.y - 8;/);
   assert.match(css, /@media \(max-height: 500px\) \{ \.panel\.asking \{ z-index: 1002; \} \}/);
   assert.match(css, /@media \(max-height: 600px\) \{\s*\.where > \.panel-head \{ display: grid; /);
+  // (the two texts of that line, of two sizes, on one baseline, as high as the way back beside them)
+  assert.match(css, /\.where > \.panel-head :is\(h1, \.sub\) \{ align-self: baseline; line-height: 28px; \}/);
   // the last of what was found can be scrolled to above the keyboard, and a tap beside the details only shuts that
   assert.match(app, /question\.body\.style\.paddingBottom = question\.body\.style\.scrollPaddingBottom = covered \? /);
   assert.match(app, /if \(goalKeyboard && event\.pointerType !== 'mouse' && document\.activeElement === goalSearch\.field && !panel\.contains\(event\.target\)\) swallowClick\(true\);/);
@@ -1850,7 +1870,7 @@ test('a start without a connection opens what the page holds for its address, sa
   assert.match(app, /if \(KEPT\) startHeld\(\)\.finally\(recallHeld\);\s*else setTimeout\(recallHeld, 2000\);/);
   // (a stop without a place of its own placed by its answer; a 404 for what is held asks the address again)
   assert.match(app, /const \{ lat, lon \} = selection\.at \?\? selection\.data \?\? \{\};/);
-  assert.match(app, /if \(res\.status === 404\) \{\s*state\.selection = null;\s*openAddress\(\);\s*return;\s*\}/);
+  assert.match(app, /if \(res\.status === 404\) \{\s*hideQuestion\(true\);\s*state\.selection = null;\s*openAddress\(\);\s*return;\s*\}/);
   // what is held opens as Back without a connection opens it, saying that the page connects, until its first answer or failure
   assert.match(app, /const lost = connectionLost\(\);\s*restoreHeld\(entry, path, lost, !lost\);\s*placeSent\(entry\.selection\);/);
   // (at the address of a stop by its name and place, as a favourite's link has it, the stop held under its own address, which

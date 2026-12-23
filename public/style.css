@@ -833,6 +833,8 @@ button:focus-visible, select:focus-visible, .row:focus-visible, .panel:focus-vis
   .where .panel-back { max-width: none; margin: 0; margin-inline-start: -6px; padding: 5px; }
   .where .panel-back span { display: none; }
   .where > .panel-head .sub { margin: 0; padding-inline-end: 38px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* (on one baseline, in a line as high as the arrow) */
+  .where > .panel-head :is(h1, .sub) { align-self: baseline; line-height: 28px; }
   .where .search { grid-column: 1 / -1; margin-top: 8px; }
 }
 /* (the heading beside the two buttons; what is below it is clear of them) */
@@ -1946,8 +1948,8 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
     border-radius: 2px;
     background: var(--border);
   }
-  /* (the question where to go below the bar; its field 16 px, for Safari as well, see the search) */
-  .where { top: 20px; }
+  /* (the question where to go below the bar, and above the one a phone has at its foot; its field 16 px, for Safari as well, see the search) */
+  .where { top: 20px; bottom: var(--safe-bottom); }
   .panel .where > .panel-head { padding-top: 10px; }
   @media (max-height: 600px) { .panel .where > .panel-head { padding-top: 4px; } }
   .where .search input { height: 44px; font-size: 16px; }

@@ -2164,11 +2164,7 @@ function openHit(hit) {
   }
   // (the stops of a board are open already, the one it is of and its further stops)
   if (onBoard(hit.station)) return false;
-  // (the very stop one asks from: its departures, which are there under the question)
-  if (state.asking && hit.station.id && state.selection.type === 'station' && state.selection.data.id === hit.station.id) {
-    cancelQuestion(false);
-    return true;
-  }
+  if (backToAsked(hit.station)) return true;
   if (!hit.station.id) {
     // (a favourite whose stop is not loaded: by its address, which takes a moment)
     clearOfSheet(hit.y);
@@ -4347,7 +4343,7 @@ function answered({ turn: of, failed = false, towns = [], lines, stops, nearby =
   const typed = search.field.value.trim() !== '';
   if (failed) listResults(search, [], [], [], typed ? t('search.failed') : '');
   else listResults(search, towns, lines, stops, !typed || towns.length || lines.length || stops.length ? '' : search === goalSearch ? t('where.none') : t('search.none'), nearby);
-  if (search === goalSearch) sayFound(typed ? stops.length : 0);
+  if (search === goalSearch) sayFound(!failed && typed ? stops.length : 0);
 }
 
 // While the keyboard of a screen is up, the list of the search reaches down to
@@ -4463,6 +4459,7 @@ function chooseStop(stop) {
   leaveSearch(stop.name);
   // On a narrow screen the departures cover the lower half: the stop goes above the middle.
   map.flyTo({ center: [stop.lon, stop.lat], zoom: Math.max(map.getZoom(), SEARCH_ZOOM), offset: stopOffset() });
+  if (backToAsked(stop)) return;
   // (the list has no ids: a stop of it is asked for by its place)
   select('station', null, { at: stop });
 }
@@ -6071,7 +6068,11 @@ function showAddress(path, title, from = null, fromStop = null, more = {}) {
     document.title = withPlainMarks(title ?? pageTitle);
     servedAt = null;
   }
-  if (path === here()) return;
+  // (the step held for them is the one they are at)
+  if (path === here()) {
+    stepHeld = false;
+    return;
+  }
   // (in place of the step that stood for them while they did not load: see "a connection lost")
   const step = stepHeld ? 'replaceState' : 'pushState';
   stepHeld = false;
@@ -6300,7 +6301,7 @@ async function openFavouriteStop(stop) {
  *   that is not there, as api/address says it
  */
 function addressGone(path, stop = path) {
-  hideQuestion();
+  hideQuestion(true);
   state.selection = null;
   document.title = withPlainMarks(pageTitle);
   markLost(false);
@@ -6491,8 +6492,11 @@ function hideQuestion(keep = false) {
   panel.classList.remove('asking');
   panelHead.inert = panelBody.inert = false;
   if (!sheetOpen()) return;
-  if (asking.sheet === null) restNatural(false);
-  else restSheet(Math.min(asking.sheet, sheetHeights()[2]));
+  if (asking.sheet === null) {
+    // (at its highest no longer, from now on: the header card may shrink meanwhile, as its search shuts)
+    sheetAtTop = false;
+    restNatural(false);
+  } else restSheet(Math.min(asking.sheet, sheetHeights()[2]));
 }
 
 /**
@@ -6506,6 +6510,18 @@ function cancelQuestion(keyboard) {
   if (keyboard) focusWhere();
 }
 const focusWhere = () => (panelBody.querySelector('[data-focus="where"], [data-focus="other"]') ?? panel).focus({ preventScroll: true });
+
+/**
+ * The very stop one asks from chosen on the map or in the search of the card:
+ * its departures, which are there under the question, so that only this goes.
+ * @returns whether it was that stop
+ */
+function backToAsked(stop) {
+  const { type, data } = state.selection ?? {};
+  if (!state.asking || type !== 'station' || !(stop.id ? stop.id === data.id : sameStop(stop, data))) return false;
+  cancelQuestion(false);
+  return true;
+}
 
 /** The stop to go to chosen: the connections there take the place of the question (showAddress), or of a list without any it was asked in. */
 function chooseGoal(goal) {
@@ -6524,14 +6540,28 @@ function chooseGoal(goal) {
  * The question again where the page is at its step and shows the details it
  * was asked in: after Back from what was opened over it, after Forward, and
  * after a reload. The field gets the keyboard where that brings no keyboard
- * onto the screen.
+ * onto the screen, and the visitor is not typing elsewhere by then.
  */
 function askAgain() {
   const step = history.state?.where;
   const { selection } = state;
   if (!step || state.asking || stepBack || stepHeld || state.board !== null || state.display || !selection?.data || selection.path !== here()) return;
   const start = selection.type === 'journeys' ? selection.start : selection.type === 'station' ? startOf(selection.data) : null;
-  if (start) showQuestion(start, step.typed ?? '', matchMedia('(hover: hover) and (pointer: fine)').matches);
+  const idle = [document.body, map.getCanvas()].includes(document.activeElement) || panel.contains(document.activeElement);
+  if (start) showQuestion(start, step.typed ?? '', idle && matchMedia('(hover: hover) and (pointer: fine)').matches);
+}
+
+/**
+ * Whether the details open are what the address and its step in the history
+ * name, as they name it: the same board, lines of a stop and arrival; and
+ * are not left for others that are still to come.
+ */
+function shownAtStep() {
+  const { selection } = state;
+  const { arrival } = history.state ?? {};
+  return Boolean(selection?.data) && !selection.left && selection.path === here()
+    && readBoard(location.search) === state.board && (new URLSearchParams(location.search).get('lines') ?? '') === choiceValue(state.lines)
+    && arrival?.trip === selection.arrival?.trip && arrival?.call === selection.arrival?.call;
 }
 
 // Back and forward: what the address names now is opened, or what is open closed.
@@ -6546,7 +6576,7 @@ addEventListener('popstate', () => {
   const asked = Boolean(state.asking);
   const typing = asked && question.node.contains(document.activeElement);
   hideQuestion();
-  if (state.selection?.data && state.selection.path === here() && asked !== Boolean(history.state?.where)) {
+  if (shownAtStep() && asked !== Boolean(history.state?.where)) {
     if (!asked) askAgain();
     else if (typing && matchMedia('(hover: hover) and (pointer: fine)').matches) focusWhere();
     return;
@@ -6875,6 +6905,7 @@ async function loadSelection(first = false) {
       // one, its address is asked again, which may name it still, #178, or says that it is gone; another error is no
       // answer, as the card says too)
       if (res.status === 404) {
+        hideQuestion(true);
         state.selection = null;
         openAddress();
         return;
@@ -7017,9 +7048,9 @@ function takeAnswer(selection, data, first, sentAt = null) {
   if (!first && selection.type === 'connection' && here() === selection.path) document.title = withPlainMarks(detailsTitle({ ...selection, data }));
   // (and with the step of the history, for Back, Forward and a reload: never in the address, #428)
   if (selection.type === 'station' && (selection.arrival || selection.near) && here() === data.path) history.replaceState({ ...withoutArrival(history.state), ...arrivalStep(selection) }, '', location.href);
+  selection.path ??= here();
   showSelection(first);
   draw();
-  selection.path ??= here();
   remember(selection);
   return false;
 }
