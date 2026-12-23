@@ -260,7 +260,9 @@ export class Footpaths {
 
   /**
    * The network around a rectangle, [south, west, north, east] in degrees:
-   * that of all tiles it touches. Null where no footpaths are kept.
+   * that of all tiles within the length of a link of it, so that every link
+   * that crosses it is there with both its ends. Null where no footpaths are
+   * kept.
    */
   around([south, west, north, east]) {
     let file;
@@ -277,7 +279,9 @@ export class Footpaths {
       }
       const { tiles, nodeStart, linkStart, stepStart } = this.index;
       const at = (degrees) => Math.floor(Math.round(degrees * 1e6) / TILE);
-      const [r0, c0, r1, c1] = [at(south), at(west), at(north), at(east)];
+      const up = LINK_M / M_PER_DEG;
+      const aside = up / Math.cos((Math.max(Math.abs(south), Math.abs(north)) * Math.PI) / 180);
+      const [r0, c0, r1, c1] = [at(south - up), at(west - aside), at(north + up), at(east + aside)];
       // The tiles of a row lie one after the other in the file.
       const rows = [];
       let [nodes, links, steps] = [0, 0, 0];

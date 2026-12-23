@@ -145,6 +145,13 @@ test('a road through empty country: long links, and stops between its ends', () 
   near(walk(footpaths, [5, 7400], [5, 7600], 3500).metres, 210);
 });
 
+test('a short walk finds the link it is on wherever that begins and ends', () => {
+  // 12 km to the north-east with a node every 900 m: 150 m on it, from every 100 m
+  const nodes = Object.fromEntries(Array.from({ length: 14 }, (_, i) => [i + 1, [636 * i, 636 * i]]));
+  const footpaths = kept([extract(nodes, [[Object.keys(nodes).map(Number), { highway: 'tertiary' }]])]);
+  for (let i = 0; i < 110; i++) near(walk(footpaths, [70.7 * i, 70.7 * i], [70.7 * i + 106, 70.7 * i + 106], 200)?.metres ?? NaN, 150);
+});
+
 test('when the kept footpaths are replaced, ways are looked for on the new ones', () => {
   const file = path.join(dir, 'replaced.bin');
   const write = (fetchedAt, ways) => writeDataset(file, { fetchedAt, ...buildFootpaths([extract(CANAL.nodes, ways)], { least: 1 }) });
