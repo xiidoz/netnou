@@ -560,59 +560,52 @@ test('the map draws every ride and walk of an open connection, rings its vehicle
   // (and once more at a start without a connection, when the map is there: as held, not as a trip)
   assert.match(app, /else if \(!selection\.kept\) \{\s*selection\.fit = true;\s*if \(selection\.type === 'connection'\) fitConnection\(selection\.data\);\s*else fitTrip\(\{ \.\.\.selection\.data, now: now\(\) \}\);/);
   // (each of its vehicles is in the answer, as far off as it is)
-  assert.match(app, /return chosenTrips\(selection\)\.map\(\(id\) => `&vehicle=\$\{encodeURIComponent\(id\)\}`\)\.join\(''\);/);
+  assert.match(app, /const picked = chosenTrips\(selection\)\.map\(\(id\) => `&vehicle=\$\{encodeURIComponent\(id\)\}`\)\.join\(''\);/);
 });
 
-test('an open connection lies on top of everything else on the map: other vehicles run behind its way, its stops and its own (#430)', () => {
+test('beside an open connection the map fades all vehicles but those of its lines, which lie over the others and win a tap (#430)', () => {
   const app = read('app.js');
   const part = (from, to) => {
     const at = app.indexOf(from), end = app.indexOf(to, at);
     assert.ok(at > 0 && end > at, from);
     return app.slice(at, end);
   };
-  const layers = vm.runInNewContext(`${part('function layers(', '\n/**')}\nlayers;`, {});
-  const drawn = (split) => {
-    const order = [];
-    const { paint, release } = layers(split);
-    paint(true, () => order.push('way'));
-    paint(false, () => order.push('stop'));
-    paint(true, () => order.push('its stop'));
-    order.push('vehicle');
-    release();
-    release();
-    order.push('its vehicle');
-    return order;
-  };
-  assert.deepEqual(drawn(true), ['stop', 'vehicle', 'way', 'its stop', 'its vehicle']);
-  assert.deepEqual(drawn(false), ['way', 'stop', 'its stop', 'vehicle', 'its vehicle']);
-
-  // (a tap finds what is drawn over the rest, though something under it is nearer)
+  // (a tap finds one that stands out though a faded one under it is nearer)
   const context = { state: { covers: [], nameHits: [], hits: [] }, onFreeMap: () => true, STOP_HIT_PX: 14, NAME_REACH_PX: 6 };
   const hitTest = vm.runInNewContext(`${part('function hiddenByBubble(', '\n/** Whether what is drawn')}\n${part('function hitTest(', '\nconst tooltip')}\nhitTest;`, context);
   const found = (...hits) => {
     context.state.hits = hits.map((hit) => ({ y: 0, r: 12, ...hit }));
     return hitTest({ x: 0, y: 0 })?.is;
   };
-  const other = { is: 'other', x: 0, vehicle: {} }, stop = { is: 'stop', x: 1, station: {} };
-  const own = { is: 'own', x: 6, vehicle: {}, over: true }, call = { is: 'call', x: 3, station: {}, over: true }, loved = { is: 'loved', x: 7, station: {}, above: true };
-  assert.deepEqual([found(other, own), found(other, call), found(stop, call), found(own, call), found(loved, own, call)], ['own', 'call', 'call', 'own', 'loved']);
-  assert.deepEqual([found(other, stop), found(stop), found(loved, other)], ['other', 'stop', 'loved']);
-  // (the bubble of other vehicles lies under it as well and hides nothing of it; any other bubble hides all but what is in it)
+  const faded = { is: 'faded', x: 0, vehicle: {} }, stop = { is: 'stop', x: 1, station: {} };
+  const own = { is: 'own', x: 6, vehicle: {}, over: true }, loved = { is: 'loved', x: 7, station: {}, above: true };
+  assert.deepEqual([found(faded, own), found(stop, own), found(loved, own), found(faded, stop), found(stop), found(loved, faded)], ['own', 'own', 'loved', 'faded', 'stop', 'loved']);
+  // (the bubble of faded ones lies under it as well and does not hide it; any other bubble hides all but what is in it)
   const inBubble = { is: 'in bubble', x: 2, vehicle: {}, top: true };
   context.state.covers = [[-50, -20, 100, 40, true]];
-  assert.deepEqual([found(other), found(inBubble, other), found(inBubble, own), found(inBubble, call), found(inBubble, loved)], [undefined, 'in bubble', 'own', 'call', 'loved']);
+  assert.deepEqual([found(faded), found(stop), found(inBubble, faded), found(inBubble, own), found(inBubble, loved)], [undefined, undefined, 'in bubble', 'own', 'loved']);
   context.state.covers = [[-50, -20, 100, 40, false]];
-  assert.deepEqual([found(own), found(call), found(loved), found(inBubble, call, loved)], [undefined, undefined, undefined, 'in bubble']);
+  assert.deepEqual([found(own), found(loved), found(inBubble, own, loved)], [undefined, undefined, 'in bubble']);
 
   const code = withoutComments(app);
-  assert.match(code, /const onTop = selection\?\.type === 'connection' \? new Set\(chosenIds\) : null;/);
-  assert.match(code, /const \{ paint, release \} = layers\(Boolean\(onTop\)\);/);
-  // (its own vehicles whatever kinds the map shows, and with their line at any zoom, as those of a line)
-  assert.match(code, /if \(only \? !only\.has\(v\.id\) : !onTop\?\.has\(v\.id\) && !state\.enabled\.has\(v\.mode\)\) continue;/);
-  assert.match(code, /if \(!labeled && !onTop\?\.has\(v\.id\)\) \{/);
-  // (first the other vehicles, then what was held back, then its own)
-  const order = ['paint(true, () => drawRoute(', 'for (const v of state.drawList) {', 'if (!labeled) release();', 'if (onTop) for (const group of bubbles.splice(0)) drawBubble(group);', 'if (!risen && holdsChosen(group)) rise();', 'if (!risen) rise();', 'for (const group of bubbles) drawBubble(group);'].map((step) => code.indexOf(step));
-  assert.ok(order.every((at, i) => at > (order[i - 1] ?? 0)), String(order));
+  // (which they are the server says, with each answer for the connection; until the first one nothing is faded)
+  assert.match(code, /if \(shown\.vehicles\) state\.selection\.ids = new Set\(\[\.\.\.chosenTrips\(state\.selection\), \.\.\.shown\.vehicles\]\);/);
+  assert.match(code, /const own = selection\?\.type === 'connection' \? selection\.ids \?\? null : null;/);
+  // (whatever kinds the map shows, and with their line at any zoom, as those of a line)
+  assert.match(code, /if \(only \? !only\.has\(v\.id\) : !own\?\.has\(v\.id\) && !state\.enabled\.has\(v\.mode\)\) continue;/);
+  assert.match(code, /if \(!labeled && !own\?\.has\(v\.id\)\) \{/);
+  // (the faded ones first, with their bubbles, then those that stand out, those of its rides last)
+  assert.match(code, /const FADED = 0\.35;/);
+  assert.match(code, /const rank = \(group\) => holdsOwn\(group\) \+ holdsChosen\(group\);/);
+  const order = ['ctx.globalAlpha = own ? FADED : 1;', 'for (const v of state.drawList) {', 'ctx.globalAlpha = 1;', 'for (const { x, y, dot } of chosenDots) {', 'const standOut = () => {', 'for (const group of bubbles.splice(0)) drawBubble(group);', 'if (faded && holdsOwn(group)) standOut();', 'if (faded) standOut();', 'for (const group of bubbles) drawBubble(group);'];
+  let at = code.indexOf('function draw() {');
+  for (const step of order) {
+    const next = code.indexOf(step, at + 1);
+    assert.ok(next > at, step);
+    at = next;
+  }
+  // (and all of them where the answer is thinned out)
+  assert.match(code, /if \(selection\?\.type === 'connection'\) return `\$\{picked\}&lines=1`;/);
 });
 
 test('a connection says that it has run only where it is shown anew after that, and leads to those from now in its own place (#430)', () => {

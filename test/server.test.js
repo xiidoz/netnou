@@ -623,6 +623,11 @@ test('a connection is asked for by its rides, and has an address (#430)', async 
   const trip = (await get(`/api/trip?id=${leg.trip}`)).json;
   assert.deepEqual(json.rides, [{ trip: leg.trip, realtime: trip.realtime, cancelled: false, path: [49.4, 11, 49.5, 11], stops: trip.stops.slice(leg.from.call, leg.until.call + 1) }]);
   assert.ok(json.now >= now);
+  // (and the vehicles under way on the lines of its rides, whatever trip they run: those the page does not fade)
+  const { vehicles } = (await get('/api/vehicles')).json;
+  const running = vehicles.filter((v) => v.line === 'U1').map((v) => v.id);
+  assert.ok(running.length > 0 && running.length < vehicles.length, `${running.length} of ${vehicles.length}`);
+  assert.deepEqual(json.vehicles.toSorted(), running.toSorted());
   // (its address: the day and the time it is planned to leave, in the time zone of the instance)
   const leaves = new Date(leg.from.dep * 1000).toISOString();
   assert.equal(first.path, `stop/alpha/to/beta/${leaves.slice(0, 10)}/${leaves.slice(11, 13)}00-u1/alpha/beta`);
@@ -1303,6 +1308,13 @@ test('a zoomed-out map of a large instance is thinned out', async () => {
     const others = [...at9].filter((id) => id.startsWith('BUS') && !at5.has(id)).slice(0, 2);
     assert.deepEqual((await get(`/api/vehicles?bbox=0,0,0.001,0.001&detail=lite&zoom=15&${others.map((id) => `vehicle=${id}`).join('&')}&vehicle=nothing`)).json.vehicles.map((v) => v.id).sort(), others.sort());
     assert.equal((await ids('zoom=5&vehicle=nothing&line=nothing')).size, at5.size);
+    // (and with `lines` all those of their lines, as a connection takes them: inside the section, whatever kinds are shown)
+    const { line: named } = all.vehicles.find((v) => v.id === hidden);
+    const lineOf = (vehicles) => vehicles.filter((v) => v.line === named).length;
+    const whole = lineOf(all.vehicles);
+    assert.ok(lineOf(out.vehicles) < whole, `${lineOf(out.vehicles)} of ${whole}`);
+    for (const kinds of ['', '&modes=regional']) assert.equal(lineOf((await get(`/api/vehicles?${everywhere}&detail=lite&zoom=5&vehicle=${hidden}&lines=1${kinds}`)).json.vehicles), whole, kinds);
+    assert.deepEqual((await get(`/api/vehicles?bbox=0,0,0.001,0.001&detail=lite&zoom=15&vehicle=${hidden}&lines=1`)).json.vehicles.map((v) => v.id), [hidden]);
 
     // The kinds a map shows: no others are in the answer, and they take no
     // room. But a line that was picked is there whatever its kind.

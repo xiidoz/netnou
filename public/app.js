@@ -154,6 +154,8 @@ const LABEL_ZOOM = 12;
 // The radius of a vehicle that carries its line, at LABEL_ZOOM, and of one that is a dot, below it.
 const LABEL_R = 10;
 const DOT_R = 4.5;
+// How strong the other vehicles are while a connection is open (draw).
+const FADED = 0.35;
 // Stations appear from STATION_ZOOM (rail only) and from ALL_STATIONS_ZOOM (all).
 const STATION_ZOOM = 12;
 const ALL_STATIONS_ZOOM = 14;
@@ -187,9 +189,6 @@ const RING_WIDTH = 2.5;
 const RING_EDGE = 1;
 // The ring of a stop of the selected trip or line (routeRing): closer to its mark than that of an open stop. And the zoom from which its stops are shown.
 const ROUTE_RING_GAP = 3;
-// How wide the way of what is selected is drawn, and its edge on either side where other vehicles run under it (drawRoute).
-const ROUTE_WIDTH = 4;
-const ROUTE_EDGE = 1;
 const ROUTE_STOPS_ZOOM = 11;
 // The details as a sheet on a narrow screen: the share of the screen it takes
 // at its middle height (as .panel in style.css), how far a finger has to
@@ -437,7 +436,7 @@ const state = {
   view: 'departures', // what the open stop shows, of VIEWS in panel.js: its next departures or all its lines (#255)
   hits: [], // what can be pointed at on the map: { x, y, r, vehicle or station; named: a stop with its name on the map }, see draw()
   nameHits: [], // (and the names of stops: { box, station }, which a tap takes as their marks, hitTest; the crosshair steps from mark to mark)
-  covers: [], // the boxes of the bubbles, which hide what is under them: [x, y, width, height, whether what lies on top is over it (draw)]
+  covers: [], // the boxes of the bubbles, which hide what is under them: [x, y, width, height, whether it is of faded vehicles, under those that stand out (draw)]
   peek: null, // the id of the vehicle a pointer rests on while vehicles are dots: drawn as zoomed in, see "the peek"
   chosenAt: null, // where on the screen the chosen vehicle is drawn, if it is in view: { x, y, … }
   position: null, // the visitor's own while they have it shown: { lat, lon, accuracy in metres, stale }
@@ -612,12 +611,15 @@ const chosenTrips = (selection) => (selection?.type === 'trip' ? [selection.id] 
 
 /**
  * What a visitor has picked, for the request for the vehicles: a line shown
- * alone and the vehicle of an open trip or connection are on the map at every zoom, also
- * where the answer is thinned out.
+ * alone, the vehicle of an open trip and those of the lines an open
+ * connection takes are on the map at every zoom, also where the answer is
+ * thinned out.
  */
 function pickedQuery() {
   const selection = state.selection;
-  if (selection?.type === 'trip' || selection?.type === 'connection') return chosenTrips(selection).map((id) => `&vehicle=${encodeURIComponent(id)}`).join('');
+  const picked = chosenTrips(selection).map((id) => `&vehicle=${encodeURIComponent(id)}`).join('');
+  if (selection?.type === 'trip') return picked;
+  if (selection?.type === 'connection') return `${picked}&lines=1`;
   if (selection?.type === 'line') return `&${new URLSearchParams({ line: selection.line.name, mode: selection.line.mode, agency: selection.line.agency, ...(selection.line.at ? { at: selection.line.at.join(',') } : {}) })}`;
   return '';
 }
@@ -1230,108 +1232,6 @@ function routeRing(mark, modes, big) {
   ctx.stroke();
 }
 
-/**
- * Two layers for what a frame draws: held back with `paint` is what is to lie
- * on top (`mine`), until `release` draws it, over all that was drawn in
- * between. Where there are not to be two (`split`) everything is drawn at once.
- */
-function layers(split) {
-  const held = [];
-  return {
-    paint(mine, what) {
-      if (split && mine) held.push(what);
-      else what();
-    },
-    release() {
-      for (const what of held.splice(0)) what();
-    },
-  };
-}
-
-/**
- * The route of what is selected (routeShown): the way of each of its parts,
- * and its walks as the marks of a station are joined.
- * @param edged whether other vehicles are under it: with an edge in the
- *   colour of the ground, which keeps it apart from those of its own colour
- */
-function drawRoute(route, project, edged) {
-  const stroke = (paths, color, width) => {
-    ctx.beginPath();
-    for (const path of paths) {
-      for (let i = 0; i < path.length; i += 2) {
-        const [x, y] = project(path[i], path[i + 1]);
-        if (i) ctx.lineTo(x, y);
-        else ctx.moveTo(x, y);
-      }
-    }
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = color;
-    ctx.lineWidth = width;
-    ctx.stroke();
-  };
-  if (edged) for (const { paths } of route?.parts ?? []) stroke(paths, colors.bg, ROUTE_WIDTH + 2 * ROUTE_EDGE);
-  ctx.globalAlpha = 0.8;
-  for (const { paths, mode } of route?.parts ?? []) stroke(paths, colors.mode[mode] ?? colors.mode.other, ROUTE_WIDTH);
-  ctx.globalAlpha = 1;
-  drawJoins((route?.walks ?? []).map((ends) => ends.map(({ lat, lon }) => {
-    const [x, y] = project(lat, lon);
-    return { x, y };
-  })));
-}
-
-/**
- * The visitor's own position, under the vehicles. The ring around it is
- * wider than their markers, the arrow and the ring of the selected one
- * included, so that it shows around a vehicle the visitor is in.
- * @param ring how far out, in pixels
- */
-function drawPosition(project, zoom, ring) {
-  const { lat, lon, accuracy, stale } = state.position;
-  const [x, y] = project(lat, lon);
-  const color = stale ? colors.muted : colors.location;
-  // how far off it may be, in its true size – where that is more than the ring shows anyway
-  const spread = accuracy / metresPerPixel(lat, zoom);
-  if (spread > ring) {
-    ctx.beginPath();
-    ctx.arc(x, y, spread, 0, 2 * Math.PI);
-    ctx.fillStyle = color;
-    ctx.globalAlpha = 0.16;
-    ctx.fill();
-    ctx.globalAlpha = 1;
-  }
-  // the way they face, as a cone of light
-  if (facing.way !== null && !stale) {
-    const ahead = ((facing.way - map.getBearing() - 90) * Math.PI) / 180;
-    const light = ctx.createRadialGradient(x, y, 6, x, y, FACING_CONE_PX);
-    light.addColorStop(0, `${color}bf`);
-    light.addColorStop(1, `${color}00`);
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.arc(x, y, FACING_CONE_PX, ahead - 0.5, ahead + 0.5);
-    ctx.closePath();
-    ctx.fillStyle = light;
-    ctx.fill();
-    facing.drawn = facing.way;
-  }
-  // (white under the colour and around the dot, as around the vehicles: it shows on any map)
-  ctx.beginPath();
-  ctx.arc(x, y, ring, 0, 2 * Math.PI);
-  ctx.strokeStyle = '#fff';
-  ctx.lineWidth = 4.5;
-  ctx.stroke();
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 2.5;
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(x, y, 7, 0, 2 * Math.PI);
-  ctx.fillStyle = color;
-  ctx.fill();
-  ctx.strokeStyle = '#fff';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-}
-
 function draw() {
   const time = now();
   // The time the markers glide by (ease, below). Where vehicles have just
@@ -1367,13 +1267,6 @@ function draw() {
   const hits = [];
   const nameHits = [];
   const selection = state.selection;
-  const chosenIds = chosenTrips(selection);
-  const isChosen = (v) => chosenIds.includes(v.id);
-  // An open connection lies on top of everything else (#430): zoomed out to
-  // all of it, the vehicles of a city would hide its way. Other vehicles run
-  // behind its way, its stops and its own vehicles; nothing is left out.
-  const onTop = selection?.type === 'connection' ? new Set(chosenIds) : null;
-  const { paint, release } = layers(Boolean(onTop));
 
   // Everything outside the area, where vehicles are only followed roughly, is
   // greyed out: the whole view with the area as its hole. On this canvas and
@@ -1421,7 +1314,27 @@ function draw() {
   // Of a connection each ride so, and its walks as the marks of a station are
   // joined (drawJoins).
   const route = routeShown(selection);
-  paint(true, () => drawRoute(route, project, Boolean(onTop)));
+  for (const { paths, mode } of route?.parts ?? []) {
+    ctx.beginPath();
+    for (const path of paths) {
+      for (let i = 0; i < path.length; i += 2) {
+        const [x, y] = project(path[i], path[i + 1]);
+        if (i) ctx.lineTo(x, y);
+        else ctx.moveTo(x, y);
+      }
+    }
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = colors.mode[mode] ?? colors.mode.other;
+    ctx.globalAlpha = 0.8;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  drawJoins((route?.walks ?? []).map((ends) => ends.map(({ lat, lon }) => {
+    const [x, y] = project(lat, lon);
+    return { x, y };
+  })));
   const routeParts = zoom >= ROUTE_STOPS_ZOOM ? route?.parts ?? [] : [];
   // (the stops with the ring of an open one, below: the one a trip or line was opened from, the two ends of a connection)
   const ends = selection?.type === 'connection' && selection.data ? [selection.data.from.id, selection.data.to.id] : [];
@@ -1445,7 +1358,7 @@ function draw() {
     // (of a station the route calls at, the mark of the place of its mode: those of its other modes stay as they are)
     const calledAt = isOpen(station.id) ? [] : routeParts.filter((ride) => ride.calls(station));
     for (const part of parts) {
-      const hit = { x: part.x, y: part.y, r: STOP_HIT_PX, station, over: Boolean(onTop) && (calledAt.length > 0 || isOpen(station.id)) };
+      const hit = { x: part.x, y: part.y, r: STOP_HIT_PX, station };
       hits.push(hit);
       const rides = calledAt.filter(({ mode }) => part.modes.includes(mode));
       marks.push({ x: part.x, y: part.y, kinds: part.modes, id: station.id, name: station.name, modes: station.modes, favourite, hit, ...(rides.length ? { ringed: true, rides, space: ROUTE_RING_GAP + RING_WIDTH + 4 } : {}) });
@@ -1454,28 +1367,23 @@ function draw() {
   // (the dots where the route stops, of the stations whose mark is not on the map: under the marks of others)
   for (const ride of routeParts) {
     const marked = new Set(marks.filter((mark) => mark.rides?.includes(ride)).map((mark) => ride.keyOf(mark.hit.station)));
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = colors.mode[ride.mode] ?? colors.mode.other;
     for (const stop of ride.stops) {
       if (marked.has(stop.key) || ends.includes(stop.key)) continue;
       const [x, y] = project(stop.lat, stop.lon);
       if (!onScreen(x, y)) continue;
-      paint(true, () => {
-        ctx.beginPath();
-        ctx.arc(x, y, 3.5, 0, 2 * Math.PI);
-        ctx.fillStyle = colors.bg;
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = colors.mode[ride.mode] ?? colors.mode.other;
-        ctx.stroke();
-      });
+      ctx.beginPath();
+      ctx.arc(x, y, 3.5, 0, 2 * Math.PI);
+      ctx.fillStyle = colors.bg;
+      ctx.fill();
+      ctx.stroke();
     }
   }
   drawJoins(joins);
   for (const mark of marks) {
-    Object.assign(mark, (mark.favourite ? heartMark : stopMark)(mark.kinds.length, big));
-    paint(mark.ringed, () => {
-      if (mark.ringed) routeRing(mark, mark.rides.map(({ mode }) => mode), big);
-      (mark.favourite ? drawHeartStop : drawStop)(mark.x, mark.y, mark.kinds, big);
-    });
+    if (mark.ringed) routeRing(mark, mark.rides.map(({ mode }) => mode), big);
+    Object.assign(mark, (mark.favourite ? drawHeartStop : drawStop)(mark.x, mark.y, mark.kinds, big));
   }
   // The station whose departures are open, at any zoom, and the further stops
   // of its board: on top of the others, each of their marks in a ring in the
@@ -1492,7 +1400,7 @@ function draw() {
     const { id, modes, places } = openStop(place);
     const parts = marksOf({ lat: place.lat, lon: place.lon, modes }, places, zoom, big, project);
     // (its lines, where its marks are not on the map with the others)
-    if (!drawn.has(id)) paint(true, () => drawJoins(joiningLines(parts).map(([a, b]) => [parts[a], parts[b]])));
+    if (!drawn.has(id)) drawJoins(joiningLines(parts).map(([a, b]) => [parts[a], parts[b]]));
     // (the name of the mark nearest the station's own point goes wherever it falls, as an open stop's does)
     const [px, py] = project(place.lat, place.lon);
     const nearest = parts.reduce((best, part) => (Math.hypot(part.x - px, part.y - py) < Math.hypot(best.x - px, best.y - py) ? part : best));
@@ -1500,28 +1408,21 @@ function draw() {
     const loved = isFavouriteStop(place);
     for (const { x, y, modes: kinds } of parts) {
       if (loved) {
-        const mark = heartMark(kinds.length, big);
-        if (!above) {
-          paint(true, () => {
-            heartRing(x, y, kinds, big);
-            drawHeartStop(x, y, kinds, big);
-          });
-        }
+        if (!above) heartRing(x, y, kinds, big);
+        const mark = above ? heartMark(kinds.length, big) : drawHeartStop(x, y, kinds, big);
         open.push({ x, y, ...mark, kinds, id, name: place.name, modes, open: x === nearest.x && y === nearest.y, ringed: true, space: RING_GAP + RING_WIDTH + 4, favourite: true, lifted: above });
         continue;
       }
       const mark = stopMark(kinds.length, big);
       // (the outline of the pill moved out by RING_GAP, with white edges, as drawRing has it)
-      paint(true, () => {
-        roundedBox(x - mark.w / 2 - RING_GAP, y - mark.h / 2 - RING_GAP, mark.w + 2 * RING_GAP, mark.h + 2 * RING_GAP, mark.corner + RING_GAP);
-        ctx.strokeStyle = '#fff';
-        ctx.lineWidth = RING_WIDTH + 2 * RING_EDGE;
-        ctx.stroke();
-        ctx.strokeStyle = kindsRing(x, y, kinds);
-        ctx.lineWidth = RING_WIDTH;
-        ctx.stroke();
-        drawStop(x, y, kinds, big);
-      });
+      roundedBox(x - mark.w / 2 - RING_GAP, y - mark.h / 2 - RING_GAP, mark.w + 2 * RING_GAP, mark.h + 2 * RING_GAP, mark.corner + RING_GAP);
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = RING_WIDTH + 2 * RING_EDGE;
+      ctx.stroke();
+      ctx.strokeStyle = kindsRing(x, y, kinds);
+      ctx.lineWidth = RING_WIDTH;
+      ctx.stroke();
+      drawStop(x, y, kinds, big);
       open.push({ x, y, ...mark, id, name: place.name, modes, open: x === nearest.x && y === nearest.y, ringed: true, space: RING_GAP + RING_WIDTH + 4 });
     }
   }
@@ -1573,10 +1474,10 @@ function draw() {
       // A tap on a stop's name opens the stop, as one on its mark, which a
       // vehicle may cover: the name's box as placeNames has it (hitTest).
       const station = mark.station ?? mark.hit?.station ?? state.stations.find((each) => each.id === mark.id);
-      if (station) nameHits.push({ x: mark.x, y: mark.y, r: 0, box: [lefts[i] - 2, mark.y - NAME_HEIGHT / 2, mark.width + 4, NAME_HEIGHT], station, named: true, over: Boolean(onTop) && Boolean(mark.ringed), ...(mark.lifted ? { above: true } : {}) });
+      if (station) nameHits.push({ x: mark.x, y: mark.y, r: 0, box: [lefts[i] - 2, mark.y - NAME_HEIGHT / 2, mark.width + 4, NAME_HEIGHT], station, named: true, ...(mark.lifted ? { above: true } : {}) });
       if (mark.lifted) liftedNames.push([mark, lefts[i]]);
       else {
-        paint(mark.ringed, () => writeName(mark, lefts[i]));
+        writeName(mark, lefts[i]);
         withNames.push(mark);
       }
     });
@@ -1589,9 +1490,13 @@ function draw() {
 
   // While a line is looked at, its vehicles are the only ones, whatever the filters say.
   const only = selection?.type === 'line' ? selection.ids : null;
+  // With a connection open those of the lines it takes stand out, whatever the
+  // filters say (#430): all others are faded, and lie under them. The ones it
+  // rides with have the ring as well.
+  const own = selection?.type === 'connection' ? selection.ids ?? null : null;
   // How large the vehicles are, with their name (r) and as dots. Those of a
-  // line that is looked at, and of a connection, are few and what the map is
-  // about: they carry their name at any zoom.
+  // line that is looked at, or of the lines of a connection, are few and what
+  // the map is about: they carry their name at any zoom.
   const labeled = zoom >= LABEL_ZOOM || Boolean(only);
   const r = zoom >= 14 ? 11 : LABEL_R;
   // A vehicle without a reported delay carries a sign of that – while others
@@ -1601,7 +1506,55 @@ function draw() {
   delaysHeld = !state.online && staleness() === 1;
   const live = delaysHeld ? delaysLive() : realtimeState() === 'live';
 
-  if (state.position) paint(true, () => drawPosition(project, zoom, (labeled || onTop ? r : DOT_R) + 9));
+  // The visitor's own position, under the vehicles. The ring around it is
+  // wider than their markers, the arrow and the ring of the selected one
+  // included, so that it shows around a vehicle the visitor is in.
+  if (state.position) {
+    const { lat, lon, accuracy, stale } = state.position;
+    const [x, y] = project(lat, lon);
+    const ring = (labeled || own ? r : DOT_R) + 9;
+    const color = stale ? colors.muted : colors.location;
+    // how far off it may be, in its true size – where that is more than the ring shows anyway
+    const spread = accuracy / metresPerPixel(lat, zoom);
+    if (spread > ring) {
+      ctx.beginPath();
+      ctx.arc(x, y, spread, 0, 2 * Math.PI);
+      ctx.fillStyle = color;
+      ctx.globalAlpha = 0.16;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    // the way they face, as a cone of light
+    if (facing.way !== null && !stale) {
+      const ahead = ((facing.way - map.getBearing() - 90) * Math.PI) / 180;
+      const light = ctx.createRadialGradient(x, y, 6, x, y, FACING_CONE_PX);
+      light.addColorStop(0, `${color}bf`);
+      light.addColorStop(1, `${color}00`);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.arc(x, y, FACING_CONE_PX, ahead - 0.5, ahead + 0.5);
+      ctx.closePath();
+      ctx.fillStyle = light;
+      ctx.fill();
+      facing.drawn = facing.way;
+    }
+    // (white under the colour and around the dot, as around the vehicles: it shows on any map)
+    ctx.beginPath();
+    ctx.arc(x, y, ring, 0, 2 * Math.PI);
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 4.5;
+    ctx.stroke();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x, y, 7, 0, 2 * Math.PI);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
 
   // vehicles
   // Ease towards the computed position so that a changed delay does not make
@@ -1619,6 +1572,8 @@ function draw() {
   // kind, so that none of them lies on it. Where it is drawn, if it is in view: { x, y }.
   // (of a connection each of its rides', #430)
   let chosen = null;
+  const chosenIds = chosenTrips(selection);
+  const isChosen = (v) => chosenIds.includes(v.id);
   const chosenDots = [];
   const named = []; // those that are drawn with their name: { v, x, y, a }
   let peeked = null; // the one a pointer rests on, zoomed out: { v, x, y, a }
@@ -1631,9 +1586,9 @@ function draw() {
   };
 
   const left = { all: 0, open: 0 };
+  ctx.globalAlpha = own ? FADED : 1;
   for (const v of state.drawList) {
-    // (those of an open connection as well: what is chosen stays on the map)
-    if (only ? !only.has(v.id) : !onTop?.has(v.id) && !state.enabled.has(v.mode)) continue;
+    if (only ? !only.has(v.id) : !own?.has(v.id) && !state.enabled.has(v.mode)) continue;
     // (without a connection, one whose known way has ended is not where that ended: it leaves the map; the open trip's goes
     // on by the stops the page holds, where its list puts it. See "a connection lost")
     const beyond = !state.online && time > v.knots[v.knots.length - 3];
@@ -1662,7 +1617,7 @@ function draw() {
     // (still on its way to where it belongs, further than it follows its vehicle at this speed: the next frame follows at once)
     if (!settling && Math.hypot((target.lat - v.lat) * pxPerLat, (target.lon - v.lon) * pxPerLon) > still + 1.5 * behind(speed)) settling = true;
 
-    if (!labeled && !onTop?.has(v.id)) {
+    if (!labeled && !own?.has(v.id)) {
       // (the one a pointer rests on after the loop, over the others: see "the peek")
       if (v.id === state.peek) {
         peeked = { v, x, y, a: headingAt(v, target) };
@@ -1678,8 +1633,7 @@ function draw() {
   }
   mapNote(left, selection);
   quietMs = Math.max(soonest, Math.min(Math.max(soonest, QUIET_MAX_MS), fastest > 0 ? (1000 * still) / fastest : Infinity));
-  // (the others are drawn, as dots: what lies on top of them comes now; with their names on they come below)
-  if (!labeled) release();
+  ctx.globalAlpha = 1;
   for (const { x, y, dot } of chosenDots) {
     drawRing(x, y, DOT_R, 0, vehicleColor(dot));
     drawDisc(x, y, DOT_R, dot, false);
@@ -1725,9 +1679,10 @@ function draw() {
   // server says which, see `unit` in docs/api.md) are one marker with the name
   // of each. Whatever else is at one place – buses at a stop, trains that
   // stand at the same platform – is in a bubble above it, drawn last and so
-  // on top of all else (but for what lies on top of the others, onTop).
+  // on top of all else; a bubble of faded ones before those that stand out.
   const bubbles = [];
   const holdsChosen = (group) => group.some((member) => isChosen(member.v));
+  const holdsOwn = (group) => Boolean(own) && group.some((member) => own.has(member.v.id));
   // What a bubble covers cannot be pointed at through it (hiddenByBubble).
   const covers = [];
   const drawBubble = (group) => {
@@ -1736,15 +1691,15 @@ function draw() {
     const flags = members.map((member) => flagOf(member, live));
     // One flag on the bubble where it is the same for all in it; else each has its own, which takes some room.
     const shared = flags[0] && flags.every((flag) => flag?.text === flags[0].text) ? flags[0] : null;
-    const own = !shared && flags.some(Boolean);
+    const flagged = !shared && flags.some(Boolean);
     const perRow = members.length <= 3 ? members.length : Math.ceil(Math.sqrt(members.length));
     const rows = Math.ceil(members.length / perRow);
     const cell = 2 * r + 3;
-    const across = cell + (own ? 11 : 0);
-    const down = cell + (own ? 5 : 0);
+    const across = cell + (flagged ? 11 : 0);
+    const down = cell + (flagged ? 5 : 0);
     const pad = 5;
-    const padTop = pad + (own ? 2 : 0);
-    const w = perRow * across + 2 * pad + (own ? 4 : 0);
+    const padTop = pad + (flagged ? 2 : 0);
+    const w = perRow * across + 2 * pad + (flagged ? 4 : 0);
     const h = rows * down + padTop + pad;
     // above the place, or below it where there is no room above; and within the sides of the map
     const below = y - 14 - h < 4;
@@ -1796,11 +1751,11 @@ function draw() {
     members.forEach((member, i) => {
       const [cx, cy] = cellAt(i);
       drawDisc(cx, cy, r, member, true);
-      if (own && flags[i]) drawFlag(cx + r * 0.55, cy - r - 5, flags[i]);
-      hits.push({ x: cx, y: cy, r: cell / 2, vehicle: member, top: true, over: Boolean(onTop) && holdsChosen(group) });
+      if (flagged && flags[i]) drawFlag(cx + r * 0.55, cy - r - 5, flags[i]);
+      hits.push({ x: cx, y: cy, r: cell / 2, vehicle: member, top: true, over: holdsOwn(group) });
     });
     if (shared) drawFlag(bx + w - 8, by - 6, shared);
-    covers.push([bx, Math.min(by, edge + out), w, h + 7, Boolean(onTop) && !holdsChosen(group)]);
+    covers.push([bx, Math.min(by, edge + out), w, h + 7, faded]);
 
     // The place itself: the small dot a vehicle is on a map zoomed out, with a
     // slice in each of the colours of those in the bubble – and with the
@@ -1825,16 +1780,17 @@ function draw() {
     ctx.arc(x, y, PLACE_R, 0, 2 * Math.PI);
     ctx.stroke();
   };
-  // (what lies on top comes over the others and their bubbles: once, before the first of its own vehicles)
-  let risen = false;
-  const rise = () => {
-    if (onTop) for (const group of bubbles.splice(0)) drawBubble(group);
-    release();
-    risen = true;
+  let faded = Boolean(own);
+  const standOut = () => {
+    for (const group of bubbles.splice(0)) drawBubble(group);
+    ctx.globalAlpha = 1;
+    faded = false;
   };
-  // (the one with the chosen vehicle last)
-  for (const group of [...groups].sort((one, other) => holdsChosen(one) - holdsChosen(other))) {
-    if (!risen && holdsChosen(group)) rise();
+  if (faded) ctx.globalAlpha = FADED;
+  // (the one with the chosen vehicle last, after those that stand out beside it)
+  const rank = (group) => holdsOwn(group) + holdsChosen(group);
+  for (const group of [...groups].sort((one, other) => rank(one) - rank(other))) {
+    if (faded && holdsOwn(group)) standOut();
     const [{ v, x, y, a }] = group;
     if (group.length > 1 && !group.every((other) => other.v.unit && other.v.unit === v.unit)) {
       bubbles.push(group);
@@ -1853,7 +1809,7 @@ function draw() {
       drawDisc(x, y, r, v, true);
       const flag = flagOf(v, live);
       if (flag) drawFlag(x + r * 0.55, y - r - 5, flag);
-      hits.push({ x, y, r: Math.max(r + 3, 10), ring: VEHICLE_RING_PX, vehicle: v, over: Boolean(onTop?.has(v.id)) });
+      hits.push({ x, y, r: r + 3, ring: VEHICLE_RING_PX, vehicle: v, over: holdsOwn(group) });
       continue;
     }
 
@@ -1883,7 +1839,7 @@ function draw() {
       setLabelFont(member.label);
       ctx.fillText(member.label, middle, y + 0.5);
       // each name is its own to point at
-      hits.push({ x: middle, y, r: Math.max(widths[i] / 2 + 2, 10), ring: VEHICLE_RING_PX, vehicle: member, over: Boolean(onTop) && holdsChosen(group) });
+      hits.push({ x: middle, y, r: Math.max(widths[i] / 2 + 2, 10), ring: VEHICLE_RING_PX, vehicle: member, over: holdsOwn(group) });
       left += widths[i];
       if (i === members.length - 1) return;
       ctx.beginPath();
@@ -1897,8 +1853,7 @@ function draw() {
     const flag = flagOf(members[0], live);
     if (flag) drawFlag(x + w / 2 - r * 0.45, y - r - 5, flag);
   }
-
-  if (!risen) rise();
+  if (faded) standOut();
 
   // The favourites lifted above the vehicles (see "Stops" above), with their
   // names. A tap finds them before the vehicles under them.
@@ -2053,17 +2008,16 @@ function askDraw() {
 
 // ---------- interaction ----------
 
-/** Whether a bubble lies over something drawn on the map, at a point of it; a bubble which that lies on top of itself (onTop in draw) does not. */
+/** Whether a bubble lies over something drawn on the map, at a point of it; one of faded vehicles does not over what lies above those (draw). */
 function hiddenByBubble(hit, { x, y } = hit) {
   return !hit.top && state.covers.some(([left, top, w, h, under]) => x >= left && x <= left + w && y >= top && y <= top + h && !(under && (hit.over || hit.above)));
 }
 
 /**
  * Which of what is drawn at one spot a tap there takes, the lowest first: vehicles before the station they are standing
- * at; what lies on top of everything else (onTop in draw) before both, its own vehicles before its stops; a favourite
- * drawn above them all before the rest.
+ * at, before them those that stand out while the others are faded, and before all a favourite drawn above the vehicles.
  */
-const layerOf = (hit) => (hit.above ? -3000 : (hit.station ? 1000 : 0) - (hit.over ? 2000 : 0));
+const layerOf = (hit) => (hit.above ? -2000 : hit.over ? -1000 : hit.station ? 1000 : 0);
 
 /** Whether what is drawn on the map is in sight: not under the card, the details, the map's buttons or a bubble. */
 function onFreeMap(hit) {
@@ -8734,6 +8688,8 @@ function renderJourneys(shown, first) {
  */
 function renderConnection(shown, first) {
   const { scrollTop } = panelBody;
+  // (what stands out on the map, see draw(): all vehicles of the lines it takes, once the server has said which)
+  if (shown.vehicles) state.selection.ids = new Set([...chosenTrips(state.selection), ...shown.vehicles]);
   const over = connectionOver(shown.connection, now());
   state.selection.ran ??= over;
   const context = { ...drawing(), change: state.change, ran: state.selection.ran && over, alone: !state.selection.from };
