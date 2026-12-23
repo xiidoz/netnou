@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { t as translate } from '../public/i18n.js';
 import en from '../public/locales/en.js';
-import { badge, hoursText, stopRing, stopSaid, stopSign, tallMark, vehicleSpot, choiceChip, clockOf, delayClass, delayFlag, delayText, departureLists, departuresSub, h, lineHead, lineLists, lineStops, panelHead, stopHeading, toHtml, trackAt, vehicleLabel, departuresShown, heldDepartures, nextOfWay } from '../public/panel.js';
+import { badge, hoursText, stopRing, stopSaid, stopSign, tallMark, placeByStops, vehicleSpot, choiceChip, clockOf, delayClass, delayFlag, delayText, departureLists, departuresSub, h, lineHead, lineLists, lineStops, panelHead, stopHeading, toHtml, trackAt, vehicleLabel, departuresShown, heldDepartures, nextOfWay } from '../public/panel.js';
 
 const NOW = Date.parse('2026-10-23T10:00:00Z') / 1000;
 // (times of day and dates in UTC, so that the test reads the same anywhere)
@@ -411,6 +411,17 @@ test('a vehicle carries the first word of its line on its disc, and its delay as
   assert.deepEqual(['U1', 'ICE 25', 'Bus 123', 'ABCDEF', ' '].map(vehicleLabel), ['U1', 'ICE', 'Bus', 'ABCD', '?']);
   assert.deepEqual([[-90, false], [20, false], [150, false], [400, false], [null, false], [null, true]].map(([delay, live]) => delayFlag(delay, live)),
     [{ text: '−1', color: 'early' }, null, { text: '+3', color: 'major' }, { text: '+7', color: 'severe' }, null, { text: '?', color: 'none' }]);
+});
+
+test('a vehicle whose known way has ended is placed by the stops the page holds, and not at the first before it gets there where it comes from elsewhere', () => {
+  // (at the first from 100 to 120, at the second from 220 to 230)
+  const track = [[100, 120, 49, 11], [220, 230, 50, 12]];
+  const at = (time, begins) => { const place = placeByStops(track, time, begins); return place && [place.lat, place.lon]; };
+  assert.deepEqual([110, 130, 170, 210, 225].map((time) => at(time, true)), [[49, 11], [49, 11], [49.5, 11.5], [50, 12], [50, 12]]);
+  assert.equal(at(231, true), null);
+  // (a trip waits at its first stop; a ride one gets on further along is not there yet)
+  assert.deepEqual([at(50, true), at(50, false), at(100, false)], [[49, 11], null, [49, 11]]);
+  assert.equal(placeByStops([], 50, true), null);
 });
 
 test('hours in a language read right to left keep the half of the day, and the digits of a 24-hour clock their order', () => {

@@ -67,6 +67,13 @@ export function localClock(epochSec) {
   return `${String(p.hour).padStart(2, '0')}${String(p.minute).padStart(2, '0')}`;
 }
 
+/** Epoch seconds of a time of day (HHMM) on a calendar date (yyyymmdd). */
+export function momentOf(yyyymmdd, time) {
+  const about = serviceDayStart(yyyymmdd) + Number(time.slice(0, 2)) * 3600 + Number(time.slice(2)) * 60;
+  // (an hour either way on a day the clocks change; a time they leave out is the hour after)
+  return [about, about - 3600, about + 3600].find((moment) => localDate(moment) === yyyymmdd && localClock(moment) === time) ?? about;
+}
+
 export function addDays(yyyymmdd, days) {
   const d = new Date(Date.UTC(+yyyymmdd.slice(0, 4), +yyyymmdd.slice(4, 6) - 1, +yyyymmdd.slice(6, 8) + days));
   return d.toISOString().slice(0, 10).replaceAll('-', '');

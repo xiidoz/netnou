@@ -477,6 +477,19 @@ export default {
   'journeys.again': 'Trying again shortly …',
   // in place of journeys.later while the connection is lost
   'journeys.whenBack': 'More connections once back online.',
+  // an open connection (#430): the minutes left at a stop where one changes, and after a walk to it
+  'connection.change': '{count} min to change',
+  'connection.then': 'then {count} min to change',
+  // under a ride one only catches because it is late: no article before {line}, "S1" or "bus 10"
+  'connection.lateWhy': 'You only make it because {line} is running {count} min late',
+  // in place of the minutes to change, where the next ride leaves before one is there
+  'connection.missed': 'Connection missed',
+  // what a screen reader hears of the way back to the list, which shows "To Erlangen"
+  'connection.back': 'Back to the connections to {stop}',
+  // a shared connection opened after it has run, the button below it, and the list opened in its place once its trips are gone
+  'connection.ran': 'This connection has already left.',
+  'connection.fromNow': 'Show connections from now',
+  'connection.gone': 'The shared connection at {time} has already left.',
 
   // the page of an address of a stop or a line (#37), for search engines and previews
   'address.stopTitle': '{stop} departures live',
@@ -512,6 +525,8 @@ export default {
   'address.tripDescription': '{line} to {to}, from {from} at {time} on {day}: live on the map, with its delay at every stop.',
   // the title of the page of the connections between two stops (#430)
   'address.journeysTitle': 'Connections from {from} to {to}',
+  // the title of the page of one connection (#430): {times} when it leaves and arrives, "13:41 – 14:15"
+  'address.connectionTitle': '{times} from {from} to {to}',
   'address.tripGone': 'This trip is not in the timetable.',
   'address.gone': 'This page does not exist.',
   // (the kinds of transport within a sentence)

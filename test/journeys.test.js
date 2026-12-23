@@ -1,62 +1,11 @@
 // The search for connections between two stations (#429, server/lib/journeys.js),
-// on small networks drawn in each test. Stations lie on one meridian, so how far
-// apart they are is their latitudes apart: 0.001° is 111 m.
+// on small networks drawn in each test (network.js).
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { after, before, test } from 'node:test';
-import { Area } from '../server/lib/area.js';
-import { readDataset, writeDataset } from '../server/lib/dataset.js';
-import { buildDataset } from '../server/lib/importer.js';
+import { test } from 'node:test';
 import { answerOf, stationFor } from '../server/lib/journeys-thread.js';
 import { countedMetres, Journeys, paceOf, walkSeconds } from '../server/lib/journeys.js';
-import { Gathering, Snapshot } from '../server/lib/snapshot.js';
-import { addDays, localClock, serviceDayStart, setTimeZone } from '../server/lib/time.js';
-import { Timetable } from '../server/lib/timetable.js';
-import { makeZip } from './helpers.js';
-
-const MONDAY = '20261116';
-let dir;
-let made = 0;
-
-before(() => {
-  setTimeZone('Europe/Berlin');
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'netnou-journeys-'));
-});
-after(() => fs.rmSync(dir, { recursive: true, force: true }));
-
-/**
- * A timetable of a network drawn as
- *   stops: { id: latitude, or [latitude, parent station id] }
- *   trips: [[line, trip id, ['A 08:00', 'B 08:10/08:11', …], { block, service }], …]
- * every line a bus; services WD (Monday to Friday) unless said otherwise.
- */
-async function network({ stops, trips }) {
-  const lines = [...new Set(trips.map(([line]) => line))];
-  const feed = {
-    'agency.txt': 'agency_id,agency_name,agency_url,agency_timezone\n1,Teststadtwerke,https://example.org,Europe/Berlin\n',
-    'stops.txt': ['stop_id,stop_name,stop_lat,stop_lon,location_type,parent_station,platform_code',
-      ...Object.entries(stops).map(([id, at]) => {
-        const [lat, parent = ''] = Array.isArray(at) ? at : [at];
-        const isParent = Object.values(stops).some((other) => Array.isArray(other) && other[1] === id);
-        return `${id},${parent || id},${lat},11.00,${isParent ? 1 : 0},${parent},${parent ? id : ''}`;
-      })].join('\n'),
-    'routes.txt': ['route_id,agency_id,route_short_name,route_type', ...lines.map((line) => `${line},1,${line},3`)].join('\n'),
-    'trips.txt': ['route_id,service_id,trip_id,trip_headsign,block_id', ...trips.map(([line, id, calls, { block = '', service = 'WD' } = {}]) => `${line},${service},${id},${calls.at(-1).split(' ')[0]},${block}`)].join('\n'),
-    'calendar.txt': `service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nWD,1,1,1,1,1,0,0,${MONDAY},20261204\nMO,1,0,0,0,0,0,0,${MONDAY},20261204\n`,
-    'stop_times.txt': ['trip_id,arrival_time,departure_time,stop_id,stop_sequence', ...trips.flatMap(([, id, calls]) => calls.map((call, k) => {
-      const [stop, times] = call.split(' ');
-      const [arr, dep = arr] = times.split('/');
-      return `${id},${arr}:00,${dep}:00,${stop},${k}`;
-    }))].join('\n'),
-  };
-  const zipPath = path.join(dir, `feed-${++made}.zip`);
-  fs.writeFileSync(zipPath, makeZip(feed));
-  const file = path.join(dir, `feed-${made}.bin`);
-  writeDataset(file, await buildDataset({ zipPath, area: Area.fromBbox([49.3, 10.8, 49.7, 11.3]) }));
-  return new Timetable(readDataset(file));
-}
+import { localClock } from '../server/lib/time.js';
+import { at, live, MONDAY, network } from './network.js';
 
 test('a walk takes its straight line 30 % longer at the pace, in whole minutes; a pace not offered is 5 km/h', () => {
   assert.equal(walkSeconds(186, 5), 180);
@@ -122,11 +71,6 @@ test('stations whose nearest platforms are within 1 km can be walked between, bo
   assert.deepEqual(walks('A'), {});
 });
 
-/** Epoch seconds of a time on the Monday, or on a later day: '08:00', '+1 00:30'. */
-const at = (when) => {
-  const [, plus = '0', hh, mm] = /^(?:\+(\d+) )?(\d\d):(\d\d)$/.exec(when);
-  return serviceDayStart(addDays(MONDAY, +plus)) + +hh * 3600 + +mm * 60;
-};
 const clock = (epoch) => `${localClock(epoch).slice(0, 2)}:${localClock(epoch).slice(2)}`;
 
 /** A journey in words: '4 A 08:00 B 08:10, walk B Z 9, X Z1 08:20 W 09:00'. */
@@ -144,24 +88,6 @@ function said(timetable, journey) {
 function fastest(timetable, journeys, { from, to, since, change = 60, pace = 5, realtime = null }) {
   const found = journeys.search({ from: timetable.stopIndex.get(from), to: timetable.stopIndex.get(to), since: at(since), change, pace, realtime });
   return found.length ? said(timetable, found.at(-1)) : null;
-}
-
-/**
- * Live data: for trips of the Monday their delays at each stop in seconds
- * (null for none), and which of their stops are passed, or that they do not run.
- */
-function live(timetable, trips) {
-  const gathered = new Gathering();
-  const rows = Object.entries(trips).map(([id, row]) => [timetable.tripIndex.get(id), row]).sort(([a], [b]) => a - b);
-  for (const [t, { delays = null, skipped = null, cancelled = false }] of rows) {
-    const n = timetable.stopCount(t);
-    const delay = delays ?? Array(n).fill(null);
-    gathered.put(MONDAY, t, {
-      arrDelay: delay, depDelay: delay, arrReported: Uint8Array.from(delay, (d) => (d === null ? 0 : 1)), depReported: new Uint8Array(n),
-      skipped: skipped && Uint8Array.from(skipped), cancelled, first: 0, last: n - 1,
-    });
-  }
-  return new Snapshot(gathered.columns({ tripNotes: new Map(), tripSources: new Map(), stationNotes: new Map(), matched: rows.length }));
 }
 
 const LINE = { A: 49.40, B: 49.42, C: 49.44, D: 49.46 };
@@ -480,22 +406,22 @@ test('the answer names each ride and walk: stations, platforms, times as planned
   assert.deepEqual(first.legs, [
     {
       kind: 'ride', trip: `a1_${MONDAY}`, line: '4', mode: 'bus', to: 'B1',
-      from: { station: 'A', name: 'A', platform: 'A1', dep: at('08:00'), depDelay: null },
-      until: { station: 'B', name: 'B', platform: 'B1', arr: at('08:10'), arrDelay: 120 },
+      from: { station: 'A', name: 'A', platform: 'A1', call: 0, dep: at('08:00'), depDelay: null },
+      until: { station: 'B', name: 'B', platform: 'B1', call: 1, arr: at('08:10'), arrDelay: 120 },
       change: null, rideOn: false,
     },
     { kind: 'walk', from: { station: 'B', name: 'B' }, to: { station: 'Z', name: 'Z' }, metres: 720, minutes: 9 },
     {
       // (in at 08:12, 9 minutes' walk: 4 minutes before 08:25)
       kind: 'ride', trip: `z1_${MONDAY}`, line: '9', mode: 'bus', to: 'C1',
-      from: { station: 'Z', name: 'Z', platform: 'Z1', dep: at('08:25'), depDelay: null },
-      until: { station: 'C', name: 'C', platform: 'C1', arr: at('08:40'), arrDelay: null },
+      from: { station: 'Z', name: 'Z', platform: 'Z1', call: 0, dep: at('08:25'), depDelay: null },
+      until: { station: 'C', name: 'C', platform: 'C1', call: 1, arr: at('08:40'), arrDelay: null },
       change: 4, rideOn: false,
     },
     {
       kind: 'ride', trip: `c1_${MONDAY}`, line: '7', mode: 'bus', to: 'D1',
-      from: { station: 'C', name: 'C', platform: 'C1', dep: at('08:42'), depDelay: null },
-      until: { station: 'D', name: 'D', platform: 'D1', arr: at('09:00'), arrDelay: null },
+      from: { station: 'C', name: 'C', platform: 'C1', call: 0, dep: at('08:42'), depDelay: null },
+      until: { station: 'D', name: 'D', platform: 'D1', call: 1, arr: at('09:00'), arrDelay: null },
       change: null, rideOn: true,
     },
   ]);

@@ -345,6 +345,14 @@ export default {
   'journeys.busy': 'Gerade suchen sehr viele.',
   'journeys.again': 'Neuer Versuch gleich …',
   'journeys.whenBack': 'Weitere Verbindungen, sobald wieder online.',
+  'connection.change': '{count} min zum Umsteigen',
+  'connection.then': 'danach {count} min zum Umsteigen',
+  'connection.lateWhy': 'Nur zu schaffen, weil {line} mit {count} min Verspätung fährt',
+  'connection.missed': 'Anschluss verpasst',
+  'connection.back': 'Zurück zu den Verbindungen nach {stop}',
+  'connection.ran': 'Diese Verbindung ist schon gefahren.',
+  'connection.fromNow': 'Verbindungen ab jetzt zeigen',
+  'connection.gone': 'Die geteilte Verbindung von {time} ist schon gefahren.',
 
   // the page of an address of a stop or a line (#37), for search engines and previews
   'address.stopTitle': 'Abfahrten {stop} live',
@@ -378,6 +386,7 @@ export default {
   'address.tripTitle': '{line} nach {to} live',
   'address.tripDescription': '{line} nach {to}, ab {from} um {time} am {day}: live auf der Karte, mit der Verspätung an jedem Halt.',
   'address.journeysTitle': 'Verbindungen von {from} nach {to}',
+  'address.connectionTitle': '{times} von {from} nach {to}',
   'address.tripGone': 'Diese Fahrt ist nicht im Fahrplan.',
   'address.gone': 'Diese Seite gibt es nicht.',
   // (the kinds of transport within a sentence)

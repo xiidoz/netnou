@@ -415,8 +415,8 @@ test('every key in use has a text and every text is in use', () => {
 test('a change of the minutes is a new question at once: an answer asked with the minutes before is not shown, nor its start kept (#428)', () => {
   const app = withoutComments(read('app.js'));
   // (the minutes only where the list is from an arrival; the walking pace also after the cross, where the stops close by stay, #430)
-  assert.match(app, /saveSetting\('change', change\);\s*if \(state\.selection\?\.arrival \|\| state\.selection\?\.type === 'journeys'\) askAfresh\(\);/);
-  assert.match(app, /saveSetting\('pace', pace\);\s*if \(state\.selection\?\.arrival \|\| state\.selection\?\.near \|\| state\.selection\?\.type === 'journeys'\) askAfresh\(\);/);
+  assert.match(app, /saveSetting\('change', change\);\s*if \(state\.selection\?\.arrival \|\| ofJourney\(state\.selection\)\) askAfresh\(\);/);
+  assert.match(app, /saveSetting\('pace', pace\);\s*if \(state\.selection\?\.arrival \|\| state\.selection\?\.near \|\| ofJourney\(state\.selection\)\) askAfresh\(\);/);
   const body = app.slice(app.indexOf('function askAfresh() {'), app.indexOf('askTimer = setTimeout('));
   // (+ tapped twice, more than ASK_MS apart: the answer for the first may come after the second, and would put back the start it cleared)
   assert.match(body, /if \(selection\.left\) return;\s*selection\.turn = \(selection\.turn \?\? 0\) \+ 1;/);
@@ -495,7 +495,8 @@ test('while the page goes a step back by itself, what writes an address waits fo
 
 test('back at a list of connections the page shows it as it was, and says that it is offline only where it is (#430)', () => {
   const app = withoutComments(read('app.js'));
-  assert.match(app, /if \(held && \(connectionLost\(\) \|\| state\.selection\?\.failing \|\| held\.selection\.type === 'journeys'\)\) \{\s*restoreHeld\(held, path\);\s*return true;/);
+  // (of one of them not where it has run: whether it is still the one it was, or the list from now has its place, the server says)
+  assert.match(app, /if \(held && \(connectionLost\(\) \|\| state\.selection\?\.failing \|\| \(ofJourney\(held\.selection\) && stillAhead\(held\)\)\)\) \{\s*restoreHeld\(held, path\);\s*return true;/);
   assert.match(app, /const lost = !connecting && \(lostNow \|\| connectionLost\(\) \|\| Boolean\(state\.selection\?\.failing\)\);/);
 });
 
@@ -523,6 +524,103 @@ test('the list of connections asks again by itself, with its own minutes and pac
   assert.match(app, /holdLast\(entry\.board === null && selection\.type !== 'journeys' \? path : ''\)/);
 });
 
+test('a connection of the list opens at once as the list has it, at its address, and is asked for by its rides (#430)', () => {
+  const app = withoutComments(read('app.js'));
+  assert.match(app, /select\('connection', ridesAsked\(connection\), \{ start: from, goal: to, fit: true, from: sheetName\(\), answer: \{ now: at, from, to, list: data\.path, path: connection\.path, connection \} \}\);/);
+  assert.match(app, /if \(type === 'connection'\) return `api\/connection\?\$\{new URLSearchParams\(\{ rides: id, from: placeAsked\(start\), to: placeAsked\(goal\), pace: state\.pace \}\)\}`;/);
+  // (its trips gone with a new timetable: found again by its address)
+  assert.match(app, /else if \(selection\.type === 'connection' && selection\.data && res\.status === 404\) \{\s*visited\.delete\(selection\.path\);\s*state\.selection = null;\s*openAddress\(\);\s*return;/);
+  // (the way back says what it leads to, which its own name does not)
+  assert.match(app, /'aria-label': state\.selection\.type === 'connection' \? t\('connection\.back', \{ stop: state\.selection\.goal\.name \}\) : t\('panel\.back', \{ name: from \}\)/);
+});
+
+test('an open connection keeps its title to its times, which is what is shared, and opens again at its next stop (#430)', () => {
+  const app = withoutComments(read('app.js'));
+  assert.match(app, /if \(!first && selection\.type === 'connection' && here\(\) === selection\.path\) document\.title = withPlainMarks\(detailsTitle\(\{ \.\.\.selection, data \}\)\);/);
+  assert.match(app, /const onItsWay = type === 'trip' \|\| type === 'connection';\s*if \(!onItsWay\) panelBody\.scrollTop = 0;/);
+  assert.match(app, /showSelection\(onItsWay\);/);
+  // (a ride one gets on further along its trip is not at that stop before it is due there, where its known way has ended)
+  assert.match(app, /return place && \{ \.\.\.place, k: -1 \};/);
+});
+
+test('the timeline of a connection: its rail goes on beside a platform below the name, and what points goes the way the page reads (#430)', () => {
+  const css = withoutComments(read('style.css'));
+  assert.match(css, /@container connection \(max-width: 340px\) \{[\s\S]*?\.connection \.row\.stop:has\(\.platform:not\(:empty\)\) \.rail \{ grid-row: 1 \/ span 2; --mark: calc\(50% - \d+px\); \}/);
+  assert.match(css, /:root\[dir="rtl"\] :is\([^)]*\.connection \.ride > \.icon[^)]*\) \{ transform: scaleX\(-1\); \}/);
+  assert.match(css, /:root\[dir="rtl"\] :is\([^{]*\.connection \.top \.to,[^{]*\{ unicode-bidi: plaintext; \}/);
+});
+
+test('the map draws every ride and walk of an open connection, rings its vehicles, and shows the whole of it once, as it does a line (#430)', () => {
+  const app = withoutComments(read('app.js'));
+  assert.match(app, /const way = connectionWay\(selection\.data\);\s*way\.rides\.forEach\(ride\);\s*walks\.push\(\.\.\.way\.walks\);/);
+  assert.match(app, /const chosenIds = chosenTrips\(selection\);\s*const isChosen = \(v\) => chosenIds\.includes\(v\.id\);/);
+  assert.match(app, /if \(!selection\?\.fit \|\| !data\.rides\) return;\s*selection\.fit = false;\s*fitPoints\(wholeWay\(data\), glideNow\(\)\);/);
+  assert.match(app, /const glideNow = \(\) => \(map\.isStyleLoaded\(\) \? \{\} : \{ duration: 0 \}\);/);
+  assert.match(app, /function fitLine\(line\) \{\s*const bounds = state\.selection\?\.route\?\.bounds;\s*const glide = glideNow\(\);/);
+  // (and once more at a start without a connection, when the map is there: as held, not as a trip)
+  assert.match(app, /else if \(!selection\.kept\) \{\s*selection\.fit = true;\s*if \(selection\.type === 'connection'\) fitConnection\(selection\.data\);\s*else fitTrip\(\{ \.\.\.selection\.data, now: now\(\) \}\);/);
+  // (each of its vehicles is in the answer, as far off as it is)
+  assert.match(app, /const picked = chosenTrips\(selection\)\.map\(\(id\) => `&vehicle=\$\{encodeURIComponent\(id\)\}`\)\.join\(''\);/);
+});
+
+test('beside an open connection the map fades all vehicles but those of its lines, which lie over the others and win a tap (#430)', () => {
+  const app = read('app.js');
+  const part = (from, to) => {
+    const at = app.indexOf(from), end = app.indexOf(to, at);
+    assert.ok(at > 0 && end > at, from);
+    return app.slice(at, end);
+  };
+  // (a tap finds one that stands out though a faded one under it is nearer)
+  const context = { state: { covers: [], nameHits: [], hits: [] }, onFreeMap: () => true, STOP_HIT_PX: 14, NAME_REACH_PX: 6 };
+  const hitTest = vm.runInNewContext(`${part('function hiddenByBubble(', '\n/** Whether what is drawn')}\n${part('function hitTest(', '\nconst tooltip')}\nhitTest;`, context);
+  const found = (...hits) => {
+    context.state.hits = hits.map((hit) => ({ y: 0, r: 12, ...hit }));
+    return hitTest({ x: 0, y: 0 })?.is;
+  };
+  const faded = { is: 'faded', x: 0, vehicle: {} }, stop = { is: 'stop', x: 1, station: {} };
+  const own = { is: 'own', x: 6, vehicle: {}, over: true }, loved = { is: 'loved', x: 7, station: {}, above: true };
+  assert.deepEqual([found(faded, own), found(stop, own), found(loved, own), found(faded, stop), found(stop), found(loved, faded)], ['own', 'own', 'loved', 'faded', 'stop', 'loved']);
+  // (the bubble of faded ones lies under it as well and does not hide it; any other bubble hides all but what is in it)
+  const inBubble = { is: 'in bubble', x: 2, vehicle: {}, top: true };
+  context.state.covers = [[-50, -20, 100, 40, true]];
+  assert.deepEqual([found(faded), found(stop), found(inBubble, faded), found(inBubble, own), found(inBubble, loved)], [undefined, undefined, 'in bubble', 'own', 'loved']);
+  context.state.covers = [[-50, -20, 100, 40, false]];
+  assert.deepEqual([found(own), found(loved), found(inBubble, own, loved)], [undefined, undefined, 'in bubble']);
+
+  const code = withoutComments(app);
+  // (which they are the server says, with each answer for the connection; until the first one nothing is faded)
+  assert.match(code, /if \(shown\.vehicles\) state\.selection\.ids = new Set\(\[\.\.\.chosenTrips\(state\.selection\), \.\.\.shown\.vehicles\]\);/);
+  assert.match(code, /const own = selection\?\.type === 'connection' \? selection\.ids \?\? null : null;/);
+  // (whatever kinds the map shows, and with their line at any zoom, as those of a line)
+  assert.match(code, /if \(only \? !only\.has\(v\.id\) : !own\?\.has\(v\.id\) && !state\.enabled\.has\(v\.mode\)\) continue;/);
+  assert.match(code, /if \(!labeled && !own\?\.has\(v\.id\)\) \{/);
+  // (the faded ones first, with their bubbles, then those that stand out, those of its rides last)
+  assert.match(code, /const FADED = 0\.35;/);
+  assert.match(code, /const rank = \(group\) => holdsOwn\(group\) \+ holdsChosen\(group\);/);
+  const order = ['ctx.globalAlpha = own ? FADED : 1;', 'for (const v of state.drawList) {', 'ctx.globalAlpha = 1;', 'for (const { x, y, dot } of chosenDots) {', 'const standOut = () => {', 'for (const group of bubbles.splice(0)) drawBubble(group);', 'if (faded && holdsOwn(group)) standOut();', 'if (faded) standOut();', 'for (const group of bubbles) drawBubble(group);'];
+  let at = code.indexOf('function draw() {');
+  for (const step of order) {
+    const next = code.indexOf(step, at + 1);
+    assert.ok(next > at, step);
+    at = next;
+  }
+  // (and all of them where the answer is thinned out)
+  assert.match(code, /if \(selection\?\.type === 'connection'\) return `\$\{picked\}&lines=1`;/);
+});
+
+test('a connection says that it has run only where it is shown anew after that, and leads to those from now in its own place (#430)', () => {
+  const app = withoutComments(read('app.js'));
+  assert.match(app, /const over = connectionOver\(shown\.connection, now\(\)\);\s*state\.selection\.ran \?\?= over;/);
+  assert.match(app, /if \(type === 'connection'\) return !connectionOver\(data\.connection, at - GONE_S\);/);
+  // (which is heard as well)
+  assert.match(app, /if \(first && context\.ran\) say\(t\('connection\.ran'\)\);/);
+  assert.match(app, /ran: state\.selection\.ran && over/);
+  // (the list is one step back where it was opened from it; else it takes this step)
+  assert.match(app, /function connectionsFromNow\(\) \{\s*const \{ start, goal, from \} = state\.selection;\s*if \(from\) \{\s*history\.back\(\);\s*return;\s*\}\s*stepHeld = true;\s*select\('journeys', null, \{ start, goal \}\);/);
+  // (and the address of one whose live data is gone opens the list, which says so)
+  assert.match(app, /select\('journeys', null, \{ start: found\.from, goal: found\.to, ran: found\.ran, counted: loaded, addressed: true/);
+});
+
 test('while the server has too many questions for connections, the page asks again after 5, 10 and 20 s, and then waits for the button (#430)', () => {
   const app = withoutComments(read('app.js'));
   assert.match(app, /const BUSY_MS = \[5000, 10_000, 20_000\];/);
@@ -538,10 +636,12 @@ test('while the server has too many questions for connections, the page asks aga
 
 test('what a search for connections comes to is heard, once: that it takes a while, the first of them, that there are none (#430)', () => {
   const app = withoutComments(read('app.js'));
-  assert.match(app, /if \(first\) say\(panelBody\.querySelector\('\.row\.journey > \.spoken'\)\?\.textContent \?\? \(shown\.connections\.length \? '' : t\('journeys\.none', \{ stop: shown\.to\.name \}\)\)\);/);
+  assert.match(app, /const heard = panelBody\.querySelector\('\.row\.journey > \.spoken'\)\?\.textContent \?\? \(shown\.connections\.length \? '' : t\('journeys\.none', \{ stop: shown\.to\.name \}\)\);/);
+  // (before it, where the list is in place of a shared one that has run, that)
+  assert.match(app, /if \(first\) say\(\[panelHead\.querySelector\('\.ran'\)\?\.textContent, heard\]\.filter\(Boolean\)\.join\(' '\)\);/);
   assert.match(app, /said\.textContent = t\('panel\.loading'\);\s*say\(t\('panel\.loading'\)\);/);
-  // (back from the trip of a connection by the keyboard: on that connection)
-  assert.match(app, /if \(selection\.journey\) return \(\) => \[\.\.\.panelBody\.querySelectorAll\('\[data-journey\]'\)\]\.find\(\(node\) => node\.dataset\.journey === selection\.journey\);/);
+  // (back from one of them by the keyboard: on its row)
+  assert.match(app, /if \(selection\.type === 'connection' && selection\.data\) return \(\) => \[\.\.\.panelBody\.querySelectorAll\('\[data-journey\]'\)\]\.find\(\(node\) => node\.dataset\.journey === connectionKey\(selection\.data\.connection\)\);/);
 });
 
 test('the page says "offline" of its own connection, not a word that connections to travel have as well (#430)', async () => {
@@ -795,8 +895,8 @@ test('the script takes a title and a description of the operator\'s own for the 
   assert.match(app, /querySelector\('meta\[name="description"\]'\)\.content = withPlainMarks\(area\.siteDescription\[language\] \?\? page\.description\);/);
   // (and nowhere else does it set either: the title is that, or the one of the stop, the line or the trip whose address the page
   // is at, #37, also where the page opened them with the answer it was sent with before it knew this, #333; the page's own
-  // where its address names nothing now, #362)
-  assert.deepEqual(app.match(/document\.title = [^;]+;/g), ['document.title = withPlainMarks(title ?? pageTitle);', 'document.title = withPlainMarks(pageTitle);', 'document.title = withPlainMarks(here() && open?.data && !open.left && open.path === here() ? detailsTitle(open) : pageTitle);']);
+  // where its address names nothing now, #362; and that of a connection with each answer, by its times of now, #430)
+  assert.deepEqual(app.match(/document\.title = [^;]+;/g), ['document.title = withPlainMarks(title ?? pageTitle);', 'document.title = withPlainMarks(pageTitle);', 'document.title = withPlainMarks(detailsTitle({ ...selection, data }));', 'document.title = withPlainMarks(here() && open?.data && !open.left && open.path === here() ? detailsTitle(open) : pageTitle);']);
   assert.equal(app.match(/meta\[name="description"\]/g).length, 1);
 });
 
@@ -1357,12 +1457,12 @@ test('a finger finds what it means on every touch screen: vehicles, the names of
   assert.equal(app.match(/ring: VEHICLE_RING_PX, vehicle:/g)?.length, 4);
   // (not a vehicle out of sight, under the card, the details or the map's buttons)
   assert.match(app, /const ringed = d > hit\.r && finger && hit\.ring && d <= hit\.ring && onFreeMap\(hit\);/);
-  assert.match(app, /score = ringed \? 2000 \+ d - hit\.r : d \+ \(hit\.above \? -1000 : hit\.station \? 1000 : 0\);/);
+  assert.match(app, /score = ringed \? 2000 \+ d - hit\.r : d \+ layerOf\(hit\);/);
   assert.match(app, /fingerOnMap = event\.pointerType === 'touch';/);
   assert.match(app, /const hit = hitTest\(event\.point, \{ finger: fingerOnMap \}\);/);
   // a stop's name opens it: its letters after a vehicle drawn over them and after a stop's mark, a finger a little past them
   assert.match(app, /nameHits\.push\(\{ x: mark\.x, y: mark\.y, r: 0, box: \[lefts\[i\] - 2, mark\.y - NAME_HEIGHT \/ 2, mark\.width \+ 4, NAME_HEIGHT\], station, named: true/);
-  assert.match(app, /if \(dx === 0 && dy === 0\) score = \(hit\.above \? -1000 : 1000\) \+ STOP_HIT_PX;\s*else if \(finger && dx <= NAME_REACH_PX && dy <= \(44 - h\) \/ 2\) score = 2000 \+ Math\.hypot\(dx, dy\);/);
+  assert.match(app, /if \(dx === 0 && dy === 0\) score = layerOf\(hit\) \+ STOP_HIT_PX;\s*else if \(finger && dx <= NAME_REACH_PX && dy <= \(44 - h\) \/ 2\) score = 2000 \+ Math\.hypot\(dx, dy\);/);
   assert.match(read('stops.js'), /export const NAME_HEIGHT = 16;/);
   // the phone's one row of chips also on a touch screen as low as a phone on its side; the chips, the switch of the
   // details and Filter 44 px high on every touch screen, the rows of chips as far apart where they wrap
@@ -1384,7 +1484,7 @@ test('a finger finds what it means on every touch screen: vehicles, the names of
   // (a board's grip on a touch screen on its side 44 px wide, over the board and not the map)
   assert.match(css, /@media \(pointer: coarse\) and \(orientation: landscape\) \{\s*:root\[data-board\] \.handle \{ inset-inline-start: -10px; width: 44px; \}/);
   // (and no ring reaches a vehicle out of sight, under a bubble as well)
-  assert.match(app, /if \(state\.covers\.some\(\(\[left, top, w, h\]\) => x >= left && x <= left \+ w && y >= top && y <= top \+ h\)\) return false;/);
+  assert.match(app, /function onFreeMap\(hit\) \{\s*if \(hiddenByBubble\(hit\)\) return false;/);
 });
 
 test('a dialog that says something opens on its text, which the keys scroll and which is a stop of its own while it is long', () => {
@@ -1451,7 +1551,7 @@ test('the map with the keyboard has its crosshair in the middle of its free part
   // (what a step goes for is the aim at once, held while it comes)
   assert.match(app, /function aimStep\(hit\) \{\s*cross\.aim = hit;\s*cross\.hushed = null;\s*cross\.step = \{ key: hitKey\(hit\), until: performance\.now\(\) \+ 400 \};/);
   // (of several on one spot, the one a tap opens first; a further press goes to the others before moving on)
-  assert.match(app, /const order = \(hit\) => \(hit\.above \? 0 : hit\.vehicle \? 1 : 2\);/);
+  assert.equal(app.match(/\.sort\(\(a, b\) => layerOf\(a\) - layerOf\(b\)\)\[0\]/g)?.length, 2);
   assert.match(app, /const stacked = state\.hits\.filter\(\(hit\) => onSpot\(at, hit\) && !cross\.seen\.has\(hitKey\(hit\)\)\)/);
   // (held while it comes, until its glide ends; the free map from where a sheet comes to rest; what was just aimed at moves
   // with the crosshair where that moves after all)

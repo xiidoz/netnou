@@ -1,6 +1,6 @@
 # HTTP API
 
-The page talks to the server through nine read-only JSON endpoints. They are
+The page talks to the server through eleven read-only JSON endpoints. They are
 open to other clients as well.
 
 - [Conventions](#conventions)
@@ -13,6 +13,8 @@ open to other clients as well.
 - [`GET /api/line`](#get-apiline)
 - [`GET /api/trip`](#get-apitrip)
 - [`GET /api/departures`](#get-apidepartures)
+- [`GET /api/journeys`](#get-apijourneys)
+- [`GET /api/connection`](#get-apiconnection)
 - [`GET /api/address`](#get-apiaddress)
 - [Knots](#knots)
 - [Modes](#modes)
@@ -51,8 +53,8 @@ shortened where marked with `…`.
 | --- | --- | --- |
 | 200 | success | see the endpoints |
 | 304 | `/api/area` or `/api/search` with a matching `If-None-Match` | none |
-| 400 | the URL cannot be decoded; for `/api/journeys`, what it needs is missing | none; `{ "error": "…" }` for `/api/journeys` |
-| 404 | unknown trip, station, line or path | `{ "error": "…" }` |
+| 400 | the URL cannot be decoded; for `/api/journeys` and `/api/connection`, what they need is missing | none; `{ "error": "…" }` for those two |
+| 404 | unknown trip, station, line, connection or path | `{ "error": "…" }` |
 | 405 | any method other than `GET` and `HEAD`; the `Allow` header names them | none |
 | 500 | an error in the server | none |
 | 503 | no timetable is loaded yet; for `/api/journeys` also while its search cannot be made | see below; `{ "error": "…" }` for `/api/journeys` |
@@ -190,7 +192,8 @@ keeps it going.
 | `zoom` | the zoom of the map the answer is for, as MapLibre counts it (the world is 512 px wide at zoom 0): where a screen cannot take every vehicle, the answer is [thinned out](#zoomed-out) |
 | `modes` | the [modes](#modes) a map shows, separated by commas: the answer has no others, and where it is thinned out they take no room |
 | `line`, `mode`, `agency`, `at` | a line as `/api/line` takes it (`line` for its `name`): its vehicles are in the answer whatever is left out |
-| `vehicle` | the id of a vehicle: it is in the answer whatever is left out, also outside `bbox`, so that a map can keep it in sight |
+| `vehicle` | the id of a vehicle: it is in the answer whatever is left out, also outside `bbox`, so that a map can keep it in sight; up to eight times, for each vehicle of a connection |
+| `lines=1` | with `vehicle`: all vehicles of the lines of those are in the answer as well, whatever is left out, but only inside `bbox` |
 
 Without a valid `bbox`, all vehicles are returned, always in a reduced
 form.
@@ -902,6 +905,7 @@ An answer, with the first of its five connections:
       "departure": 1797840240,
       "arrival": 1797843000,
       "changes": 1,
+      "path": "stop/nuernberg-plaerrer/to/erlangen/2026-12-21/0904-u1/nuernberg-plaerrer/nuernberg-hbf/0920-063/nuernberg-zob/regensburg-hbf",
       "legs": [
         {
           "kind": "ride",
@@ -909,8 +913,8 @@ An answer, with the first of its five connections:
           "line": "U1",
           "mode": "subway",
           "to": "Langwasser Süd",
-          "from": { "station": "184577", "name": "Nürnberg Plärrer", "platform": "1", "dep": 1797840240, "depDelay": null },
-          "until": { "station": "184578", "name": "Nürnberg Hbf", "platform": "2", "arr": 1797840480, "arrDelay": 60 },
+          "from": { "station": "184577", "name": "Nürnberg Plärrer", "platform": "1", "call": 11, "dep": 1797840240, "depDelay": null },
+          "until": { "station": "184578", "name": "Nürnberg Hbf", "platform": "2", "call": 13, "arr": 1797840480, "arrDelay": 60 },
           "change": null,
           "rideOn": false
         },
@@ -921,8 +925,8 @@ An answer, with the first of its five connections:
           "line": "063",
           "mode": "bus",
           "to": "Warszawa Zachodnia",
-          "from": { "station": "9001", "name": "Nürnberg ZOB", "platform": "", "dep": 1797841200, "depDelay": 0 },
-          "until": { "station": "9002", "name": "Regensburg Hbf", "platform": "", "arr": 1797843000, "arrDelay": null },
+          "from": { "station": "9001", "name": "Nürnberg ZOB", "platform": "", "call": 0, "dep": 1797841200, "depDelay": 0 },
+          "until": { "station": "9002", "name": "Regensburg Hbf", "platform": "", "call": 1, "arr": 1797843000, "arrDelay": null },
           "change": 4,
           "rideOn": false
         }
@@ -942,6 +946,7 @@ An answer, with the first of its five connections:
 | `departure`, `arrival` | integer | when the connection leaves the station `from` (with a walk at the start, when that walk begins) and gets to `to` (with a walk at the end, when it ends), as expected with the delays reported, epoch seconds |
 | `changes` | integer | how many times the rider changes; riding on in the same vehicle is none |
 | `legs` | array | the rides and walks in their order |
+| `path` | string | in a connection its own address (#430), see [`/api/address`](#get-apiaddress) |
 | `walk` | object or null | `{ metres, minutes }` where `to` is a walk away: the walk alone, as long as a walk below says, apart from the connections |
 | `later` | integer or null | `since` for the next connections; `null` where the 24 hours hold no more |
 
@@ -951,7 +956,7 @@ A ride (`"kind": "ride"`):
 | --- | --- | --- |
 | `trip` | string | the id of the trip, as [`/api/trip`](#get-apitrip) takes it |
 | `line`, `mode`, `to` | string | its line, [mode](#modes) and where it goes, as at a stop of the trip |
-| `from`, `until` | object | where the ride begins and ends: `station`, `name` and `platform` as a stop of a trip has them, and `dep` and `arr` as planned, epoch seconds, with `depDelay` and `arrDelay` the delays reported in seconds, `null` where none is |
+| `from`, `until` | object | where the ride begins and ends: `station`, `name` and `platform` as a stop of a trip has them, `call`, which of the stops of the trip it is, from 0, and `dep` and `arr` as planned, epoch seconds, with `depDelay` and `arrDelay` the delays reported in seconds, `null` where none is |
 | `change` | integer or null | the minutes from the minute of the arrival before, and the walk after it, to the minute of this departure, as the page counts the minutes to change from an arrival (#428); `null` for the first ride and for riding on |
 | `rideOn` | boolean | the vehicle of the ride before goes on as this trip (`block_id` in the timetable): the rider stays on, needing no minutes to change |
 | `twoKinds` | `true` | only where the station `from` has the name of the line in more than one kind that day, such as tram 10 and bus 10 |
@@ -979,6 +984,54 @@ How the connections are found:
   cancelled trip is not used, and at a stop a trip skips nobody gets on or
   off. Answers are kept for 30 seconds, so delays can be that old.
 
+## `GET /api/connection`
+
+One connection as it is now (#430): the same rides, whatever has become of
+them. Keeps the fetching of the realtime feed going.
+
+| Parameter | Meaning |
+| --- | --- |
+| `rides` | its rides, one to eight, with a comma between them: `<trip>.<call>.<call>`, the id of the trip and which of its stops one gets on and off at, as `trip`, `from.call` and `until.call` of a ride of [`/api/journeys`](#get-apijourneys) have them |
+| `from`, `to` | the two stations it is between, as `/api/journeys` takes them |
+| `pace` | the walking pace, as `/api/journeys` takes it |
+
+```json
+{
+  "now": 1797840060,
+  "from": { "id": "93194", "name": "Nürnberg Plärrer", … },
+  "to": { "id": "332347", "name": "Erlangen", … },
+  "list": "stop/nuernberg-plaerrer/to/erlangen",
+  "path": "stop/nuernberg-plaerrer/to/erlangen/2026-12-21/0904-u1/nuernberg-plaerrer/nuernberg-hbf/0920-063/nuernberg-zob/regensburg-hbf",
+  "connection": { "departure": 1797840240, "arrival": 1797843000, "changes": 1, "path": "…", "legs": [ … ] },
+  "rides": [
+    { "trip": "2716400051_20261221", "realtime": true, "cancelled": false, "path": [49.44809, 11.0648, …], "stops": [ … ] },
+    …
+  ],
+  "vehicles": ["2716400051_20261221", "2716400062_20261221", …]
+}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `from`, `to` | object | the two stations, as `/api/journeys` has them |
+| `list` | string | the address of the page with the connections between them |
+| `path` | string | the address of the page with this connection |
+| `connection` | object | the connection, as one of `/api/journeys` |
+| `rides` | array | what [`/api/trip`](#get-apitrip) says of each ride, in their order, from where one gets on to where one gets off: `realtime`, `cancelled` and `stops` as there, and `path`, the way between them |
+| `vehicles` | array | the ids of all vehicles under way on the lines of its rides, as in [`/api/vehicles`](#get-apivehicles), so that a map can make them stand out |
+
+Nothing is searched for: where a ride is late, `change` of the one after it
+can fall below the minutes to change and below 0, and then it leaves before
+one is there. A trip that is cancelled, or passes the stop where one gets on
+or off, has the times it would have; its stops in `rides` say so.
+
+400 `{ "error": "rides are needed" }` where they are missing, more than
+eight or not written so, and as `/api/journeys` for `from` and `to`; 404
+`{ "error": "station not found" }`, and `{ "error": "connection not found" }`
+where the timetable does not have one of the trips on its day, or they are no
+connection of these two stations: no more than 1 km to walk to the first ride,
+between two and after the last. The server logs nothing of it.
+
 ## `GET /api/address`
 
 What the address of a stop, a line or a trip names now. The page at such
@@ -993,7 +1046,7 @@ its day and when and where it starts.
 
 | Parameter | Meaning |
 | --- | --- |
-| `path` | the address from where the instance is: `stop/<name>`, with `/<number>` after it where stops of the name are more than one in a town (see below), or as addresses of stops were written until #288, `stop/<name>@<latitude>,<longitude>` with the place to four decimals; `line/<operator>/<kind>/<name>`, with `@<latitude>,<longitude>` after it where lines of the name are in places apart; or `trip/<operator>/<kind>/<line>/<YYYY-MM-DD>/<HHMM>-<first stop>`, the day and the time those of the clock where the instance is, of the planned departure from its first stop; or `stop/<name>/to/<name>` for the connections between two stops, each name as in its own address, with its number (#430) |
+| `path` | the address from where the instance is: `stop/<name>`, with `/<number>` after it where stops of the name are more than one in a town (see below), or as addresses of stops were written until #288, `stop/<name>@<latitude>,<longitude>` with the place to four decimals; `line/<operator>/<kind>/<name>`, with `@<latitude>,<longitude>` after it where lines of the name are in places apart; or `trip/<operator>/<kind>/<line>/<YYYY-MM-DD>/<HHMM>-<first stop>`, the day and the time those of the clock where the instance is, of the planned departure from its first stop; or `stop/<name>/to/<name>` for the connections between two stops, each name as in its own address, with its number, and after it for one of them `/<YYYY-MM-DD>` and for each ride, up to eight, `/<HHMM>-<line>/<name>/<name>`: when it is planned to leave, and the stops where one gets on and off (#430) |
 
 ```json
 { "type": "stop", "name": "Nürnberg Plärrer", "lat": 49.44809, "lon": 11.0648, "path": "stop/nuernberg-plaerrer" }
@@ -1011,7 +1064,18 @@ its day and when and where it starts.
 { "type": "journeys", "from": { "name": "Nürnberg Plärrer", "lat": 49.44809, "lon": 11.0648, "path": "stop/nuernberg-plaerrer" }, "to": { "name": "Erlangen", "lat": 49.59589, "lon": 11.00201, "path": "stop/erlangen" }, "path": "stop/nuernberg-plaerrer/to/erlangen" }
 ```
 
-From a stop to itself it names the stop.
+```json
+{ "type": "connection", "rides": "2716400051_20261221.11.13,FLX-063_20261221.0.1", "from": { "name": "Nürnberg Plärrer", … }, "to": { "name": "Erlangen", … }, "list": "stop/nuernberg-plaerrer/to/erlangen", "path": "stop/nuernberg-plaerrer/to/erlangen/2026-12-21/0904-u1/nuernberg-plaerrer/nuernberg-hbf/0920-063/nuernberg-zob/regensburg-hbf" }
+```
+
+From a stop to itself it names the stop. Of a connection, `rides` is what
+[`/api/connection`](#get-apiconnection) takes and `list` the address of the
+connections between its two stops. The rides are found by their lines, their
+times and their stops, so also in a later timetable. Where one is not found,
+or the connection has run and the realtime feed no longer has all its trips,
+the answer is that of the list, `"type": "journeys"`, with `ran` where the
+time in the address is past: when the connection was to leave, in epoch
+seconds.
 
 The address of a stop is its name as the title of its page has it: with
 its town after it where the name does not say it, `stop/bruck-er-rotes-kreuz-erlangen`
