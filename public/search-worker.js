@@ -8,7 +8,12 @@
 // and is answered with one of
 //   { turn, towns, lines, stops, nearby }   what was found
 //   { turn, failed: true }   the list could not be loaded
-// Only the question asked last is answered: one that was overtaken while the
+// With { of, around, except, modeNames, lost } it asks for the stops around the
+// visitor, but for the one they go to (#430), and is answered with
+//   { of, stops }   the nearest, each with its metres (stopsAround), or
+//   { of, failed: true }
+// Each of these has its answer: the page waits for it to go on.
+// Only the search asked for last is answered: one that was overtaken while the
 // thread was busy has nobody waiting for it. A question with nothing typed
 // is answered with the favourites, the stops and lines the visitor marked
 // (favourites.js), which come first among those found otherwise, and with
@@ -31,7 +36,7 @@
 // let go of. For all of Germany the list is 12.5 MB, read and made ready in
 // about a second on a phone.
 
-import { nearby, nearbyBeside, placesOf } from './nearby.js';
+import { nearby, nearbyBeside, placesOf, stopsAround } from './nearby.js';
 import { buildIndex, favouritesIn, search, searchLines, searchTowns, stopOf, wordsOf } from './search.js';
 
 const KEPT_CACHE = 'netnou-search';
@@ -53,6 +58,7 @@ let fetched = 0; // how many lists have come from the network: one read from the
 let places = null; // the places of its stations (nearby.js), once a question with nothing typed has needed them
 let favourites = { of: null, in: null }; // the favourites as the page sent them last, and where they are in the list
 let asked = null; // the question to answer next
+const around = []; // those for the stops around the visitor, all of which are answered
 let busy = false;
 
 /** The Cache Storage of the browser, where it has one (not in a page that is not served securely). */
@@ -171,20 +177,35 @@ function refresh(modeNames) {
   load(modeNames, false).finally(() => { refreshing = false; });
 }
 
+/** Has the list loaded where it is not there yet, or asked for again where it is a kept one and the connection is back. */
+async function ready(modeNames, lost) {
+  if (!index) {
+    try {
+      await load(modeNames, lost);
+    } catch (err) {
+      console.warn('stops and lines not loaded:', err);
+    }
+  } else if (fromKept && !lost && !refreshing && !arriving && !(Date.now() - triedAt < AGAIN_MS)) refresh(modeNames);
+}
+
 async function answer() {
   busy = true;
-  while (asked) {
+  while (asked || around.length) {
     // The questions that came in while the last one was answered are taken first: the last of them counts.
     await new Promise((resolve) => { setTimeout(resolve); });
+    if (around.length) {
+      const { of, around: at, except, modeNames, lost = false } = around.shift();
+      await ready(modeNames, lost);
+      if (!index) postMessage({ of, failed: true });
+      else {
+        const goal = except ? favouritesIn(index, { stops: [except] }).stops[0] : undefined;
+        postMessage({ of, stops: stopsAround(index, at, { except: goal }).map(({ i, metres }) => ({ ...stopOf(index, i), metres })) });
+      }
+      continue;
+    }
     const { turn, query, near, view = null, limits, modeNames, favourites: kept, lost = false, from = null } = asked;
     asked = null;
-    if (!index) {
-      try {
-        await load(modeNames, lost);
-      } catch (err) {
-        console.warn('stops and lines not loaded:', err);
-      }
-    } else if (fromKept && !lost && !refreshing && !arriving && !(Date.now() - triedAt < AGAIN_MS)) refresh(modeNames);
+    await ready(modeNames, lost);
     if (asked) continue;
     if (!index) {
       postMessage({ turn, failed: true });
@@ -212,7 +233,8 @@ addEventListener('message', ({ data }) => {
     favourites = { of: null, in: null };
     return;
   }
-  asked = data;
+  if (data.around) around.push(data);
+  else asked = data;
   if (busy) return;
   // (whatever goes wrong with one question, the next one is answered)
   answer().finally(() => { busy = false; });

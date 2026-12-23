@@ -436,7 +436,8 @@ test('the answer names each ride and walk: stations, platforms, times as planned
   assert.deepEqual(first.legs, [
     {
       kind: 'ride', trip: `a1_${MONDAY}`, line: '4', mode: 'bus', to: 'B1',
-      from: { station: 'A', name: 'A', platform: 'A1', call: 0, dep: at('08:00'), depDelay: null },
+      // (where the vehicle leaves, for the walk there from where a rider is)
+      from: { station: 'A', name: 'A', platform: 'A1', call: 0, dep: at('08:00'), depDelay: null, lat: 49.4, lon: 11 },
       until: { station: 'B', name: 'B', platform: 'B1', call: 1, arr: at('08:10'), arrDelay: 120 },
       change: null, rideOn: false,
     },
@@ -444,13 +445,13 @@ test('the answer names each ride and walk: stations, platforms, times as planned
     {
       // (in at 08:12, 9 minutes' walk: 4 minutes before 08:25)
       kind: 'ride', trip: `z1_${MONDAY}`, line: '9', mode: 'bus', to: 'C1',
-      from: { station: 'Z', name: 'Z', platform: 'Z1', call: 0, dep: at('08:25'), depDelay: null },
+      from: { station: 'Z', name: 'Z', platform: 'Z1', call: 0, dep: at('08:25'), depDelay: null, lat: 49.425, lon: 11 },
       until: { station: 'C', name: 'C', platform: 'C1', call: 1, arr: at('08:40'), arrDelay: null },
       change: 4, rideOn: false,
     },
     {
       kind: 'ride', trip: `c1_${MONDAY}`, line: '7', mode: 'bus', to: 'D1',
-      from: { station: 'C', name: 'C', platform: 'C1', call: 0, dep: at('08:42'), depDelay: null },
+      from: { station: 'C', name: 'C', platform: 'C1', call: 0, dep: at('08:42'), depDelay: null, lat: 49.45, lon: 11 },
       until: { station: 'D', name: 'D', platform: 'D1', call: 1, arr: at('09:00'), arrDelay: null },
       change: null, rideOn: true,
     },

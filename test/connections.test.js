@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { t as translate } from '../public/i18n.js';
 import de from '../public/locales/de.js';
 import en from '../public/locales/en.js';
-import { appendConnections, caughtOnlyLate, connectionHead, connectionOver, connectionsShown, connectionTimeline, connectionTitle, connectionWay, journeyLists, journeysHead, mergeConnections, ridesAsked, toHtml, tripsAsked, whereBand, wholeWay } from '../public/panel.js';
+import { appendConnections, caughtOnlyLate, connectionHead, connectionOver, connectionsShown, connectionTimeline, connectionTitle, connectionWay, fromPlace, journeyLists, journeysHead, mergeConnections, outOfReach, ridesAsked, startFrom, toHtml, tripsAsked, whereBand, wholeWay } from '../public/panel.js';
 
 const T = (hhmm, day = 16) => Date.parse(`2026-11-${day}T${hhmm}:00Z`) / 1000;
 /** A ride: line, kind, from – to as planned, with the delays in minutes (null: none reported) where it is late. */
@@ -167,9 +167,11 @@ test('the end of the list: the later ones, that they are on their way, that they
   assert.equal(html(journeyLists(answer([DIRECT]), drawing({ lost: true, now: T('15:00') }))), '<p class="panel-empty when-back">More connections once back online.</p>');
 });
 
-test('the band at the foot of a stop\'s details that leads to the connections from it', () => {
-  const out = html(whereBand(drawing()));
-  assert.match(out, /^<div class="timetable-head where-foot"><button type="button" class="to-timetable" data-focus="where"><span class="what"><span class="title">Where to\?<\/span><span class="from">Connections from here<\/span><\/span><svg class="icon"/);
+test('the band at the foot of a stop\'s details has two buttons, to it and from it, each with its sign and short whatever the stop is called; its name is spoken', () => {
+  const out = html(whereBand(drawing(), 'Erlangen'));
+  assert.match(out, /^<div class="timetable-head where-foot"><button type="button" class="way-to" data-focus="whence"><svg class="icon"[^>]*><path[^>]*><\/path><\/svg><span class="way">To this stop<small>Connections<\/small><\/span><span class="spoken">To Erlangen<\/span><\/button><button type="button" class="way-from" data-focus="where"><svg class="icon"[^>]*><path[^>]*><\/path><\/svg><span class="way">From this stop<small>Connections<\/small><\/span><span class="spoken">From Erlangen<\/span><\/button><\/div>$/);
+  const german = html(whereBand(drawing(words(de, 'de')), 'Erlangen'));
+  assert.ok(german.includes('<span class="way">Hierher<small>Verbindungen</small></span><span class="spoken">Nach Erlangen</span>') && german.includes('<span class="way">Ab hier<small>Verbindungen</small></span><span class="spoken">Ab Erlangen</span>'), german);
 });
 
 test('a list asked for with other minutes or another pace is not shown as what the head says: quiet while the new one comes, not at all without a connection; and where the server has too many questions, that', () => {
@@ -183,15 +185,130 @@ test('a list asked for with other minutes or another pace is not shown as what t
   assert.ok(later.endsWith('<p class="panel-empty busy">Lots of people are searching right now.</p><div class="later-row"><button type="button" class="later" data-focus="later">Later connections</button></div>'), later.slice(-260));
 });
 
-test('the head of the list: where to, from where, and the minutes to change and the walking pace as links to their settings', () => {
+test('the head of the list: start and destination in a box, each a button that changes it, and one that swaps them; then the minutes to change and the walking pace', () => {
   const out = html(journeysHead(answer([]), drawing({ change: 3 })));
-  assert.ok(out.includes('<h1>To Erlangen</h1>'), out);
-  assert.ok(out.includes('from Nürnberg Plärrer · <span id="least-said" hidden>At least 3 minutes to change, change it</span><button type="button" class="link least" aria-expanded="false" aria-controls="settings" aria-describedby="least-said" data-focus="least">at least 3 min to change</button> · <span id="pace-said" hidden>Normal walking pace, change it</span><button type="button" class="link pace" aria-expanded="false" aria-controls="settings" aria-describedby="pace-said" data-focus="pace">normal walking pace</button>'), out);
+  // (its heading, for those who do not see the box, and for the outline of the page)
+  assert.ok(out.includes('<h1 class="spoken">To Erlangen</h1>'), out);
+  assert.match(out, /<div class="ends"><div class="ends-box"><button type="button" class="end start" aria-label="Start: Nürnberg Plärrer, change" data-focus="start"><span class="ring"><\/span><span class="name">Nürnberg Plärrer<\/span><\/button><button type="button" class="end goal" aria-label="Destination: Erlangen, change" data-focus="goal"><svg class="icon"[^>]*><path[^>]*><\/path><\/svg><span class="name">Erlangen<\/span><\/button><\/div><button type="button" class="swap" aria-label="Swap start and destination" title="Swap start and destination" data-focus="swap"><svg/);
+  assert.ok(out.includes('<p class="facts journey-facts"><span id="least-said" hidden>At least 3 minutes to change, change it</span><button type="button" class="link least" aria-expanded="false" aria-controls="settings" aria-describedby="least-said" data-focus="least">at least 3 min to change</button> · <span id="pace-said" hidden>Normal walking pace, change it</span><button type="button" class="link pace" aria-expanded="false" aria-controls="settings" aria-describedby="pace-said" data-focus="pace">normal walking pace</button></p>'), out);
   const german = html(journeysHead(answer([]), drawing({ ...words(de, 'de'), change: 3, pace: 3 })));
-  assert.ok(german.includes('ab Nürnberg Plärrer · ') && german.includes('>mind. 3 min zum Umsteigen</button>') && german.includes('>Gehtempo sehr langsam</button>'), german);
+  assert.ok(german.includes('aria-label="Start: Nürnberg Plärrer, ändern"') && german.includes('aria-label="Ziel: Erlangen, ändern"') && german.includes('title="Start und Ziel tauschen"'), german);
+  assert.ok(german.includes('>mind. 3 min zum Umsteigen</button>') && german.includes('>Gehtempo sehr langsam</button>'), german);
   // (the town below a name that does not say it, as in the heading of a stop)
   const town = html(journeysHead({ ...answer([]), to: { name: 'Rathaus', town: 'Fürth' } }, drawing()));
-  assert.ok(town.includes('<h1><span class="stop">To Rathaus</span><span class="town">Fürth</span></h1>'), town);
+  assert.ok(town.includes('<span class="name in-town"><span class="stop">Rathaus</span><span class="town">Fürth</span></span>'), town);
+  assert.ok(town.includes('aria-label="Destination: Rathaus, Fürth, change"'), town);
+});
+
+// ---------- from where the rider is ----------
+
+// The rider's place never reaches the server: it answers from the stop next
+// to it, and the page puts the walk from the place before the first ride.
+const HERE = { lat: 49.4500, lon: 11.0600 };
+const from = (one, k, place) => { const { legs } = one; const i = legs.indexOf(legs.filter((leg) => leg.kind === 'ride')[k]); return { ...one, legs: legs.with(i, { ...legs[i], from: { ...legs[i].from, ...place } }) }; };
+// (186 m north of the rider: 3 minutes at 5 km/h, 240 m)
+const NEAR = { lat: 49.4500 + 186 / 111_320, lon: 11.0600 };
+// (606 m south of them: 10 minutes, 790 m)
+const FAR = { lat: 49.4500 - 606 / 111_320, lon: 11.0600 };
+
+test('a journey from where the rider is starts at the nearest served stop within 1 km that is not where they go; else the page says why it cannot', () => {
+  const north = (metres) => ({ lat: 49.4500 + metres / 111_320, lon: 11.0600 });
+  const here = { ...HERE, accuracy: 20 };
+  const stops = (...all) => all.map((metres) => ({ name: `${metres} m`, metres }));
+  const goal = north(5000);
+  assert.deepEqual(startFrom(here, goal, stops(240, 600), 5), { start: { name: '240 m', metres: 240 } });
+  // (none near enough to walk to)
+  assert.deepEqual(startFrom(here, goal, stops(1001), 5), { why: 'far' });
+  assert.deepEqual(startFrom(here, goal, [], 5), { why: 'far' });
+  // (a place that may be a quarter away from the true one, as in a train)
+  assert.deepEqual(startFrom({ ...here, accuracy: 501 }, goal, stops(240), 5), { why: 'vague' });
+  assert.deepEqual(startFrom({ ...here, accuracy: 500 }, goal, stops(240), 5), { start: { name: '240 m', metres: 240 } });
+  // (at the very stop to go to: from here to here is no journey; some way from it, it is, also where that is the nearest stop)
+  assert.deepEqual(startFrom(here, north(149), stops(240), 5), { why: 'there', walk: { metres: 190, minutes: 3 } });
+  assert.deepEqual(startFrom(here, north(151), stops(240), 5), { start: { name: '240 m', metres: 240 } });
+  // (and with no other stop around, the walk is all there is to say)
+  assert.deepEqual(startFrom(here, north(600), stops(1500), 5), { why: 'walk', walk: { metres: 780, minutes: 10 } });
+});
+
+test('from where the rider is each connection begins with the walk to where its first ride leaves, not by way of the stop the server was asked from', () => {
+  const list = fromPlace(answer([from(BUS_THEN_S1, 0, NEAR), from(WALK_THEN_S1, 0, FAR)]), HERE, 5);
+  assert.deepEqual(list.connections.map(({ legs }) => legs.map((leg) => (leg.kind === 'walk' ? [leg.minutes, leg.metres, leg.own ?? false] : leg.line))), [[[3, 240, true], '10', [1, 15, false], 'S1'], [[10, 790, true], 'S1']]);
+  assert.deepEqual(list.place, HERE);
+  // (at another pace; at the very platform there is none; where the answer does not say where a ride leaves it is as it came)
+  assert.equal(fromPlace(answer([from(BUS_THEN_S1, 0, NEAR)]), HERE, 3).connections[0].legs[0].minutes, 5);
+  assert.equal(fromPlace(answer([from(DIRECT, 0, HERE)]), HERE, 5).connections[0].legs.length, 1);
+  assert.deepEqual(fromPlace(answer([WALK_THEN_S1]), HERE, 5).connections, [WALK_THEN_S1]);
+  // (what a connection is known by stays the same)
+  assert.deepEqual(ridesAsked({ legs: [] }), ridesAsked({ legs: [walk(1)] }));
+});
+
+test('from where the rider is the list goes by when to set off, and has the walk alone where the destination is within 1 km of them', () => {
+  // (the later train is a longer walk away: one sets off earlier for it)
+  const list = fromPlace(answer([from(connection(ride('U1', 'subway', '13:50', '13:58')), 0, NEAR), from(connection(ride('S1', 'suburban', '13:52', '14:07')), 0, FAR)]), HERE, 5);
+  assert.deepEqual(connectionsShown(list, T('13:37')).map(({ legs }) => legs[1].line), ['S1', 'U1']);
+  const alone = (to) => fromPlace({ ...answer([], { walk: { metres: 1200, minutes: 15 } }), to: { name: 'Ziel', ...to } }, HERE, 5).walk;
+  assert.deepEqual(alone(NEAR), { metres: 240, minutes: 3 });
+  assert.equal(alone({ lat: 49.4500 + 1001 / 111_320, lon: 11.06 }), null);
+});
+
+test('a rider within 30 m of where a ride leaves is there already, as a phone knows its place no better; and no connection from where they are walks as far as going all the way on foot', () => {
+  const north = (metres) => ({ lat: 49.4500 + metres / 111_320, lon: 11.0600 });
+  const walks = (metres) => fromPlace(answer([from(DIRECT, 0, north(metres))]), HERE, 5).connections[0].legs.map((leg) => leg.minutes ?? leg.line);
+  assert.deepEqual([walks(29), walks(31)], [['RE 29'], [1, 'RE 29']]);
+  // (the destination 186 m to the north: a ride from 400 m to the south is no help, one from next to them is)
+  const near = fromPlace({ ...answer([from(DIRECT, 0, north(-400)), from(BUS_THEN_S1, 0, north(50))]), to: { name: 'Ziel', ...NEAR } }, HERE, 5);
+  assert.deepEqual(near.connections.map(({ legs }) => legs.filter(({ kind }) => kind === 'ride').map(({ line }) => line)), [['10', 'S1']]);
+});
+
+test('a connection the rider cannot reach at their pace is not in the list; one that gets out of reach while they look stays, and says so, until it has left', () => {
+  // (U1 at 13:50, 3 minutes away: to be reached until 13:47)
+  const list = fromPlace(answer([from(connection(ride('U1', 'subway', '13:50', '13:58')), 0, NEAR)]), HERE, 5);
+  const at = (now, seen) => connectionsShown({ ...list, seen }, now).length;
+  assert.deepEqual([T('13:47') + 59, T('13:48')].map((now) => outOfReach(list.connections[0], now)), [false, true]);
+  assert.deepEqual([at(T('13:47') + 59), at(T('13:48'))], [1, 0]);
+  const seen = new Set(['U1-13:50 s-U1']);
+  assert.deepEqual([at(T('13:48'), seen), at(T('13:50'), seen), at(T('13:51'), seen)], [1, 1, 0]);
+  const out = html(journeyLists({ ...list, seen }, drawing({ now: T('13:48') })));
+  assert.ok(out.includes('<span class="minutes tight" aria-hidden="true">tight</span>'), out);
+  assert.ok(out.includes(' Tight. From Ab 13:50.</span>'), out);
+  assert.ok(html(journeyLists({ ...list, seen }, drawing({ ...words(de, 'de'), now: T('13:48') }))).includes('>knapp</span>'));
+  // (one from a stop goes as its walk begins, as before)
+  assert.equal(outOfReach(WALK_THEN_S1, T('13:55')), false);
+});
+
+test('a connection that begins with a walk says when to set off, and in a third line where and when its first ride leaves', () => {
+  const out = html(journeyLists(answer([WALK_THEN_S1]), drawing()));
+  assert.ok(out.includes('<span class="when" aria-hidden="true">13:52 – 14:26 · 34 min · direct</span><span class="board" aria-hidden="true">from Ab 14:02</span><span class="minutes go" aria-hidden="true"><span class="in">leave in </span>15 min</span>'), out);
+  assert.ok(out.includes('Leaves 13:52, arrives 14:26, 34 minutes, direct. Leave in 15 minutes. From Ab 14:02.</span>'), out);
+  const german = (now) => html(journeyLists(answer([WALK_THEN_S1]), drawing({ ...words(de, 'de'), now })));
+  assert.ok(german(T('13:37')).includes('<span class="board" aria-hidden="true">ab Ab 14:02</span><span class="minutes go" aria-hidden="true"><span class="in">los in </span>15 min</span>'), german(T('13:37')));
+  assert.ok(german(T('13:52')).includes('<span class="minutes go" aria-hidden="true">jetzt los</span>'));
+  // (one that begins with a ride has neither)
+  assert.doesNotMatch(html(journeyLists(answer([DIRECT]), drawing())), /class="board"|minutes go/);
+});
+
+test('from where the rider is, the start in the box is their location', () => {
+  const out = html(journeysHead(fromPlace(answer([]), HERE, 5), drawing()));
+  assert.ok(out.includes('aria-label="Start: My location, change" data-focus="start"><span class="here"></span><span class="name">My location</span>'), out);
+});
+
+test('an open connection from where the rider is begins at their location, with the walk from there, on the map as well', () => {
+  const data = fromPlace(opened(from(DIRECT, 0, NEAR)), HERE, 5);
+  const out = html(connectionTimeline(data, drawing()));
+  assert.match(out, /^<ul class="rows connection"><li><div class="row stop own"><span class="rail"><span class="track down walk"><\/span><span class="here"><\/span><\/span><span class="time">14:07<\/span><span class="delay"><\/span><span class="name">My location<\/span><span class="platform"><\/span><\/div><\/li><li><div class="row walk"/);
+  assert.match(html(connectionHead(data, drawing())), /<b><span class="in">leave in <\/span>30 min<\/b>/);
+  // (out of reach while it is open: that, and not that it has left)
+  const late = html(connectionHead(data, drawing({ now: T('14:08') })));
+  assert.match(late, /<span class="alert">tight<\/span>/);
+  assert.doesNotMatch(html(connectionHead(data, drawing({ now: T('14:12') }))), /tight/);
+  // (and what makes it possible at all, until it leaves: from a stop that is said until the walk begins)
+  const needed = (one, now) => html(connectionTimeline(one, drawing({ now }))).includes('You only make it because');
+  const own = fromPlace(opened(from(connection(ride('S1', 'suburban', '13:43', '14:07', { late: 8 })), 0, FAR)), HERE, 5);
+  const stop = opened(connection(walk(10, 790), ride('S1', 'suburban', '13:43', '14:07', { late: 8 })));
+  assert.deepEqual([T('13:40'), T('13:45'), T('13:53')].map((now) => needed(own, now)), [true, true, false]);
+  assert.deepEqual([T('13:40'), T('13:45')].map((now) => needed(stop, now)), [true, false]);
+  const way = connectionWay({ ...data, rides: [{ path: [49, 11, 49.1, 11.1], stops: [{ lat: 49, lon: 11 }, { lat: 49.1, lon: 11.1 }] }] });
+  assert.deepEqual(way.walks[0], [HERE, { lat: 49, lon: 11 }]);
 });
 
 // ---------- one of them, open ----------

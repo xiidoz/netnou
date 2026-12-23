@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { nearby, nearbyBeside, placesOf } from '../public/nearby.js';
+import { nearby, nearbyBeside, placesOf, stopsAround } from '../public/nearby.js';
 import { buildIndex, stopOf } from '../public/search.js';
 import { searchList } from '../server/lib/search-list.js';
 import { MODES } from '../server/lib/timetable.js';
@@ -63,6 +63,17 @@ test('near the visitor where their position is shown, as the order of the search
   assert.deepEqual(names({ lat: 53.5518, lon: 9.9348 }, { limit: 2 }), ['Hamburg-Altona', 'Hamburg Hbf']);
   // and without either, by the places alone: Nürnberg Hbf, of six kinds, before the Hbf of Hamburg
   assert.deepEqual(names(null, { limit: 3 }), ['Nürnberg Hbf', 'Hamburg Hbf', 'Nürnberg Plärrer']);
+});
+
+test('the stops a visitor can start from are the nearest that are served, each with its metres as the crow flies, whatever stops there (#430)', () => {
+  const around = (at, options) => stopsAround(index, at, options).map(({ i, metres }) => [stopOf(index, i).name, Math.round(metres)]);
+  // (on the square in front of the Hbf: the bus stop there, not the station of the trains)
+  assert.deepEqual(around({ lat: 53.5523, lon: 10.0085 }, { limit: 3 }), [['Hamburg, HBF/Kirchenallee', 11], ['Hamburg, Hauptbahnhof Süd', 70], ['Hamburg Hbf', 131]]);
+  // (but for the one to go to; however far, where none is near)
+  assert.deepEqual(around({ lat: 49.4481, lon: 11.0648 }, { limit: 2, except: numberOf('Nürnberg Plärrer') }).map(([name]) => name), ['Nürnberg Hbf', 'Hamburg, Berliner Tor']);
+  // (not one where nothing stops)
+  const idle = buildIndex(searchList([['Alt', 53.55, 0], ['Neu', 53.56, 5]].map(([name, lat, service]) => ({ name, lat, lon: 10, service, modes: ['bus'], town: 0 })), [], MODES, [{ name: 'Hamburg', district: null }]).list);
+  assert.deepEqual(stopsAround(idle, { lat: 53.55, lon: 10 }, { limit: 2 }).map(({ i }) => stopOf(idle, i).name), ['Neu']);
 });
 
 test('a favourite is not suggested, nor any station of its place', () => {

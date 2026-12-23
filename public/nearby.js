@@ -16,6 +16,7 @@
 // are suggested, each by its biggest place; zoomed in, the biggest places
 // near the map, apart from each other.
 
+import { metres as metresBetween } from './favourites.js';
 import { kilometres, weigh } from './search.js';
 
 // Stations this close to each other are one place.
@@ -132,6 +133,27 @@ export function nearby(places, near, { limit = MOST, except = [] } = {}) {
     clearAround(places, best, apart, weight);
   }
   return picked;
+}
+
+/**
+ * The stops a visitor can start from (#430): the nearest where anything
+ * stops, whatever that is, however far the first of them.
+ * @param index from buildIndex
+ * @param at { lat, lon } where the visitor is
+ * @param except the number of a stop to leave out, the one they go to
+ * @returns up to `limit` of { i, metres }, the nearest first
+ */
+export function stopsAround({ count, lat, lon, service }, at, { limit = 3, except = -1 } = {}) {
+  const nearest = [];
+  for (let i = 0; i < count; i++) {
+    if (!service[i] || i === except) continue;
+    const metres = metresBetween(at.lat, at.lon, lat[i], lon[i]);
+    if (nearest.length >= limit && metres >= nearest.at(-1).metres) continue;
+    const place = nearest.findIndex((one) => metres < one.metres);
+    nearest.splice(place < 0 ? nearest.length : place, 0, { i, metres });
+    nearest.length = Math.min(nearest.length, limit);
+  }
+  return nearest;
 }
 
 /** Sets the weight of the stations within `km` of station i to nothing. */

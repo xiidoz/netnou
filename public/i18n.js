@@ -432,6 +432,18 @@ export function pageTexts(area, texts = messages, site = APP_NAME) {
 
 export const formatNumber = (value) => numberFormat.format(value);
 
+/**
+ * A distance in metres as kilometres, "1.8 km", as the browser writes them in
+ * the language; one that lacks it (see formatsFrom) would write another
+ * one's, and gets the language's own figure with the unit in its letters.
+ */
+export function formatKm(metres) {
+  const km = metres / 1000;
+  const value = Math.round(km * 10) / 10 < 10 ? Math.round(km * 10) / 10 : Math.round(km);
+  if (ownFormats && !Intl.DateTimeFormat.supportedLocalesOf([locale]).length) return `${formatNumber(value)} ${/\p{Script=Cyrillic}$/u.test(t('walk.metres')) ? 'км' : 'km'}`;
+  return new Intl.NumberFormat(plainLocale(locale), { style: 'unit', unit: 'kilometer' }).format(value);
+}
+
 /** Clock time of a point in time given in epoch seconds. */
 export const formatTime = (epoch) => timeFormat.format(epoch * 1000);
 

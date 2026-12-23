@@ -986,24 +986,29 @@ otherwise a server would load a file written by older code:
   transform set every frame, a layer of its own or an animation moved it;
   a canvas draws it where it is. Each opens its trip, and from a trip the
   line opens in its direction.
-- **Where to?** ([#430](https://github.com/xiidoz/netnou/issues/430)).
-  At the foot of a stop's details a band asks for the stop to go to, in
-  those details, where the button was and where the answer comes
+- **To and from a stop**
+  ([#430](https://github.com/xiidoz/netnou/issues/430)). At the foot of a
+  stop's details are two buttons, for the connections to it and from it. They
+  do without its name, which can be long and stays in sight in the heading; a
+  screen reader gets it. Each asks for the other end in those details, where
+  the button was and where the answer comes
   ([#445](https://github.com/xiidoz/netnou/issues/445)): the question lies
   over them (`state.asking`), with a way back to them, and they stay as they
-  are under it. On a phone their sheet goes up as far as it can meanwhile,
-  as the keyboard takes the lower half of the screen; a screen as low as a
-  small phone held sideways has the sheet over the header card. The question
-  has a field of its own; one thread searches for it and for the header card
-  (`searchIn` in `app.js`). It lists stops alone: not the one the visitor
-  starts from, but those a short walk away, whose list begins with the walk
-  and has the rides that spare it; none raised for being near the map, and
-  once the name of a town is typed in full its station first, as the trams
-  and buses of a town run far more often than its trains (`stationOfTown` in
+  are under it. On a phone their sheet goes up as far as it can meanwhile, as
+  the keyboard takes the lower half of the screen; a screen as low as a small
+  phone held sideways has the sheet over the header card. The question has a
+  field of its own; one thread searches for it and for the header card
+  (`searchIn` in `app.js`). It lists stops alone: not the one that is the
+  other end, but those a short walk away, whose list begins with the walk and
+  has the rides that spare it; none raised for being near the map, and once
+  the name of a town is typed in full its station first, as the trams and
+  buses of a town run far more often than its trains (`stationOfTown` in
   `search.js`). The question is a step of the history of its own at the same
   address, so that Back ends it and nothing else; the list takes the step's
   place. What is opened over it, from the map or the header card's search,
   leaves the step with what was typed, and Back brings the question again.
+  The head of the list has both ends in a box: a tap on one asks for another
+  in its place, and a button beside them swaps them.
   The list (`journeyLists` in `panel.js`) is
   details of their own, at `stop/<from>/to/<to>`: what `/api/journeys` answers
   from now on, asked again every minute, as often as the realtime feed is
@@ -1018,6 +1023,26 @@ otherwise a server would load a file written by older code:
   is theirs: the search is in the browser, of the address the server reports
   the visit as one of the stop it starts from, and the list is not among what
   the browser keeps for a start without a connection.
+- **From where the visitor is** ([#430](https://github.com/xiidoz/netnou/issues/430)).
+  The question where from has the visitor's own place first. With their
+  position shown on the map, the button "to this stop" opens the list at
+  once; it waits for the position where it is on its way, for 4 seconds at the
+  most for a better one where the first is a rough one, and offers their
+  place again if that comes later. The server is not told where they are: the page looks for the served stop nearest to them in the
+  list of all stops it has for the search (`stopsNear`), asks for the
+  connections from that stop, and puts the walk from their place before the
+  first ride itself (`fromPlace` in `panel.js`), for each ride to the stop it
+  leaves from, by the way the server measures its walks (`countedMetres`).
+  That walk is counted anew as they move, and a connection says in how many
+  minutes to set off; one they would no longer reach says that it is tight,
+  and later ones are fetched where few of the others are left (`fillUp`). The
+  address is that of the connections from the stop, and only the step in the
+  history knows that they are from where the visitor is (`mine`): whoever
+  gets the link sees them from the stop, as the visitor does whose position is
+  not shown, or who is further than 1.5 km from it by then. A stop is near
+  enough within 1 km (`WALK_M`); where none is, or the position is a rough
+  one, the question says so and lists the nearest stops to choose from
+  (`startFrom`).
 - **An open connection** ([#430](https://github.com/xiidoz/netnou/issues/430)).
   A connection of the list opens with all its rides, as details at an address
   of their own (`connectionHead`, `connectionTimeline`): the stops where one

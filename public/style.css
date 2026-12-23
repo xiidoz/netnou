@@ -505,6 +505,18 @@ button { font: inherit; color: inherit; }
 /* a favourite has a heart at the end of its row (#245) */
 .search-results .favourite { flex: none; margin-inline-start: auto; color: var(--delay-severe); }
 .search-results .favourite .icon { width: 16px; height: 16px; }
+/* (how far a stop is, where none is near enough to walk to) */
+.search-results .away { flex: none; margin-inline-start: auto; color: var(--text-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.search-results .away + .favourite { margin-inline-start: 0; }
+/* Where the visitor is, to start from there (#430), as the dot the map has for it: before the favourites, and below it what
+   there is to say of it, as that the page may not ask. While it is looked for the crosshair of the map's button turns. */
+span.here { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--location); box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgb(0 0 0 / 0.2); }
+@media (forced-colors: active) { span.here { forced-color-adjust: none; } }
+.search-results .own .name { font-weight: 650; }
+.search-results .own.refused .name { color: var(--text-muted); }
+.search-results .own.refused .here { opacity: 0.5; }
+.search-results .own.waiting .sign .icon { width: 20px; height: 20px; animation: maplibregl-spin 2s linear infinite; }
+.search-results .own-said, .search-results .own-said:hover { display: block; padding-block: 12px 6px; background: none; color: var(--text-muted); font-size: 13px; cursor: default; }
 /* the headings of lines and stops, where both were found */
 .search-heading {
   padding: 6px 10px 2px;
@@ -566,7 +578,7 @@ button { font: inherit; color: inherit; }
   .panel, .dialog, .controls.sized { transition: none !important; }
   .chips { scroll-behavior: auto !important; }
   /* the icon that turns while the visitor's position is looked for */
-  .locate.waiting .icon > * { animation: none !important; }
+  .locate.waiting .icon > *, .own.waiting .icon { animation: none !important; }
 }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -825,6 +837,9 @@ button:focus-visible, select:focus-visible, .row:focus-visible, .panel:focus-vis
 .where .search input { height: 40px; font-size: 15px; }
 .where-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .where-body .search-results li { min-height: 40px; padding-inline: 14px; }
+.where-body .search-results .own-said { min-height: 0; }
+/* (below its row, in the column of the names) */
+.where-body .own + .own-said { padding-block: 0 10px; padding-inline-start: 51px; }
 .where-body .search-note { padding: 12px 14px; }
 /* (on a low screen, as of a small phone or one held sideways, whose keyboard leaves little more than the head: all that is
    above the field in one line, the way back as its arrow alone, the line itself naming where it starts) */
@@ -836,6 +851,8 @@ button:focus-visible, select:focus-visible, .row:focus-visible, .panel:focus-vis
   /* (on one baseline, in a line as high as the arrow) */
   .where > .panel-head :is(h1, .sub) { align-self: baseline; line-height: 28px; }
   .where .search { grid-column: 1 / -1; margin-top: 8px; }
+  /* (where from: the question alone) */
+  .where > .panel-head:has(.sub[hidden]) h1 { display: block; grid-column: 2 / -1; padding-inline-end: 38px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 /* (the heading beside the two buttons; what is below it is clear of them) */
 .panel.shareable .panel-head h1, .panel.shareable .panel-head h2 { padding-inline-end: 44px; }
@@ -1217,9 +1234,18 @@ button.line-vehicle { position: absolute; left: -18px; top: -18px; width: 36px; 
 .to-timetable:focus-visible { outline-offset: -2px; }
 /* the way to it for the keyboard, right after the head of a line (panel.js lineHead): its ring on the heading */
 .panel:has(.timetable-key:focus-visible) .to-timetable { outline: 2px solid var(--accent); outline-offset: -2px; }
-/* The band of a stop that leads to the connections from it (#430): its arrow goes on, not down, and always shows. */
-.where-foot { margin-top: 0; }
-.where-foot .to-timetable .icon, .where-foot.pinned .to-timetable .icon { visibility: visible; transform: none; color: var(--text); }
+/* The band of a stop that leads to the connections (#430): to it and from it, side by side, each with its sign. */
+.where-foot { display: flex; margin-top: 0; }
+.where-foot button { display: flex; flex: 1 1 0; align-items: center; gap: 8px; min-width: 0; min-height: 52px; padding: 6px 14px; border: 0; background: none; color: var(--text); font: inherit; font-size: 14px; font-weight: 650; line-height: 1.25; text-align: start; cursor: pointer; }
+.where-foot button + button { border-inline-start: 1px solid var(--border); }
+.where-foot button:hover { background: var(--bg-subtle); }
+.where-foot .icon { flex: none; width: 22px; height: 22px; }
+.where-foot .way { min-width: 0; overflow-wrap: anywhere; }
+.where-foot small { display: block; color: var(--text-muted); font-size: 12.5px; font-weight: 400; }
+/* (their rings round where the card of the details is) */
+@media (min-width: 721px) { .way-to { border-end-start-radius: 12px; } .way-from { border-end-end-radius: 12px; } }
+.where-foot button:focus-visible { outline-offset: -2px; }
+.panel:has(.whence-key:focus-visible) .way-to, .panel:has(.where-key:focus-visible) .way-from { outline: 2px solid var(--accent); outline-offset: -2px; }
 .to-timetable .what { display: grid; gap: 1px; }
 .to-timetable .title { font-size: 14px; font-weight: 650; }
 .to-timetable .from { color: var(--text-muted); font-size: 12.5px; font-weight: 400; }
@@ -1352,6 +1378,14 @@ summary.days-head .icon { align-self: center; width: 20px; height: 20px; color: 
 .row.journey .when { grid-row: 2; grid-column: 1; color: var(--text); font-size: 14px; font-variant-numeric: tabular-nums; }
 .row.journey .minutes { grid-row: 1 / 3; grid-column: 2; align-self: center; text-align: end; }
 .row.journey .minutes .in { color: var(--text-muted); font-size: 14px; font-weight: 400; }
+/* (one that begins with a walk: below, from where and when its first ride leaves; and in how many minutes to set off, a line
+   for the words, so that nobody takes it for when the ride leaves; or that it is tight) */
+.row.journey:has(.board) { grid-template-rows: auto auto auto; }
+.row.journey .board { grid-row: 3; grid-column: 1; font-size: 13px; font-variant-numeric: tabular-nums; }
+.row.journey:has(.board) .minutes { grid-row: 1 / 4; }
+.row.journey .minutes.go { max-width: 96px; white-space: normal; }
+.row.journey .minutes.go .in { display: block; font-size: 13px; line-height: 1.2; }
+.row.journey .minutes.tight { color: var(--delay-severe-text); }
 .row.journey.walk-only { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto; align-items: center; }
 .row.journey.walk-only .icon { width: 22px; height: 22px; }
 /* (its room while it is on its way: that of five of them, so that the sheet does not grow under a finger) */
@@ -1359,10 +1393,28 @@ summary.days-head .icon { align-self: center; width: 20px; height: 20px; color: 
 .later-row { display: flex; justify-content: center; padding: 10px 14px 18px; }
 .later-row .later { min-height: 44px; padding: 0 18px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
 .later-row .later:hover { background: var(--bg-subtle); }
-/* (under the heading, what they are searched with: links to the settings, each whole on one line) */
-.panel-head .journey-facts { color: var(--text-muted); line-height: 1.5; }
-/* (without a way back above the heading the corner's buttons reach down to this line: clear of them) */
-.panel-head:not(:has(.panel-back)) .journey-facts { margin-top: 14px; }
+/* Its head: where it starts above where it goes in a box, as the field one searches in, each to be tapped for another one,
+   and the button that swaps the two in the column of the one that closes the details. */
+.panel-head:has(.ends) { padding-inline-end: 6px; }
+.ends { display: grid; grid-template-columns: minmax(0, 1fr) 36px; align-items: center; column-gap: 8px; }
+/* (without a way back above it a heading, on one line: the box has the name in full) */
+.panel-head h1:not(.spoken):has(+ .ends) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel-head h1:not(.spoken) + .ends { margin-top: 16px; }
+.ends-box { border: 1px solid var(--border); border-radius: 10px; }
+.ends .end { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 4px 12px 4px 10px; border: 0; background: none; color: var(--text); font: inherit; font-size: 15px; line-height: 1.25; text-align: start; cursor: pointer; }
+.ends .start { border-radius: 9px 9px 0 0; }
+.ends .goal { border-top: 1px solid var(--border); border-radius: 0 0 9px 9px; }
+.ends :is(.end, .swap):hover { background: var(--bg-subtle); }
+.ends .name { min-width: 0; overflow-wrap: anywhere; }
+.ends .in-town { display: grid; }
+.ends .icon { flex: none; width: 20px; height: 20px; }
+.ends .ring { flex: none; width: 12px; height: 12px; margin-inline: 4px; border: 2.5px solid var(--text); border-radius: 50%; }
+.ends .here { margin-inline: 4px; }
+.ends .swap { position: relative; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--bg-subtle); color: var(--text); cursor: pointer; }
+.ends .swap:hover { color: var(--accent); }
+.ends .swap .icon { width: 22px; height: 22px; }
+/* (below it what they are searched with: links to the settings, each whole on one line, their room for a finger clear of the box) */
+.panel-head .journey-facts { margin-top: 11px; color: var(--text-muted); line-height: 1.5; }
 .panel-head .journey-facts .link { position: relative; color: var(--accent); font: inherit; white-space: nowrap; text-underline-offset: 2px; }
 
 .row.stop { grid-template-columns: 32px var(--time-width) var(--late-width) 1fr auto; }
@@ -1446,8 +1498,11 @@ li:last-child > .row.stop .rail::before { bottom: 50%; }
   .connection .row.stop:has(.platform:not(:empty)) .rail { grid-row: 1 / span 2; --mark: calc(50% - 9px); }
   .connection .row.stop .stop-sign { top: var(--mark, 50%); }
 }
-.connection .row:is(.walk, .change) { cursor: default; }
-.connection .row:is(.walk, .change):hover { background: none; }
+.connection .row:is(.walk, .change, .own) { cursor: default; }
+.connection .row:is(.walk, .change, .own):hover { background: none; }
+/* (where the visitor is, at its beginning) */
+.connection .rail .here { position: absolute; z-index: 1; inset-inline-start: 16px; top: 50%; transform: translate(-50%, -50%); }
+.connection .past .here { background: color-mix(in srgb, var(--location) 45%, var(--bg)); }
 .connection .what { display: grid; gap: 2px; min-width: 0; }
 .connection .top { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .connection .top .badge { flex: none; }
@@ -1742,6 +1797,7 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
 }
 /* (the minutes to change and the walking pace of a list of connections, side by side or one below the other) */
 .journey-facts .link::after { left: -4px; right: -4px; top: calc(50% - 22px); height: 44px; }
+.ends .swap::after { content: ""; position: absolute; inset: -4px; }
 /* (the chips of the lines to choose, in rows 15 px apart and 6 px side by side) */
 .choice-list .chip { position: relative; }
 .choice-list .chip::after { content: ""; position: absolute; top: calc(50% - 22px); left: -3px; right: -3px; height: 44px; }
@@ -1789,7 +1845,7 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
   button.line-vehicle { left: -22px; top: -22px; width: 44px; height: 44px; }
   .row.stop { min-height: 44px; }
   /* (the results of the search too, which touch as well; not their headings, which are no button) */
-  .search-results li:not(.search-heading) { min-height: 44px; }
+  .search-results li:not(.search-heading, .own-said) { min-height: 44px; }
   .where .search input { height: 44px; }
   /* (a pixel lower, so that the room of 44 px of each chip ends where the field of the search does, not inside it) */
   .controls > .chips-row { margin-top: 1px; }
@@ -1970,6 +2026,7 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
   .panel .close { top: 22px; inset-inline-end: 12px; }
   /* (so what is at their top has the whole width) */
   .panel .panel-head { padding-inline-end: 14px; }
+  .panel .panel-head:has(.ends) { padding-inline-end: 10px; }
   .panel .panel-head h1, .panel .panel-head h2 { padding-inline-end: 36px; }
   .panel .share { top: 22px; inset-inline-end: 56px; }
   .panel .copied { top: 60px; inset-inline-end: 56px; }
@@ -2453,7 +2510,7 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
    stay in their corner. Here what those rules cannot say. */
 
 /* The signs that point go the way the page reads; those that do not (gear, lens, heart, share, cross) stay. */
-:root[dir="rtl"] .where-foot .to-timetable .icon { transform: scaleX(-1); }
+:root[dir="rtl"] .where-foot .icon { transform: scaleX(-1); }
 :root[dir="rtl"] :is(.row.journey .then, .connection .ride > .icon, .language-arrow, .chips-more span, .panel-back .icon, .to-line .icon) { transform: scaleX(-1); }
 /* (a note keeps the direction it is written in, asWritten in app.js: its arrow goes by that) */
 .note .icon:dir(rtl) { transform: scaleX(-1); }
@@ -2469,8 +2526,8 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
 :root[dir="rtl"] .mm { unicode-bidi: isolate; }
 /* (names as they come, in whatever script: each by its own first letter, so that a Latin name keeps its brackets and its
    full stop; still at the side the list reads from) */
-:root[dir="rtl"] :is(.badge, .row .name, .connection .top .to, .search-results .name, .search-results .to, .search-results .agency, .in-town .stop, .in-town .town, .board-rows .name, .board-rows .to, .panel-head h1:not(:has(.to-line)), .panel-head h1 > .stop, .panel-back span, .choice-open > span, .view-switch.ways button > span, [id="notes-title"]) { unicode-bidi: plaintext; }
-:root[dir="rtl"] :is(.row .name, .search-results .name, .search-results .to, .search-results .agency, .in-town .stop, .in-town .town, .board-rows .name, .board-rows .to, .panel-back span, .language-row .own, .panel-head h1 > .stop, [id="notes-title"]) { text-align: right; }
+:root[dir="rtl"] :is(.badge, .row .name, .ends .name:not(.in-town), .connection .top .to, .search-results .name, .search-results .to, .search-results .agency, .in-town .stop, .in-town .town, .board-rows .name, .board-rows .to, .panel-head h1:not(:has(.to-line)), .panel-head h1 > .stop, .panel-back span, .choice-open > span, .view-switch.ways button > span, [id="notes-title"]) { unicode-bidi: plaintext; }
+:root[dir="rtl"] :is(.row .name, .ends .name, .search-results .name, .search-results .to, .search-results .agency, .in-town .stop, .in-town .town, .board-rows .name, .board-rows .to, .panel-back span, .language-row .own, .panel-head h1 > .stop, [id="notes-title"]) { text-align: right; }
 
 /* The keys of the map stay as on the keyboard, the arrow to the left on the left. */
 :root[dir="rtl"] .map-keys .keys { direction: ltr; }
@@ -2479,7 +2536,7 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
 :root[dir="rtl"] .tooltip.said { unicode-bidi: plaintext; }
 
 /* The rail on the right: its signs are placed by their middle, a branch's line from the same side. */
-:root[dir="rtl"] .rail :is(.stop-sign, .stop-ring) { transform: translate(50%, -50%); }
+:root[dir="rtl"] .rail :is(.stop-sign, .stop-ring, .here) { transform: translate(50%, -50%); }
 :root[dir="rtl"] .line-stops .branch-part:not(.apart) .row.on-line { background-position: right 28.5px top 0; }
 :root[dir="rtl"] svg.line-vehicles { left: auto; right: 0; width: 100px; }
 :root[dir="rtl"] .line-vehicle text { direction: ltr; }

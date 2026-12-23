@@ -9,13 +9,13 @@
 // lines, stops and operators, and the notes of the feed.
 
 import { parseAddress, stopPathAt, wordsOf } from './address.js';
-import { APP_NAME, browserLanguage, chooseLanguage, commaOf, dayOf, dayStartOf, formatDayAhead, formatHour, formatList, formatNumber, formatTime, formatWeekday, formatWhen, fromAddress, isolatedEach, keepLanguage, LANGUAGES, languageToOffer, loadLanguage, pageTexts, primaryCode, READMES, rightToLeft, sentInAnother, setTimeZone, storageWorks, storedLanguage, t, textDirection, textsOf, towards, translatePage, withoutIsolates, withPlainMarks } from './i18n.js';
+import { APP_NAME, browserLanguage, chooseLanguage, commaOf, dayOf, dayStartOf, formatDayAhead, formatHour, formatList, formatNumber, formatTime, formatWeekday, formatWhen, formatKm, fromAddress, isolatedEach, keepLanguage, LANGUAGES, languageToOffer, loadLanguage, pageTexts, primaryCode, READMES, rightToLeft, sentInAnother, setTimeZone, storageWorks, storedLanguage, t, textDirection, textsOf, towards, translatePage, withoutIsolates, withPlainMarks } from './i18n.js';
 import { languageFound, languageOrder, nameAlone, nameIn, secondName } from './languages.js';
 import { FAVOURITE_NAME_ZOOM, HEART_MIDDLE, NAME_HEIGHT, PLACES_ZOOM, RAIL_MODES, heartMark, joiningLines, mergePlaces, namePrecedence, namedAt, placeNames, stopMark, townToShow, townsAlong, withoutStyleStops } from './stops.js';
 import { favouritesFrom, isFavourite, lineFavourite, metres, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from './favourites.js';
 import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choice.js';
 import { HELD, heldArea, heldDetails, heldLast, heldPaths, holdArea, holdDetails, holdLast } from './held.js';
-import { appendConnections, busyText, connectionArrives, connectionHead, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, connectionTitle as connectionTitleOf, connectionWay, ridesAsked, tripsAsked, wholeWay, journeyLists, journeysHead, mergeConnections, whereBand, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
+import { appendConnections, busyText, connectionArrives, connectionHead, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, connectionTitle as connectionTitleOf, connectionWay, fromPlace, outOfReach, ridesAsked, startFrom, tripsAsked, underWay, VAGUE_M, WALK_M, wholeWay, journeyLists, journeysHead, mergeConnections, whereBand, whereKeys, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
 import { BOARD_MAX, BOARD_SHARE, BOARD_STOPS, boardBlocks, boardQuery, boardShare, displayQuery, ledBy, readBoard, readDisplay, readStops } from './display.js';
 import { mdiAppleKeyboardShift, mdiArrowCollapse, mdiArrowExpand, mdiArrowRight, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiCityVariantOutline, mdiCrosshairs, mdiFullscreen, mdiFullscreenExit, mdiHeart, mdiHeartOutline, mdiMagnify, mdiMinusCircleOutline, mdiNavigation, mdiPlus } from './vendor/material-design-icons/icons.js';
 import { AttributionControl, MapLibreMap, NavigationControl } from './vendor/maplibre-gl/maplibre-gl.mjs';
@@ -430,7 +430,7 @@ const state = {
   board: null, // the share of the screen in percent the open stop takes as a board, or null for its details (see "the board")
   extra: [], // the further stops on the board of the open stop: [{ path, joined }], see "a board of several stops"
   adding: null, // while the search is to add a stop to the board: { block } or { block: null } for a block of its own
-  asking: null, // while the details ask where to go: { start, sheet }, see "where to?"
+  asking: null, // while the details ask where to go, or where from, see "where to?"
   selection: null, // { type: 'trip' | 'station' | 'line', id, data }, see select()
   lines: [], // the lines and directions of the open stop that are chosen to be shown, none for every line (#164, choice.js)
   directions: null, // what there is to choose from at the open stop: { id, list } as api/departures has it
@@ -1206,10 +1206,13 @@ function routeShown(selection) {
   const ride = ({ path, stops, mode }) => parts.push({ paths: [path], mode, stops: stops.map(({ lat, lon, station }) => ({ lat, lon, key: station })), keyOf: (station) => station.id });
   if (selection?.type === 'trip' && selection.data) ride(selection.data);
   else if (selection?.type === 'connection' && selection.data) {
-    const way = connectionWay(selection.data);
+    const way = connectionWay(fromHere(selection));
     way.rides.forEach(ride);
     walks.push(...way.walks);
-  } else if (selection?.type === 'journeys' && selection.data?.walk) walks.push([selection.data.from, selection.data.to]);
+  } else if (selection?.type === 'journeys' && selection.data) {
+    const { place, from, to, walk } = fromHere(selection);
+    if (walk) walks.push([place ?? from, to]);
+  }
   else if (selection?.type === 'line' && selection.route) {
     const { paths, stations } = selection.route;
     const keyOf = (station) => `${station.lat},${station.lon}`;
@@ -1407,8 +1410,8 @@ function draw() {
   const openPlaces = selection?.type === 'station' && selection.data?.lat !== undefined
     ? [selection.data, ...(state.board === null ? [] : state.extra.map((stop) => boardStopData.get(stop.path)).filter((place) => place && !place.gone))]
     : (selection?.type === 'trip' || selection?.type === 'line') && selection.fromStop ? [selection.fromStop]
-      // (of the connections between two stops both, #430)
-      : ofJourney(selection) ? [selection.start, selection.goal].filter((place) => place.lat !== undefined) : [];
+      // (of the connections between two stops both, #430; from where the visitor is, who is on the map there, the one they go to)
+      : ofJourney(selection) ? [placeOf(selection) ? null : selection.start, selection.goal].filter((place) => place?.lat !== undefined) : [];
   for (const place of openPlaces) {
     const { id, modes, places } = openStop(place);
     const parts = marksOf({ lat: place.lat, lon: place.lon, modes }, places, zoom, big, project);
@@ -2872,6 +2875,7 @@ let watch = null; // the running navigator.geolocation.watchPosition; null while
 // The map is on its way to the first position. Those that come meanwhile do
 // not move it: following them at once would end the flight halfway in.
 let arriving = false;
+let flown = false; // the map has been at it since the function is on: not while only a list of connections starts there
 let heldBack = false; // a position came while a finger was on the map that follows it, or as that turned: it goes there after it
 let twoFingers = null; // the map as two fingers began to move it while it follows the visitor: { zoom, bearing }
 
@@ -3016,10 +3020,33 @@ function stopLocating() {
   watch = null;
   state.position = null;
   state.follow = false;
+  flown = false;
   parted = null;
   forgetFacing();
   showLocating();
+  placeMoved();
   draw();
+}
+
+/** That there is no position, and why: in the question where from, where it was asked for there (#430), else in the note of the map. */
+function noPosition(text) {
+  const said = placeRefused(text);
+  stopLocating();
+  if (!said) showNote(text);
+}
+
+/**
+ * The map to the visitor's first position: in to LOCATE_ZOOM – less far if
+ * the whole of an uncertain position would not be in view then, and never
+ * out. After that the zoom is the visitor's.
+ */
+function flyToPosition() {
+  const { lat, lon, accuracy } = state.position;
+  const fit = Math.log2((Math.min(viewSize.x, viewSize.y) * metresPerPixel(lat, 0)) / (2 * accuracy));
+  flown = true;
+  map.flyTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), Math.min(LOCATE_ZOOM, fit)), offset: ownOffset() }, { arriving: true });
+  // (not where motion is reduced: there the map is at the position at once)
+  arriving = map.isMoving();
 }
 
 function onPosition({ coords }) {
@@ -3029,8 +3056,7 @@ function onPosition({ coords }) {
   // Whoever is outside the area would be led to an empty map, and find it
   // again at the next visit as the section last looked at.
   if (first && !inArea(lat, lon)) {
-    stopLocating();
-    showNote(t('locate.outside'));
+    noPosition(t('locate.outside'));
     return;
   }
   const near = () => stopBelow(freeMap()) !== null;
@@ -3038,14 +3064,8 @@ function onPosition({ coords }) {
   state.position = { lat, lon, accuracy, stale: false };
   if (!first && near() !== wasNear) parted = state.selection;
   faceCourse(coords);
-  if (first) {
-    // In to LOCATE_ZOOM – less far if the whole of an uncertain position would
-    // not be in view then, and never out. After that the zoom is the visitor's.
-    const fit = Math.log2((Math.min(viewSize.x, viewSize.y) * metresPerPixel(lat, 0)) / (2 * accuracy));
-    map.flyTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), Math.min(LOCATE_ZOOM, fit)), offset: ownOffset() }, { arriving: true });
-    // (not where motion is reduced: there the map is at the position at once)
-    arriving = map.isMoving();
-  } else if (state.follow && !arriving) {
+  if (state.follow && !flown) flyToPosition();
+  else if (state.follow && !arriving) {
     // (under a finger on the map it would end what that does, as two that turn it, and as the map turns by itself that: after
     // it, see "moveend" below)
     // (turning with them, it moves with them as well)
@@ -3054,6 +3074,7 @@ function onPosition({ coords }) {
     else centreOnPosition();
   }
   showLocating();
+  placeMoved();
   draw();
 }
 
@@ -3063,12 +3084,21 @@ function onPositionError(error) {
   // may come, after a tunnel for instance. Until then the marker is grey.
   if (state.position && error.code !== error.PERMISSION_DENIED) {
     state.position.stale = true;
+    // (the question where from does not wait for it longer)
+    placeRefused(t('locate.failed'));
     showLocating();
     draw();
     return;
   }
-  stopLocating();
-  showNote(error.code === error.PERMISSION_DENIED ? t('locate.denied') : t('locate.failed'));
+  noPosition(error.code === error.PERMISSION_DENIED ? t('locate.denied') : t('locate.failed'));
+}
+
+/** Has the browser say where the visitor is, from now on; asked anew where it does so already. */
+function startLocating() {
+  if (watch !== null) navigator.geolocation.clearWatch(watch);
+  // (a position up to ten seconds old will do: the first one is there sooner)
+  watch = navigator.geolocation.watchPosition(onPosition, onPositionError, { enableHighAccuracy: true, maximumAge: 10_000, timeout: LOCATE_TIMEOUT_MS });
+  if (!facing.asks) window.addEventListener(COMPASS_EVENT, onCompass);
 }
 
 // One press shows where the visitor is and has the map follow them, the next
@@ -3087,11 +3117,8 @@ function toggleLocating() {
     return;
   }
   state.follow = true;
-  // (a position up to ten seconds old will do: the first one is there sooner)
-  if (watch === null) {
-    watch = navigator.geolocation.watchPosition(onPosition, onPositionError, { enableHighAccuracy: true, maximumAge: 10_000, timeout: LOCATE_TIMEOUT_MS });
-    if (!facing.asks) window.addEventListener(COMPASS_EVENT, onCompass);
-  }
+  if (watch === null) startLocating();
+  else if (state.position && !flown) flyToPosition();
   else if (state.position) centreOnPosition();
   showLocating();
 }
@@ -4188,6 +4215,8 @@ const lowSheet = matchMedia('(max-width: 720px) and (max-height: 500px)'); // as
 let finder = null; // the thread that searches, once the field has been used
 let finderHasList = false; // whether it has the list, as far as its answers say: until the first one it is loading it
 let turn = 0; // the number of the question it was asked last
+let nearTurn = 0; // … for the stops around a place, which are questions of their own (stopsNear)
+const nearAsked = new Map(); // those not answered yet: their number, and what takes the answer
 
 /**
  * A field to search in and what shows what was found for it: that of the
@@ -4195,13 +4224,13 @@ let turn = 0; // the number of the question it was asked last
  * The thread that searches is one for both.
  * @returns { field, results, note, found, active, turn }: its list and the
  *   note in its place; what choosing each of the results listed does; the one
- *   the arrow keys have reached, as an index into them, -1 for none; and the
+ *   the arrow keys have reached, as an index into them, -1 for none; the
  *   number of what it asked last, 0 for nothing: an answer to an earlier
- *   question is too late
+ *   question is too late; and what it lists, as listResults was told
  */
-const searchIn = (field, results, note) => ({ field, results, note, found: [], active: -1, turn: 0 });
+const searchIn = (field, results, note) => ({ field, results, note, found: [], active: -1, turn: 0, listed: [[], [], []] });
 const cardSearch = searchIn(searchField, searchResults, $('search-note'));
-let goalSearch = null; // that of the question where to go, once it has been asked: see "where to?"
+let goalSearch = null; // that of the question where to go or where from, once it has been asked: see "where to?"
 
 /** What the field is for, in the field while it is empty and for a screen reader. */
 const labelSearch = (text) => {
@@ -4209,20 +4238,44 @@ const labelSearch = (text) => {
   searchField.setAttribute('aria-label', text);
 };
 
+/** Starts the thread that searches, where it does not run yet. */
+function startFinder() {
+  if (finder) return;
+  finder = new Worker('search-worker.js', { type: 'module' });
+  finder.addEventListener('message', ({ data }) => answered(data));
+  finder.addEventListener('error', (event) => {
+    // (it could not be started, without a connection for one: the next letter starts it again)
+    console.warn('search not started:', event.message);
+    finder.terminate();
+    finder = null;
+    finderHasList = false;
+    for (const done of nearAsked.values()) done(null);
+    nearAsked.clear();
+    answered({ turn, failed: true });
+  });
+}
+// (with the names of the modes as the visitor reads them: "bus 33" is a line of the buses)
+const modeNames = () => Object.fromEntries(DRAW_ORDER.map((mode) => [mode, t(`mode.${mode}`)]));
+
+/**
+ * The served stops nearest to a place, the nearest first, each with its
+ * `metres` (stopsAround in nearby.js): found in the thread, with the list it
+ * has, so that the place goes to no server.
+ * @param except a stop to leave out: { name, lat, lon }
+ * @returns a promise of them, of null where the list cannot be loaded
+ */
+function stopsNear({ lat, lon }, except) {
+  startFinder();
+  return new Promise((done) => {
+    const of = ++nearTurn;
+    nearAsked.set(of, done);
+    finder.postMessage({ of, around: { lat, lon }, except: { name: except.name, lat: except.lat, lon: except.lon }, modeNames: modeNames(), lost: connectionLost() });
+  });
+}
+
 /** Has the thread look for what was typed into a field; with nothing typed, it gets the list ready. */
 function ask(search) {
-  if (!finder) {
-    finder = new Worker('search-worker.js', { type: 'module' });
-    finder.addEventListener('message', ({ data }) => answered(data));
-    finder.addEventListener('error', (event) => {
-      // (it could not be started, without a connection for one: the next letter starts it again)
-      console.warn('search not started:', event.message);
-      finder.terminate();
-      finder = null;
-      finderHasList = false;
-      answered({ turn, failed: true });
-    });
-  }
+  startFinder();
   // Near is where the visitor is, if they have it shown; else what the map
   // shows: its middle, and how far it reaches from there, half its diagonal
   // (#154). Neither leaves the browser: the search is here. What the map
@@ -4232,17 +4285,15 @@ function ask(search) {
     ? { lat: state.position.lat, lon: state.position.lon }
     : { lat: bounds.getCenter().lat, lon: bounds.getCenter().lng, km: bounds.getSouthWest().distanceTo(bounds.getNorthEast()) / 2000 };
   const view = [bounds.getSouth(), bounds.getWest(), bounds.getNorth(), bounds.getEast()];
-  // (with the names of the modes as the visitor reads them: "bus 33" is a line of the buses)
-  const modeNames = Object.fromEntries(DRAW_ORDER.map((mode) => [mode, t(`mode.${mode}`)]));
-  // (stops alone where one is added to a board, or is to be gone to: there none for being near what the map shows, and not the
-  // stop one starts from, #430)
-  const { name, lat, lon } = (search === goalSearch && state.asking?.start) || {};
+  // (stops alone where one is added to a board, or is one end of a journey, #430: not its other end, and one to go to not
+  // for being near what the map shows)
+  const { name, lat, lon } = (search === goalSearch && state.asking?.other) || {};
   const from = name === undefined ? null : { name, lat, lon };
   search.turn = ++turn;
   const limits = from || state.adding ? { towns: 0, lines: 0, stops: SEARCH_LIMIT } : { towns: TOWN_LIMIT, lines: LINE_LIMIT, stops: SEARCH_LIMIT };
   // (and the favourites, which come first, and are what it lists with nothing typed, with stations near the map below them;
   // and whether the connection is known to be lost: it searches the list it keeps then, without waiting for the network, #367)
-  finder.postMessage({ turn, query: search.field.value, near: from ? null : near, view, limits, modeNames, favourites, lost: connectionLost(), from });
+  finder.postMessage({ turn, query: search.field.value, near: from && state.asking.end === 'goal' ? null : near, view, limits, modeNames: modeNames(), favourites, lost: connectionLost(), from });
 }
 
 /** The list the thread has is not the server's any more: it loads it again with the next question. */
@@ -4278,15 +4329,33 @@ const nameInTown = (name, town, props = {}) =>
 /**
  * Shows the towns, the lines and the stops found below a field, or a note
  * in their place; with nothing typed, the favourites and the stations near
- * the map suggested below them (`nearby`, #257).
+ * the map suggested below them (`nearby`, #257), and above them what the
+ * question where from has of the visitor's own place (placeRows).
  */
 function listResults(search, towns, lines, stops, note = '', nearby = []) {
   const { field, results } = search;
   const found = (search.found = []);
+  search.listed = [towns, lines, stops, note, nearby];
   const option = (choose, props, children) => {
     found.push(choose);
     return el('li', { id: `${results.id}-${found.length - 1}`, role: 'option', 'aria-selected': 'false', onclick: choose, ...props }, children);
   };
+  // A favourite has a heart at the end of its row: a mark, not a button (#245).
+  const heart = (item) => (item.favourite ? [el('span', { class: 'favourite', role: 'img', 'aria-label': t('search.favourite'), title: t('search.favourite') }, [icon(mdiHeart)])] : []);
+  const stopRow = (stop, away = '') => {
+    // The dots say what stops there, as the chips do.
+    const dots = stop.modes.map((mode) => {
+      const dot = el('span', { class: 'swatch' });
+      dot.style.setProperty('--chip-color', `var(--mode-${mode})`);
+      return dot;
+    });
+    // Below its name the town it is in, where the name does not say that: in small print, as a line has who runs it.
+    // (what the dots say, for a screen reader: they say it by colour)
+    const kinds = stop.modes.map((mode) => t(`mode.${mode}`));
+    return option(() => (search === goalSearch ? chooseEnd(stop) : chooseStop(stop)), { class: stop.town ? 'in-town' : '', title: kinds.join(commaOf(language)) }, [el('span', { class: 'dots' }, dots), nameInTown(stop.name, stop.town), el('span', { class: 'spoken', text: `${commaOf(language)}${formatList(kinds)}${away ? commaOf(language) : ''}` }), ...(away ? [el('span', { class: 'away', text: away })] : []), ...heart(stop)]);
+  };
+  const { own, around } = search === goalSearch && !field.value.trim() ? placeRows(option, stopRow) : { own: [], around: [] };
+  if (around.length) stops = stops.filter((stop) => !around.some((other) => sameStop(stop, other)));
   // A town has a sign where a stop has its dots, and below its name its
   // district where another town has the name too (#24).
   const townRows = towns.map((town) => option(() => chooseTown(town), { class: `place${town.district ? ' in-town' : ''}` }, [
@@ -4297,8 +4366,6 @@ function listResults(search, towns, lines, stops, note = '', nearby = []) {
   // and as there with its kind where the lines found have the number in two
   // kinds, "Tram 10" and "Bus 10" (lineBadge, #322); a screen reader hears it
   // with its kind wherever the name is a number.
-  // A favourite has a heart at the end of its row: a mark, not a button (#245).
-  const heart = (item) => (item.favourite ? [el('span', { class: 'favourite', role: 'img', 'aria-label': t('search.favourite'), title: t('search.favourite') }, [icon(mdiHeart)])] : []);
   const context = drawing();
   const both = twoKinds([], lines.map(({ name, mode }) => ({ line: name, mode })));
   const lineRows = lines.map((line) => option(() => chooseLine(line), { class: 'line' }, [
@@ -4306,24 +4373,12 @@ function listResults(search, towns, lines, stops, note = '', nearby = []) {
     el('span', { class: 'name' }, [el('span', { class: 'to', text: line.to.join(' – ') }), el('span', { class: 'agency', text: line.agency })]),
     ...heart(line),
   ]));
-  const stopRow = (stop) => {
-    // The dots say what stops there, as the chips do.
-    const dots = stop.modes.map((mode) => {
-      const dot = el('span', { class: 'swatch' });
-      dot.style.setProperty('--chip-color', `var(--mode-${mode})`);
-      return dot;
-    });
-    // Below its name the town it is in, where the name does not say that: in small print, as a line has who runs it.
-    // (what the dots say, for a screen reader: they say it by colour)
-    const kinds = stop.modes.map((mode) => t(`mode.${mode}`));
-    return option(() => (search === goalSearch ? chooseGoal(stop) : chooseStop(stop)), { class: stop.town ? 'in-town' : '', title: kinds.join(commaOf(language)) }, [el('span', { class: 'dots' }, dots), nameInTown(stop.name, stop.town), el('span', { class: 'spoken', text: `${commaOf(language)}${formatList(kinds)}` }), ...heart(stop)]);
-  };
-  const stopRows = stops.map(stopRow);
-  const nearbyRows = nearby.map(stopRow);
+  const stopRows = stops.map((stop) => stopRow(stop));
+  const nearbyRows = nearby.map((stop) => stopRow(stop));
   // (each kind under its heading where more than one kind was found; the stations suggested always under theirs, which says why they are there)
-  const kinds = [towns, lines, stops, nearby].filter((list) => list.length).length;
+  const kinds = [around, towns, lines, stops, nearby].filter((list) => list.length).length;
   const heading = (list, text, always = false) => ((kinds > 1 || always) && list.length ? [el('li', { class: 'search-heading', role: 'presentation', text })] : []);
-  results.replaceChildren(...heading(towns, t('search.towns')), ...townRows, ...heading(lines, t('search.lines')), ...lineRows, ...heading(stops, t('search.stops')), ...stopRows, ...heading(nearby, t('search.nearby'), true), ...nearbyRows);
+  results.replaceChildren(...own, ...heading(towns, t('search.towns')), ...townRows, ...heading(lines, t('search.lines')), ...lineRows, ...heading(stops, t('search.stops')), ...stopRows, ...heading(nearby, t('search.nearby'), true), ...nearbyRows);
   search.note.textContent = note;
   setActive(search, -1);
   // (where a stop is added to a board, what it is added to is said above, also before anything is typed)
@@ -4345,7 +4400,15 @@ function runSearch(search = cardSearch) {
 }
 
 /** Shows what the thread found, unless something else has been typed since. */
-function answered({ turn: of, failed = false, towns = [], lines, stops, nearby = [] }) {
+function answered(data) {
+  // (the stops around a place: for who asked for them, stopsNear)
+  if (data.of !== undefined) {
+    finderHasList = !data.failed;
+    nearAsked.get(data.of)?.(data.failed ? null : data.stops);
+    nearAsked.delete(data.of);
+    return;
+  }
+  const { turn: of, failed = false, towns = [], lines, stops, nearby = [] } = data;
   // (whatever it was asked: it has the list now, or has not)
   finderHasList = !failed;
   // (typed on meanwhile, or its field shut)
@@ -6176,13 +6239,13 @@ function openFound(found, path, loaded, answer = null) {
   // (the connections between two stops, #430: the map on the one they start from, as for that stop, where the page is opened at them)
   if (found.type === 'journeys') {
     if (loaded && !state.viewAsked) map.easeTo({ center: [found.from.lon, found.from.lat], zoom: Math.max(map.getZoom(), SEARCH_ZOOM), offset: stopOffset(), duration: 0 });
-    select('journeys', null, { start: found.from, goal: found.to, ran: found.ran, counted: loaded, addressed: true, from: history.state?.from });
+    select('journeys', null, { start: found.from, goal: found.to, mine: history.state?.mine, ran: found.ran, counted: loaded, addressed: true, from: history.state?.from });
     return;
   }
   // (one of them, as it is now: the map on all of it once it is there, see fitConnection)
   if (found.type === 'connection') {
     if (state.selection?.type === 'connection' && state.selection.id === found.rides && !state.selection.left) return;
-    select('connection', found.rides, { start: found.from, goal: found.to, counted: loaded, addressed: true, fit: !(loaded && state.viewAsked), from: history.state?.from });
+    select('connection', found.rides, { start: found.from, goal: found.to, mine: history.state?.mine, counted: loaded, addressed: true, fit: !(loaded && state.viewAsked), from: history.state?.from });
     return;
   }
   // (the board of the stop, where the address has one: a line has none; and its further stops, read before the board is written into the address again)
@@ -6359,13 +6422,15 @@ document.addEventListener('click', (event) => {
   event.preventDefault();
 }, true);
 
-// Where to?
+// Where to, and where from?
 //
 // The question for the stop to go to (#430) is asked in the details of the stop
 // one starts from (#445), where its button was and where its answer, the list
 // of connections, takes their place: a way back to them, the question with
 // where it starts, and a field like the one of the header card, with what is
-// found below it. It lies over the details, which stay as they are under it
+// found below it. So is the one for the stop to start from, by the button
+// beside it, whose first answer is where the visitor is; and in the list both,
+// for another start or destination. It lies over the details, which stay as they are under it
 // (state.asking, .panel.asking): asked for anew every so often, scrolled where
 // they were, with the filter they have. On a phone their sheet goes up as far
 // as it can while one asks, as the keyboard takes the lower half of the screen,
@@ -6377,11 +6442,23 @@ document.addEventListener('click', (event) => {
 // nothing else, and the list of connections takes its place. Back from what
 // was opened over it, or closed with it, brings it again with what was typed
 // (askAgain), which stays in the browser as all that is typed into a search.
+//
+// From where the visitor is: the server is asked for the connections from the
+// served stop nearest to them, which the page finds in the list of the search,
+// and the page puts the walk from their place before the first ride itself
+// (fromPlace in panel.js), as they move. Their place leaves the browser
+// neither with a question nor in an address: that is the one from the stop,
+// and its step in the history knows that it is from where they are (`mine`).
 
-/** The parts of the question, made when it is asked first: { node, head, body, back, from, said } and its search. */
+const CAN_LOCATE = window.isSecureContext && Boolean(navigator.geolocation); // as for the button on the map
+const WHENCE_MS = 300; // how long "to this stop" looks for where to start before the question shows meanwhile
+const VAGUE_WAIT_MS = 4000; // how long it waits for a better position where the first is a rough one
+
+/** The parts of the question, made when it is asked first: { node, head, body, back, title, from, said } and its search. */
 let question = null;
 function makeQuestion() {
   const back = el('button', { type: 'button', class: 'panel-back', onclick: (event) => cancelQuestion(event.detail === 0) }, [icon(mdiChevronLeft), el('span')]);
+  const title = el('h1');
   const from = el('p', { class: 'sub' });
   const field = el('input', {
     type: 'search', id: 'where-field', role: 'combobox', 'aria-expanded': 'false', 'aria-controls': 'where-results', 'aria-autocomplete': 'list',
@@ -6392,13 +6469,20 @@ function makeQuestion() {
   const results = el('ul', { class: 'search-results', id: 'where-results', role: 'listbox', 'aria-label': t('search.stops') });
   const note = el('p', { class: 'search-note', role: 'status' });
   const said = el('p', { class: 'spoken', role: 'status' });
-  const head = el('div', { class: 'panel-head' }, [back, el('h1', { text: t('where.title') }), from, el('div', { class: 'search' }, [el('span', { class: 'search-sign' }, [icon(mdiMagnify)]), field])]);
+  const head = el('div', { class: 'panel-head' }, [back, title, from, el('div', { class: 'search' }, [el('span', { class: 'search-sign' }, [icon(mdiMagnify)]), field])]);
   const body = el('div', { class: 'where-body' }, [results, note, said]);
   const node = el('div', { class: 'where', hidden: true }, [head, body]);
   panelHead.after(node);
-  question = { node, head, body, back, from, said };
+  question = { node, head, body, back, title, from, said };
   goalSearch = searchIn(field, results, note);
-  field.addEventListener('input', () => runSearch(goalSearch));
+  field.addEventListener('input', () => {
+    // (who types does not wait for the position any more, and is not taken away from it)
+    // (nobody's, where the keyboard of a phone ends a word as the question goes)
+    const { asking } = state;
+    if (!asking) return;
+    if (asking.wants) Object.assign(asking, { wants: false, own: 'offer' });
+    runSearch(goalSearch);
+  });
   field.addEventListener('keydown', (event) => searchKeys(goalSearch, event));
   // (looked for anew: what the card's search was asked meanwhile may have overtaken it; and up again where the sheet was
   // pulled down)
@@ -6414,26 +6498,37 @@ function makeQuestion() {
 }
 
 /**
- * Asks where to go, in the details, as a step of the history of its own.
- * @param start where from: { name, lat, lon, id, modes }
- * @param name what the field begins with: the stop looked for before, where there were no connections to it
+ * Asks where to go or where from, in the details, as a step of the history of
+ * its own.
+ * @param end what is asked for: the 'goal' or the 'start'
+ * @param other the other end: { name, lat, lon, id, modes }
+ * @param more as showQuestion takes it
  */
-function openWhere(start, name = '') {
-  history.pushState({ ...(history.state ?? {}), where: true }, '', location.href);
-  showQuestion(start, name);
+function openWhere(end, other, more = {}) {
+  history.pushState({ ...(history.state ?? {}), where: { end } }, '', location.href);
+  showQuestion(end, other, more);
 }
 
-/** Shows the question over the details (see above). @param typed what its field begins with @param focus whether the field gets the keyboard */
-function showQuestion(start, typed, focus = true) {
+/**
+ * Shows the question over the details (see above).
+ * @param typed what its field begins with, as the stop looked for before, where there were no connections to it
+ * @param by the data-focus of the button that asked, for the keyboard to get back to
+ * @param wants whether it goes on by itself as soon as it is known where the visitor is
+ * @param focus whether the field gets the keyboard: not where nobody is to type, on a screen where that would cover half of it
+ */
+function showQuestion(end, other, { typed = '', by = null, wants = false, focus = !wants || matchMedia('(hover: hover) and (pointer: fine)').matches } = {}) {
   if (!question) makeQuestion();
   const { field } = goalSearch;
-  // (the sheet as it was, to go back to: null for as high as it is by itself)
-  state.asking = { start, sheet: panel.classList.contains('sized') ? panel.offsetHeight : null };
+  // (the sheet as it was, to go back to: null for as high as it is by itself; and of the visitor's own place, to start from,
+  // see "own" at placeRows)
+  state.asking = { end, other, by, sheet: panel.classList.contains('sized') ? panel.offsetHeight : null, wants: false, own: end === 'start' && CAN_LOCATE ? 'offer' : null, said: '', around: [], far: false };
   const name = sheetName();
   question.back.setAttribute('aria-label', t('panel.back', { name }));
   question.back.lastChild.textContent = name;
-  question.from.textContent = t('board.from', { stop: start.name });
-  field.setAttribute('aria-label', t('where.mode', { stop: start.name }));
+  question.title.textContent = end === 'start' ? t('start.title', { stop: other.name }) : t('where.title');
+  question.from.textContent = end === 'start' ? '' : placeOf(state.selection) ? t('place.mine') : t('board.from', { stop: other.name });
+  question.from.hidden = end === 'start';
+  field.setAttribute('aria-label', end === 'start' ? question.title.textContent : t('where.mode', { stop: other.name }));
   field.value = typed;
   question.said.textContent = '';
   listResults(goalSearch, [], [], []);
@@ -6442,6 +6537,7 @@ function showQuestion(start, typed, focus = true) {
   panel.classList.add('asking');
   panelHead.inert = panelBody.inert = true;
   raiseSheet();
+  if (wants) askOwn(false);
   if (!focus) {
     runSearch(goalSearch);
     return;
@@ -6466,9 +6562,125 @@ function raiseSheet() {
   if (card.unfolded) restCard(true);
 }
 
-/** What was found, for a screen reader: how many stops, once letters have been typed. */
+/** What was found, for a screen reader: how many stops, once letters have been typed; else what there is to say of the visitor's own place. */
 function sayFound(count) {
-  question.said.textContent = count ? t('facts.stops', { count }) : '';
+  question.said.textContent = count ? t('facts.stops', { count }) : state.asking.own === 'waiting' ? t('panel.loading') : state.asking.said;
+}
+
+/**
+ * What the question where from lists above the favourites while nothing is
+ * typed: the visitor's own place (`own`: on 'offer'; 'waiting' for the
+ * position; 'refused', as it cannot be had or is no start, to be tried again;
+ * null for not at all), what there is to say of it (`said`), and where it is
+ * no start the served stops nearest to it (`around`), with how far they are
+ * where none is within a walk (`far`).
+ * @param option as listResults makes a row that can be chosen @param stopRow the row of a stop
+ */
+function placeRows(option, stopRow) {
+  const { end, own, said, around, far } = state.asking ?? {};
+  if (end !== 'start') return { own: [], around: [] };
+  return { around, own: [
+    ...(own ? [option(() => askOwn(true), { class: `own ${own}` }, [el('span', { class: 'sign' }, [own === 'waiting' ? icon(mdiCrosshairs) : el('span', { class: 'here' })]), el('span', { class: 'name', text: t('place.mine') })])] : []),
+    ...(said ? [el('li', { class: 'own-said', role: 'presentation', text: said })] : []),
+    ...(around.length ? [el('li', { class: 'search-heading', role: 'presentation', text: t('search.nearby') }), ...around.map((stop) => stopRow(stop, far ? formatKm(stop.metres) : ''))] : []),
+  ] };
+}
+
+/** Shows what has become known of the visitor's own place, in the list and for a screen reader. */
+function showOwn(known) {
+  Object.assign(state.asking, known);
+  listResults(goalSearch, ...goalSearch.listed);
+  if (!goalSearch.field.value.trim()) sayFound(0);
+}
+
+/**
+ * Where the visitor is, to start from there: asked of the browser where it is
+ * not known yet, and the connections follow by themselves (lookAround).
+ * @param tapped whether its row was chosen; else the button "to this stop" was, with the position shown
+ */
+function askOwn(tapped) {
+  if (state.asking.own === 'waiting') return;
+  // (the keyboard of a screen goes: there is something to read, not to type)
+  if (goalKeyboard) goalSearch.field.blur();
+  showOwn({ wants: true, tapped, own: 'waiting', said: '', around: [], since: null, why: null });
+  const { position } = state;
+  if (watch !== null && position && !position.stale) lookAround();
+  // (one that has grown old: the browser says but once that no other comes, and may have by now)
+  else if (watch === null || position) {
+    startLocating();
+    showLocating();
+  }
+}
+
+/** The stop to start from for connections to `goal` from where the visitor is now, or why there is none (startFrom), with the stops `around`; null where the list of stops cannot be loaded. */
+async function startNear(goal) {
+  const { position, pace } = state;
+  const around = await stopsNear(position, goal);
+  return around && { ...startFrom(position, goal, around, pace), around };
+}
+
+/** With the position there: on to the connections from it, or what stands in the way of that. */
+async function lookAround() {
+  const { asking } = state;
+  const { other } = asking;
+  const at = (asking.looks = (asking.looks ?? 0) + 1);
+  asking.since ??= Date.now();
+  const found = await startNear(other);
+  if (state.asking !== asking || !asking.wants || asking.looks !== at) return;
+  if (found?.start) {
+    chooseEnd(found.start, true);
+    return;
+  }
+  // (the first position is often a rough one, and a better one on its way)
+  const waited = Date.now() - asking.since;
+  if (found?.why === 'vague' && waited < VAGUE_WAIT_MS) {
+    clearTimeout(asking.timer);
+    asking.timer = setTimeout(() => {
+      if (state.asking === asking && asking.wants && state.position) lookAround();
+    }, VAGUE_WAIT_MS - waited);
+    return;
+  }
+  const { why, walk, around } = found ?? {};
+  const onFoot = walk ? `${t('walk.minutes', { count: walk.minutes })} · ${t('walk.metres', { metres: walk.metres })}` : '';
+  showOwn({ wants: false, why, ...(!found ? { own: 'refused', said: t('search.failed') }
+    : why === 'vague' ? { own: null, said: t('place.vague'), around, far: false }
+      : why === 'far' ? { own: null, said: t('place.none'), around, far: true }
+        // (at the very stop to go to it is not offered; who asks for it is told how near it is)
+        : why === 'there' && !asking.tapped ? { own: null } : { own: 'refused', said: onFoot }) });
+}
+
+/**
+ * Another position after it was said that the one before is a rough one, or
+ * that no stop is near it: where that is no longer so, their own place is
+ * offered again. Not taken: the visitor may have the next best stop in mind
+ * by now, or be typing.
+ */
+async function lookAgain(asking) {
+  const found = await startNear(asking.other);
+  if (state.asking !== asking || asking.wants || !asking.why || !found || found.why === 'vague' || found.why === asking.why) return;
+  showOwn({ own: 'offer', said: '', around: [], why: null });
+}
+
+/** That the position cannot be had, and why, where the question waits for it. @returns whether it does */
+function placeRefused(text) {
+  const { asking } = state;
+  if (!asking?.wants) return false;
+  Object.assign(asking, { wants: false, own: 'refused', said: text });
+  showOwn({});
+  return true;
+}
+
+/** The visitor's position has come, moved or gone: on with the question that waits for it, and with connections from there. */
+function placeMoved() {
+  const { asking, selection, position } = state;
+  if (asking?.wants) {
+    if (position) lookAround();
+    // (switched off by the button on the map)
+    else showOwn({ wants: false, own: 'offer' });
+  } else if (position && ['vague', 'far'].includes(asking?.why)) lookAgain(asking);
+  if (!ofJourney(selection) || !selection.mine || !selection.data || selection.left) return;
+  // (each second by a step or two: drawn anew only where that changes the minutes one walks; the map draws the walk as it is)
+  if (ownWalks(selection) !== selection.walksShown) showSelection();
 }
 
 /** While the keyboard of a screen is up, the last of what is found can be scrolled to above it. */
@@ -6494,7 +6706,7 @@ function hideQuestion(keep = false) {
   const { asking } = state;
   if (!asking) return;
   const { field } = goalSearch;
-  if (keep && history.state?.where && !stepBack) history.replaceState({ ...history.state, where: { typed: field.value } }, '', location.href);
+  if (keep && history.state?.where && !stepBack) history.replaceState({ ...history.state, where: { end: asking.end, typed: field.value } }, '', location.href);
   state.asking = null;
   goalSearch.turn = 0;
   // (a keyboard on the screen goes away)
@@ -6516,11 +6728,13 @@ function hideQuestion(keep = false) {
  * @param keyboard whether by the keyboard, which gets back to what opened it
  */
 function cancelQuestion(keyboard) {
+  const { asking } = state;
   hideQuestion();
   goStepBack();
-  if (keyboard) focusWhere();
+  if (keyboard) focusWhere(asking);
 }
-const focusWhere = () => (panelBody.querySelector('[data-focus="where"], [data-focus="other"]') ?? panel).focus({ preventScroll: true });
+/** The keyboard back to the button that asked: at the foot of a stop's details, or the end of a list that was to be another. */
+const focusWhere = ({ by, end }) => ([by, end, end === 'start' ? 'whence' : 'where'].map((name) => name && panel.querySelector(`[data-focus="${name}"]`)).find(Boolean) ?? panel).focus({ preventScroll: true });
 
 /**
  * The very stop one asks from chosen on the map or in the search of the card:
@@ -6534,17 +6748,55 @@ function backToAsked(stop) {
   return true;
 }
 
-/** The stop to go to chosen: the connections there take the place of the question (showAddress), or of a list without any it was asked in. */
-function chooseGoal(goal) {
-  const { start } = state.asking;
-  const from = state.selection.type === 'journeys' ? state.selection.from : sheetName();
+/**
+ * The end asked for chosen: the connections take the place of the question
+ * (showAddress), or of the list it was asked in.
+ * @param mine whether it is the stop nearest to the visitor, to start from where they are
+ */
+function chooseEnd(stop, mine = false) {
+  const { end, other } = state.asking;
+  const list = state.selection.type === 'journeys' ? state.selection : null;
+  // (another destination, and the start stays what it is)
+  const ends = end === 'start' ? { start: stop, goal: other, mine } : { start: other, goal: stop, mine: Boolean(list?.mine) };
+  const from = list ? list.from : sheetName();
+  // (a list that has not loaded has no step of its own to take, unless one was held for it: that is the one of what it was opened from)
+  const held = !list || Boolean(list.loaded) || stepHeld;
   const go = () => {
-    stepHeld = true;
-    select('journeys', null, { start, goal, from });
+    stepHeld = held;
+    select('journeys', null, { ...ends, from });
   };
   hideQuestion();
-  if (state.selection.type === 'journeys') goStepBack(go);
+  if (list) goStepBack(go);
   else go();
+}
+
+/**
+ * "To this stop": the connections there from where the visitor is, at once
+ * where that is shown on the map and known; else, and where it takes a moment
+ * to find where to start, the question where from, which goes on to them by
+ * itself where their position is on its way.
+ * @param by the data-focus of the button
+ */
+async function openWhence(by) {
+  const goal = startOf(state.selection.data);
+  const { moves, position } = state;
+  if (position && !position.stale) {
+    const found = await Promise.race([startNear(goal), new Promise((done) => setTimeout(done, WHENCE_MS))]);
+    if (state.moves !== moves || state.asking || stepBack || !state.selection?.data) return;
+    if (found?.start) {
+      select('journeys', null, { start: found.start, goal, mine: true, from: sheetName() });
+      return;
+    }
+  }
+  openWhere('start', goal, { by, wants: watch !== null });
+}
+
+/** The way back, in place of the list: from its destination to its start. From a stop, also where it was from where the visitor is. */
+function swapEnds(byKeyboard) {
+  const { start, goal, from, loaded } = state.selection;
+  stepHeld ||= Boolean(loaded);
+  select('journeys', null, { start: goal, goal: start, from });
+  if (byKeyboard) focusNext = 'swap';
 }
 
 /**
@@ -6557,22 +6809,25 @@ function askAgain() {
   const step = history.state?.where;
   const { selection } = state;
   if (!step || state.asking || stepBack || stepHeld || state.board !== null || state.display || !selection?.data || selection.path !== here()) return;
-  const start = selection.type === 'journeys' ? selection.start : selection.type === 'station' ? startOf(selection.data) : null;
+  // (of a step kept by an earlier version of the page, which asked for no other: where to)
+  const end = step.end ?? 'goal';
+  const other = selection.type === 'journeys' ? selection[end === 'start' ? 'goal' : 'start'] : selection.type === 'station' ? startOf(selection.data) : null;
   const idle = [document.body, map.getCanvas()].includes(document.activeElement) || panel.contains(document.activeElement);
-  if (start) showQuestion(start, step.typed ?? '', idle && matchMedia('(hover: hover) and (pointer: fine)').matches);
+  if (other) showQuestion(end, other, { typed: step.typed ?? '', focus: idle && matchMedia('(hover: hover) and (pointer: fine)').matches });
 }
 
 /**
  * Whether the details open are what the address and its step in the history
- * name, as they name it: the same board, lines of a stop and arrival; and
- * are not left for others that are still to come.
+ * name, as they name it: the same board, lines of a stop and arrival, and
+ * connections from where the visitor is or from the stop; and are not left
+ * for others that are still to come.
  */
 function shownAtStep() {
   const { selection } = state;
-  const { arrival } = history.state ?? {};
+  const { arrival, mine } = history.state ?? {};
   return Boolean(selection?.data) && !selection.left && selection.path === here()
     && readBoard(location.search) === state.board && (new URLSearchParams(location.search).get('lines') ?? '') === choiceValue(state.lines)
-    && arrival?.trip === selection.arrival?.trip && arrival?.call === selection.arrival?.call;
+    && arrival?.trip === selection.arrival?.trip && arrival?.call === selection.arrival?.call && Boolean(mine) === Boolean(selection.mine);
 }
 
 // Back and forward: what the address names now is opened, or what is open closed.
@@ -6584,12 +6839,13 @@ addEventListener('popstate', () => {
     return;
   }
   // (from the question where to go to the details it was asked in, which are there under it, or from them on to it)
-  const asked = Boolean(state.asking);
+  const { asking } = state;
+  const asked = Boolean(asking);
   const typing = asked && question.node.contains(document.activeElement);
   hideQuestion();
   if (shownAtStep() && asked !== Boolean(history.state?.where)) {
     if (!asked) askAgain();
-    else if (typing && matchMedia('(hover: hover) and (pointer: fine)').matches) focusWhere();
+    else if (typing && matchMedia('(hover: hover) and (pointer: fine)').matches) focusWhere(asking);
     return;
   }
   stepHeld = false;
@@ -7054,6 +7310,9 @@ function takeAnswer(selection, data, first, sentAt = null) {
   if (first && ofJourney(selection)) {
     showAddress(data.path, detailsTitle({ ...selection, data }), selection.from);
     shareable(true);
+    // (that they are from where the visitor is, for Back, Forward and a reload: the address, which is shared, has the stop)
+    const { mine, ...step } = history.state ?? {};
+    if (here() === data.path && Boolean(mine) !== Boolean(selection.mine)) history.replaceState(selection.mine ? { ...step, mine: true } : step, '', location.href);
   }
   // (and with each answer the times of now in the title, which is shared with the address)
   if (!first && selection.type === 'connection' && here() === selection.path) document.title = withPlainMarks(detailsTitle({ ...selection, data }));
@@ -7075,6 +7334,8 @@ function takeConnections(selection, data) {
   const asked = `${state.change} ${state.pace}`;
   const kept = selection.askedWith === asked ? selection.data : null;
   Object.assign(selection, { start: data.from, goal: data.to, askedWith: asked });
+  // (nor those shown before, from where the visitor is, for ones they could reach at another pace: fromHere)
+  if (!kept) Object.assign(selection, { seen: new Set(), here: null, filled: 0 });
   // (it has answered again: that it was asked too much for the later ones is no longer so)
   selection.laterBusy = false;
   return mergeConnections(kept, data);
@@ -7118,6 +7379,56 @@ function ofJourney(selection) {
   return selection?.type === 'journeys' || selection?.type === 'connection';
 }
 
+// How far from the stop their connections are asked from the visitor may be for them to start where they are, in metres:
+// further than for it to be chosen (WALK_M), as their position trembles.
+const OWN_REACH_M = 1.5 * WALK_M;
+
+/**
+ * Where the visitor is, for connections from there (`mine`): while their
+ * position is shown and near the stop the server is asked from. Of an open
+ * connection whose first ride has left, where they set off. Else null: they
+ * are connections from that stop, as their address has them.
+ */
+function placeOf(selection) {
+  if (!selection?.mine || selection.start?.lat === undefined) return null;
+  const { type, data, start } = selection;
+  if (type === 'connection' && data && underWay(data.connection, now())) return selection.place ?? null;
+  const { position } = state;
+  // (a rough position, as the one of the network in a tunnel, says less of where they are than the last good one)
+  if (position?.accuracy > VAGUE_M) return selection.place ?? null;
+  selection.place = position && metres(position.lat, position.lon, start.lat, start.lon) <= OWN_REACH_M ? position : null;
+  return selection.place;
+}
+
+/** The answer of these details as they show it: from where the visitor is, where it is from there (placeOf), with the walk from their place (fromPlace). */
+function fromHere(selection) {
+  const { data } = selection;
+  const place = placeOf(selection);
+  if (!place) return data;
+  const { pace } = state;
+  const { here } = selection;
+  // (asked for with each frame of the map)
+  if (here?.data !== data || here.place !== place || here.pace !== pace) selection.here = { data, place, pace, shown: { ...fromPlace(data, place, pace), seen: selection.seen } };
+  return selection.here.shown;
+}
+
+/** What of these details changes as the visitor moves: how long they walk to each first ride and to the destination, and whether they do. */
+function ownWalks(selection) {
+  const { place, walk, connection, connections = [connection] } = fromHere(selection);
+  return JSON.stringify([Boolean(place), walk?.minutes, connections.map(({ legs }) => (legs[0].own ? legs[0].minutes : 0))]);
+}
+
+const FEW = 3; // fewer connections than these left to reach are too few to choose from
+const FILLED = 4; // how often a list gets later ones by itself
+
+/** From where the visitor is the next connections may leave before they are there: where few are left, the later ones as well. */
+function fillUp(selection, shown) {
+  if (!shown.place || !shown.later || selection.loadingLater || selection.laterBusy || selection.failing || journeysContext().waiting || selection.filled >= FILLED) return;
+  if (connectionsShown(shown, now()).filter((connection) => !outOfReach(connection, now())).length >= FEW) return;
+  selection.filled += 1;
+  loadLaterConnections(false);
+}
+
 /**
  * Opens a connection of the list: at once as the list has it, and once the
  * server has said it, with the platforms, the towns and the kinds of its
@@ -7128,7 +7439,7 @@ function openConnection(key) {
   const connection = data.connections.find((one) => connectionKey(one) === key);
   if (!connection) return;
   const { from, to, now: at } = data;
-  select('connection', ridesAsked(connection), { start: from, goal: to, fit: true, from: sheetName(), answer: { now: at, from, to, list: data.path, path: connection.path, connection } });
+  select('connection', ridesAsked(connection), { start: from, goal: to, mine: state.selection.mine, fit: true, from: sheetName(), answer: { now: at, from, to, list: data.path, path: connection.path, connection } });
 }
 
 /** Opens the trip of a ride of the open connection, with the stop where one gets on chosen. */
@@ -7153,20 +7464,21 @@ function openStopOfConnection(row) {
  * its step.
  */
 function connectionsFromNow() {
-  const { start, goal, from } = state.selection;
+  const { start, goal, mine, from } = state.selection;
   if (from) {
     history.back();
     return;
   }
   stepHeld = true;
-  select('journeys', null, { start, goal });
+  select('journeys', null, { start, goal, mine });
 }
 
-/** The walk between the two stops, where one gets there on foot as well, on the map, which the card and the sheet make room for. */
+/** The walk to the destination, where one gets there on foot as well, on the map, which the card and the sheet make room for. */
 function showWalk() {
-  const { from, to } = state.selection.data;
+  const { place, from, to } = fromHere(state.selection);
+  const start = place ?? from;
   roomForCross();
-  fitPoints([from.lat, from.lon, to.lat, to.lon]);
+  fitPoints([start.lat, start.lon, to.lat, to.lon]);
 }
 
 /**
@@ -7221,6 +7533,8 @@ function showSelection(first = false) {
   state.selection.delaysShown = stage === 1 && showsDelays(state.selection);
   panel.classList.toggle('stale', stage === 1);
   let shown = data;
+  if (ofJourney(state.selection)) shown = fromHere(state.selection);
+  if (ofJourney(state.selection) && state.selection.mine) state.selection.walksShown = ownWalks(state.selection);
   // (without answers a trip goes on by the page's clock: the stops it has passed, the next; a line's number of vehicles under way is not known)
   if (heldShown(state.selection) && type === 'trip') shown = { ...shown, now: now() };
   if (heldShown(state.selection) && type === 'line') shown = { ...shown, counted: false };
@@ -7318,7 +7632,8 @@ function openedBy(selection) {
       return line.name === name && line.mode === mode;
     });
   }
-  if (selection.type === 'journeys') return () => panelBody.querySelector('[data-focus="where"]');
+  // (from the stop they were opened from by the button for which of the two it is)
+  if (selection.type === 'journeys') return () => panelBody.querySelector(`[data-focus="${sameStop(selection.goal, state.selection.data) ? 'whence' : 'where'}"]`);
   // (an open connection by its row in the list; what it opened by that row of it, where a stop may be on two)
   if (selection.type === 'connection' && selection.data) return () => [...panelBody.querySelectorAll('[data-journey]')].find((node) => node.dataset.journey === connectionKey(selection.data.connection));
   if (selection.row !== undefined || selection.ride !== undefined) return () => panelBody.querySelector(`[data-focus="${selection.row ?? `ride ${selection.ride}`}"]`);
@@ -7352,9 +7667,11 @@ panel.addEventListener('click', (event) => {
   const view = event.target.closest('.view-switch [data-view]');
   const way = event.target.closest('.view-switch [data-way]');
   const station = event.target.closest('a.row[data-station]');
+  const by = event.target.closest('[data-focus]')?.dataset.focus;
   // (a link to the page of a line or a stop: opened in the details, unless it is to open elsewhere)
   if ((toLine || station) && (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
   if (toLine || station) event.preventDefault();
+  const loading = state.selection && !state.selection.loaded && Boolean(state.selection.asking);
   // (what these details open has the way back to them: see "the way back")
   if (row) select('trip', row.dataset.trip, { fit: 'unseen', from: sheetName(), fromStop: stopOpen(), hint: tripHint(row.dataset.trip) });
   else if (station) select('station', station.dataset.station, { from: sheetName(), hint: { name: station.title } });
@@ -7364,14 +7681,20 @@ panel.addEventListener('click', (event) => {
   else if (event.target.closest('.arrival .least')) openSettingsAt(changeField, '.arrival .least', event);
   else if (event.target.closest('.journey-facts .least')) openSettingsAt(changeField, '.journey-facts .least', event);
   else if (event.target.closest('.journey-facts .pace')) openSettingsAt(paceField, '.journey-facts .pace', event);
-  else if (event.target.closest('[data-focus^="where"]')) openWhere(startOf(state.selection.data));
+  else if (event.target.closest('[data-focus^="whence"]')) openWhence(by);
+  else if (event.target.closest('[data-focus^="where"]')) openWhere('goal', startOf(state.selection.data), { by });
+  // (its first answer makes the step of the history that the question is to come back to)
+  else if (event.target.closest('.ends .end') && loading) return;
+  else if (event.target.closest('.ends .start')) openWhere('start', state.selection.goal, { by });
+  else if (event.target.closest('.ends .goal')) openWhere('goal', state.selection.start, { by });
+  else if (event.target.closest('.ends .swap')) swapEnds(event.detail === 0);
   else if (event.target.closest('[data-focus="walk"]')) showWalk();
   else if (event.target.closest('[data-ride]')) openRide(Number(event.target.closest('[data-ride]').dataset.ride));
   else if (event.target.closest('.connection [data-call]')) openStopOfConnection(event.target.closest('[data-call]'));
   else if (event.target.closest('[data-journey]')) openConnection(event.target.closest('[data-journey]').dataset.journey);
   else if (event.target.closest('.later')) loadLaterConnections(event.detail === 0);
   else if (event.target.closest('.from-now')) connectionsFromNow();
-  else if (event.target.closest('[data-focus="other"]')) openWhere(state.selection.start, state.selection.goal.name);
+  else if (event.target.closest('[data-focus="other"]')) openWhere('goal', state.selection.start, { typed: state.selection.goal.name, by });
   else if (event.target.closest('.arrival .clear')) departuresFromNow();
   else if (event.target.closest('.choice-open')) openChoice();
   else if (event.target.closest('.choice-clear')) applyChoice([]);
@@ -7449,11 +7772,12 @@ const platformText = (platform) => (platform ? t('stop.platform', { platform }) 
  * it goes; null before it has come.
  */
 function sheetName() {
-  const { type, data } = state.selection ?? {};
+  const { type, data, goal } = state.selection ?? {};
+  // (also while they load, where another end can be asked for already)
+  if (type === 'journeys') return t('journeys.to', { stop: (data?.to ?? goal).name });
   if (!data) return null;
   const said = (name, mode) => { const words = lineSaid(name, mode); return `${words.charAt(0).toUpperCase()}${words.slice(1)}`; };
-  if (type === 'journeys') return t('journeys.to', { stop: data.to.name });
-  if (type === 'connection') return connectionTimes(data);
+  if (type === 'connection') return connectionTimes(fromHere(state.selection));
   if (type === 'trip') return towards(data.to, said(data.line, data.mode));
   return type === 'line' ? said(data.name, data.mode) : data.name ?? null;
 }
@@ -7608,7 +7932,7 @@ function showsDelays(selection) {
   const at = now();
   if (selection.type === 'trip') return data.stops.some((stop) => known(stop.arrDelay) || known(stop.depDelay));
   if (selection.type === 'connection') return data.connection.legs.some((leg) => leg.kind === 'ride' && (known(leg.from.depDelay) || known(leg.until.arrDelay)));
-  if (selection.type === 'journeys') return connectionsShown(data, at).some(({ legs }) => legs.some((leg) => leg.kind === 'ride' && known(leg.from.depDelay)));
+  if (selection.type === 'journeys') return connectionsShown(fromHere(selection), at).some(({ legs }) => legs.some((leg) => leg.kind === 'ride' && known(leg.from.depDelay)));
   if (selection.type === 'line') {
     const drawn = (delay) => known(delay) && (state.colorBy === 'delay' || (state.flags && Math.round(delay / 60) !== 0));
     // (those of its ways, which its stops draw: a track is [time, place, …], and past its last time the vehicle is not
@@ -7708,8 +8032,9 @@ function focusRetry() {
  * knew of them (hint), as their head will have it, else nothing but the way
  * back. A trip's badge leads nowhere: its line would not load either.
  */
-function failedHead({ type, hint, line, at, start, goal, failing }) {
-  if (type === 'journeys') return toDom(journeysHead({ from: start, to: goal }, journeysContext()));
+function failedHead(selection) {
+  const { type, hint, line, at, start, goal, failing } = selection;
+  if (type === 'journeys') return toDom(journeysHead({ from: start, to: goal, place: placeOf(selection) }, journeysContext()));
   // (one connection at its address: between which stops, once it is known that it does not come; its times are its heading)
   if (type === 'connection' && failing) return toDom(panelHeadOf(t('journeys.to', { stop: goal.name }), el('p', { class: 'facts', text: t('board.from', { stop: start.name }) })));
   const kind = (mode) => t(`mode.${DRAW_ORDER.includes(mode) ? mode : 'other'}`);
@@ -7925,6 +8250,7 @@ function restore(back, path = here(), lostNow = false, connecting = false) {
   if (here() === path) {
     back.selection.from = history.state?.from;
     back.selection.fromStop = history.state?.fromStop;
+    back.selection.mine = Boolean(history.state?.mine);
   }
   delete back.selection.chosenShown;
   // (left once by Back, see popstate: open again now; and the map is not brought to what comes with the next answer, see placeSent)
@@ -8823,8 +9149,9 @@ function tickTimes() {
   }
   // (connections say in how many minutes they leave in a sentence as well: drawn anew with the minute, and as one goes, #430)
   if (state.selection?.type === 'journeys' && state.selection.data && !state.selection.left) {
-    const { data, drawnAt } = state.selection;
-    if (Math.floor(now() / 60) !== Math.floor(drawnAt / 60) || connectionsShown(data, now()).length !== connectionsShown(data, drawnAt).length) showSelection();
+    const { drawnAt } = state.selection;
+    const shown = fromHere(state.selection);
+    if (Math.floor(now() / 60) !== Math.floor(drawnAt / 60) || connectionsShown(shown, now()).length !== connectionsShown(shown, drawnAt).length) showSelection();
     return;
   }
   // (one of them, open, as well: and what of it has passed)
@@ -8899,7 +9226,7 @@ function otherLinesHeld() {
 function journeysContext() {
   const { askedWith, busy, loadingLater, laterBusy, ran } = state.selection ?? {};
   const waiting = askedWith !== undefined && askedWith !== `${state.change} ${state.pace}`;
-  return { ...drawing(), change: state.change, pace: state.pace, settingsOpen: !settings.hidden, waiting, busy: busy ? (busy <= BUSY_MS.length ? 'again' : 'last') : null, loadingLater, laterBusy, ran };
+  return { ...drawing(), change: state.change, pace: state.pace, settingsOpen: !settings.hidden, alone: !state.selection?.from, waiting, busy: busy ? (busy <= BUSY_MS.length ? 'again' : 'last') : null, loadingLater, laterBusy, ran };
 }
 
 /** The connections from a stop to another (#430), as panel.js draws them; as they come, a screen reader hears the first of them, or that there are none. */
@@ -8911,7 +9238,13 @@ function renderJourneys(shown, first) {
   fillPanel([toDom(journeysHead(shown, context, notesList([])))], ...notYet, ...journeyLists(shown, context).map((node) => toDom(node)));
   panelBody.scrollTop = scrollTop;
   const heard = panelBody.querySelector('.row.journey > .spoken')?.textContent ?? (shown.connections.length ? '' : t('journeys.none', { stop: shown.to.name }));
-  if (first) say([panelHead.querySelector('.ran')?.textContent, heard].filter(Boolean).join(' '));
+  const { selection } = state;
+  if (first || (selection.unheard && heard)) say([panelHead.querySelector('.ran')?.textContent, heard].filter(Boolean).join(' '));
+  selection.unheard = !heard;
+  // (those the visitor could reach from where they are stay, once they were shown, until they have left: connectionsShown)
+  if (!shown.place) return;
+  for (const connection of connectionsShown(shown, now())) selection.seen.add(connectionKey(connection));
+  fillUp(selection, shown);
 }
 
 /**
@@ -8969,11 +9302,11 @@ function renderStation(board) {
   const listed = waiting ? notYet : (state.view === 'lines' ? lineLists : departureLists)(board, around).map((node) => toDom(node));
   // (what leaves it today, #289: not on a screen on a wall, which shows its departures alone)
   const today = FIXED ? null : stopToday(board.today, drawn);
-  // (the way to the connections from it, #430: at the foot, and for the keyboard right after the head, as that to the
-  // timetable of a line, whose ring is on the band; not on a display, where nobody is to choose)
-  const band = state.display ? [] : [toDom(whereBand(drawn))];
-  const key = state.display ? [] : [el('button', { type: 'button', class: 'timetable-key where-key spoken', data: { focus: 'where-key' }, text: `${t('where.title')} ${t('where.from')}` })];
-  fillPanel([toDom(panelHeadOf(stopHeading(board.name, board.town), today, departuresSub(), ...key, notesList(board.notes)))], ...listed, ...band);
+  // (the ways to the connections to it and from it, #430: at the foot, and for the keyboard right after the head, as that to
+  // the timetable of a line, whose ring is on the band; not on a display, where nobody is to choose)
+  const band = state.display ? [] : [toDom(whereBand(drawn, board.name))];
+  const keys = state.display ? [] : whereKeys(drawn, board.name).map((node) => toDom(node));
+  fillPanel([toDom(panelHeadOf(stopHeading(board.name, board.town), today, departuresSub(), ...keys, notesList(board.notes)))], ...listed, ...band);
   pinTimetable();
   panelBody.scrollTop = scrollTop;
   // (the one tip, when there are departures to tap)

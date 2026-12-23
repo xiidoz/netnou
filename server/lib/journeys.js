@@ -18,11 +18,9 @@
 // It is meant to run in a thread of its own (journeys-worker.js), which lays
 // a Schedule over the bytes of the dataset the server already has.
 
-import { PACE, PACES, paceOf } from '../../public/panel.js';
+import { countedMetres, PACE, PACES, paceOf, WALK_M, walkSeconds } from '../../public/panel.js';
 import { addDays, localDate, serviceDayStart } from './time.js';
 
-/** How far apart the nearest platforms of two stations may be for a walk between them, in metres. */
-export const WALK_M = 1000;
 /** How many connections one answer holds. */
 export const COUNT = 5;
 /** The most rides a connection may have. */
@@ -32,34 +30,12 @@ export const MORE_CHANGES_S = 600;
 /** How far ahead of the time asked for connections may leave, in seconds. */
 export const HORIZON_S = 86_400;
 
-// (the walking paces are those the page has in its settings)
-export { PACE, PACES, paceOf };
+// (the walking paces are those the page has in its settings, and a walk is as
+// long as the page reckons one from where the rider is, #430)
+export { countedMetres, PACE, PACES, paceOf, WALK_M, walkSeconds };
 
 /** Squares of the grid the walks are found in, in degrees: some 1.1 km north to south. */
 const CELL = 0.01;
-
-/**
- * How long a walk takes, in seconds: the straight line between the platforms
- * made 30 % longer for the way around buildings and across streets, at the
- * pace in km/h, in whole minutes, rounded up. A pace that is not offered
- * counts as the usual one.
- */
-export function walkSeconds(metres, pace) {
-  const kmh = PACES.includes(pace) ? pace : PACE;
-  // (metres × 1.3 / (km/h ÷ 3.6) seconds is metres × 39 / (500 × km/h) minutes:
-  // in whole numbers, so that 26 minutes do not come out as 26.0000001)
-  return Math.ceil((Math.round(metres) * 39) / (500 * kmh)) * 60;
-}
-
-/**
- * How long a walk is said to be, in metres: what its minutes are counted from
- * (walkSeconds), the straight line made 30 % longer, to 10 m, so that the
- * metres and the minutes agree (#430). At least 10: the platforms of two
- * stations on one spot are still two platforms.
- */
-export function countedMetres(metres) {
-  return Math.max(10, Math.round((Math.round(metres) * 13) / 100) * 10);
-}
 
 /**
  * The walks to the stations close by (nearbyStations in timetable.js) at a
