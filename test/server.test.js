@@ -1296,9 +1296,10 @@ test('a zoomed-out map of a large instance is thinned out', async () => {
     }
 
     // No walk is longer than the longest asked for, &walk= in minutes: 5, 10, 15, 20 or 30, 10 where it is none of
-    // them (#449). The stops of the road are 72 m of a way apart, and those listed are no further than 520 m.
-    const stopsAt = async (more) => [...new Set((await get(`/api/departures?station=A100&near=1${more}`)).json.departures.flatMap((dep) => dep.stop ?? []))].toSorted();
-    const [near5, near10] = [5, 7].map((n) => Array.from({ length: 2 * n + 1 }, (_, i) => `Anfang ${100 - n + i}`).filter((name) => name !== 'Anfang 100').toSorted());
+    // them (#449). The stops of the road are 72 m of a way apart, and those listed are no further than 520 m. (From the
+    // last one, with fewer stops close by than the ten departures that are listed at any time of the day.)
+    const stopsAt = async (more) => [...new Set((await get(`/api/departures?station=A${buses - 1}&near=1${more}`)).json.departures.flatMap((dep) => dep.stop ?? []))].toSorted();
+    const [near5, near10] = [5, 7].map((n) => Array.from({ length: n }, (_, i) => `Anfang ${buses - 1 - n + i}`));
     for (const [more, stops] of [['&walk=5', near5], ['&walk=5&pace=7', near10], ['', near10], ['&walk=10', near10], ['&walk=30', near10], ['&walk=x', near10]]) assert.deepEqual(await stopsAt(more), stops, more || 'no longest walk');
     // (to where a bus goes, 18 minutes away on foot: the walk alone beside it; and along the road, where none goes, the walk whatever is asked for)
     const walk = async (from, to, more) => {
