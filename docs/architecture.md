@@ -703,12 +703,23 @@ comes in, so each is looked for from three hours before that.
   could get to in time leaving no earlier than the latest departure found so
   far, by the same lower bounds from the start, and the search again from
   that departure is bounded by the arrival it has to match.
+- **For one who starts near the stop.** A connection that walks to another
+  stop first can take the place of one from the stop itself, but may be of
+  no use to a rider who is near the stop, not at it. An answer has those as
+  well, beside its connections (`also`,
+  [#449](https://github.com/xiidoz/netnou/issues/449)): where some of these
+  begin with a walk, a second search without any for the same time, and
+  where there are none, one with a first walk of up to twice the longest
+  one. Every question gets them, so that the server cannot tell the
+  questions of riders who are asking from where they are
+  ([The page](#the-page)).
 - **Time and memory.** For all of Germany (the feed of 14 December 2026) the
-  thread adds about 220 MB, 260 MB at most, and gives its first answer 1.5
+  thread adds about 300 MB and gives its first answer 1.5
   to 2.5 seconds after it starts. An answer of five connections takes 0.05
   to 0.4 seconds within a region or between two cities, up to 0.7 seconds
   from a village with few buses, and 1.7 to 2.6 seconds from Berlin to the
-  Black Forest.
+  Black Forest. About a quarter of that, on average, is for what it has
+  beside them.
 
 ## Failures and retries
 
@@ -1109,7 +1120,13 @@ otherwise a server would load a file written by older code:
   again as it was when it was found (`placeOf`). The nearest stop is taken
   also where it is a longer walk than the visitor wants, up to 30 minutes
   ([#449](https://github.com/xiidoz/netnou/issues/449)): the list then says
-  so above the connections, and has none from a stop further still. Where no
+  so above the connections, and has none from a stop further still. Else it
+  has only connections that begin with a walk no longer than the longest one,
+  as counted from their place, and puts in what the answer has beside its
+  connections for that ([Connections](#connections)). Where none of those can
+  be reached any more, and no later one is found in four answers, it has
+  those from stops further away, up to 30 minutes, rather than none, and says
+  how far the nearest of these is. Where no
   stop is as near as that, or the position is a rough one, the question says
   so and lists the nearest stops to choose from (`startFrom`).
 - **An open connection** ([#430](https://github.com/xiidoz/netnou/issues/430)).

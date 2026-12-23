@@ -476,8 +476,8 @@ const stopFacts = (stationId, now) => facts(timetable).stop(timetable.stopIndex.
 const todayOf = (known) => ({ date: known.date, first: known.first, last: known.last, lines: known.lines.size, all: known.all, twoKinds: twoKinds(known.lines.keys()) });
 
 /**
- * What api/journeys answers (#430): the connections found, each with its
- * address, the two stops as the page names and draws them and the address of
+ * What api/journeys answers (#430): the connections found and those beside
+ * them (`also`, #449), each with its address, the two stops as the page names and draws them and the address of
  * their list; the way of the walk all the way as its `path`; and of each ride whether its stop has the name of its line in
  * two kinds that day, whose badge then says the kind (todayOf).
  */
@@ -533,9 +533,10 @@ function connectionsAnswer(answer, ends, now) {
     return names.get(id).includes(line);
   };
   const list = journeysPath(ends.from.path, ends.to.path);
-  const { connections, ...given } = answerOf(answer.timetable, answer, now, twoKindsAt);
+  const { connections, also, ...given } = answerOf(answer.timetable, answer, now, twoKindsAt);
   const pathOf = ({ legs }) => addressesNow().connectionPath(list, legs.flatMap(({ ride }) => (ride ? [ride] : [])));
-  return { ...given, connections: connections.map((connection, i) => ({ ...connection, path: pathOf(answer.connections[i]) })), list };
+  const addressed = (listed, found) => listed.map((connection, i) => ({ ...connection, path: pathOf(found[i]) }));
+  return { ...given, connections: addressed(connections, answer.connections), also: addressed(also, answer.also ?? []), list };
 }
 
 /** Of lines by their index, the names that more than one kind of them has. */

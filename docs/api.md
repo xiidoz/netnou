@@ -935,6 +935,7 @@ An answer, with the first of its five connections:
       ]
     }
   ],
+  "also": [],
   "walk": null,
   "later": 1797844860
 }
@@ -945,12 +946,23 @@ An answer, with the first of its five connections:
 | `from`, `to` | object | the two stations: `id`, `name`, `town` (`null` where none is known), `lat`, `lon`, `modes` as [`/api/stations`](#get-apistations) has them and `path`, the address of its page (#430) |
 | `path` | string | the address of the page with these connections, from where the instance is: `stop/nuernberg-plaerrer/to/erlangen` |
 | `connections` | array | the connections, in the order they leave; none where the 24 hours hold none |
+| `also` | array | beside them connections for a rider who starts near `from`, not at it, up to ten, each as those (see below, #449) |
 | `departure`, `arrival` | integer | when the connection leaves the station `from` (with a walk at the start, when that walk begins) and gets to `to` (with a walk at the end, when it ends), as expected with the delays reported, epoch seconds |
 | `changes` | integer | how many times the rider changes; riding on in the same vehicle is none |
 | `legs` | array | the rides and walks in their order |
 | `path` | string | in a connection its own address (#430), see [`/api/address`](#get-apiaddress) |
 | `walk` | object or null | `{ metres, minutes, path }` where `to` is a walk of no more than `walk` minutes away, or of 30 where there are no connections: the walk alone, as long as a walk below says, apart from the connections, and its way for a map as in [`/api/connection`](#get-apiconnection) |
 | `later` | integer or null | `since` for the next connections; `null` where the 24 hours hold no more |
+
+A rider who is near the station `from`, not at it, may be too far from the
+stop a connection walks to first, or close to another one. `also` has what
+such a rider needs beside the connections, in the order they leave: where
+some connections begin with a walk, those without one that leave in the same
+time, before `later`, though another of the connections leaves later and
+arrives earlier; and where there are no connections, those that begin with a
+walk longer than `walk`, up to twice as long and 30 minutes at the most. The
+server gives them to every question: it neither asks nor is told where a
+rider is (#449).
 
 A ride (`"kind": "ride"`):
 

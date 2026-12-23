@@ -21,7 +21,7 @@ const round5 = (value) => Math.round(value * 1e5) / 1e5;
  * minute of the next departure, as the page counts them (changeRows in
  * public/panel.js): none before the first ride or riding on.
  */
-export function answerOf(timetable, { connections, walk, later }, now, twoKinds = () => false) {
+export function answerOf(timetable, { connections, also = [], walk, later }, now, twoKinds = () => false) {
   const { stops, stationOf } = timetable;
   const station = (s) => ({ station: stops.id.get(s), name: stops.name[s] });
   const call = (t, p) => {
@@ -56,9 +56,11 @@ export function answerOf(timetable, { connections, walk, later }, now, twoKinds 
       };
     });
   };
+  const given = ({ departure, arrival, changes, legs }) => ({ departure, arrival, changes, legs: legsOf(legs) });
   return {
     now,
-    connections: connections.map(({ departure, arrival, changes, legs }) => ({ departure, arrival, changes, legs: legsOf(legs) })),
+    connections: connections.map(given),
+    also: also.map(given),
     walk: walk && { metres: countedMetres(walk.metres), minutes: walk.seconds / 60 },
     later,
   };

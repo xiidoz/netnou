@@ -1310,6 +1310,14 @@ test('a zoomed-out map of a large instance is thinned out', async () => {
       assert.deepEqual(await walk('A100', 'B100', more), [true, minutes], more || 'no longest walk');
     }
     assert.deepEqual([await walk('A100', 'A90', '&walk=5'), await walk('A100', 'A80', '&walk=5')], [[false, 9], [false, 18]]);
+    // (where two walks of 10 minutes are not enough, those that begin with a longer one are there beside the connections, each
+    // with its address as they have)
+    const { connections: none, also: longer, path: listed } = (await get('/api/journeys?from=A100&to=B70&walk=10')).json;
+    assert.deepEqual([none, longer.length > 0], [[], true]);
+    for (const { legs, path: address } of longer) {
+      assert.ok(legs[0].kind === 'walk' && legs[0].minutes > 10 && legs[0].minutes <= 20, `a first walk of ${legs[0].minutes} minutes`);
+      assert.ok(address.startsWith(`${listed}/`), address);
+    }
 
     // A line that a visitor has picked is on the map whole, and so is a vehicle.
     const line = (await get(`/api/vehicles?${everywhere}&detail=lite&zoom=5&line=2&mode=bus&agency=Testbetrieb`)).json;
