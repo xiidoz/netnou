@@ -158,7 +158,7 @@ export default {
   'about.useDepartureMouse': '発車情報をクリック：',
   'about.useDepartureText': '地図上のその車両へ直接移動。今どこにいるかがわかります。',
   'about.useSearch': '検索：',
-  'about.useSearchText': '市町村、停留所、路線。路線を選ぶと、その路線の車両だけを表示します。',
+  'about.useSearchText': '市町村、停留所、路線。路線を選ぶと、その路線の車両を強調して表示します。',
   'about.useFavourite': 'ハートをタップ：',
   'about.useFavouriteMouse': 'ハートをクリック：',
   'about.useFavouriteText': '停留所や路線をお気に入りに登録。お気に入りは、何も入力しないうちから検索の一番上に表示されます。',

@@ -590,9 +590,9 @@ test('beside an open connection the map fades all vehicles but those of its line
   const code = withoutComments(app);
   // (which they are the server says, with each answer for the connection; until the first one nothing is faded)
   assert.match(code, /if \(shown\.vehicles\) state\.selection\.ids = new Set\(\[\.\.\.chosenTrips\(state\.selection\), \.\.\.shown\.vehicles\]\);/);
-  assert.match(code, /const own = selection\?\.type === 'connection' \? selection\.ids \?\? null : null;/);
-  // (whatever kinds the map shows, and with their line at any zoom, as those of a line)
-  assert.match(code, /if \(only \? !only\.has\(v\.id\) : !own\?\.has\(v\.id\) && !state\.enabled\.has\(v\.mode\)\) continue;/);
+  assert.match(code, /const own = selection\?\.ids \?\? null;/);
+  // (whatever kinds the map shows, and with their line at any zoom)
+  assert.match(code, /if \(!own\?\.has\(v\.id\) && !state\.enabled\.has\(v\.mode\)\) continue;/);
   assert.match(code, /if \(!labeled && !own\?\.has\(v\.id\)\) \{/);
   // (the faded ones first, with their bubbles, then those that stand out, those of its rides last)
   assert.match(code, /const FADED = 0\.35;/);
@@ -606,6 +606,37 @@ test('beside an open connection the map fades all vehicles but those of its line
   }
   // (and all of them where the answer is thinned out)
   assert.match(code, /if \(selection\?\.type === 'connection'\) return `\$\{picked\}&lines=1`;/);
+});
+
+test('beside an open line the others are faded as well, not gone, and only its own count for the note that vehicles load once the connection is back (#442)', () => {
+  const app = read('app.js');
+  const code = withoutComments(app);
+  // (what stands out are the vehicles of the open line, or those of the lines of the open connection: nothing else has any)
+  assert.match(code, /selection\.ids = new Set\(line\.vehicles\.map\(\(v\) => v\.id\)\);/);
+  assert.equal(code.match(/selection\.ids = /g).length, 2);
+  assert.doesNotMatch(code, /\bonly\.has\(|const only = selection/);
+  assert.match(code, /const labeled = zoom >= LABEL_ZOOM;/);
+  // (the others beside a line are not counted: with them the note would wait until those have left the map too)
+  assert.match(code, /const counted = selection\?\.type === 'line' \? own : null;/);
+  assert.match(code, /if \(!counted \|\| counted\.has\(v\.id\)\) left\.all\+\+;/);
+
+  const from = app.indexOf('function mapNote('), to = app.indexOf('\nfunction hideTip', from);
+  assert.ok(from > 0 && to > from);
+  const said = (left, selection, { enabled = ['bus'], lost = true } = {}) => {
+    const node = { hidden: true };
+    const context = {
+      mapNoteText: null, mapNoteNode: node, chipCounts: new Map([['bus', { parentElement: { hidden: false } }]]), panel: { hidden: !selection }, tip: { hidden: true }, offer: { hidden: true },
+      state: { lost, board: null, display: null, enabled: new Set(enabled) }, t: (key) => key, placeBubble: () => {}, offerWaits: () => false,
+    };
+    vm.runInNewContext(`${app.slice(from, to)}\nmapNote(left, selection);`, { ...context, left, selection: selection && { failing: true, ...selection } });
+    return !node.hidden;
+  };
+  assert.deepEqual([said({ all: 0, open: 0 }, null), said({ all: 2, open: 0 }, null), said({ all: 0, open: 0 }, null, { enabled: [] })], [true, false, false]);
+  // a line: once none of its own is left, which go on by its stops as long as they can, whatever kinds are shown
+  assert.deepEqual([said({ all: 2, open: 2 }, { type: 'line' }), said({ all: 0, open: 0 }, { type: 'line' }, { enabled: [] })], [false, true]);
+  // a trip, and a connection: once none is left but what one rides with, which goes on by its stops
+  for (const type of ['trip', 'connection']) assert.deepEqual([said({ all: 3, open: 2 }, { type }), said({ all: 2, open: 2 }, { type })], [false, true], type);
+  assert.equal(said({ all: 0, open: 0 }, { type: 'line' }, { lost: false }), false);
 });
 
 test('a connection says that it has run only where it is shown anew after that, and leads to those from now in its own place (#430)', () => {
@@ -1375,7 +1406,7 @@ test('without a connection the card says it, and the map goes on with what it ha
   // and not where none is
   // (where the connection is lost, not while the server loads its timetable; the kinds by the chips the card shows; an
   // open line's own vehicles whatever is chosen)
-  assert.match(app, /const kinds = \(\) => selection\?\.type === 'line' \|\| \[\.\.\.chipCounts\]\.some\(\(\[mode, node\]\) => state\.enabled\.has\(mode\) && !node\.parentElement\.hidden\);\s*const lost = state\.lost && \(panel\.hidden \|\| Boolean\(selection\?\.failing\)\) && state\.board === null && !state\.display && tip\.hidden && \(offer\.hidden \|\| offerWaits\(\)\) && kinds\(\);/);
+  assert.match(app, /const kinds = \(\) => selection\?\.type === 'line' \|\| selection\?\.type === 'connection' \|\| \[\.\.\.chipCounts\]\.some\(\(\[mode, node\]\) => state\.enabled\.has\(mode\) && !node\.parentElement\.hidden\);\s*const lost = state\.lost && \(panel\.hidden \|\| Boolean\(selection\?\.failing\)\) && state\.board === null && !state\.display && tip\.hidden && \(offer\.hidden \|\| offerWaits\(\)\) && kinds\(\);/);
   // the one tip waits for a later landing at a stop
   assert.match(app, /OFFERING \|\| UNDO \|\| connectionLost\(\)\) return;/);
 });

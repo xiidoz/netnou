@@ -157,7 +157,7 @@ export default {
   'about.useDepartureMouse': 'Cliquer sur un départ :',
   'about.useDepartureText': 'directement vers son véhicule sur la carte, pour voir où il se trouve maintenant.',
   'about.useSearch': 'Rechercher :',
-  'about.useSearchText': 'une commune, un arrêt ou une ligne. Une ligne ne montre alors que ses propres véhicules.',
+  'about.useSearchText': 'une commune, un arrêt ou une ligne. Une ligne met alors en évidence ses propres véhicules.',
   'about.useFavourite': 'Appuyer sur le cœur :',
   'about.useFavouriteMouse': 'Cliquer sur le cœur :',
   'about.useFavouriteText': 'ajoute un arrêt ou une ligne aux favoris. Les favoris s’affichent en premier dans la recherche, avant même de taper quoi que ce soit.',

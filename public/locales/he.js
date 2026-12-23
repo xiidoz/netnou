@@ -157,7 +157,7 @@ export default {
   'about.useDepartureMouse': 'לחיצה על יציאה:',
   'about.useDepartureText': 'ישר אל הרכב שלה במפה, כדי לראות איפה הוא עכשיו.',
   'about.useSearch': 'חיפוש:',
-  'about.useSearchText': 'יישוב, תחנה או קו. קו מציג אז רק את כלי הרכב שלו.',
+  'about.useSearchText': 'יישוב, תחנה או קו. קו מדגיש אז את כלי הרכב שלו.',
   'about.useFavourite': 'הקשה על הלב:',
   'about.useFavouriteMouse': 'לחיצה על הלב:',
   'about.useFavouriteText': 'מוסיפה תחנה או קו למועדפים. המועדפים מופיעים ראשונים בחיפוש, עוד לפני שמקלידים.',

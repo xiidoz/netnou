@@ -158,7 +158,7 @@ export default {
   'about.useDepartureMouse': 'I-click ang alis:',
   'about.useDepartureText': 'diretso sa sasakyan nito sa mapa, para makita kung nasaan na ito ngayon.',
   'about.useSearch': 'Maghanap:',
-  'about.useSearchText': 'bayan, hintuan, o linya. Kapag linya, mga sasakyan lang nito ang ipinapakita.',
+  'about.useSearchText': 'bayan, hintuan, o linya. Kapag linya, naka-highlight ang mga sasakyan nito.',
   'about.useFavourite': 'I-tap ang puso:',
   'about.useFavouriteMouse': 'I-click ang puso:',
   'about.useFavouriteText': 'ginagawang paborito ang hintuan o linya. Nauuna ang mga paborito sa paghahanap, kahit wala pang na-type.',

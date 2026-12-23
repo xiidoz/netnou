@@ -157,7 +157,7 @@ export default {
   'about.useDepartureMouse': 'Spustelėkite išvykimą:',
   'about.useDepartureText': 'iškart į jo transporto priemonę žemėlapyje – matysite, kur ji dabar.',
   'about.useSearch': 'Ieškokite:',
-  'about.useSearchText': 'vietovės, stotelės ar maršruto. Pasirinkus maršrutą, rodomos tik jo transporto priemonės.',
+  'about.useSearchText': 'vietovės, stotelės ar maršruto. Pasirinkus maršrutą, išryškinamos jo transporto priemonės.',
   'about.useFavourite': 'Palieskite širdelę:',
   'about.useFavouriteMouse': 'Spustelėkite širdelę:',
   'about.useFavouriteText': 'stotelė ar maršrutas pridedami prie mėgstamų. Mėgstami paieškoje rodomi pirmi, dar prieš ką nors įvedant.',

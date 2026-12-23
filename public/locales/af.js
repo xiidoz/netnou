@@ -157,7 +157,7 @@ export default {
   'about.useDepartureMouse': 'Klik op ’n vertrek:',
   'about.useDepartureText': 'reguit na sy voertuig op die kaart, om te sien waar dit nou is.',
   'about.useSearch': 'Soek:',
-  'about.useSearchText': '’n plek, halte of lyn. ’n Lyn wys dan net sy eie voertuie.',
+  'about.useSearchText': '’n plek, halte of lyn. ’n Lyn lig dan sy eie voertuie uit.',
   'about.useFavourite': 'Tik op die hartjie:',
   'about.useFavouriteMouse': 'Klik op die hartjie:',
   'about.useFavouriteText': 'maak ’n halte of lyn ’n gunsteling. Gunstelinge kom eerste in die soektog, selfs voordat iets getik word.',

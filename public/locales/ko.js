@@ -158,7 +158,7 @@ export default {
   'about.useDepartureMouse': '출발 정보 클릭:',
   'about.useDepartureText': '지도에서 그 차량으로 바로 이동해요. 지금 어디 있는지 볼 수 있어요.',
   'about.useSearch': '검색:',
-  'about.useSearchText': '지역, 정류장, 노선. 노선을 고르면 그 노선의 차량만 보여요.',
+  'about.useSearchText': '지역, 정류장, 노선. 노선을 고르면 그 노선의 차량이 강조돼요.',
   'about.useFavourite': '하트 누르기:',
   'about.useFavouriteMouse': '하트 클릭:',
   'about.useFavouriteText': '정류장이나 노선을 즐겨찾기에 추가해요. 즐겨찾기는 아무것도 입력하기 전에도 검색 맨 위에 나와요.',

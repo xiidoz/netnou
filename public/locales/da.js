@@ -158,7 +158,7 @@ export default {
   'about.useDepartureMouse': 'Klik på en afgang:',
   'about.useDepartureText': 'direkte til køretøjet på kortet for at se, hvor det er lige nu.',
   'about.useSearch': 'Søg:',
-  'about.useSearchText': 'en by, et stoppested eller en linje. En linje viser så kun sine egne køretøjer.',
+  'about.useSearchText': 'en by, et stoppested eller en linje. En linje fremhæver så sine egne køretøjer.',
   'about.useFavourite': 'Tryk på hjertet:',
   'about.useFavouriteMouse': 'Klik på hjertet:',
   'about.useFavouriteText': 'gør et stoppested eller en linje til favorit. Favoritter står øverst i søgningen, allerede før man skriver noget.',

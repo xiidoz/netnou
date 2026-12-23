@@ -158,7 +158,7 @@ export default {
   'about.useDepartureMouse': 'किसी प्रस्थान पर क्लिक करें:',
   'about.useDepartureText': 'सीधे मैप पर उसके वाहन तक, ताकि दिखे कि वह अभी कहाँ है।',
   'about.useSearch': 'खोजें:',
-  'about.useSearchText': 'शहर, स्टॉप या लाइन। लाइन चुनने पर सिर्फ़ उसी के वाहन दिखते हैं।',
+  'about.useSearchText': 'शहर, स्टॉप या लाइन। लाइन चुनने पर उसके वाहन उभरकर दिखते हैं।',
   'about.useFavourite': 'दिल पर टैप करें:',
   'about.useFavouriteMouse': 'दिल पर क्लिक करें:',
   'about.useFavouriteText': 'स्टॉप या लाइन पसंदीदा बन जाती है। पसंदीदा खोज में सबसे ऊपर आते हैं, कुछ टाइप करने से पहले ही।',

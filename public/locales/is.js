@@ -158,7 +158,7 @@ export default {
   'about.useDepartureMouse': 'Smelltu á brottför:',
   'about.useDepartureText': 'beint að farartækinu á kortinu til að sjá hvar það er núna.',
   'about.useSearch': 'Leita:',
-  'about.useSearchText': 'að stað, biðstöð eða leið. Leið sýnir þá aðeins sín eigin farartæki.',
+  'about.useSearchText': 'að stað, biðstöð eða leið. Leið dregur þá fram sín eigin farartæki.',
   'about.useFavourite': 'Ýttu á hjartað:',
   'about.useFavouriteMouse': 'Smelltu á hjartað:',
   'about.useFavouriteText': 'setur biðstöð eða leið í uppáhald. Það sem er í uppáhaldi kemur fyrst í leitinni, jafnvel áður en nokkuð er slegið inn.',

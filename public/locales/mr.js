@@ -158,7 +158,7 @@ export default {
   'about.useDepartureMouse': 'प्रस्थानावर क्लिक करा:',
   'about.useDepartureText': 'थेट नकाशावर त्याच्या वाहनाकडे, ते आत्ता कुठे आहे ते पाहण्यासाठी.',
   'about.useSearch': 'शोधा:',
-  'about.useSearchText': 'ठिकाण, थांबा किंवा मार्ग. मार्ग निवडल्यावर फक्त त्याचीच वाहने दिसतात.',
+  'about.useSearchText': 'ठिकाण, थांबा किंवा मार्ग. मार्ग निवडल्यावर त्याची वाहने उठून दिसतात.',
   'about.useFavourite': 'हृदयावर टॅप करा:',
   'about.useFavouriteMouse': 'हृदयावर क्लिक करा:',
   'about.useFavouriteText': 'थांबा किंवा मार्ग आवडत्यांमध्ये जोडला जातो. आवडते शोधात सर्वात वर दिसतात, काही टाइप करण्याआधीच.',

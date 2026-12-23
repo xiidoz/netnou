@@ -158,7 +158,7 @@ export default {
   'about.useDepartureMouse': 'Klicka på en avgång:',
   'about.useDepartureText': 'direkt till fordonet på kartan, för att se var det är just nu.',
   'about.useSearch': 'Sök:',
-  'about.useSearchText': 'en ort, en hållplats eller en linje. En linje visar då bara sina egna fordon.',
+  'about.useSearchText': 'en ort, en hållplats eller en linje. En linje framhäver då sina egna fordon.',
   'about.useFavourite': 'Tryck på hjärtat:',
   'about.useFavouriteMouse': 'Klicka på hjärtat:',
   'about.useFavouriteText': 'gör en hållplats eller en linje till favorit. Favoriter kommer först i sökningen, redan innan man har skrivit något.',

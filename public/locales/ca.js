@@ -157,7 +157,7 @@ export default {
   'about.useDepartureMouse': 'Fes clic en una sortida:',
   'about.useDepartureText': 'directament al seu vehicle al mapa, per veure on és ara.',
   'about.useSearch': 'Cerca:',
-  'about.useSearchText': 'una població, una parada o una línia. Aleshores una línia només mostra els seus vehicles.',
+  'about.useSearchText': 'una població, una parada o una línia. Aleshores una línia destaca els seus vehicles.',
   'about.useFavourite': 'Toca el cor:',
   'about.useFavouriteMouse': 'Fes clic al cor:',
   'about.useFavouriteText': 'afegeix una parada o una línia als preferits. Els preferits surten primer a la cerca, fins i tot abans d’escriure res.',

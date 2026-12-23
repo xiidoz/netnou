@@ -158,7 +158,7 @@ export default {
   'about.useDepartureMouse': 'Kliknite na polazak:',
   'about.useDepartureText': 'pravo do njegovog vozila na mapi, da se vidi gdje je sada.',
   'about.useSearch': 'Pretražite:',
-  'about.useSearchText': 'mjesto, stajalište ili liniju. Linija tada prikazuje samo svoja vozila.',
+  'about.useSearchText': 'mjesto, stajalište ili liniju. Linija tada ističe svoja vozila.',
   'about.useFavourite': 'Dodirnite srce:',
   'about.useFavouriteMouse': 'Kliknite na srce:',
   'about.useFavouriteText': 'stajalište ili linija postaje favorit. Favoriti su prvi u pretrazi, i prije nego što se išta upiše.',

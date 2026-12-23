@@ -219,7 +219,7 @@ export default {
   'about.useDepartureMouse': 'Click a departure:',
   'about.useDepartureText': 'straight to its vehicle on the map, to see where it is now.',
   'about.useSearch': 'Search:',
-  'about.useSearchText': 'a town, a stop or a line. A line then shows only its own vehicles.',
+  'about.useSearchText': 'a town, a stop or a line. A line then highlights its own vehicles.',
   'about.useFavourite': 'Tap the heart:',
   'about.useFavouriteMouse': 'Click the heart:',
   'about.useFavouriteText': 'makes a stop or a line a favourite. Favourites come first in the search, even before anything is typed.',

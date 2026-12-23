@@ -157,7 +157,7 @@ export default {
   'about.useDepartureMouse': 'Fare clic su una partenza:',
   'about.useDepartureText': 'porta direttamente al suo veicolo sulla mappa, per vedere dov’è adesso.',
   'about.useSearch': 'Cercare:',
-  'about.useSearchText': 'una località, una fermata o una linea. Una linea mostra poi solo i propri veicoli.',
+  'about.useSearchText': 'una località, una fermata o una linea. Una linea mette poi in risalto i propri veicoli.',
   'about.useFavourite': 'Toccare il cuore:',
   'about.useFavouriteMouse': 'Fare clic sul cuore:',
   'about.useFavouriteText': 'aggiunge una fermata o una linea ai preferiti. I preferiti compaiono per primi nella ricerca, ancora prima di digitare qualcosa.',

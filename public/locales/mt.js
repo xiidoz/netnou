@@ -157,7 +157,7 @@ export default {
   'about.useDepartureMouse': 'Ikklikkja fuq tluq:',
   'about.useDepartureText': 'dritt għall-vettura tiegħu fuq il-mappa, biex tara fejn tinsab issa.',
   'about.useSearch': 'Fittex:',
-  'about.useSearchText': 'lokalità, waqfa jew linja. Imbagħad linja turi biss il-vetturi tagħha.',
+  'about.useSearchText': 'lokalità, waqfa jew linja. Imbagħad il-vetturi tal-linja jispikkaw.',
   'about.useFavourite': 'Agħfas fuq il-qalb:',
   'about.useFavouriteMouse': 'Ikklikkja fuq il-qalb:',
   'about.useFavouriteText': 'iżżid waqfa jew linja mal-favoriti. Il-favoriti jidhru l-ewwel fit-tfittxija, anki qabel ma tikteb xejn.',

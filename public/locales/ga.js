@@ -157,7 +157,7 @@ export default {
   'about.useDepartureMouse': 'Cliceáil ar imeacht:',
   'about.useDepartureText': 'díreach chuig a fheithicil ar an léarscáil, le go bhfeicfidh tú cá bhfuil sí anois.',
   'about.useSearch': 'Cuardaigh:',
-  'about.useSearchText': 'baile, stad nó líne. Ansin ní thaispeánann líne ach a feithiclí féin.',
+  'about.useSearchText': 'baile, stad nó líne. Ansin aibhsíonn líne a feithiclí féin.',
   'about.useFavourite': 'Tapáil an croí:',
   'about.useFavouriteMouse': 'Cliceáil ar an gcroí:',
   'about.useFavouriteText': 'cuireann sé stad nó líne leis na ceanáin. Bíonn na ceanáin ar dtús sa chuardach, fiú sula gclóscríobhtar aon rud.',

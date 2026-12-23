@@ -157,7 +157,7 @@ export default {
   'about.useDepartureMouse': 'Dă clic pe o plecare:',
   'about.useDepartureText': 'direct la vehiculul ei pe hartă, ca să vezi unde e acum.',
   'about.useSearch': 'Caută:',
-  'about.useSearchText': 'o localitate, o stație sau o linie. O linie arată apoi doar vehiculele ei.',
+  'about.useSearchText': 'o localitate, o stație sau o linie. O linie își evidențiază apoi vehiculele.',
   'about.useFavourite': 'Atinge inima:',
   'about.useFavouriteMouse': 'Dă clic pe inimă:',
   'about.useFavouriteText': 'adaugă o stație sau o linie la favorite. Favoritele apar primele în căutare, chiar înainte să scrii ceva.',

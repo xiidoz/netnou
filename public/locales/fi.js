@@ -158,7 +158,7 @@ export default {
   'about.useDepartureMouse': 'Napsauta lähtöä:',
   'about.useDepartureText': 'suoraan sen ajoneuvoon kartalla, josta näkee, missä se on nyt.',
   'about.useSearch': 'Hae:',
-  'about.useSearchText': 'paikkakunta, pysäkki tai linja. Linja näyttää silloin vain omat ajoneuvonsa.',
+  'about.useSearchText': 'paikkakunta, pysäkki tai linja. Linja korostaa silloin omat ajoneuvonsa.',
   'about.useFavourite': 'Napauta sydäntä:',
   'about.useFavouriteMouse': 'Napsauta sydäntä:',
   'about.useFavouriteText': 'tekee pysäkistä tai linjasta suosikin. Suosikit näkyvät haussa ensimmäisinä jo ennen kuin mitään on kirjoitettu.',

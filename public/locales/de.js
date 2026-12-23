@@ -161,7 +161,7 @@ export default {
   'about.useDepartureMouse': 'Abfahrt anklicken:',
   'about.useDepartureText': 'direkt zum Fahrzeug auf der Karte, um zu sehen, wo es gerade ist.',
   'about.useSearch': 'Suchen:',
-  'about.useSearchText': 'Ort, Haltestelle oder Linie. Eine Linie zeigt dann nur ihre eigenen Fahrzeuge.',
+  'about.useSearchText': 'Ort, Haltestelle oder Linie. Eine Linie hebt dann ihre eigenen Fahrzeuge hervor.',
   'about.useFavourite': 'Herz antippen:',
   'about.useFavouriteMouse': 'Herz anklicken:',
   'about.useFavouriteText': 'favorisiert eine Haltestelle oder Linie. Favoriten stehen in der Suche ganz oben, schon bevor man etwas tippt.',

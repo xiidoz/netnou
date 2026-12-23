@@ -158,7 +158,7 @@ export default {
   'about.useDepartureMouse': 'Klik keberangkatan:',
   'about.useDepartureText': 'langsung ke kendaraannya di peta, untuk melihat posisinya sekarang.',
   'about.useSearch': 'Cari:',
-  'about.useSearchText': 'kota, halte, atau rute. Rute lalu hanya menampilkan kendaraannya sendiri.',
+  'about.useSearchText': 'kota, halte, atau rute. Rute lalu menonjolkan kendaraannya sendiri.',
   'about.useFavourite': 'Ketuk ikon hati:',
   'about.useFavouriteMouse': 'Klik ikon hati:',
   'about.useFavouriteText': 'menjadikan halte atau rute sebagai favorit. Favorit muncul paling atas di pencarian, bahkan sebelum mengetik apa pun.',

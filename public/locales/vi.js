@@ -158,7 +158,7 @@ export default {
   'about.useDepartureMouse': 'Nhấp vào chuyến khởi hành:',
   'about.useDepartureText': 'đến thẳng phương tiện đó trên bản đồ, để xem nó đang ở đâu.',
   'about.useSearch': 'Tìm kiếm:',
-  'about.useSearchText': 'thành phố, trạm dừng hoặc tuyến. Khi đó, một tuyến chỉ hiển thị các phương tiện của riêng nó.',
+  'about.useSearchText': 'thành phố, trạm dừng hoặc tuyến. Khi đó, một tuyến sẽ làm nổi bật các phương tiện của riêng nó.',
   'about.useFavourite': 'Nhấn vào hình trái tim:',
   'about.useFavouriteMouse': 'Nhấp vào hình trái tim:',
   'about.useFavouriteText': 'thêm trạm dừng hoặc tuyến vào mục yêu thích. Mục yêu thích hiện đầu tiên khi tìm kiếm, ngay cả trước khi gõ gì.',
