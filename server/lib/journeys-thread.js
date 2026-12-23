@@ -10,6 +10,8 @@ import { Worker } from 'node:worker_threads';
 import { countedMetres } from './journeys.js';
 import { serviceDayStart, timeZone } from './time.js';
 
+const round5 = (value) => Math.round(value * 1e5) / 1e5;
+
 /**
  * The answer of api/journeys: the connections of a search (connections() in
  * journeys.js), or of an open connection (connectionOf in connection.js), with the names, lines and platforms of the timetable it was
@@ -25,6 +27,11 @@ export function answerOf(timetable, { connections, walk, later }, now, twoKinds 
   const call = (t, p) => {
     const s = timetable.stopsOf(t)[p];
     return { station: stops.id.get(stationOf[s]), name: stops.name[s], platform: stops.platform[s], call: p };
+  };
+  // (where the vehicle leaves: the way there from where a rider is, the page reckons by itself, #430)
+  const placeOf = (t, p) => {
+    const s = timetable.stopsOf(t)[p];
+    return { lat: round5(stops.lat[s]), lon: round5(stops.lon[s]) };
   };
   const legsOf = (legs) => {
     let arrived = null;
@@ -42,7 +49,7 @@ export function answerOf(timetable, { connections, walk, later }, now, twoKinds 
       walked = 0;
       return {
         kind: 'ride', trip: `${timetable.tripId(t)}_${date}`, line: timetable.lineName(route), mode: timetable.routeModes[route], to: timetable.headsignAt(t, board),
-        from: { ...call(t, board), dep: base + timetable.schedDep(t, board), depDelay },
+        from: { ...call(t, board), dep: base + timetable.schedDep(t, board), depDelay, ...placeOf(t, board) },
         until: { ...call(t, alight), arr: base + timetable.schedArr(t, alight), arrDelay },
         change, rideOn,
         ...(twoKinds(call(t, board).station, timetable.lineName(route)) ? { twoKinds: true } : {}),

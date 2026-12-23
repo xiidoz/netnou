@@ -11,9 +11,10 @@
 // Without the page around it, so that it runs on the server and in the tests
 // as it is (test/panel.test.js).
 
+import { metres as metresBetween } from './favourites.js';
 import { commaOf, isolatedEach, textDirection, timeRange, towards } from './i18n.js';
 import { HEART_MIDDLE, heartMark, stopMark, townToShow, townsAlong } from './stops.js';
-import { mdiAlert, mdiArrowRight, mdiChevronRight, mdiChevronUp, mdiClose, mdiFilterVariant, mdiHeart, mdiInformationOutline, mdiWalk } from './vendor/material-design-icons/icons.js';
+import { mdiAlert, mdiChevronRight, mdiChevronUp, mdiClose, mdiFilterVariant, mdiHeart, mdiInformationOutline, mdiLocationEnter, mdiLocationExit, mdiMapMarker, mdiSwapVertical, mdiWalk } from './vendor/material-design-icons/icons.js';
 
 // The kinds of transport, as the API names them; any other is drawn as "other".
 const KINDS = ['subway', 'tram', 'bus', 'suburban', 'regional', 'longdistance', 'ferry', 'cable', 'other'];
@@ -244,6 +245,32 @@ export function stepPace(pace, key) {
 
 /** How many minutes a pace takes for 1 km, as a figure to compare it by: the way itself, nothing on top. */
 export const kmMinutes = (pace) => Math.round(60 / pace);
+
+/** How far apart the two ends of a walk may be, in metres: the nearest platforms of two stations, or where a rider is and a stop. */
+export const WALK_M = 1000;
+
+/**
+ * How long a walk takes, in seconds: the straight line between its two ends
+ * made 30 % longer for the way around buildings and across streets, at the
+ * pace in km/h, in whole minutes, rounded up. A pace that is not offered
+ * counts as the usual one.
+ */
+export function walkSeconds(metres, pace) {
+  const kmh = PACES.includes(pace) ? pace : PACE;
+  // (metres × 1.3 / (km/h ÷ 3.6) seconds is metres × 39 / (500 × km/h) minutes:
+  // in whole numbers, so that 26 minutes do not come out as 26.0000001)
+  return Math.ceil((Math.round(metres) * 39) / (500 * kmh)) * 60;
+}
+
+/**
+ * How long a walk is said to be, in metres: what its minutes are counted from
+ * (walkSeconds), the straight line made 30 % longer, to 10 m, so that the
+ * metres and the minutes agree (#430). At least 10: the platforms of two
+ * stations on one spot are still two platforms.
+ */
+export function countedMetres(metres) {
+  return Math.max(10, Math.round((Math.round(metres) * 13) / 100) * 10);
+}
 
 /** Where the list from a trip's arrival starts: the minute it is shown to arrive in (leavesAt), plus the minutes to change. */
 export const startOf = (arrival, change) => Math.floor(leavesAt(arrival) / 60) * 60 + change * 60;
@@ -628,8 +655,82 @@ export function mergeConnections(shown, fresh) {
   return after.length ? { ...fresh, connections: [...fresh.connections, ...after], later: shown.later } : fresh;
 }
 
-/** The connections of a list that have not left yet: they go as departures do, GONE_S after. */
-export const connectionsShown = ({ connections }, now) => connections.filter((one) => connectionLeaves(one) >= now - GONE_S);
+// How near to where a ride leaves a rider is there already, in metres: a phone
+// knows its place no better than that.
+const THERE_M = 30;
+
+/**
+ * An answer from the stop next to the rider, with where they are as its
+ * beginning (#430): before the first ride the walk from there to where it
+ * leaves (`own`), in place of one from the stop, and the walk alone where the
+ * destination is within WALK_M of them, without the connections one would walk
+ * as far for. The page reckons it by itself, for its list and for an open
+ * connection: where a rider is goes to no server.
+ * @param data as api/journeys or api/connection answers
+ * @param place { lat, lon } where the rider is
+ * @param pace their walking pace in km/h
+ */
+export function fromPlace(data, place, pace) {
+  const apart = ({ lat, lon }) => metresBetween(place.lat, place.lon, lat, lon);
+  const onFoot = (metres) => ({ metres: countedMetres(metres), minutes: walkSeconds(metres, pace) / 60 });
+  const walked = (connection) => {
+    const first = connection.legs.findIndex((leg) => leg.kind === 'ride');
+    const metres = apart(connection.legs[first].from);
+    if (Number.isNaN(metres)) return connection;
+    const legs = connection.legs.slice(first);
+    return { ...connection, legs: metres < THERE_M ? legs : [{ kind: 'walk', own: true, ...onFoot(metres) }, ...legs] };
+  };
+  if (data.connection) return { ...data, place, connection: walked(data.connection) };
+  const walk = apart(data.to) <= WALK_M ? onFoot(apart(data.to)) : null;
+  const afoot = ({ legs }) => legs.reduce((sum, leg) => sum + (leg.kind === 'walk' ? leg.metres : 0), 0);
+  return { ...data, place, walk, connections: data.connections.map(walked).filter((one) => !walk || afoot(one) < walk.metres) };
+}
+
+// How far from the true place a rider's own may be to start from: as they walk to a stop, a few streets.
+export const VAGUE_M = 500;
+// How near to a stop, as the timetable places it, they stand at it: a large station is as wide.
+const AT_STOP_M = 150;
+
+/**
+ * Where a journey from where the rider is starts for the server (fromPlace):
+ * at the nearest served stop, from which it knows the walks to those around
+ * it as well.
+ * @param position { lat, lon, accuracy } of the rider
+ * @param goal { lat, lon } of the stop to go to
+ * @param near the nearest served stops but that one, each with its `metres` (stopsAround in nearby.js)
+ * @param pace their walking pace in km/h
+ * @returns { start } or { why }: that the place is only roughly known
+ *   ('vague'), that they are at the stop to go to ('there') or only that one
+ *   is within WALK_M ('walk'), both with the `walk` there, or none ('far')
+ */
+export function startFrom(position, goal, near, pace) {
+  if (position.accuracy > VAGUE_M) return { why: 'vague' };
+  const metres = metresBetween(position.lat, position.lon, goal.lat, goal.lon);
+  const walk = { metres: countedMetres(metres), minutes: walkSeconds(metres, pace) / 60 };
+  if (metres < AT_STOP_M) return { why: 'there', walk };
+  if (near[0]?.metres <= WALK_M) return { start: near[0] };
+  return metres <= WALK_M ? { why: 'walk', walk } : { why: 'far' };
+}
+
+const firstRide = ({ legs }) => legs.find((leg) => leg.kind === 'ride');
+const hasLeft = (at, now) => at < now - GONE_S;
+
+/** Whether the first ride of a connection has left, so that one is on it or has missed it. */
+export const underWay = (connection, now) => hasLeft(rideLeaves(firstRide(connection)), now);
+
+/** Whether a rider who sets off now, from where they are, comes too late for a connection's first ride at their pace (fromPlace). */
+export const outOfReach = (connection, now) => Boolean(connection.legs[0].own) && minutesOf(connectionLeaves(connection)) < minutesOf(now);
+
+/**
+ * The connections of a list that have not left yet: they go as departures do,
+ * GONE_S after. From where the rider is (fromPlace), those they can reach,
+ * in the order they have to set off for them; one the list showed them while
+ * they could (`seen`, by connectionKey) stays until its first ride leaves.
+ */
+export function connectionsShown({ connections, place, seen }, now) {
+  const shown = connections.filter((one) => !hasLeft(one.legs[0].own ? rideLeaves(firstRide(one)) : connectionLeaves(one), now) && (!outOfReach(one, now) || Boolean(seen?.has(connectionKey(one)))));
+  return place ? shown.sort((a, b) => connectionLeaves(a) - connectionLeaves(b)) : shown;
+}
 
 /** How long a connection or a ride takes, by the minutes it is shown to leave and to arrive in: "28 min", "1 h 50 min"; and spoken. */
 function lasts(leaves, arrives, { t }) {
@@ -642,17 +743,26 @@ function lasts(leaves, arrives, { t }) {
 /**
  * On the right of a connection, in how many minutes it leaves: "in 4 min",
  * its first word quiet, as the figure is what one looks for; "now"; nothing
- * above an hour, as of a departure (MINUTES_MAX). And spoken.
+ * above an hour, as of a departure (MINUTES_MAX). One that begins with a walk
+ * says in how many minutes to set off, "leave in 4 min", so that nobody takes
+ * it for when the ride leaves; and one the rider is too late for that it is
+ * tight, as at a run they may still catch it. And spoken.
  */
-function until(leaves, { t, now }) {
-  const minutes = minutesOf(leaves) - minutesOf(now);
-  if (minutes > MINUTES_MAX) return { shown: [], said: '' };
-  if (minutes < 1) return { shown: [t('departures.now')], said: t('departures.now') };
-  const text = t('journeys.in', { count: minutes });
+function until(connection, { t, now }) {
+  if (outOfReach(connection, now)) return { shown: [t('journeys.tight')], said: t('journeys.tight'), kind: 'tight' };
+  const walks = connection.legs[0].kind === 'walk';
+  const kind = walks ? 'go' : null;
+  const minutes = minutesOf(connectionLeaves(connection)) - minutesOf(now);
+  if (minutes > MINUTES_MAX) return { shown: [], said: '', kind };
+  if (minutes < 1) {
+    const now = walks ? t('journeys.goNow') : t('departures.now');
+    return { shown: [now], said: now, kind };
+  }
+  const text = walks ? t('journeys.go', { count: minutes }) : t('journeys.in', { count: minutes });
   const figure = t('departures.minutes', { count: minutes });
   const at = text.indexOf(figure);
   const quiet = (part) => (part ? h('span', { class: 'in' }, part) : null);
-  return { shown: at < 0 ? [text] : [quiet(text.slice(0, at)), figure, quiet(text.slice(at + figure.length))], said: t('journeys.inSaid', { count: minutes }) };
+  return { shown: at < 0 ? [text] : [quiet(text.slice(0, at)), figure, quiet(text.slice(at + figure.length))], said: walks ? t('journeys.goSaid', { count: minutes }) : t('journeys.inSaid', { count: minutes }), kind };
 }
 
 /**
@@ -660,8 +770,10 @@ function until(leaves, { t, now }) {
  * with its delay as the flag a vehicle has on the map, and the sign of a
  * warning where one only catches it because it is late (caughtOnlyLate), and
  * each walk with its minutes; then when it leaves and arrives, both with
- * their delays, how long it takes and how often one changes. On the right in
- * how many minutes it leaves. Said as one sentence.
+ * their delays, how long it takes and how often one changes; where it begins
+ * with a walk, in a third line from where and when its first ride leaves. On
+ * the right in how many minutes it leaves, or one sets off. Said as one
+ * sentence.
  */
 function journeyRow(connection, context) {
   const { t, time, lang, live } = context;
@@ -681,16 +793,22 @@ function journeyRow(connection, context) {
     };
   });
   const [leaves, arrives] = [connectionLeaves(connection), connectionArrives(connection)];
-  const [long, when] = [lasts(leaves, arrives, context), until(leaves, context)];
+  const [long, when] = [lasts(leaves, arrives, context), until(connection, context)];
   const changes = t('journeys.changes', { count: connection.changes });
   const way = firstUp(steps.map(({ said }) => said).join(`${commaOf(lang)}${t('journeys.then')} `), lang);
-  // (above an hour without when it leaves, which the time says)
-  const sentence = t('journeys.rowSaid', { way, dep: time(leaves), arr: time(arrives), duration: long.said, changes, when: firstUp(when.said, lang) });
+  const first = firstRide(connection);
+  const board = connection.legs[0].kind === 'walk' ? `${t('board.from', { stop: first.from.name })} ${time(rideLeaves(first))}` : null;
+  const saying = (last) => t('journeys.rowSaid', { way, dep: time(leaves), arr: time(arrives), duration: long.said, changes, when: last });
+  // (above an hour without when it leaves, which the time says; two sentences are parted as the language parts the others)
+  const [stop] = /[.。।۔]\s*(?=\ue000)/.exec(saying('\ue000')) ?? ['. '];
+  const last = [when.said, board].filter(Boolean).map((part) => firstUp(part, lang)).join(stop);
+  const sentence = saying(last);
   return h('button', { type: 'button', class: 'row journey', 'data-journey': connectionKey(connection), 'data-focus': `journey ${connectionKey(connection)}` },
     h('span', { class: 'way', 'aria-hidden': 'true' }, steps.map(({ shown }, k) => h('span', { class: 'step' }, k ? iconOf(mdiChevronRight, { class: 'icon then' }) : null, shown))),
     h('span', { class: 'when', 'aria-hidden': 'true' }, [timeRange(time(leaves), time(arrives), lang, '', ' – '), long.shown, changes].join(' · ')),
-    h('span', { class: 'minutes', 'aria-hidden': 'true' }, when.shown),
-    h('span', { class: 'spoken' }, when.said ? sentence : sentence.replace(/([.。।۔])\s*[.。।۔]$/, '$1')));
+    board ? h('span', { class: 'board', 'aria-hidden': 'true' }, board) : null,
+    h('span', { class: when.kind ? `minutes ${when.kind}` : 'minutes', 'aria-hidden': 'true' }, when.shown),
+    h('span', { class: 'spoken' }, last ? sentence : sentence.replace(/([.。।۔])\s*[.。।۔]$/, '$1')));
 }
 
 /** That the server has too many questions for connections just now, and that the page asks again by itself, where it does. */
@@ -773,14 +891,15 @@ function troubles({ connection: { legs }, rides }) {
 /**
  * The rides of an open connection still to come that one only catches because
  * they are late (caughtOnlyLate): without those one misses all the same, and
- * without the first once one is to have set out for it.
+ * without the first once one is to have set out for it; from where the visitor
+ * is it counts until it leaves, as they are seen not to be there yet.
  */
 function needingDelay({ connection }, wrong, { now }) {
   const { legs } = connection;
   const leaves = connectionLeaves(connection);
   const first = legs.findIndex((leg) => leg.kind === 'ride');
   return new Set([...caughtOnlyLate(connection, Math.min(now, leaves))]
-    .filter((k) => wrong.get(k).promised && !wrong.get(k).missed && rideLeaves(legs[k]) >= now - GONE_S && !(k === first && leaves < now - GONE_S)));
+    .filter((k) => wrong.get(k).promised && !wrong.get(k).missed && rideLeaves(legs[k]) >= now - GONE_S && !(k === first && !legs[0].own && leaves < now - GONE_S)));
 }
 
 const warned = (text, { t }) => [warningSign(null, { t }), h('span', {}, text)];
@@ -801,11 +920,11 @@ export function connectionTitle({ from, to, connection }, { t, time }) {
  * @param data as api/connection answers
  * @returns { rides: [{ path, mode, stops }], walks: [[{ lat, lon }, { lat, lon }]] }
  */
-export function connectionWay({ from, to, connection: { legs }, rides }) {
+export function connectionWay({ from, to, place, connection: { legs }, rides }) {
   if (!rides) return { rides: [], walks: [] };
   const drawn = [];
   const walks = [];
-  let at = from; // where one is before the leg
+  let at = legs[0].own ? place : from; // where one is before the leg
   legs.forEach((leg) => {
     if (leg.kind === 'walk') {
       const next = rides[drawn.length]?.stops[0] ?? to;
@@ -823,17 +942,19 @@ export function connectionWay({ from, to, connection: { legs }, rides }) {
  * The places the map is put on as a connection opens (#430), as a flat list
  * [lat, lon, …]: all of it, as a line's – the way of each ride with its
  * stops, and the two stops it is between, whose marks can be beside where the
- * rides stop, or a walk away.
+ * rides stop, or a walk away; from where the rider is, that place for the
+ * first of them.
  * @param data as api/connection answers, with its rides
  */
-export function wholeWay({ from, to, rides }) {
-  return [...rides.flatMap(({ path }) => path), ...[from, ...rides.flatMap(({ stops }) => stops), to].flatMap(({ lat, lon }) => [lat, lon])];
+export function wholeWay({ from, to, place, connection, rides }) {
+  return [...rides.flatMap(({ path }) => path), ...[connection.legs[0].own ? place : from, ...rides.flatMap(({ stops }) => stops), to].flatMap(({ lat, lon }) => [lat, lon])];
 }
 
 /**
  * The head of an open connection: when it leaves and arrives, and below it
  * how long it takes (not where a change of it is missed, which leaves those
- * two times apart from each other), how often one changes and in how many minutes it leaves,
+ * two times apart from each other), how often one changes and in how many minutes it leaves
+ * or one sets off,
  * with the sign of a warning before that where one only catches a ride of it
  * because it is late, in words where no minutes follow; of a day to come,
  * that day first. In place of the minutes what is wrong with it (troubles),
@@ -861,8 +982,12 @@ export function connectionHead(data, context, ...more) {
   if (problem) {
     shown.push(' · ', h('span', { class: 'alert' }, warned(problem, context)));
     said.push(problem);
+  } else if (outOfReach(connection, now) && !hasLeft(rideLeaves(firstRide(connection)), now)) {
+    const { shown: words, said: spoken } = until(connection, context);
+    shown.push(' · ', h('span', { class: 'alert' }, words));
+    said.push(spoken);
   } else {
-    const when = leaves < now - GONE_S ? { shown: [], said: '' } : until(leaves, context);
+    const when = hasLeft(leaves, now) ? { shown: [], said: '' } : until(connection, context);
     const late = needingDelay(data, wrong, context).size > 0;
     if (late || when.said) shown.push(' · ');
     if (late) {
@@ -938,6 +1063,10 @@ export function connectionTimeline(data, context) {
       h('span', { class: 'spoken' }, [t('walk.said', { count: leg.minutes }), metres, next?.said].filter(Boolean).join(comma)));
   };
 
+  /** Where the rider is, at its beginning (fromPlace): no stop to open. */
+  const ownRow = (at) => h('div', { class: `row stop own${past(at)}`, 'aria-current': step(at) }, h('span', { class: 'rail' }, track('walk', ' down'), h('span', { class: 'here' })),
+    h('span', { class: 'time' }, time(at)), h('span', { class: 'delay' }), h('span', { class: 'name' }, t('place.mine')), h('span', { class: 'platform' }));
+
   const changeRow = (leg, gap) => h('div', { class: `row change${past(rideLeaves(leg))}`, 'aria-current': step(rideLeaves(leg)) }, h('span', { class: 'rail' }),
     // (a sign that is missed says so itself, the minutes in words)
     gap.missed ? h('span', { class: 'what' }, h('span', { class: alert }, gap.shown)) : [h('span', { class: 'what more', 'aria-hidden': 'true' }, gap.shown), h('span', { class: 'spoken' }, gap.said)]);
@@ -964,7 +1093,8 @@ export function connectionTimeline(data, context) {
   legs.forEach((leg, k) => {
     const [before, after] = [legs[k - 1], legs[k + 1]];
     if (leg.kind === 'walk') {
-      if (!before) rows.push({ stop: data.from, at: connectionLeaves(connection), down: 'walk' });
+      if (leg.own) rows.push({ node: ownRow(connectionLeaves(connection)) });
+      else if (!before) rows.push({ stop: data.from, at: connectionLeaves(connection), down: 'walk' });
       rows.push({ node: walkRow(leg, k) });
       if (!after) rows.push({ stop: data.to, at: connectionArrives(connection), up: 'walk' });
       return;
@@ -1003,28 +1133,47 @@ export function connectionTimeline(data, context) {
 
 /**
  * The band at the foot of the details of a stop, over its departures as they
- * scroll, that leads to the connections from it: as the heading of a line's
- * timetable waits there (lineTimetable), with an arrow that goes on.
+ * scroll, that leads to the connections: to it, and from it, each a button of
+ * its own with its sign and where that is.
  */
-export const whereBand = ({ t }) => h('div', { class: 'timetable-head where-foot' }, h('button', { type: 'button', class: 'to-timetable', 'data-focus': 'where' },
-  h('span', { class: 'what' }, h('span', { class: 'title' }, t('where.title')), h('span', { class: 'from' }, t('where.from'))), iconOf(mdiArrowRight)));
+export function whereBand(context, name) {
+  const [to, from] = waysSaid(context, name);
+  return h('div', { class: 'timetable-head where-foot' },
+    h('button', { type: 'button', class: 'way-to', 'data-focus': 'whence' }, iconOf(mdiLocationEnter), h('span', {}, to)),
+    h('button', { type: 'button', class: 'way-from', 'data-focus': 'where' }, iconOf(mdiLocationExit), h('span', {}, from)));
+}
+const waysSaid = ({ t, lang }, name) => [t('journeys.to', { stop: name }), firstUp(t('board.from', { stop: name }), lang)];
+
+/** The same two for the keyboard and a screen reader, right after the head: the band is after all departures. */
+export const whereKeys = (context, name) => waysSaid(context, name).map((said, k) => h('button', { type: 'button', class: `timetable-key ${['whence', 'where'][k]}-key spoken`, 'data-focus': `${['whence', 'where'][k]}-key` }, said));
 
 /**
- * The head of the connections from a stop to another: where to, and from
- * where, with the minutes to change and the walking pace they are searched
- * with, which open the settings at them. Each is named by what it shows,
- * which speech input says, and described by what it does (WCAG 2.5.3).
- * @param data { from: { name }, to: { name, town } }
- * @param context { change, pace, settingsOpen }
+ * The head of the connections from a stop to another: the two in a box, start
+ * above destination, each a button that asks for another one, and beside it
+ * one that swaps them; the start is the rider's own place where the list is
+ * from there (fromPlace). Below, the minutes to change and the walking pace
+ * they are searched with, which open the settings at them. Each of these is
+ * named by what it shows, which speech input says, and described by what it
+ * does (WCAG 2.5.3). The heading is spoken only: the box says it to those who
+ * see it; seen as well where no way back stands above the box (`alone`).
+ * @param data { from: { name, town }, to: { name, town }, place }
+ * @param context { change, pace, settingsOpen, alone }
  */
-export function journeysHead({ from, to }, context, ...more) {
+export function journeysHead({ from, to, place }, context, ...more) {
   const { t, lang, change, pace } = context;
-  const heading = t('journeys.to', { stop: to.name });
-  const town = townToShow(to.name, to.town);
   const paceSaid = t('journeys.pace', { step: t(PACE_NAMES[PACES.indexOf(pace)]).toLocaleLowerCase(lang) });
   const link = (name, text) => h('button', { type: 'button', class: `link ${name}`, 'aria-expanded': String(Boolean(context.settingsOpen)), 'aria-controls': 'settings', 'aria-describedby': `${name}-said`, 'data-focus': name }, text);
-  return panelHead(town ? [h('span', { class: 'stop' }, heading), h('span', { class: 'town' }, town)] : heading,
-    h('p', { class: 'facts journey-facts' }, t('board.from', { stop: from.name }), ' · ',
+  const townOf = ({ name, town }) => townToShow(name, town);
+  const said = (stop) => (townOf(stop) ? t('address.stopWithTown', { stop: stop.name, town: townOf(stop) }) : stop.name);
+  const named = (stop) => (townOf(stop) ? h('span', { class: 'name in-town' }, h('span', { class: 'stop' }, stop.name), h('span', { class: 'town' }, townOf(stop))) : h('span', { class: 'name' }, stop.name));
+  const end = (which, label, ...shown) => h('button', { type: 'button', class: `end ${which}`, 'aria-label': label, 'data-focus': which }, shown);
+  return h('div', { class: 'panel-head' }, h('h1', { class: context.alone ? null : 'spoken' }, t('journeys.to', { stop: said(to) })),
+    h('div', { class: 'ends' },
+      h('div', { class: 'ends-box' },
+        place ? end('start', t('journeys.startSaid', { stop: t('place.mine') }), h('span', { class: 'here' }), h('span', { class: 'name' }, t('place.mine'))) : end('start', t('journeys.startSaid', { stop: said(from) }), h('span', { class: 'ring' }), named(from)),
+        end('goal', t('journeys.goalSaid', { stop: said(to) }), iconOf(mdiMapMarker), named(to))),
+      h('button', { type: 'button', class: 'swap', 'aria-label': t('journeys.swap'), title: t('journeys.swap'), 'data-focus': 'swap' }, iconOf(mdiSwapVertical))),
+    h('p', { class: 'facts journey-facts' },
       h('span', { id: 'least-said', hidden: true }, t('arrival.leastSaid', { count: change })), link('least', `${t('arrival.least', { count: change })} ${t('arrival.change')}`), ' · ',
       h('span', { id: 'pace-said', hidden: true }, t('journeys.change', { what: firstUp(paceSaid, lang) })), link('pace', paceSaid)),
     ...more,

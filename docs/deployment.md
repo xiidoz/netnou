@@ -302,9 +302,12 @@ Worth watching:
   and is sent nowhere; a stop or a line they choose from it is asked for
   like one chosen on the map.
 - **The visitor's location.** The page asks for it only when the visitor
-  touches the button for it, reads it in the browser and sends it nowhere
-  as such. The same goes for the way they face, from the compass of a
-  phone. While the map is centred on the visitor, though, the requests for
+  touches the button for it, or chooses to start a connection from where they
+  are, reads it in the browser and sends it nowhere as such. The same goes
+  for the way they face, from the compass of a phone. The connections from
+  where they are are asked for from the stop nearest to them, so these
+  requests name that stop, as one chosen in the search. And while the map is
+  centred on the visitor, or shows such a connection, the requests for
   vehicles, stations and the map are those for the section around them, as
   for any section somebody looks at, and that section is what
   `netnou.view` holds as the last view. Whoever can see these requests, a

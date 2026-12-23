@@ -442,12 +442,18 @@ export default {
   'arrival.fromNow': 'Show departures from now',
   // the band at the foot of the details of a stop that leads there, what it leads to, and what the search says while one looks for the stop to go to
   'where.title': 'Where to?',
-  'where.from': 'Connections from here',
   'where.mode': 'Where to from {stop}?',
   // where the search for that stop finds none: "other", as the stop one starts from and those around it are left out
   'where.none': 'No other stop of that name.',
+  'start.title': 'To {stop}, from where?',
+  'place.mine': 'My location',
+  'place.vague': 'Your location is only roughly known.',
+  'place.none': 'No stop within 1 km of you.',
   // The connections from a stop to another (#430). The heading of their list, and the way back to it
   'journeys.to': 'To {stop}',
+  'journeys.startSaid': 'Start: {stop}, change',
+  'journeys.goalSaid': 'Destination: {stop}, change',
+  'journeys.swap': 'Swap start and destination',
   // under the heading, after the stop they start from and the minutes to change: the walking pace, {step} one of pace.verySlow to pace.veryFast in small letters; and what a screen reader hears of it as the link it is ({what} the same text)
   'journeys.pace': '{step} walking pace',
   'journeys.change': '{what}, change it',
@@ -460,6 +466,10 @@ export default {
   // on the right of a connection, how long until it leaves (in this list alone: other minutes stand beside it), and spoken
   'journeys.in': 'in {count} min',
   'journeys.inSaid': { one: 'in {count} minute', other: 'in {count} minutes' },
+  'journeys.go': 'leave in {count} min',
+  'journeys.goNow': 'leave now',
+  'journeys.goSaid': { one: 'leave in {count} minute', other: 'leave in {count} minutes' },
+  'journeys.tight': 'tight',
   // spoken: between the steps of the way, a ride that is late or early, and the sign of a ride that can only be caught because it is late
   'journeys.then': 'then',
   'journeys.lateSaid': { one: '{line} running {count} minute late', other: '{line} running {count} minutes late' },

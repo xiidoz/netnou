@@ -30,9 +30,9 @@ Ein Fahrzeug kann also etwas vor oder hinter seiner Markierung sein.
   Verspätung – reicht es noch zum Bus?
 - **Abfahrt antippen:** direkt zum Fahrzeug auf der Karte, um zu sehen, wo es
   gerade ist.
-- **„Wohin?“ antippen**, unter den Abfahrten einer Haltestelle: die
-  Verbindungen von dort zu einer anderen, so wie gerade alles fährt. Ein Tipp
-  auf eine zeigt jede Fahrt, jeden Fußweg und jeden Umstieg, mit den
+- **Verbindung finden**, unter den Abfahrten einer Haltestelle: vom eigenen
+  Standort dorthin oder von dort zu einer anderen, so wie gerade alles fährt.
+  Ein Tipp auf eine zeigt jede Fahrt, jeden Fußweg und jeden Umstieg, mit den
   Fahrzeugen auf der Karte.
 - **Alle Linien:** zu jeder Linie einer Haltestelle die nächste Abfahrt in
   jede Richtung, auch für den Nachtbus, der nur am Wochenende fährt. Ein Tipp

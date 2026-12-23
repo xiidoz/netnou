@@ -7,11 +7,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
-import { ATTRIBUTES, commaOf, dayOf, dayStartOf, formatDayAhead, formatNumber, formatsFrom, formatTime, formatWhen, isolatedEach, LANGUAGES, languageToOffer, listedIn, loadLanguage, pageTexts, pickLanguage, plainLocale, READMES, RIGHT_TO_LEFT_CODES, sentInAnother, setTimeZone, t, textDirection, textsIn, textsOf, timeRange, withoutIsolates, withPlainMarks } from '../public/i18n.js';
+import { ATTRIBUTES, commaOf, dayOf, dayStartOf, formatDayAhead, formatKm, formatNumber, formatsFrom, formatTime, formatWhen, isolatedEach, LANGUAGES, languageToOffer, listedIn, loadLanguage, pageTexts, pickLanguage, plainLocale, READMES, RIGHT_TO_LEFT_CODES, sentInAnother, setTimeZone, t, textDirection, textsIn, textsOf, timeRange, withoutIsolates, withPlainMarks } from '../public/i18n.js';
 import { serviceDayStart, setTimeZone as setServerZone } from '../server/lib/time.js';
 import en from '../public/locales/en.js';
 import { languageFound, languageOrder, nameAlone, nameIn, secondName } from '../public/languages.js';
-import { tomorrowAt as nextDayAt } from '../public/panel.js';
+import { metres as metresBetween } from '../public/favourites.js';
+import * as panel from '../public/panel.js';
 import { PAGE_INLINE, PAGE_MODULES, languageFor } from '../server/lib/page.js';
 import { MODES } from '../server/lib/timetable.js';
 
@@ -125,7 +126,7 @@ test('the thread the page starts is a script of its own that is precached', () =
 // the search found, which opens by its place, opens what the page holds of it.
 test('the search is told whether the connection is known to be lost, and a stop it found opens what the page holds of it without one', () => {
   const app = withoutComments(read('app.js'));
-  assert.match(app, /finder\.postMessage\(\{ turn, query: search\.field\.value, near: from \? null : near, view, limits, modeNames, favourites, lost: connectionLost\(\), from \}\);/);
+  assert.match(app, /finder\.postMessage\(\{ turn, query: search\.field\.value, near: from && state\.asking\.end === 'goal' \? null : near, view, limits, modeNames: modeNames\(\), favourites, lost: connectionLost\(\), from \}\);/);
   assert.match(app, /selection\.type === 'station' && Boolean\(selection\.at\?\.name\) && board === null && kept\.data\?\.name === selection\.at\.name\s*&& metres\(kept\.data\.lat, kept\.data\.lon, selection\.at\.lat, selection\.at\.lon\) <= SAME_PLACE_M\);\s*const held = \[\.\.\.visited\]\.find\(\(\[, kept\]\) => same\(kept\)\);/);
   // (at the same place: a stop of the same name 300 m away is another, #299)
   assert.match(app, /const SAME_PLACE_M = 25;/);
@@ -351,6 +352,25 @@ test('a language a browser has no formats for brings them in its file, and they 
   }
 });
 
+// How far away the nearest stop is where none can be walked to: as the
+// browser writes kilometres in the language, so that no text says it.
+test('a distance beyond a walk is in kilometres as the language writes them, with one decimal below 10', async () => {
+  const plain = (text) => text.replace(/[\u00a0\u202f]/g, ' ');
+  try {
+    await loadLanguage('de', ['de']);
+    assert.deepEqual([1834, 1000, 9960, 12_400].map((metres) => plain(formatKm(metres))), ['1,8 km', '1 km', '10 km', '12 km']);
+    await loadLanguage('en', ['en-GB']);
+    assert.equal(plain(formatKm(1834)), '1.8 km');
+    await loadLanguage('ru', ['ru']);
+    assert.equal(plain(formatKm(1834)), '1,8 км');
+    // (the digits of the page)
+    await loadLanguage('bn', ['bn']);
+    assert.match(plain(formatKm(1834)), /^1\.8 /);
+  } finally {
+    await loadLanguage('en', ['en'], null, null);
+  }
+});
+
 test('where the browser lacks a language, the page writes its times and names from the language\'s file', async () => {
   const { supportedLocalesOf: times } = Intl.DateTimeFormat;
   const { supportedLocalesOf: names } = Intl.DisplayNames;
@@ -363,6 +383,7 @@ test('where the browser lacks a language, the page writes its times and names fr
     setTimeZone('Europe/Berlin');
     assert.equal(formatTime(Date.UTC(2026, 10, 23, 12, 36) / 1000), '13:36');
     assert.equal(formatNumber(12345.5), '12.345,5');
+    assert.equal(formatKm(1834), '1,8 km');
     assert.equal(nameIn('de', 'is'), 'þýska');
     assert.equal(secondName('de', 'Deutsch', 'is'), 'Þýska');
     assert.ok(languageFound('de', 'Deutsch', 'þýsk', { page: 'is' }));
@@ -477,13 +498,15 @@ test('"Where to?" has a field of its own in the details, whose search is asked f
   const app = withoutComments(read('app.js'));
   assert.match(app, /panelHead\.after\(node\);/);
   assert.match(app, /goalSearch = searchIn\(field, results, note\);/);
-  assert.match(app, /el\('h1', \{ text: t\('where\.title'\) \}\)/);
+  assert.match(app, /question\.title\.textContent = end === 'start' \? t\('start\.title', \{ stop: other\.name \}\) : t\('where\.title'\);/);
   // (the field says what it is for, with the stop it starts from for a screen reader, whose combobox it is)
   assert.match(app, /type: 'search', id: 'where-field', role: 'combobox', 'aria-expanded': 'false', 'aria-controls': 'where-results', 'aria-autocomplete': 'list',/);
   assert.match(app, /placeholder: t\('search\.stop'\),\s*\}\);/);
-  assert.match(app, /field\.setAttribute\('aria-label', t\('where\.mode', \{ stop: start\.name \}\)\);/);
+  assert.match(app, /field\.setAttribute\('aria-label', end === 'start' \? question\.title\.textContent : t\('where\.mode', \{ stop: other\.name \}\)\);/);
   // (nothing for being near the map, nothing near it suggested, not the stop itself; those around it can be gone to)
-  assert.match(app, /const \{ name, lat, lon \} = \(search === goalSearch && state\.asking\?\.start\) \|\| \{\};\s*const from = name === undefined \? null : \{ name, lat, lon \};/);
+  assert.match(app, /const \{ name, lat, lon \} = \(search === goalSearch && state\.asking\?\.other\) \|\| \{\};\s*const from = name === undefined \? null : \{ name, lat, lon \};/);
+  // (one to start from: those near where the visitor is, or what the map shows, first)
+  assert.match(app, /near: from && state\.asking\.end === 'goal' \? null : near,/);
   assert.match(app, /const limits = from \|\| state\.adding \? \{ towns: 0, lines: 0, stops: SEARCH_LIMIT \} : /);
   assert.doesNotMatch(app, /adding\??\.where|AROUND_START_M/);
   // one thread searches for both fields: an answer is for the one that asked it last
@@ -494,19 +517,20 @@ test('"Where to?" has a field of its own in the details, whose search is asked f
 test('"Where to?" is a step of its own that Back ends alone, and that the list of connections takes the place of (#430)', () => {
   const app = withoutComments(read('app.js'));
   // (at the foot of a stop's details, not on a board, nor where the page is a display)
-  assert.match(app, /const band = state\.display \? \[\] : \[toDom\(whereBand\(drawn\)\)\];/);
-  assert.match(app, /function openWhere\(start, name = ''\) \{\s*history\.pushState\(\{ \.\.\.\(history\.state \?\? \{\}\), where: true \}, '', location\.href\);\s*showQuestion\(start, name\);/);
+  assert.match(app, /const band = state\.display \? \[\] : \[toDom\(whereBand\(drawn, board\.name\)\)\];/);
+  assert.match(app, /function openWhere\(end, other, more = \{\}\) \{\s*history\.pushState\(\{ \.\.\.\(history\.state \?\? \{\}\), where: \{ end \} \}, '', location\.href\);\s*showQuestion\(end, other, more\);/);
   // Back in it: the question goes, and the details are there as they are, as Forward brings it again over them; the page's own
   // step back does no more than what waits for it
-  assert.match(app, /addEventListener\('popstate', \(\) => \{\s*if \(stepBack\) \{\s*const after = stepBack;\s*stepBack = null;\s*after\(\);\s*return;\s*\}\s*const asked = Boolean\(state\.asking\);[\s\S]*?hideQuestion\(\);\s*if \(shownAtStep\(\) && asked !== Boolean\(history\.state\?\.where\)\) \{\s*if \(!asked\) askAgain\(\);/);
+  assert.match(app, /addEventListener\('popstate', \(\) => \{\s*if \(stepBack\) \{\s*const after = stepBack;\s*stepBack = null;\s*after\(\);\s*return;\s*\}\s*const \{ asking \} = state;\s*const asked = Boolean\(asking\);[\s\S]*?hideQuestion\(\);\s*if \(shownAtStep\(\) && asked !== Boolean\(history\.state\?\.where\)\) \{\s*if \(!asked\) askAgain\(\);/);
   // (only where the details open are what the step names, and still answer: not the stop's board, other lines of it, a list from
   // another arrival, nor details Forward has left)
-  assert.match(app, /return Boolean\(selection\?\.data\) && !selection\.left && selection\.path === here\(\)\s*&& readBoard\(location\.search\) === state\.board && \(new URLSearchParams\(location\.search\)\.get\('lines'\) \?\? ''\) === choiceValue\(state\.lines\)\s*&& arrival\?\.trip === selection\.arrival\?\.trip && arrival\?\.call === selection\.arrival\?\.call;/);
+  assert.match(app, /return Boolean\(selection\?\.data\) && !selection\.left && selection\.path === here\(\)\s*&& readBoard\(location\.search\) === state\.board && \(new URLSearchParams\(location\.search\)\.get\('lines'\) \?\? ''\) === choiceValue\(state\.lines\)\s*&& arrival\?\.trip === selection\.arrival\?\.trip && arrival\?\.call === selection\.arrival\?\.call && Boolean\(mine\) === Boolean\(selection\.mine\);/);
   // its way back and Escape take its step with it, and the keyboard gets back to the button
-  assert.match(app, /function cancelQuestion\(keyboard\) \{\s*hideQuestion\(\);\s*goStepBack\(\);\s*if \(keyboard\) focusWhere\(\);\s*\}/);
+  assert.match(app, /function cancelQuestion\(keyboard\) \{\s*const \{ asking \} = state;\s*hideQuestion\(\);\s*goStepBack\(\);\s*if \(keyboard\) focusWhere\(asking\);\s*\}/);
   assert.match(app, /\} else if \(state\.asking\) \{\s*cancelQuestion\(true\);\s*\} else if \(state\.selection\) \{/);
   // the list takes its place, as it takes that of a list without a connection it was asked in
-  assert.match(app, /const go = \(\) => \{\s*stepHeld = true;\s*select\('journeys', null, \{ start, goal, from \}\);\s*\};\s*hideQuestion\(\);\s*if \(state\.selection\.type === 'journeys'\) goStepBack\(go\);\s*else go\(\);/);
+  // (that one's own step, not of one that has not loaded and has none: the stop it was opened from keeps its own)
+  assert.match(app, /const held = !list \|\| Boolean\(list\.loaded\) \|\| stepHeld;\s*const go = \(\) => \{\s*stepHeld = held;\s*select\('journeys', null, \{ \.\.\.ends, from \}\);\s*\};\s*hideQuestion\(\);\s*if \(list\) goStepBack\(go\);\s*else go\(\);/);
   // (the same list again: the step that was held for it is the one it is at, and what is opened from it gets one of its own)
   assert.match(app, /if \(path === here\(\)\) \{\s*stepHeld = false;\s*return;\s*\}/);
 });
@@ -514,11 +538,13 @@ test('"Where to?" is a step of its own that Back ends alone, and that the list o
 test('what is opened over "Where to?" or closed with it leaves its step, and Back brings the question again with what was typed (#445)', () => {
   const app = withoutComments(read('app.js'));
   // (in the step of the history, which stays in the browser)
-  assert.match(app, /if \(keep && history\.state\?\.where && !stepBack\) history\.replaceState\(\{ \.\.\.history\.state, where: \{ typed: field\.value \} \}, '', location\.href\);/);
+  assert.match(app, /if \(keep && history\.state\?\.where && !stepBack\) history\.replaceState\(\{ \.\.\.history\.state, where: \{ end: asking\.end, typed: field\.value \} \}, '', location\.href\);/);
   assert.match(app, /function select\(type, id, more = \{\}\) \{[\s\S]{0,500}?hideQuestion\(true\);/);
   assert.match(app, /function askAgain\(\) \{\s*const step = history\.state\?\.where;[\s\S]*?if \(!step \|\| state\.asking \|\| stepBack \|\| stepHeld \|\|[^)]*selection\.path !== here\(\)\) return;/);
   // (the keyboard only from the map or the details, not from what is typed elsewhere meanwhile)
-  assert.match(app, /const idle = \[document\.body, map\.getCanvas\(\)\]\.includes\(document\.activeElement\) \|\| panel\.contains\(document\.activeElement\);\s*if \(start\) showQuestion\(start, step\.typed \?\? '', idle && matchMedia\('\(hover: hover\) and \(pointer: fine\)'\)\.matches\);/);
+  assert.match(app, /const idle = \[document\.body, map\.getCanvas\(\)\]\.includes\(document\.activeElement\) \|\| panel\.contains\(document\.activeElement\);\s*if \(other\) showQuestion\(end, other, \{ typed: step\.typed \?\? '', focus: idle && matchMedia\('\(hover: hover\) and \(pointer: fine\)'\)\.matches \}\);/);
+  // (for the end it was asked for; a step kept by an earlier version of the page says none: where to)
+  assert.match(app, /const end = step\.end \?\? 'goal';/);
   assert.match(app, /askAgain\(\);\s*\}/);
   // (with the first answer of the details, whose address is known by then, not only with their next)
   assert.match(app, /selection\.path \?\?= here\(\);\s*showSelection\(first\);/);
@@ -550,7 +576,7 @@ test('the result the arrow keys have reached is seen in a system\'s own colours 
 test('on a phone the sheet goes up as far as it can while "Where to?" is asked, and back to where it was after (#445)', () => {
   const app = withoutComments(read('app.js'));
   const css = withoutComments(read('style.css'));
-  assert.match(app, /state\.asking = \{ start, sheet: panel\.classList\.contains\('sized'\) \? panel\.offsetHeight : null \};/);
+  assert.match(app, /state\.asking = \{ end, other, by, sheet: panel\.classList\.contains\('sized'\) \? panel\.offsetHeight : null, /);
   // (no longer at its highest from then on, also for the card, which may shrink meanwhile as its search shuts)
   assert.match(app, /if \(asking\.sheet === null\) \{\s*sheetAtTop = false;\s*restNatural\(false\);\s*\} else restSheet\(Math\.min\(asking\.sheet, sheetHeights\(\)\[2\]\)\);/);
   // (the last row above the bar a phone has at its foot)
@@ -570,6 +596,55 @@ test('on a phone the sheet goes up as far as it can while "Where to?" is asked, 
   assert.match(app, /if \(goalKeyboard && event\.pointerType !== 'mouse' && document\.activeElement === goalSearch\.field && !panel\.contains\(event\.target\)\) swallowClick\(true\);/);
   // (16 px in the field, for Safari, which would zoom in to a smaller one, and rows of 44 px)
   assert.match(css, /\.where \.search input \{ height: 44px; font-size: 16px; \}/);
+});
+
+// "To this stop" (#430): the other of the two buttons at the foot of a stop's details asks where from, and with the
+// visitor's position known goes on by itself.
+test('"To this stop" starts where the visitor is, once they said so, and says why where it cannot (#430)', () => {
+  const app = withoutComments(read('app.js'));
+  // (which of the two, by the button; for the keyboard two of their own right after the head)
+  assert.match(app, /else if \(event\.target\.closest\('\[data-focus\^="whence"\]'\)\) openWhence\(by\);\s*else if \(event\.target\.closest\('\[data-focus\^="where"\]'\)\) openWhere\('goal', startOf\(state\.selection\.data\), \{ by \}\);/);
+  assert.match(app, /const keys = state\.display \? \[\] : whereKeys\(drawn, board\.name\)\.map\(\(node\) => toDom\(node\)\);/);
+  // the position is known: the list at once; else, or where that takes a moment longer, the question, which goes on by itself
+  assert.match(app, /const found = await Promise\.race\(\[startNear\(goal\), new Promise\(\(done\) => setTimeout\(done, WHENCE_MS\)\)\]\);\s*if \(state\.moves !== moves \|\| state\.asking \|\| stepBack \|\| !state\.selection\?\.data\) return;\s*if \(found\?\.start\) \{\s*select\('journeys', null, \{ start: found\.start, goal, mine: true, from: sheetName\(\) \}\);\s*return;/);
+  assert.match(app, /openWhere\('start', goal, \{ by, wants: watch !== null \}\);/);
+  // the stops around it are looked for in the thread of the search, with the list it has: the position goes to no server
+  assert.match(app, /finder\.postMessage\(\{ of, around: \{ lat, lon \}, except: \{ name: except\.name, lat: except\.lat, lon: except\.lon \}, /);
+  assert.match(app, /if \(data\.of !== undefined\) \{\s*finderHasList = !data\.failed;\s*nearAsked\.get\(data\.of\)\?\.\(data\.failed \? null : data\.stops\);\s*nearAsked\.delete\(data\.of\);\s*return;\s*\}/);
+  assert.match(app, /for \(const done of nearAsked\.values\(\)\) done\(null\);\s*nearAsked\.clear\(\);/);
+  // what is typed meanwhile ends the waiting: nobody is taken away from it
+  assert.match(app, /if \(asking\.wants\) Object\.assign\(asking, \{ wants: false, own: 'offer' \}\);/);
+  // refused, failed or outside the area: said below the row, not in the note of the map as well
+  assert.match(app, /if \(!asking\?\.wants\) return false;\s*Object\.assign\(asking, \{ wants: false, own: 'refused', said: text \}\);/);
+  // the start changed for a stop is that stop; the destination changed, the start stays where the visitor is
+  assert.match(app, /const ends = end === 'start' \? \{ start: stop, goal: other, mine \} : \{ start: other, goal: stop, mine: Boolean\(list\?\.mine\) \};/);
+  // swapped, it starts at a stop, in the same step
+  assert.match(app, /stepHeld \|\|= Boolean\(loaded\);\s*select\('journeys', null, \{ start: goal, goal: start, from \}\);/);
+});
+
+test('connections from where the visitor is are reckoned in the page, and said to be from there only while they are (#430)', () => {
+  const app = withoutComments(read('app.js'));
+  // (the server is asked from the stop next to them, and neither the address nor what is stored has that it is from there; the
+  // step of the history has, for Back and a reload)
+  assert.match(app, /if \(type === 'journeys'\) return `api\/journeys\?\$\{new URLSearchParams\(\{ from: placeAsked\(start\), to: placeAsked\(goal\), change: state\.change, pace: state\.pace, /);
+  assert.doesNotMatch(/function storable\([\s\S]*?\n\}/.exec(app)[0], /mine|place/);
+  assert.match(app, /history\.replaceState\(selection\.mine \? \{ \.\.\.step, mine: true \} : step, '', location\.href\);/);
+  assert.match(app, /back\.selection\.mine = Boolean\(history\.state\?\.mine\);/);
+  assert.equal(app.match(/mine: history\.state\?\.mine/g).length, 2);
+  // as they show, and as the map draws them, from there; an open one whose ride has left from where they set off
+  assert.match(app, /if \(type === 'connection' && data && underWay\(data\.connection, now\(\)\)\) return selection\.place \?\? null;/);
+  assert.match(app, /if \(ofJourney\(state\.selection\)\) shown = fromHere\(state\.selection\);/);
+  assert.match(app, /const way = connectionWay\(fromHere\(selection\)\);/);
+  // drawn anew as they move only where that changes the minutes they walk
+  assert.match(app, /if \(ownWalks\(selection\) !== selection\.walksShown\) showSelection\(\);/);
+  assert.match(app, /state\.selection\.walksShown = ownWalks\(state\.selection\);/);
+  // (the browser is asked for the position by one watch at a time)
+  assert.match(app, /function startLocating\(\) \{\s*if \(watch !== null\) navigator\.geolocation\.clearWatch\(watch\);/);
+  // (while the first answer is on its way there is no step of the history yet to come back to; a letter that comes as the
+  // question goes is nobody's)
+  assert.match(app, /const loading = state\.selection && !state\.selection\.loaded && Boolean\(state\.selection\.asking\);/);
+  assert.match(app, /else if \(event\.target\.closest\('\.ends \.end'\) && loading\) return;/);
+  assert.match(app, /const \{ asking \} = state;\s*if \(!asking\) return;\s*if \(asking\.wants\)/);
 });
 
 test('while the page goes a step back by itself, what writes an address waits for it: the click that shut the search, and the details closing (#430)', () => {
@@ -613,7 +688,7 @@ test('the list of connections asks again by itself, with its own minutes and pac
 
 test('a connection of the list opens at once as the list has it, at its address, and is asked for by its rides (#430)', () => {
   const app = withoutComments(read('app.js'));
-  assert.match(app, /select\('connection', ridesAsked\(connection\), \{ start: from, goal: to, fit: true, from: sheetName\(\), answer: \{ now: at, from, to, list: data\.path, path: connection\.path, connection \} \}\);/);
+  assert.match(app, /select\('connection', ridesAsked\(connection\), \{ start: from, goal: to, mine: state\.selection\.mine, fit: true, from: sheetName\(\), answer: \{ now: at, from, to, list: data\.path, path: connection\.path, connection \} \}\);/);
   assert.match(app, /if \(type === 'connection'\) return `api\/connection\?\$\{new URLSearchParams\(\{ rides: id, from: placeAsked\(start\), to: placeAsked\(goal\), pace: state\.pace \}\)\}`;/);
   // (its trips gone with a new timetable: found again by its address)
   assert.match(app, /else if \(selection\.type === 'connection' && selection\.data && res\.status === 404\) \{\s*visited\.delete\(selection\.path\);\s*state\.selection = null;\s*openAddress\(\);\s*return;/);
@@ -639,7 +714,7 @@ test('the timeline of a connection: its rail goes on beside a platform below the
 
 test('the map draws every ride and walk of an open connection, rings its vehicles, and shows the whole of it once, as it does a line (#430)', () => {
   const app = withoutComments(read('app.js'));
-  assert.match(app, /const way = connectionWay\(selection\.data\);\s*way\.rides\.forEach\(ride\);\s*walks\.push\(\.\.\.way\.walks\);/);
+  assert.match(app, /const way = connectionWay\(fromHere\(selection\)\);\s*way\.rides\.forEach\(ride\);\s*walks\.push\(\.\.\.way\.walks\);/);
   assert.match(app, /const chosenIds = chosenTrips\(selection\);\s*const isChosen = \(v\) => chosenIds\.includes\(v\.id\);/);
   assert.match(app, /if \(!selection\?\.fit \|\| !data\.rides\) return;\s*selection\.fit = false;\s*fitPoints\(wholeWay\(data\), glideNow\(\)\);/);
   assert.match(app, /const glideNow = \(\) => \(map\.isStyleLoaded\(\) \? \{\} : \{ duration: 0 \}\);/);
@@ -742,9 +817,9 @@ test('a connection says that it has run only where it is shown anew after that, 
   assert.match(app, /if \(first && context\.ran\) say\(t\('connection\.ran'\)\);/);
   assert.match(app, /ran: state\.selection\.ran && over/);
   // (the list is one step back where it was opened from it; else it takes this step)
-  assert.match(app, /function connectionsFromNow\(\) \{\s*const \{ start, goal, from \} = state\.selection;\s*if \(from\) \{\s*history\.back\(\);\s*return;\s*\}\s*stepHeld = true;\s*select\('journeys', null, \{ start, goal \}\);/);
+  assert.match(app, /function connectionsFromNow\(\) \{\s*const \{ start, goal, mine, from \} = state\.selection;\s*if \(from\) \{\s*history\.back\(\);\s*return;\s*\}\s*stepHeld = true;\s*select\('journeys', null, \{ start, goal, mine \}\);/);
   // (and the address of one whose live data is gone opens the list, which says so)
-  assert.match(app, /select\('journeys', null, \{ start: found\.from, goal: found\.to, ran: found\.ran, counted: loaded, addressed: true/);
+  assert.match(app, /select\('journeys', null, \{ start: found\.from, goal: found\.to, mine: history\.state\?\.mine, ran: found\.ran, counted: loaded, addressed: true/);
 });
 
 test('while the server has too many questions for connections, the page asks again after 5, 10 and 20 s, and then waits for the button (#430)', () => {
@@ -764,7 +839,8 @@ test('what a search for connections comes to is heard, once: that it takes a whi
   const app = withoutComments(read('app.js'));
   assert.match(app, /const heard = panelBody\.querySelector\('\.row\.journey > \.spoken'\)\?\.textContent \?\? \(shown\.connections\.length \? '' : t\('journeys\.none', \{ stop: shown\.to\.name \}\)\);/);
   // (before it, where the list is in place of a shared one that has run, that)
-  assert.match(app, /if \(first\) say\(\[panelHead\.querySelector\('\.ran'\)\?\.textContent, heard\]\.filter\(Boolean\)\.join\(' '\)\);/);
+  // (the first the visitor can reach from where they are, once it is there: the next ones may all leave before)
+  assert.match(app, /if \(first \|\| \(selection\.unheard && heard\)\) say\(\[panelHead\.querySelector\('\.ran'\)\?\.textContent, heard\]\.filter\(Boolean\)\.join\(' '\)\);\s*selection\.unheard = !heard;/);
   assert.match(app, /said\.textContent = t\('panel\.loading'\);\s*say\(t\('panel\.loading'\)\);/);
   // (back from one of them by the keyboard: on its row)
   assert.match(app, /if \(selection\.type === 'connection' && selection\.data\) return \(\) => \[\.\.\.panelBody\.querySelectorAll\('\[data-journey\]'\)\]\.find\(\(node\) => node\.dataset\.journey === connectionKey\(selection\.data\.connection\)\);/);
@@ -1440,7 +1516,7 @@ test('a time of another day than now is said with its day: yesterday, a weekday 
 // of today, and the next day begins with the first planned for it (#193).
 test('the next day begins with the first departure planned for it, not with a late one of the day before', () => {
   const at = (time) => Date.parse(time) / 1000;
-  const tomorrowAt = (time, planned) => nextDayAt(planned.map((when) => ({ planned: at(when) })), { day: dayOf, now: at(time) });
+  const tomorrowAt = (time, planned) => panel.tomorrowAt(planned.map((when) => ({ planned: at(when) })), { day: dayOf, now: at(time) });
   setTimeZone('Europe/Berlin');
   // Sunday, ten past midnight: 00:17, 00:17, 23:25 of Saturday 56 minutes late, 00:34, 00:46
   const night = ['2026-10-18T00:17+02:00', '2026-10-18T00:17+02:00', '2026-10-17T23:25+02:00', '2026-10-18T00:34+02:00', '2026-10-18T00:46+02:00'];
@@ -1597,7 +1673,7 @@ test('a finger finds what it means on every touch screen: vehicles, the names of
   // results of the search 44 px high on a touch screen; while a screen's keyboard is up, the list down to above it, never
   // under it, with room between them; a tap outside the search then only shuts it (the map, the head of the details), a
   // click with a mouse does what it does
-  assert.match(css, /\.search-results li:not\(\.search-heading\) \{ min-height: 44px; \}/);
+  assert.match(css, /\.search-results li:not\(\.search-heading, \.own-said\) \{ min-height: 44px; \}/);
   assert.match(app, /drop\.style\.maxHeight = `\$\{Math\.floor\(Math\.max\(Math\.min\(3 \* 44, visible - 8\), visible - KEYBOARD_ROOM_PX\)\)\}px`;/);
   assert.match(app, /if \(!keyboardUp \|\| event\.pointerType === 'mouse' \|\| document\.activeElement !== searchField \|\| !searchBox\.classList\.contains\('open'\) \|\| searchBox\.contains\(event\.target\)\) return;\s*swallowClick\(true\);/);
   assert.match(app, /function swallowClick\(blur\) \{\s*const swallow = \(click\) => \{\s*stop\(\);\s*if \(click\.detail === 0\) return;\s*click\.stopPropagation\(\);\s*click\.preventDefault\(\);/);
@@ -2527,13 +2603,13 @@ function facingMap({ iphone = false, answer = 'granted', compass = true, drawn =
     state: { board: null, selection: null, follow: false, position: null, vehicles: new Map(), stations: [], outline: [], bbox: [0, 0, 90, 90] }, sight: null, viewSize: { x: 390, y: 844 }, metresPerPixel: () => 1, sightHeld: page.held,
     // (a phone, whose free map ends at the top of the details where some are open)
     narrowScreen: (page.narrow = { matches: true }), panel: page.panel, controls: { getBoundingClientRect: () => page.card ?? { left: 12, right: 378, top: 12, bottom: 56 } }, notch: (side) => page.notch?.[side] ?? 0, freeMap: () => ({ padding: { left: 24, top: page.free ? 2 * page.free - 820 : 80, right: 24, bottom: page.panel.hidden ? 24 : 430 }, fits: true }), chosenIn: () => true, keysOnMap: () => true, cross: { point: null, step: null },
-    el: (tag, props) => node(props), icon: () => node(), toDom: () => node(), mdiCrosshairs: '', mdiNavigation: '', clearMapButtons() { if (page.facingHint?.hidden === false) context.placeHint(); }, rightToLeft: () => Boolean(page.mirrored), draw() {}, askDraw() { page.draws += 1; }, showNote: (text) => page.notes.push(text),
+    el: (tag, props) => node(props), icon: () => node(), toDom: () => node(), mdiCrosshairs: '', mdiNavigation: '', clearMapButtons() { if (page.facingHint?.hidden === false) context.placeHint(); }, rightToLeft: () => Boolean(page.mirrored), draw() {}, askDraw() { page.draws += 1; }, showNote: (text) => page.notes.push(text), placeMoved() {}, placeRefused: (text) => { page.refused = page.asking ? text : null; return Boolean(page.asking); },
     setTimeout: (run) => timers.push(run), clearTimeout() {},
   };
   const source = [
     ...constants(['LOCATE_ZOOM', 'LOCATE_TIMEOUT_MS', 'NORTH_SNAP_DEG', 'NORTH_STAYS_MS', 'COMPASS_SETTLE_S', 'CARDS_REST_MS', 'FACING_CONE_PX', 'OWN_ROOM_PX', 'DRIVEN_MPS', 'DRIVEN_HOLD_MS', 'WALKED_MPS', 'WALKED_READINGS', 'FACING_LAG_S', 'DRIVEN_LAG_S', 'FACING_WAKE_DEG', 'FACING_STILL_MS', 'FACING_BREAK_MS', 'FACING_HINT_MS']),
     part("// ---------- the visitor's own position ----------", '// ---------- the chosen vehicle in sight'), part('// ---------- which way is up ----------', '// ---------- the pointer to what is open'),
-    '({ mayTurn, facing, compassWay, centreAfresh, locateButton, facingHint, northGroup, northButton })',
+    '({ mayTurn, facing, compassWay, centreAfresh, locateButton, facingHint, northGroup, northButton, startLocating })',
   ].join('\n');
   Object.assign(page, vm.runInNewContext(source, context), {
     state: context.state, project: map.project, tell, press: () => page.locateButton.onclick(),
@@ -2588,6 +2664,35 @@ test('the button for the visitor\'s position shows it, then has the map turn wit
   page.points(200);
   assert.deepEqual([page.bearing, page.looks()], [0, 'follows here']);
   assert.equal(page.off, 0);
+});
+
+// "To this stop" with "My location" (#430): the list is what the visitor is to see, not the map on the move
+test('the position shown for a list of connections leaves the map where it is, until the button is pressed', () => {
+  const page = facingMap();
+  page.startLocating();
+  page.moves(11, 49);
+  assert.deepEqual([page.state.position.lon, page.state.follow, page.centre, page.locateButton.attrs['aria-pressed']], [11, false, [10, 50], 'false']);
+  page.moves(11.001, 49);
+  assert.deepEqual(page.centre, [10, 50]);
+  // (the press then goes there as the first one does, in to where one sees the streets)
+  page.press();
+  assert.deepEqual([page.state.follow, page.locateButton.attrs['aria-pressed'], page.eased.length], [true, 'true', 0]);
+  near(page.centre[0], 11.001);
+});
+
+test('that the position cannot be had is said where it was asked for: in the question, else in the note of the map', () => {
+  for (const [asking, notes, refused] of [[true, [], 'locate.denied'], [false, ['locate.denied'], null]]) {
+    const page = facingMap();
+    page.asking = asking;
+    page.startLocating();
+    page.refuse();
+    assert.deepEqual([page.notes, page.refused, page.state.position, page.off], [notes, refused, null, 1]);
+  }
+  const page = facingMap();
+  page.asking = true;
+  page.startLocating();
+  page.moves(120, 49);
+  assert.deepEqual([page.notes, page.refused, page.state.position], [[], 'locate.outside', null]);
 });
 
 test('a hand that moves or turns the map ends that it turns with the visitor, and one that only holds it does not', () => {
@@ -2925,6 +3030,150 @@ test('the line that says that the map turns stands beside the button, clear of t
   assert.equal(room({ mirrored: false, narrow: false, notch: { left: 47 } }), '267px');
   assert.equal(room({ mirrored: true, narrow: false }), '170px');
   assert.equal(room({ mirrored: true, narrow: false, board: 50 }), '314px');
+});
+
+/**
+ * The parts of app.js that start connections from where the visitor is, with a
+ * page around them that only keeps count: a list from their place (`list`), or
+ * the question where from (`asks`), beside a stop at 11.06, 49.45.
+ */
+function fromWhereOneIs({ later = null, connections = [] } = {}) {
+  const north = (metres) => ({ lat: 49.45 + metres / 111_320, lon: 11.06 });
+  const page = { now: Date.parse('2026-11-16T13:37:00Z') / 1000, draws: 0, fetched: 0, locates: 0, chosen: null, stops: [], north };
+  const goal = { name: 'Ziel', ...north(20_000) };
+  const context = {
+    state: { position: null, pace: 5, asking: null, selection: null }, watch: 1, now: () => page.now, metres: metresBetween,
+    WALK_M: panel.WALK_M, VAGUE_M: panel.VAGUE_M, fromPlace: panel.fromPlace, startFrom: panel.startFrom, connectionsShown: panel.connectionsShown, outOfReach: panel.outOfReach, underWay: () => false,
+    ofJourney: (selection) => ['journeys', 'connection'].includes(selection?.type), journeysContext: () => ({}), t: (key) => key, icon: () => ({}), mdiCrosshairs: '', formatKm: String,
+    goalSearch: { field: { value: '', blur() {} }, listed: [] }, goalKeyboard: false, listResults() {}, sayFound() {}, el: (tag, props) => props,
+    stopsNear: async () => page.stops, chooseEnd: (stop) => { page.chosen = stop.name; context.state.asking = null; }, startLocating: () => { page.locates += 1; }, showLocating() {},
+    // (as the real one does)
+    showSelection: () => { page.draws += 1; context.state.selection.walksShown = page.ownWalks(context.state.selection); }, loadLaterConnections: () => { page.fetched += 1; },
+    setTimeout: (run) => { page.wait = run; }, clearTimeout() {}, Date: { now: () => page.now * 1000 }, JSON, Boolean, Object,
+  };
+  const source = [
+    ...constants(['VAGUE_WAIT_MS']),
+    part('/**\n * What the question where from lists', '/** While the keyboard of a screen is up'), part('// How far from the stop their connections', '/**\n * Opens a connection of the list'),
+    '({ askOwn, placeMoved, placeRefused, placeOf, fromHere, ownWalks, fillUp })',
+  ].join('\n');
+  Object.assign(page, vm.runInNewContext(source, context), {
+    state: context.state,
+    // a position comes, so many metres north of the stop
+    async at(metres, accuracy = 10) {
+      context.state.position = { ...north(metres), accuracy, stale: false };
+      page.placeMoved();
+      await new Promise((done) => setImmediate(done));
+    },
+    list() { context.state.selection = { type: 'journeys', mine: true, start: north(0), goal, filled: 0, data: { from: { name: 'Ab', ...north(0) }, to: goal, connections, later, walk: null } }; },
+    asks() { context.state.asking = { end: 'start', other: goal, own: 'offer', wants: false, said: '', around: [] }; },
+  });
+  return page;
+}
+const leaving = (hhmm, line = 'U1') => {
+  const dep = Date.parse(`2026-11-16T${hhmm}:00Z`) / 1000;
+  return { departure: dep, arrival: dep + 600, changes: 0, legs: [{ kind: 'ride', trip: `${line} ${hhmm}`, line, mode: 'subway', from: { station: 'a', name: 'Ab', dep, depDelay: 0, lat: 49.45, lon: 11.06 }, until: { station: 'b', name: 'An', arr: dep + 600, arrDelay: 0 }, change: null }] };
+};
+
+test('a list from where the visitor is is drawn anew only where their position changes the minutes they walk, also once they are far from its stop', async () => {
+  const page = fromWhereOneIs({ connections: [leaving('14:30')] });
+  page.list();
+  await page.at(200);
+  const { draws } = page;
+  // (a step or two)
+  for (const metres of [201, 203, 202]) await page.at(metres);
+  assert.equal(page.draws, draws);
+  await page.at(500);
+  assert.equal(page.draws, draws + 1);
+  // (gone by train: from now on the connections from that stop, drawn once, and not with every position)
+  for (const metres of [3000, 4000, 5000, 6000]) await page.at(metres);
+  assert.equal(page.placeOf(page.state.selection), null);
+  assert.equal(page.draws, draws + 2);
+});
+
+test('while a list is open a rough position, as the one of the network in a tunnel, does not take the place of the last good one', async () => {
+  const page = fromWhereOneIs({ connections: [leaving('14:30')] });
+  page.list();
+  await page.at(100);
+  const walks = page.ownWalks(page.state.selection);
+  await page.at(1300, 2500);
+  assert.equal(page.ownWalks(page.state.selection), walks);
+  await page.at(1300, 20);
+  assert.notEqual(page.ownWalks(page.state.selection), walks);
+  // (switched off)
+  page.state.position = null;
+  assert.equal(page.placeOf(page.state.selection), null);
+});
+
+test('later connections come by themselves where few are left that the visitor still reaches, however many they no longer do', () => {
+  const page = fromWhereOneIs({ later: 1, connections: ['13:38', '13:39', '13:40', '14:30'].map((at) => leaving(at)) });
+  page.list();
+  const { selection } = page.state;
+  page.state.position = { ...page.north(600), accuracy: 10 };
+  // (all four seen before they went away from the stop)
+  selection.seen = new Set(selection.data.connections.map(panel.connectionKey));
+  const shown = page.fromHere(selection);
+  assert.equal(panel.connectionsShown(shown, page.now).length, 4);
+  page.fillUp(selection, shown);
+  assert.equal(page.fetched, 1);
+});
+
+test('where the position is a rough one, or no stop is near it, a better one offers the visitor\'s own place again and does not take them away', async () => {
+  const page = fromWhereOneIs();
+  page.asks();
+  page.stops = [{ name: 'Halt', metres: 200 }];
+  page.askOwn(true);
+  await page.at(200, 1800);
+  // (waits a while for a better one)
+  assert.equal(page.state.asking.own, 'waiting');
+  page.now += 5;
+  page.wait();
+  await new Promise((done) => setImmediate(done));
+  assert.deepEqual([page.state.asking.own, page.state.asking.said], [null, 'place.vague']);
+  // (as rough as before; then a good one)
+  await page.at(210, 1500);
+  assert.equal(page.state.asking.said, 'place.vague');
+  await page.at(210, 10);
+  assert.deepEqual([page.state.asking.own, page.state.asking.said, page.state.asking.around.length, page.chosen], ['offer', '', 0, null]);
+  // (none within a walk; then in a town)
+  page.stops = [{ name: 'Weit', metres: 1900 }];
+  page.askOwn(true);
+  await new Promise((done) => setImmediate(done));
+  assert.equal(page.state.asking.said, 'place.none');
+  await page.at(300);
+  assert.equal(page.state.asking.said, 'place.none');
+  page.stops = [{ name: 'Halt', metres: 300 }];
+  await page.at(1500);
+  assert.deepEqual([page.state.asking.own, page.state.asking.said, page.chosen], ['offer', '', null]);
+  page.askOwn(true);
+  await new Promise((done) => setImmediate(done));
+  assert.equal(page.chosen, 'Halt');
+});
+
+test('with a position that has grown old the question where from asks the browser anew, which says but once that none comes', () => {
+  const page = fromWhereOneIs();
+  page.asks();
+  page.state.position = { ...page.north(200), accuracy: 10, stale: true };
+  page.askOwn(true);
+  assert.deepEqual([page.locates, page.state.asking.own], [1, 'waiting']);
+  assert.equal(page.placeRefused('locate.failed'), true);
+  assert.deepEqual([page.state.asking.own, page.state.asking.said], ['refused', 'locate.failed']);
+});
+
+test('to and from a stop: two buttons as wide as each other at its foot, the ring of the keys of the band on them; start and destination in a box, each with room for a finger; the visitor\'s own place as the map shows it', () => {
+  const css = read('style.css');
+  assert.match(css, /\.where-foot button \{ display: flex; flex: 1 1 0; [^}]*min-width: 0; min-height: 52px;/);
+  assert.match(css, /\.where-foot button > span \{[^}]*-webkit-line-clamp: 2; \}/);
+  assert.match(css, /\.panel:has\(\.whence-key:focus-visible\) \.way-to, \.panel:has\(\.where-key:focus-visible\) \.way-from \{ outline: 2px solid var\(--accent\);/);
+  assert.match(css, /\.ends \.end \{[^}]*min-height: 44px;/);
+  assert.match(css, /\.ends \.swap \{[^}]*width: 36px; height: 36px;/);
+  assert.match(css, /\.ends \.swap::after \{ content: ""; position: absolute; inset: -4px; \}/);
+  // (the town below the name, as in the search)
+  assert.match(css, /\.ends \.in-town \{ display: grid; \}/);
+  assert.match(css, /span\.here \{[^}]*background: var\(--location\);/);
+  assert.match(css, /@media \(forced-colors: active\) \{ span\.here \{ forced-color-adjust: none; \} \}/);
+  // (nothing turns for those who want less motion; the arrows go the other way where one reads from the right)
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.own\.waiting \.icon \{ animation: none !important; \}/);
+  assert.match(css, /:root\[dir="rtl"\] \.where-foot \.icon \{ transform: scaleX\(-1\); \}/);
 });
 
 test('the cone is drawn anew only where it shows', () => {

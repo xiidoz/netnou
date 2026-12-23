@@ -212,6 +212,22 @@ test('with nothing typed, the favourites come first, those on the map before the
 
 const names = (answer) => answer.stops.map((stop) => stop.name);
 
+test('asked for the stops around the visitor (#430) it says the nearest with their metres, but for the one to go to, beside what is typed meanwhile', async () => {
+  const before = answers.length;
+  tell({ around: { lat: 49.4478, lon: 11.0640 }, except: { name: 'Nürnberg Hbf', lat: 49.44561, lon: 11.08299 }, of: 7 });
+  ask(31, 'fürth');
+  await until(() => answers.length >= before + 2, 'both answers');
+  const [around] = answers.slice(before).filter(({ of }) => of === 7);
+  assert.deepEqual(around.stops.map(({ name, metres }) => [name, Math.round(metres)]), [['Nürnberg Plärrer', 66], ['Fürth Rathaus', 6388]]);
+  assert.deepEqual(around.stops[0].modes, ['subway', 'tram', 'bus']);
+  assert.equal(answers.slice(before).find(({ turn }) => turn === 31).stops[0].name, 'Fürth Rathaus');
+  // (one after the other, each has its answer: none of them is overtaken)
+  tell({ around: { lat: 49.4478, lon: 11.0640 }, except: null, of: 8 });
+  tell({ around: { lat: 49.4776, lon: 10.9886 }, except: null, of: 9 });
+  await until(() => answers.length >= before + 4, 'both answers');
+  assert.deepEqual(answers.slice(before + 2).map(({ of, stops }) => [of, stops[0].name]), [[8, 'Nürnberg Plärrer'], [9, 'Fürth Rathaus']]);
+});
+
 test('the list is kept with its tag; where the network fails, or the server has no timetable yet, the kept one is searched', async () => {
   tell({ forget: true });
   stored.clear();

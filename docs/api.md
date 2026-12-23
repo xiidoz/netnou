@@ -913,7 +913,7 @@ An answer, with the first of its five connections:
           "line": "U1",
           "mode": "subway",
           "to": "Langwasser Süd",
-          "from": { "station": "184577", "name": "Nürnberg Plärrer", "platform": "1", "call": 11, "dep": 1797840240, "depDelay": null },
+          "from": { "station": "184577", "name": "Nürnberg Plärrer", "platform": "1", "call": 11, "dep": 1797840240, "depDelay": null, "lat": 49.44809, "lon": 11.0648 },
           "until": { "station": "184578", "name": "Nürnberg Hbf", "platform": "2", "call": 13, "arr": 1797840480, "arrDelay": 60 },
           "change": null,
           "rideOn": false
@@ -925,7 +925,7 @@ An answer, with the first of its five connections:
           "line": "063",
           "mode": "bus",
           "to": "Warszawa Zachodnia",
-          "from": { "station": "9001", "name": "Nürnberg ZOB", "platform": "", "call": 0, "dep": 1797841200, "depDelay": 0 },
+          "from": { "station": "9001", "name": "Nürnberg ZOB", "platform": "", "call": 0, "dep": 1797841200, "depDelay": 0, "lat": 49.44752, "lon": 11.08636 },
           "until": { "station": "9002", "name": "Regensburg Hbf", "platform": "", "call": 1, "arr": 1797843000, "arrDelay": null },
           "change": 4,
           "rideOn": false
@@ -956,7 +956,7 @@ A ride (`"kind": "ride"`):
 | --- | --- | --- |
 | `trip` | string | the id of the trip, as [`/api/trip`](#get-apitrip) takes it |
 | `line`, `mode`, `to` | string | its line, [mode](#modes) and where it goes, as at a stop of the trip |
-| `from`, `until` | object | where the ride begins and ends: `station`, `name` and `platform` as a stop of a trip has them, `call`, which of the stops of the trip it is, from 0, and `dep` and `arr` as planned, epoch seconds, with `depDelay` and `arrDelay` the delays reported in seconds, `null` where none is |
+| `from`, `until` | object | where the ride begins and ends: `station`, `name` and `platform` as a stop of a trip has them, `call`, which of the stops of the trip it is, from 0, and `dep` and `arr` as planned, epoch seconds, with `depDelay` and `arrDelay` the delays reported in seconds, `null` where none is; `from` with `lat` and `lon` as well, where the platform it leaves from is |
 | `change` | integer or null | the minutes from the minute of the arrival before, and the walk after it, to the minute of this departure, as the page counts the minutes to change from an arrival (#428); `null` for the first ride and for riding on |
 | `rideOn` | boolean | the vehicle of the ride before goes on as this trip (`block_id` in the timetable): the rider stays on, needing no minutes to change |
 | `twoKinds` | `true` | only where the station `from` has the name of the line in more than one kind that day, such as tram 10 and bus 10 |

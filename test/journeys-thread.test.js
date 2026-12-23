@@ -104,7 +104,9 @@ test('questions are answered in the order asked, each for the timetable it was a
   }
 });
 
-test('the same question within the time answers are kept reaches the thread once, and again after it', async () => {
+test('the same question within the time answers are kept reaches the thread once, and again after it', async (t) => {
+  // (the clock by hand: on a busy machine the first answer alone can take longer than one is kept)
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
   const timetable = load();
   const { thread, seen } = watched(() => timetable, { cacheMs: 200 });
   try {
@@ -115,7 +117,7 @@ test('the same question within the time answers are kept reaches the thread once
     assert.equal(seen.questions.length, 1);
     await thread.ask({ ...q, pace: 3 }, null);
     assert.equal(seen.questions.length, 2);
-    await new Promise((resolve) => setTimeout(resolve, 250));
+    t.mock.timers.tick(250);
     await thread.ask(q, null);
     assert.equal(seen.questions.length, 3);
   } finally {
