@@ -221,7 +221,7 @@ export function mergeReadings(readings) {
  */
 export function buildNetworks(readings) {
   const { places, numbers, counts } = mergeReadings(readings);
-  const numberOf = new Int32Array(places.id.length);
+  const numberOf = new Int32Array(places.lat.length);
   return Object.fromEntries(NETS.map((net) => {
     // What each kind of way is on this network: its own, shared with it, or nothing.
     const asOf = readings.map(({ kinds }) => kinds.map((kind) => {
@@ -231,7 +231,7 @@ export function buildNetworks(readings) {
     // (as long as it can be at most: as many nodes and edges as the ways of the network have nodes)
     let most = 0;
     readings.forEach(({ ways }, r) => {
-      for (let w = 0; w < ways.id.length; w++) if (asOf[r][ways.kind[w]] && (!counts[r] || counts[r][w])) most += ways.start[w + 1] - ways.start[w];
+      for (let w = 0; w < ways.kind.length; w++) if (asOf[r][ways.kind[w]] && (!counts[r] || counts[r][w])) most += ways.start[w + 1] - ways.start[w];
     });
     const lat = new Int32Array(most);
     const lon = new Int32Array(most);
@@ -264,7 +264,7 @@ export function buildNetworks(readings) {
       run.length = 0;
     };
     readings.forEach(({ ways, nodes }, r) => {
-      for (let w = 0; w < ways.id.length; w++) {
+      for (let w = 0; w < ways.kind.length; w++) {
         const as = asOf[r][ways.kind[w]];
         if (!as || (counts[r] && !counts[r][w])) continue;
         const { factor, dir, speed } = as;

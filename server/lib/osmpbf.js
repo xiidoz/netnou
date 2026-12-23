@@ -13,6 +13,7 @@
 
 import fs from 'node:fs';
 import zlib from 'node:zlib';
+import { giveBack } from './memory.js';
 import { Reader } from './pb.js';
 
 function readAt(fd, length, pos) {
@@ -158,18 +159,9 @@ class Extract {
   }
 }
 
-/** Sorts numbers and returns the part of them that has each once. */
-function sortedUnique(numbers) {
-  numbers.sort();
-  let count = 0;
-  for (let i = 0; i < numbers.length; i++) if (!i || numbers[i] !== numbers[i - 1]) numbers[count++] = numbers[i];
-  return numbers.subarray(0, count);
-}
-
-/** Where a number is among numbers in order, or would be. */
-function placeAmong(numbers, number) {
-  let low = 0;
-  for (let high = numbers.length; low < high;) {
+/** Where a number is among numbers in order, of those from `low` to `high` - 1, or would be. */
+function placeAmong(numbers, number, low, high) {
+  while (low < high) {
     const middle = (low + high) >> 1;
     if (numbers[middle] < number) low = middle + 1;
     else high = middle;
@@ -178,31 +170,93 @@ function placeAmong(numbers, number) {
 }
 
 /** The same, looked for from a place on: the nodes of a way were mostly mapped one after the other, and so their ids are near each other. */
-function placeNear(numbers, number, near) {
-  const count = numbers.length;
+function placeNear(numbers, number, start, end, near) {
   let low = near;
   let high = near;
   let step = 1;
-  if (near < count && numbers[near] < number) {
-    while (high < count && numbers[high] < number) {
+  if (near < end && numbers[near] < number) {
+    while (high < end && numbers[high] < number) {
       low = high + 1;
       high += step;
       step *= 2;
     }
-    high = Math.min(high, count);
+    high = Math.min(high, end);
   } else {
-    while (low > 0 && numbers[low - 1] >= number) {
+    while (low > start && numbers[low - 1] >= number) {
       high = low - 1;
-      low = Math.max(0, low - 1 - step);
+      low = Math.max(start, low - 1 - step);
       step *= 2;
     }
   }
-  while (low < high) {
-    const middle = (low + high) >> 1;
-    if (numbers[middle] < number) low = middle + 1;
-    else high = middle;
+  return placeAmong(numbers, number, low, high);
+}
+
+const ABOVE = 2 ** 32;
+const NO_PART = { start: 0, end: 0 };
+
+/**
+ * The ids of nodes in their order, each once. They are kept in 32 bits each,
+ * for there are a hundred million of them on the footpaths of all of Germany:
+ * what an id has above those is the same for a whole part of the list, of
+ * which there are four, the ids of OpenStreetMap being at 13 billion.
+ */
+class Ids {
+  /** @param eachId hands every id to the function it is given, the same ones each time, and any of them as often as it likes */
+  constructor(eachId) {
+    this.parts = new Map(); // by what the ids of a part have above 32 bits: where it starts and ends
+    this.above = NaN; // (the part that was asked for last)
+    this.part = NO_PART;
+    let total = 0;
+    eachId((id) => {
+      let part = this.partOf(id);
+      if (part === NO_PART) this.parts.set(this.above, (part = this.part = { start: 0, end: 0 }));
+      part.end++;
+      total++;
+    });
+    const low = new Uint32Array(total);
+    const parts = [...this.parts].sort(([a], [b]) => a - b).map(([, part]) => part);
+    let count = 0;
+    for (const part of parts) {
+      part.start = count;
+      count += part.end;
+      part.end = part.start;
+    }
+    eachId((id) => (low[this.partOf(id).end++] = id));
+    count = 0;
+    for (const part of parts) {
+      const { start, end } = part;
+      low.subarray(start, end).sort();
+      part.start = count;
+      for (let i = start; i < end; i++) if (i === start || low[i] !== low[i - 1]) low[count++] = low[i];
+      part.end = count;
+    }
+    this.low = low;
+    this.length = count;
   }
-  return low;
+
+  /** The part with the ids that have the same above 32 bits as this one: from `start` to `end` - 1 in `low`. */
+  partOf(id) {
+    const above = Math.floor(id / ABOVE);
+    if (above !== this.above) {
+      this.above = above;
+      this.part = this.parts.get(above) ?? NO_PART;
+    }
+    return this.part;
+  }
+
+  /** Which of them an id is that is one of them, looked for from a place on. */
+  indexOf(id, near = 0) {
+    const { start, end } = this.partOf(id);
+    return placeNear(this.low, id >>> 0, start, end, Math.min(Math.max(near, start), end));
+  }
+
+  /** Those that are marked, as they are. */
+  marked(marks, count) {
+    const ids = new Float64Array(count);
+    let n = 0;
+    for (const [above, { start, end }] of [...this.parts].sort(([a], [b]) => a - b)) for (let i = start; i < end; i++) if (marks.has(i)) ids[n++] = above * ABOVE + this.low[i];
+    return ids;
+  }
 }
 
 /** Marks on the numbers from 0 to count - 1, a bit each, and how many there are before one. */
@@ -249,13 +303,14 @@ function ones(word) {
 
 /**
  * Where the nodes with these ids are.
- * @param ids in order, each once
+ * @param ids the Ids of them
  * @param keep (lat, lon) in degrees: whether a node there is wanted
  * @returns { lat, lon, found }: in 1e-7 degrees, and the Marks of those that
  *   the extract has and that are wanted
  */
 function placesOf(extract, ids, keep = () => true) {
   const count = ids.length;
+  const { low } = ids;
   const lat = new Int32Array(count);
   const lon = new Int32Array(count);
   const found = new Marks(count);
@@ -280,15 +335,21 @@ function placesOf(extract, ids, keep = () => true) {
         }
         if (!idDeltas || !latDeltas || !lonDeltas) continue;
         // (the ids of a block go up, as a rule, and with them the place among the wanted ones: it is looked for anew only where they do not)
-        let [id, y, x, at] = [0, 0, 0, -1];
+        let [id, y, x, at] = [0, 0, 0, 0];
+        let part = null;
         while (idDeltas.pos < idDeltas.end) {
           const step = idDeltas.sint();
           id += step;
           y += latDeltas.sint();
           x += lonDeltas.sint();
-          if (at < 0 || step < 0) at = placeAmong(ids, id);
-          while (at < count && ids[at] < id) at++;
-          if (at === count || ids[at] !== id) continue;
+          const own = ids.partOf(id);
+          const lowId = id >>> 0;
+          if (own !== part || step < 0) {
+            part = own;
+            at = placeAmong(low, lowId, part.start, part.end);
+          }
+          while (at < part.end && low[at] < lowId) at++;
+          if (at === part.end || low[at] !== lowId) continue;
           // (what the block counts in is a billionth of a degree times its granularity)
           const [north, east] = [latOffset + granularity * y, lonOffset + granularity * x];
           if (!keep(1e-9 * north, 1e-9 * east)) continue;
@@ -307,6 +368,9 @@ function placesOf(extract, ids, keep = () => true) {
  * nodes: of the ways that have one of the tag `keys` those for which
  * classify(tags) is not null, and of their nodes those for which
  * keepNode(lat, lon), in degrees, is true.
+ * @param ids whether the ids of the ways and of the nodes are wanted, which is
+ *   for putting several extracts together (mergeReadings): they take as much
+ *   memory as the places
  * @returns { kinds, ways: { id, kind, start }, nodes, places }:
  *   - `kinds` what classify gave, each once: a way has the number of its own;
  *   - `places` the nodes that are kept, { id, lat, lon } in the order of their
@@ -315,8 +379,9 @@ function placesOf(extract, ids, keep = () => true) {
  *     nodes[start[w]] to nodes[start[w + 1] - 1], each as its number in
  *     `places`: -1 for one that was not kept, or that the extract does not
  *     have.
+ *   Without `ids`, both `id` are null.
  */
-export function readPbfWays(path, { keys, classify, keepNode = () => true }) {
+export function readPbfWays(path, { keys, classify, keepNode = () => true, ids: withIds = true }) {
   const extract = new Extract(path);
   try {
     const kinds = [];
@@ -367,27 +432,34 @@ export function readPbfWays(path, { keys, classify, keepNode = () => true }) {
           for (let at = refs.pos; at < refs.end; at++) if (refs.buf[at] < 0x80) length++;
           taken.push(refs.buf.subarray(refs.pos, refs.end));
           nodeCount += length;
-          chunk.ids.push(id);
+          if (withIds) chunk.ids.push(id);
           chunk.kinds.push(kindOf.get(text));
           chunk.lengths.push(length);
         }
       }
-      wayCount += chunk.ids.length;
-      chunk.refs = Buffer.concat(taken);
+      wayCount += chunk.kinds.length;
+      // (as lists of numbers of a fixed size, which take a third of what they are gathered in)
+      Object.assign(chunk, { ids: Float64Array.from(chunk.ids), kinds: Uint16Array.from(chunk.kinds), lengths: Uint32Array.from(chunk.lengths) });
+      chunk.refs = new Uint8Array(taken.reduce((sum, refs) => sum + refs.length, 0));
+      let filled = 0;
+      for (const refs of taken) {
+        chunk.refs.set(refs, filled);
+        filled += refs.length;
+      }
       chunks[b] = chunk;
     });
 
     // (the blocks were read from the end: their ways are put in the order of the file)
-    const ways = { id: new Float64Array(wayCount), kind: new Uint16Array(wayCount), start: new Int32Array(wayCount + 1) };
+    const ways = { id: withIds ? new Float64Array(wayCount) : null, kind: new Uint16Array(wayCount), start: new Int32Array(wayCount + 1) };
     let w = 0;
     for (const chunk of chunks) {
       if (!chunk) continue;
-      for (let k = 0; k < chunk.ids.length; k++, w++) {
-        ways.id[w] = chunk.ids[k];
+      for (let k = 0; k < chunk.kinds.length; k++, w++) {
+        if (withIds) ways.id[w] = chunk.ids[k];
         ways.kind[w] = chunk.kinds[k];
         ways.start[w + 1] = ways.start[w] + chunk.lengths[k];
       }
-      chunk.ids = chunk.kinds = null;
+      giveBack(chunk.ids, chunk.kinds);
     }
     /** Hands each node of each way, in the order of the file, to `take` by its id. */
     const eachNode = (take) => {
@@ -400,30 +472,32 @@ export function readPbfWays(path, { keys, classify, keepNode = () => true }) {
     };
 
     // The nodes of the ways in the order of their ids, each once, and each node of a way as its number in them.
-    // (Memory is at its fullest here and while the places are read: the footpaths of all of Germany have a hundred
-    // million nodes, so no list of them is there twice.)
-    const all = new Float64Array(nodeCount);
-    eachNode((id, k) => (all[k] = id));
-    const ids = sortedUnique(all);
+    // (Memory is at its fullest here and while the places are read, with the footpaths of all of Germany.)
+    const ids = new Ids(eachNode);
     const numbers = new Int32Array(nodeCount);
     let near = 0;
-    eachNode((id, k) => (numbers[k] = near = placeNear(ids, id, near)));
-    chunks.length = 0;
+    eachNode((id, k) => (numbers[k] = near = ids.indexOf(id, near)));
+    for (const chunk of chunks) if (chunk) giveBack(chunk.refs, chunk.lengths);
     const { lat, lon, found } = placesOf(extract, ids, keepNode);
     // Of those the ones that are kept, and the nodes of the ways as numbers among those.
     const kept = found.count();
     for (let i = 0, n = 0; i < ids.length; i++) {
       if (!found.has(i)) continue;
-      ids[n] = ids[i];
       lat[n] = lat[i];
       lon[n++] = lon[i];
     }
     for (let k = 0; k < nodeCount; k++) numbers[k] = found.has(numbers[k]) ? found.rank(numbers[k]) : -1;
-    const places = { id: ids.subarray(0, kept), lat: lat.subarray(0, kept), lon: lon.subarray(0, kept) };
+    const places = { id: withIds ? ids.marked(found, kept) : null, lat: lat.subarray(0, kept), lon: lon.subarray(0, kept) };
+    giveBack(ids.low);
     return { kinds, ways, nodes: numbers, places };
   } finally {
     extract.close();
   }
+}
+
+/** Gives the memory of what readPbfWays read back, once something was made of it. */
+export function giveBackReading({ ways, nodes, places }) {
+  giveBack(...Object.values(ways), nodes, ...Object.values(places));
 }
 
 /**
@@ -527,14 +601,9 @@ export function readPbfBoundaries(path, levels) {
     if (!count) return { borders, ways: new Map() };
 
     // The nodes of those ways in the order of their ids, each once, and where each is.
-    const all = new Float64Array(count);
-    count = 0;
-    for (const nodes of nodesOfWay.values()) {
-      if (!nodes) continue;
-      all.set(nodes, count);
-      count += nodes.length;
-    }
-    const ids = sortedUnique(all);
+    const ids = new Ids((take) => {
+      for (const nodes of nodesOfWay.values()) nodes?.forEach((id) => take(id));
+    });
     const { lat, lon, found } = placesOf(extract, ids);
 
     const ways = new Map();
@@ -543,13 +612,14 @@ export function readPbfBoundaries(path, levels) {
       const points = new Int32Array(2 * nodes.length);
       let whole = true;
       for (let i = 0; i < nodes.length && whole; i++) {
-        const at = placeAmong(ids, nodes[i]);
+        const at = ids.indexOf(nodes[i]);
         whole = found.has(at);
         points[2 * i] = lat[at];
         points[2 * i + 1] = lon[at];
       }
       if (whole) ways.set(id, points);
     }
+    giveBack(ids.low, lat, lon);
     return { borders, ways };
   } finally {
     extract.close();

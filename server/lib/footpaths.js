@@ -10,7 +10,8 @@
 
 import { ColumnFile } from './dataset.js';
 import { MinHeap, mergeReadings, simplify } from './network.js';
-import { Marks } from './osmpbf.js';
+import { giveBack } from './memory.js';
+import { Marks, giveBackReading } from './osmpbf.js';
 
 // Bump when footWay or anything in the file changes: the extracts are then
 // read again, and all walks found anew.
@@ -33,8 +34,10 @@ const FOOTPATH = { kind: 'foot' };
 /**
  * Whether one can walk on a way of OpenStreetMap: as its tags say, else by its
  * kind. On a cycleway only where it says so or has a part for those on foot,
- * and on a trunk road only with a pavement. For readPbfWays: one kind for all
- * that one can, null for the others.
+ * and on a trunk road only with a pavement. A street whose pavement one has to
+ * use (foot=use_sidepath), a way of its own beside it, counts as well: the way
+ * is as long, and such a pavement often ends where no other way begins. For
+ * readPbfWays: one kind for all that one can, null for the others.
  */
 export function footWay(tags) {
   const may = MAY.includes(tags.foot);
@@ -43,7 +46,7 @@ export function footWay(tags) {
   const highway = tags.highway?.replace(/_link$/, '');
   if (!FOOT.has(highway)) return null;
   if (may) return FOOTPATH;
-  if (tags.foot === 'no' || tags.foot === 'use_sidepath' || tags.motorroad === 'yes') return null;
+  if (tags.foot === 'no' || tags.motorroad === 'yes') return null;
   const pavement = tags.sidewalk !== undefined && tags.sidewalk !== 'no' && tags.sidewalk !== 'none';
   if (highway === 'cycleway' && tags.segregated === undefined && !pavement) return null;
   if (highway === 'trunk' && !pavement) return null;
@@ -80,9 +83,9 @@ const LEAST = 100;
 export function buildFootpaths(readings, { least = LEAST } = {}) {
   const { places, numbers, counts } = mergeReadings(readings);
   const { lat, lon } = places;
-  // (the ids of the nodes are of no more use, and as large as their places)
-  for (const reading of readings) reading.places = reading.ways.id = null;
-  places.id = null;
+  // (the ids, where there are any, are of no more use, and as large as the places)
+  for (const { ways, places: own } of readings) giveBack(ways.id, ways.kind, own.id);
+  giveBack(places.id);
 
   // Hands the nodes of every way to `take`, cut where one was not kept: a run
   // of them in `run`, with a number k from which on the numbers are its own,
@@ -121,7 +124,7 @@ export function buildFootpaths(readings, { least = LEAST } = {}) {
       met.set(run[i]);
     }
   });
-  met.bits = null;
+  giveBack(met.bits);
   eachRun(() => {
     for (let i = 1, length = 0; i < run.length; i++) {
       length += apart(run[i - 1], run[i]);
@@ -186,6 +189,8 @@ export function buildFootpaths(readings, { least = LEAST } = {}) {
     out.lon[number] = unit(lon[place]) - Math.floor(unit(lon[place]) / TILE) * TILE;
   });
 
+  giveBack(part, size); // (which nodes count, their numbers say from here on)
+
   // How many links and points each tile has, and which points a link goes by.
   const linkStart = new Int32Array(tiles.length + 1);
   const stepStart = new Int32Array(tiles.length + 1);
@@ -236,6 +241,8 @@ export function buildFootpaths(readings, { least = LEAST } = {}) {
     // (at most 6.5 km, which is further than anybody walks here: the last step of a link may be of any length)
     out.length[e] = Math.min(65_535, Math.round(length * 10));
   });
+  giveBack(numberOf, tileOf, nodes.bits, goesBy.bits, lat, lon, ...numbers);
+  readings.forEach(giveBackReading);
   return { tiles, nodeStart, linkStart, stepStart, ...out };
 }
 

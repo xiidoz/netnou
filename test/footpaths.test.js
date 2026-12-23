@@ -54,11 +54,13 @@ test('one walks on footpaths, squares, steps, platforms and streets, and not whe
     { railway: 'platform' }, { public_transport: 'platform' }, { railway: 'platform', access: 'private', foot: 'yes' }, { highway: 'corridor' },
     { highway: 'service', access: 'private', foot: 'permissive' },
     { highway: 'cycleway', foot: 'designated' }, { highway: 'cycleway', segregated: 'yes' },
+    { highway: 'tertiary', foot: 'use_sidepath' }, // (its pavement is a way of its own beside it, which often ends where no other way begins)
     { highway: 'trunk', sidewalk: 'right' }, { highway: 'trunk', foot: 'yes' }, { highway: 'primary', motorroad: 'yes', foot: 'designated' },
   ];
   const no = [
     { highway: 'motorway' }, { highway: 'busway' }, { highway: 'construction' }, { highway: 'proposed' }, { railway: 'rail' }, { public_transport: 'station' }, {},
-    { highway: 'footway', access: 'private' }, { highway: 'service', access: 'no' }, { highway: 'footway', foot: 'no' }, { highway: 'tertiary', foot: 'use_sidepath' },
+    { highway: 'footway', access: 'private' }, { highway: 'service', access: 'no' }, { highway: 'footway', foot: 'no' },
+    { highway: 'trunk', foot: 'use_sidepath' }, { highway: 'service', access: 'private', foot: 'use_sidepath' },
     { highway: 'primary', motorroad: 'yes' }, { highway: 'trunk' }, { highway: 'trunk', sidewalk: 'no' }, { highway: 'cycleway' }, { railway: 'platform', access: 'private' },
   ];
   for (const tags of yes) assert.ok(footWay(tags), JSON.stringify(tags));

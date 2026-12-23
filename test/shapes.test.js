@@ -22,10 +22,10 @@ function tempDir(t) {
 }
 
 /** What readPbfWays reads of an extract made of these nodes and ways. */
-function readMade(dir, nodes, ways, { keepNode, ...options } = {}) {
+function readMade(dir, nodes, ways, { keepNode, ids, ...options } = {}) {
   const file = path.join(dir, `extract-${fs.readdirSync(dir).length}.osm.pbf`);
   fs.writeFileSync(file, makePbf(nodes, ways, [], options));
-  return readPbfWays(file, { keys: ['highway', 'railway', 'route', 'aerialway'], classify: classifyWay, keepNode });
+  return readPbfWays(file, { keys: ['highway', 'railway', 'route', 'aerialway'], classify: classifyWay, keepNode, ids });
 }
 
 const EXTRACT = {
@@ -58,6 +58,28 @@ test('the reader takes the ways that classify keeps, and then the places of just
     assert.deepEqual(Array.from(read.places.lat), [494000000, 494100000, 494200000, 494300000, 494400000, 494500000], label);
     assert.deepEqual(Array.from(read.places.lon), [110000000, 110000000, 110000000, 110100000, 110200000, 110200000], label);
   }
+});
+
+test('nodes whose ids are the same but for what lies above 32 bits are told apart, in the order of their ids', (t) => {
+  const dir = tempDir(t);
+  const [low, high] = [12, 12 + 2 ** 32];
+  const nodes = [[low, 49.1, 11], [13, 49.2, 11], [high, 49.3, 11], [high + 1, 49.4, 11], [2 * 2 ** 32 + 12, 49.5, 11]];
+  const ways = [[1, [high, low, high + 1, 13], { highway: 'residential' }], [2, [2 * 2 ** 32 + 12, 14, high], { highway: 'residential' }]];
+  for (const options of [{ sorted: true }, { backwards: true }]) {
+    const read = readMade(dir, nodes, ways, options);
+    assert.deepEqual(Array.from(read.places.id), nodes.map(([id]) => id));
+    assert.deepEqual(Array.from(read.places.lat), nodes.map(([, lat]) => Math.round(lat * 1e7)));
+    assert.deepEqual(Array.from(read.nodes), [2, 0, 3, 1, 4, -1, 2]);
+  }
+});
+
+test('of a single extract the ids are left out, which only several of them are put together by', (t) => {
+  const dir = tempDir(t);
+  const [without, whole] = [false, true].map((ids) => readMade(dir, EXTRACT.nodes, EXTRACT.ways, { keepNode: inside, ids }));
+  assert.equal(without.places.id, null);
+  assert.equal(without.ways.id, null);
+  assert.deepEqual([without.places.lat, without.places.lon, without.nodes, without.ways.start], [whole.places.lat, whole.places.lon, whole.nodes, whole.ways.start]);
+  assert.deepEqual(buildNetworks([without]), buildNetworks([whole]));
 });
 
 test('the networks of extracts: ways cut where a node is not kept, nodes numbered as they first come up, a way of two extracts once', (t) => {

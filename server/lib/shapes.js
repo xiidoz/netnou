@@ -10,8 +10,9 @@ import { Area, NEAR } from './area.js';
 import { Numbers, readDataset, readDatasetHead, writeDataset } from './dataset.js';
 import { download, publicUrl, reason } from './files.js';
 import { FOOTPATHS_FILE, FOOTPATHS_VERSION, FOOT_KEYS, Footpaths, buildFootpaths, footWay } from './footpaths.js';
+import { giveBack } from './memory.js';
 import { MAIN, NETS, NETWORKS_VERSION, Network, ROADS_AT_ONCE, TILE, buildNetworks, classifyWay, partOf, simplify, tilesOf, windowOf } from './network.js';
-import { readPbfBoundaries, readPbfWays } from './osmpbf.js';
+import { giveBackReading, readPbfBoundaries, readPbfWays } from './osmpbf.js';
 import { NET_OF_MODE, hopKey, routeMode } from './timetable.js';
 import { BORDER_LEVELS, readTowns, townsAmong, writeTowns } from './towns.js';
 
@@ -102,11 +103,16 @@ export async function loadNetworks({ dataDir, urls, area, scope = area.id, maxAg
     }
     onProgress(`reading OSM extract${files.length === 1 ? '' : 's'} (${Math.round(bytes / 1e6)} MB)`);
     const keepNode = (lat, lon) => area.distance(lat, lon) <= NEAR.osm;
+    const ids = files.length > 1;
     const about = { fetchedAt: new Date().toISOString(), area: scope, sources: urls, ...(extent ? { extent: extent.toJSON() } : {}) };
     // (one after the other, what is read for each being larger than what is made of it, and the networks last, which stay in memory)
     const towns = townsAmong(files.map((file) => readPbfBoundaries(file, BORDER_LEVELS)));
-    writeDataset(newFootpaths, { version: FOOTPATHS_VERSION, ...about, ...buildFootpaths(files.map((file) => readPbfWays(file, { keys: FOOT_KEYS, classify: footWay, keepNode }))) });
-    const fresh = { version: NETWORKS_VERSION, ...about, nets: buildNetworks(files.map((file) => readPbfWays(file, { keys: ['highway', 'railway', 'route', 'aerialway'], classify: classifyWay, keepNode }))) };
+    const footpaths = buildFootpaths(files.map((file) => readPbfWays(file, { keys: FOOT_KEYS, classify: footWay, keepNode, ids })));
+    writeDataset(newFootpaths, { version: FOOTPATHS_VERSION, ...about, ...footpaths });
+    giveBack(...Object.values(footpaths));
+    const readings = files.map((file) => readPbfWays(file, { keys: ['highway', 'railway', 'route', 'aerialway'], classify: classifyWay, keepNode, ids }));
+    const fresh = { version: NETWORKS_VERSION, ...about, nets: buildNetworks(readings) };
+    readings.forEach(giveBackReading);
     if (!NETS.some((net) => fresh.nets[net].a.length)) throw new Error('no roads or tracks found in the area; do the extracts in NETNOU_OSM_PBF_URLS cover it?');
     onProgress(`${towns.length} towns in the OSM extracts`);
     // (the networks last: those that are kept have the towns and the footpaths of their reading beside them)
