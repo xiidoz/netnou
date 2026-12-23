@@ -634,7 +634,7 @@ test('connections from where the visitor is are reckoned in the page, and said t
   // as they show, and as the map draws them, from there; an open one whose ride has left from where they set off
   assert.match(app, /if \(type === 'connection' && data && underWay\(data\.connection, now\(\)\)\) return selection\.place \?\? null;/);
   assert.match(app, /if \(ofJourney\(state\.selection\)\) shown = fromHere\(state\.selection\);/);
-  assert.match(app, /const way = connectionWay\(fromHere\(selection\)\);/);
+  assert.match(app, /const shown = fromHere\(selection\);[^;]*= shown;\s*const way = connectionWay\(shown\);/);
   // drawn anew as they move only where that changes the minutes they walk
   assert.match(app, /if \(ownWalks\(selection\) !== selection\.walksShown\) showSelection\(\);/);
   assert.match(app, /state\.selection\.walksShown = ownWalks\(state\.selection\);/);
@@ -714,7 +714,8 @@ test('the timeline of a connection: its rail goes on beside a platform below the
 
 test('the map draws every ride and walk of an open connection, rings its vehicles, and shows the whole of it once, as it does a line (#430)', () => {
   const app = withoutComments(read('app.js'));
-  assert.match(app, /const way = connectionWay\(fromHere\(selection\)\);\s*way\.rides\.forEach\(ride\);\s*walks\.push\(\.\.\.way\.walks\);/);
+  assert.match(app, /const way = connectionWay\(shown\);\s*way\.rides\.forEach\(ride\);\s*walks\.push\(\.\.\.way\.walks\.map\(\(points\) => \(\{ points \}\)\)\);/);
+  assert.match(app, /drawJoins\(\(route\?\.walks \?\? \[\]\)\.map\(\(walk\) => walkLine\(walk, zoom, big, project\)\)\);/);
   assert.match(app, /const chosenIds = chosenTrips\(selection\);\s*const isChosen = \(v\) => chosenIds\.includes\(v\.id\);/);
   assert.match(app, /if \(!selection\?\.fit \|\| !data\.rides\) return;\s*selection\.fit = false;\s*fitPoints\(wholeWay\(data\), glideNow\(\)\);/);
   assert.match(app, /const glideNow = \(\) => \(map\.isStyleLoaded\(\) \? \{\} : \{ duration: 0 \}\);/);
@@ -723,6 +724,27 @@ test('the map draws every ride and walk of an open connection, rings its vehicle
   assert.match(app, /else if \(!selection\.kept\) \{\s*selection\.fit = true;\s*if \(selection\.type === 'connection'\) fitConnection\(selection\.data\);\s*else fitTrip\(\{ \.\.\.selection\.data, now: now\(\) \}\);/);
   // (each of its vehicles is in the answer, as far off as it is)
   assert.match(app, /const picked = chosenTrips\(selection\)\.map\(\(id\) => `&vehicle=\$\{encodeURIComponent\(id\)\}`\)\.join\(''\);/);
+});
+
+test('a walk is drawn along its way, and at the two ends of the connection from and to the mark of the stop (#449)', () => {
+  const app = read('app.js');
+  const part = (from, to) => app.slice(app.indexOf(from), app.indexOf(to, app.indexOf(from)));
+  // (a stop's mark is between its platforms, or from zoom 15 at each of its places)
+  const places = { start: null, goal: [{ lat: 49, lon: 12.1, modes: ['bus'] }, { lat: 49, lon: 12.9, modes: ['tram'] }] };
+  const { routeShown, walkLine } = vm.runInNewContext(`${part('function marksOf(', '/**\n * The line of a walk')}${part('function walkLine(', '/** The dashed lines')}${part('function routeShown(', '/**\n * The ring of the mark')}({ routeShown, walkLine });`, {
+    PLACES_ZOOM: 15, MODES: ['tram', 'bus'], mergePlaces: (marks) => marks, openStop: ({ id }) => ({ id, modes: ['bus'], places: places[id] }),
+    fromHere: ({ data }) => data, placeOf: ({ place }) => place ?? null, connectionWay: panel.connectionWay, pointsOf: panel.pointsOf, Set, Math,
+  });
+  const lineOf = (walk, zoom) => Array.from(walkLine(walk, zoom, false, (lat, lon) => [lon * 10, lat]), ({ x }) => Math.round(x));
+  const [start, goal, near] = [{ id: 'start', lat: 49, lon: 10 }, { id: 'goal', lat: 49, lon: 12.5 }, { lat: 49, lon: 9 }];
+  const ride = { path: [49, 11, 49, 11.5], stops: [{ lat: 49, lon: 11, station: 'a' }, { lat: 49, lon: 11.5, station: 'b' }] };
+  const open = (first) => ({ type: 'connection', data: { from: start, to: goal, place: near, rides: [ride], connection: { legs: [first, { kind: 'ride', mode: 'bus' }, { kind: 'walk', path: [49, 11.5, 49.1, 11.8, 49, 12.2] }] } } });
+  const [there, on] = routeShown(open({ kind: 'walk', path: [49, 10.2, 49, 11] })).walks;
+  assert.deepEqual([lineOf(there, 12), lineOf(on, 12), lineOf(on, 16)], [[100, 102, 110], [115, 118, 122, 125], [115, 118, 122, 121]]);
+  // (from where the visitor is there is no mark of a stop to come from)
+  assert.deepEqual(lineOf(routeShown(open({ kind: 'walk', own: true })).walks[0], 12), [90, 110]);
+  const list = (more, walk) => routeShown({ type: 'journeys', data: { from: start, to: goal, walk }, ...more }).walks.map((shown) => lineOf(shown, 12));
+  assert.deepEqual(Array.from(list({}, { path: [49, 10.1, 49, 12.4] })), [[100, 101, 124, 125]]);
 });
 
 test('beside an open connection the map fades all vehicles but those it rides with and those on the stretches it takes, which lie over the others and win a tap (#430)', () => {

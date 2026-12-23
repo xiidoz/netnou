@@ -1138,6 +1138,25 @@ function marksOf(station, places, zoom, big, project) {
   }), big, MODES);
 }
 
+/**
+ * The line of a walk on the screen (routeShown): along its way, and where it
+ * begins or ends at a stop with a mark of its own on to that mark, or to that
+ * of its places it is nearest to.
+ * @returns [{ x, y }, …]
+ */
+function walkLine({ points, from, to }, zoom, big, project) {
+  const line = points.map(({ lat, lon }) => {
+    const [x, y] = project(lat, lon);
+    return { x, y };
+  });
+  const markOf = (stop, { x, y }) => {
+    const { modes, places } = openStop(stop);
+    const far = (mark) => Math.hypot(mark.x - x, mark.y - y);
+    return marksOf({ lat: stop.lat, lon: stop.lon, modes }, places, zoom, big, project).reduce((best, mark) => (far(mark) < far(best) ? mark : best));
+  };
+  return [...(from ? [markOf(from, line[0])] : []), ...line, ...(to ? [markOf(to, line.at(-1))] : [])];
+}
+
 /** The dashed lines that join the marks of a station (#234), and those of the walks of a connection: dark on the light map, light on the dark one. */
 function drawJoins(lines) {
   if (!lines.length) return;
@@ -1197,8 +1216,11 @@ function stationShown(station, zoom) {
  * of its station, or for a line, whose route has the places of its stations
  * alone, that place, as api/stations has it too. Null where nothing with a
  * route is selected.
+ * A walk from or to one of the two stops the connection is between has that
+ * stop with it (`from`, `to`): it goes on to the mark of it, which is not
+ * where its platforms are.
  * @param selection state.selection
- * @returns { parts: [{ paths, mode, stops: [{ lat, lon, key }], keyOf, calls }], walks: [[{ lat, lon }, …]] } or null
+ * @returns { parts: [{ paths, mode, stops: [{ lat, lon, key }], keyOf, calls }], walks: [{ points: [{ lat, lon }, …], from, to }] } or null
  */
 function routeShown(selection) {
   const parts = [];
@@ -1206,12 +1228,16 @@ function routeShown(selection) {
   const ride = ({ path, stops, mode }) => parts.push({ paths: [path], mode, stops: stops.map(({ lat, lon, station }) => ({ lat, lon, key: station })), keyOf: (station) => station.id });
   if (selection?.type === 'trip' && selection.data) ride(selection.data);
   else if (selection?.type === 'connection' && selection.data) {
-    const way = connectionWay(fromHere(selection));
+    const shown = fromHere(selection);
+    const { from, to, connection: { legs } } = shown;
+    const way = connectionWay(shown);
     way.rides.forEach(ride);
-    walks.push(...way.walks);
+    walks.push(...way.walks.map((points) => ({ points })));
+    if (walks.length && legs[0].kind === 'walk' && !legs[0].own) walks[0].from = from;
+    if (walks.length && legs.at(-1).kind === 'walk') walks.at(-1).to = to;
   } else if (selection?.type === 'journeys' && selection.data) {
     const { place, from, to, walk } = fromHere(selection);
-    if (walk) walks.push(walk.path ? pointsOf(walk.path) : [place ?? from, to]);
+    if (walk) walks.push({ points: walk.path ? pointsOf(walk.path) : [place ?? from, to], from: place ? null : from, to });
   }
   else if (selection?.type === 'line' && selection.route) {
     const { paths, stations } = selection.route;
@@ -1347,16 +1373,13 @@ function draw() {
     ctx.stroke();
     ctx.globalAlpha = 1;
   }
-  drawJoins((route?.walks ?? []).map((points) => points.map(({ lat, lon }) => {
-    const [x, y] = project(lat, lon);
-    return { x, y };
-  })));
+  const big = zoom >= 15; // (the marks of the stops)
+  drawJoins((route?.walks ?? []).map((walk) => walkLine(walk, zoom, big, project)));
   const routeParts = zoom >= ROUTE_STOPS_ZOOM ? route?.parts ?? [] : [];
   // (the stops with the ring of an open one, below: the one a trip or line was opened from, the two ends of a connection)
   const ends = selection?.type === 'connection' && selection.data ? [selection.data.from.id, selection.data.to.id] : [];
   const isOpen = (id) => ends.includes(id) || id === selection?.fromStop?.id;
 
-  const big = zoom >= 15;
   const above = zoom < ALL_STATIONS_ZOOM;
   const shownFavourites = FIXED ? [] : favourites.stops; // (a screen on a wall shows what its address says)
   const isFavouriteStop = (stop) => shownFavourites.some((kept) => sameStop(kept, stop));
