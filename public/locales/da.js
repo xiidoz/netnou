@@ -329,6 +329,7 @@ export default {
   'place.vague': 'Din placering kendes kun omtrentligt.',
   'place.none': 'Intet stoppested inden for {count} min til fods.',
   'place.farther': 'Det nærmeste stoppested ligger {count} min væk til fods.',
+  'place.beyond': 'Det nærmeste stoppested med forbindelser ligger {count} min væk til fods.',
   'journeys.to': 'Til {stop}',
   'journeys.startSaid': 'Start: {stop}, ændr',
   'journeys.goalSaid': 'Destination: {stop}, ændr',

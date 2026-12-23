@@ -329,6 +329,7 @@ export default {
   'place.vague': '現在地はおおよその位置しかわかりません。',
   'place.none': '徒歩{count}分以内に停留所がありません。',
   'place.farther': '最寄りの停留所まで徒歩{count}分です。',
+  'place.beyond': '経路のある最寄りの停留所まで徒歩{count}分です。',
   'journeys.to': '{stop}へ',
   'journeys.startSaid': '出発地：{stop}、変更',
   'journeys.goalSaid': '目的地：{stop}、変更',

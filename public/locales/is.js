@@ -329,6 +329,7 @@ export default {
   'place.vague': 'Staðsetning þín er aðeins þekkt í grófum dráttum.',
   'place.none': 'Engin biðstöð í innan við {count} mín. göngufjarlægð.',
   'place.farther': 'Næsta biðstöð er í {count} mín. göngufjarlægð.',
+  'place.beyond': 'Næsta biðstöð með ferðum er í {count} mín. göngufjarlægð.',
   'journeys.to': 'Til {stop}',
   'journeys.startSaid': 'Upphafsstaður: {stop}, breyta',
   'journeys.goalSaid': 'Áfangastaður: {stop}, breyta',

@@ -328,6 +328,7 @@ export default {
   'place.vague': 'Vendndodhja jote njihet vetëm përafërsisht.',
   'place.none': 'Asnjë stacion brenda {count} min në këmbë.',
   'place.farther': 'Stacioni më i afërt është {count} min në këmbë.',
+  'place.beyond': 'Stacioni më i afërt me lidhje është {count} min në këmbë.',
   'journeys.to': 'Për në {stop}',
   'journeys.startSaid': 'Nisja: {stop}, ndrysho',
   'journeys.goalSaid': 'Destinacioni: {stop}, ndrysho',

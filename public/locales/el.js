@@ -329,6 +329,7 @@ export default {
   'place.vague': 'Η τοποθεσία σας είναι γνωστή μόνο κατά προσέγγιση.',
   'place.none': 'Καμία στάση σε απόσταση {count} λεπ. με τα πόδια.',
   'place.farther': 'Η πλησιέστερη στάση είναι {count} λεπ. με τα πόδια.',
+  'place.beyond': 'Η πλησιέστερη στάση με δρομολόγια είναι {count} λεπ. με τα πόδια.',
   'journeys.to': 'Προς {stop}',
   'journeys.startSaid': 'Αφετηρία: {stop}, αλλαγή',
   'journeys.goalSaid': 'Προορισμός: {stop}, αλλαγή',

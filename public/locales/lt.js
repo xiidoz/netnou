@@ -328,6 +328,7 @@ export default {
   'place.vague': 'Jūsų vieta žinoma tik apytiksliai.',
   'place.none': 'Nėra stotelės, pasiekiamos per {count} min. pėsčiomis.',
   'place.farther': 'Iki artimiausios stotelės {count} min. pėsčiomis.',
+  'place.beyond': 'Iki artimiausios stotelės su maršrutais {count} min. pėsčiomis.',
   'journeys.to': 'Į stotelę {stop}',
   'journeys.startSaid': 'Pradžia: {stop}, keisti',
   'journeys.goalSaid': 'Kelionės tikslas: {stop}, keisti',

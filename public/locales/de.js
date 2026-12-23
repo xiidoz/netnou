@@ -334,6 +334,7 @@ export default {
   'place.vague': 'Dein Standort ist nur ungefähr bekannt.',
   'place.none': 'Keine Haltestelle in {count} min zu Fuß.',
   'place.farther': 'Die nächste Haltestelle ist {count} min zu Fuß entfernt.',
+  'place.beyond': 'Die nächste Haltestelle mit Verbindungen ist {count} min zu Fuß entfernt.',
   'journeys.to': 'Nach {stop}',
   'journeys.startSaid': 'Start: {stop}, ändern',
   'journeys.goalSaid': 'Ziel: {stop}, ändern',

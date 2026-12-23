@@ -329,6 +329,7 @@ export default {
   'place.vague': '只能大致确定当前位置。',
   'place.none': '步行{count}分钟内没有站点。',
   'place.farther': '最近的站点需步行{count}分钟。',
+  'place.beyond': '有路线可达的最近站点需步行{count}分钟。',
   'journeys.to': '前往{stop}',
   'journeys.startSaid': '起点：{stop}，更改',
   'journeys.goalSaid': '终点：{stop}，更改',

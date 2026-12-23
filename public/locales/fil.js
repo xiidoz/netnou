@@ -329,6 +329,7 @@ export default {
   'place.vague': 'Tinatayang lokasyon mo lang ang alam.',
   'place.none': 'Walang hintuan sa loob ng {count} min na lakad.',
   'place.farther': 'Ang pinakamalapit na hintuan ay {count} min na lakad.',
+  'place.beyond': 'Ang pinakamalapit na hintuang may biyahe ay {count} min na lakad.',
   'journeys.to': 'Papuntang {stop}',
   'journeys.startSaid': 'Simula: {stop}, baguhin',
   'journeys.goalSaid': 'Destinasyon: {stop}, baguhin',

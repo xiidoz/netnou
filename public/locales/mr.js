@@ -329,6 +329,7 @@ export default {
   'place.vague': 'तुमचे स्थान फक्त अंदाजे माहीत आहे.',
   'place.none': 'चालत {count} मिनिटांच्या आत थांबा नाही.',
   'place.farther': 'सर्वात जवळचा थांबा चालत {count} मिनिटांवर आहे.',
+  'place.beyond': 'मार्ग असलेला सर्वात जवळचा थांबा चालत {count} मिनिटांवर आहे.',
   'journeys.to': '{stop} पर्यंत',
   'journeys.startSaid': 'सुरुवात: {stop}, बदला',
   'journeys.goalSaid': 'ठिकाण: {stop}, बदला',

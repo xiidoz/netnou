@@ -328,6 +328,7 @@ export default {
   'place.vague': 'Mahali ulipo panajulikana kwa makadirio tu.',
   'place.none': 'Hakuna kituo ndani ya dak {count} kwa miguu.',
   'place.farther': 'Kituo kilicho karibu zaidi kiko dak {count} kwa miguu.',
+  'place.beyond': 'Kituo kilicho karibu zaidi chenye safari kiko dak {count} kwa miguu.',
   'journeys.to': 'Kwenda {stop}',
   'journeys.startSaid': 'Mwanzo: {stop}, badilisha',
   'journeys.goalSaid': 'Mwisho: {stop}, badilisha',

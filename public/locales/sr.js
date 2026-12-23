@@ -329,6 +329,7 @@ export default {
   'place.vague': 'Ваша локација је позната само приближно.',
   'place.none': 'Нема стајалишта унутар {count} мин пешке.',
   'place.farther': 'Најближе стајалиште је удаљено {count} мин пешке.',
+  'place.beyond': 'Најближе стајалиште са везама је удаљено {count} мин пешке.',
   'journeys.to': 'До {stop}',
   'journeys.startSaid': 'Полазиште: {stop}, промени',
   'journeys.goalSaid': 'Одредиште: {stop}, промени',

@@ -329,6 +329,7 @@ export default {
   'place.vague': 'Vị trí của bạn chỉ được biết gần đúng.',
   'place.none': 'Không có trạm dừng nào trong vòng {count} phút đi bộ.',
   'place.farther': 'Trạm dừng gần nhất cách {count} phút đi bộ.',
+  'place.beyond': 'Trạm dừng gần nhất có hành trình cách {count} phút đi bộ.',
   'journeys.to': 'Đến {stop}',
   'journeys.startSaid': 'Điểm đi: {stop}, thay đổi',
   'journeys.goalSaid': 'Điểm đến: {stop}, thay đổi',

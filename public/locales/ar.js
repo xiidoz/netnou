@@ -328,6 +328,7 @@ export default {
   'place.vague': 'موقعك معروف بشكل تقريبي فقط.',
   'place.none': 'لا توجد محطة على بُعد {count} د سيرًا.',
   'place.farther': 'أقرب محطة على بُعد {count} د سيرًا.',
+  'place.beyond': 'أقرب محطة بها رحلات على بُعد {count} د سيرًا.',
   'journeys.to': 'إلى {stop}',
   'journeys.startSaid': 'البداية: {stop}، تغيير',
   'journeys.goalSaid': 'الوجهة: {stop}، تغيير',

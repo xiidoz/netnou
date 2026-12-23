@@ -89,6 +89,23 @@ test('a list asked for again keeps the later ones shown before, none twice and n
   assert.deepEqual(mergeConnections(null, first), first);
 });
 
+test('what an answer has beside its connections goes along with them, and is not listed as one of them (#449)', () => {
+  const at = (hhmm, line = 'U1') => connection(ride(line, 'subway', hhmm, '15:00'));
+  const [a, b, c, d] = ['13:40', '13:50', '14:00', '14:10'].map((hhmm) => at(hhmm));
+  const [p, q, r] = ['13:41', '14:01', '14:11'].map((hhmm) => at(hhmm, 'B'));
+  const first = answer([a, b], { also: [p], later: T('13:51') });
+  const more = appendConnections(first, answer([c, d], { also: [q, r, c], later: T('14:12') }));
+  assert.deepEqual([more.connections, more.also], [[a, b, c, d], [p, q, r]]);
+  // (13:40 and 13:41 have left; the new answer reaches to 14:00)
+  const again = mergeConnections(more, answer([b, c], { also: [], later: T('14:01') }));
+  assert.deepEqual([again.connections, again.also], [[b, c, d], [q, r]]);
+  // (one that the new answer has among its connections is not there twice)
+  assert.deepEqual(mergeConnections(more, answer([b, q], { also: [], later: T('14:01') })).also, [r]);
+  // (an answer kept from before there were any)
+  assert.deepEqual(appendConnections(answer([a]), answer([b])).also, []);
+  assert.equal(html(journeyLists(first, drawing())), html(journeyLists(answer([a, b], { later: T('13:51') }), drawing())));
+});
+
 test('a connection goes half a minute after it has left, by the minute it is shown to leave in', () => {
   const data = answer([BUS_THEN_S1, WALK_THEN_S1]);
   assert.equal(connectionsShown(data, T('13:47') + 30).length, 2);
@@ -154,7 +171,7 @@ test('a destination in walking distance has the walk first; without any connecti
   const first = html(journeyLists(answer([DIRECT], near), drawing()));
   assert.match(first, /^<ul class="rows journeys"><li><button type="button" class="row journey walk-only" data-focus="walk"><svg[^>]*><path[^>]*><\/path><\/svg><span aria-hidden="true"><b>7 min walk<\/b> · 510 m<\/span><span class="spoken">7 minutes&#39; walk, 510 m<\/span><\/button><\/li><li><button/);
   const only = html(journeyLists(answer([], { ...near, later: null }), drawing()));
-  assert.ok(only.includes('walk-only') && only.includes('<p class="panel-empty">No connections to Erlangen found in the next 24 hours.</p><button type="button" class="retry" data-focus="other">Another destination</button>'), only);
+  assert.ok(only.includes('walk-only') && only.includes('<p class="panel-empty none">No connections to Erlangen found in the next 24 hours.</p><button type="button" class="retry" data-focus="other">Another destination</button>'), only);
 });
 
 test('the end of the list: the later ones, that they are on their way, that they come once back online, or nothing', () => {
@@ -205,7 +222,7 @@ test('the head of the list: start and destination in a box, each a button that c
 // The rider's place never reaches the server: it answers from the stop next
 // to it, and the page puts the walk from the place before the first ride.
 const HERE = { lat: 49.4500, lon: 11.0600 };
-const SET = { pace: 5, walk: 10 }; // (their walking pace and longest walk)
+const SET = { pace: 5, walk: 10, now: T('13:37') }; // (their walking pace and longest walk, and the time)
 const from = (one, k, place) => { const { legs } = one; const i = legs.indexOf(legs.filter((leg) => leg.kind === 'ride')[k]); return { ...one, legs: legs.with(i, { ...legs[i], from: { ...legs[i].from, ...place } }) }; };
 // (186 m north of the rider: 3 minutes at 5 km/h, 240 m)
 const NEAR = { lat: 49.4500 + 186 / 111_320, lon: 11.0600 };
@@ -254,11 +271,17 @@ test('from where the rider is the list goes by when to set off, and has the walk
   assert.deepEqual([alone(further), alone(further, { ...SET, walk: 15 })], [null, { metres: 910, minutes: 11 }]);
 });
 
-/** A list from the rider's place, asked from a stop `start` metres north of them, whose rides leave so many metres north: those of 'start' from the stop itself. */
-const listFrom = (start, rides, set = {}, more = {}) => {
+/**
+ * A list from the rider's place, asked from a stop `start` metres north of them, whose rides leave so many metres north:
+ * those of 'start' from the stop itself. A minute apart from 14:20 on, or [metres, leaves, arrives].
+ */
+const listFrom = (start, rides, set = {}, { also = [], ...more } = {}) => {
   const place = (metres) => ({ lat: 49.4500 + metres / 111_320, lon: 11.0600 });
-  const connections = rides.map((metres, k) => from(connection(ride(`${metres}`, 'bus', `14:${20 + k}`, '14:50')), 0, { ...place(metres), ...(metres === start || Math.abs(metres - start) === 20 ? { station: 'start' } : {}) }));
-  return fromPlace({ ...answer(connections, more), from: { id: 'start', name: 'Ab', ...place(start) }, to: { id: 'z', name: 'Ziel', ...place(more.goal ?? 9000) } }, HERE, { ...SET, ...set });
+  const connectionsOf = (list) => list.map((one, k) => {
+    const [metres, leaves, arrives] = [one, `14:${20 + k}`, '14:50'].map((usual, i) => [one].flat()[i] ?? usual);
+    return from(connection(ride(`${metres}`, 'bus', leaves, arrives)), 0, { ...place(metres), ...(metres === start || Math.abs(metres - start) === 20 ? { station: 'start' } : {}) });
+  });
+  return fromPlace({ ...answer(connectionsOf(rides), { also: connectionsOf(also), ...more }), from: { id: 'start', name: 'Ab', ...place(start) }, to: { id: 'z', name: 'Ziel', ...place(more.goal ?? 9000) } }, HERE, { ...SET, ...set });
 };
 const lines = ({ connections }) => connections.map(({ legs }) => legs.find(({ kind }) => kind === 'ride').line);
 
@@ -286,12 +309,60 @@ test('where nothing leaves within the longest walk of the rider, what there is i
   // (the nearest stop has no ride of its own there: from the next one, 15 minutes away)
   const only = (settled, more) => listFrom(186, [900, 1000], { mine: 186, settled }, more);
   assert.deepEqual([lines(only(false)), lines(only(true))], [[], ['900', '1000']]);
-  assert.equal(only(true).farther, null);
+  // (which the list says: the nearest stop with connections is 15 minutes away)
+  assert.deepEqual([only(false), only(true)].map(({ farther, beyond }) => [farther, beyond]), [[null, false], [15, true]]);
+  // (also where the nearest one, without any, is 14 minutes away: not that it is)
+  const both = listFrom(860, [1000], { mine: 860, settled: true });
+  assert.deepEqual([lines(both), both.farther, both.beyond], [['1000'], 16, true]);
+  assert.equal(listFrom(860, [860], { mine: 860, settled: true }).beyond, false);
+  // (once it has shown them they stay while later ones are on their way, and those come after them)
+  const seen = new Set(['900-14:20 s-900', '1000-14:21 s-1000']);
+  const [asking, more] = [false, true].map((settled) => listFrom(186, [900, 1000, 1100], { mine: 186, seen, settled }));
+  assert.deepEqual([lines(asking), asking.farther, asking.beyond], [['900', '1000'], 15, true]);
+  assert.deepEqual(lines(more), ['900', '1000', '1100']);
+  // (and beside one that is near enough, as it comes, without a word)
+  const near = listFrom(186, [900, 1000, 186, 1100], { mine: 186, seen, settled: true });
+  assert.deepEqual([lines(near), near.farther, near.beyond], [['900', '1000', '186'], null, false]);
   // (and the walk alone, up to half an hour, where that is all)
   const walkOnly = (goal, settled) => listFrom(186, [], { mine: 186, settled }, { goal }).walk;
   assert.deepEqual([walkOnly(900, false), walkOnly(900, true), walkOnly(1924, true)], [null, { metres: 1170, minutes: 15 }, null]);
   // (where the nearest stop is further than the destination, that is a walk like the one there)
   assert.deepEqual(listFrom(900, [900], { mine: 900 }, { goal: -700 }).walk, { metres: 910, minutes: 11 });
+});
+
+test('what counts is what the rider can still reach: those near enough that leave before they are there leave the list to the ones further away, and the walk (#449)', () => {
+  // (606 m are 10 minutes: too late for 13:45, but for 13:47)
+  const at = (leaves, settled = true) => listFrom(186, [[606, leaves], [900, '14:30']], { mine: 186, settled });
+  assert.deepEqual(['13:45', '13:47'].map((leaves) => connectionsShown(at(leaves), T('13:37')).length), [1, 1]);
+  assert.deepEqual(['13:45', '13:47'].map((leaves) => [at(leaves).farther, at(leaves).beyond]), [[15, true], [null, false]]);
+  assert.deepEqual(connectionsShown(at('13:45', false), T('13:37')), []);
+  // (the walk to a destination 15 minutes away, where none can be reached)
+  const walkTo = (leaves) => listFrom(186, [[606, leaves]], { mine: 186, settled: true }, { goal: 900 }).walk?.minutes ?? null;
+  assert.deepEqual([walkTo('13:45'), walkTo('13:47')], [15, null]);
+});
+
+test('from where the rider is the list has what the answer has beside its connections, where no connection of it does as well (#449)', () => {
+  // (the server is asked from the stop 186 m away: from the one 900 m away one leaves later and is there sooner, which is too
+  // far for the rider at 10 minutes, not at 15)
+  const also = [[186, '14:20', '15:00']];
+  const list = (walk, more = {}) => lines(listFrom(186, [[900, '14:35', '14:50']], { mine: 186, walk, ...more }, { also }));
+  assert.deepEqual([list(10), list(15)], [['186'], ['900']]);
+  // (once shown, it stays)
+  assert.deepEqual(list(15, { seen: new Set(['186-14:20 start']) }), ['900', '186']);
+  // (nor is it left out where it is there sooner, leaves later or needs fewer changes)
+  const beside = (one, two, changes = 0) => {
+    const data = { ...answer([from(connection(ride('X', 'bus', ...one)), 0, FAR)], { also: [from(connection(ride('S', 'bus', ...two)), 0, NEAR)] }) };
+    data.connections[0].changes = changes;
+    return lines(fromPlace(data, HERE, SET)).length;
+  };
+  assert.deepEqual([beside(['14:20', '14:50'], ['14:10', '14:55']), beside(['14:20', '14:50'], ['14:10', '14:49']), beside(['14:20', '14:50'], ['14:14', '14:55']), beside(['14:20', '14:50'], ['14:10', '14:55'], 1)], [1, 2, 2, 2]);
+  // (those that begin with a longer walk, where there are no connections: as those, once no later ones are looked for)
+  const longer = (settled) => { const { farther, beyond, ...data } = listFrom(186, [], { mine: 186, settled }, { also: [900, 700], later: null }); return [lines(data), farther, beyond]; };
+  assert.deepEqual([longer(false), longer(true)], [[[], null, false], [['900', '700'], 11, true]]);
+  // (nor is any more than half an hour away: 1923 m at 5 km/h)
+  assert.deepEqual(lines(listFrom(186, [], { mine: 186, settled: true }, { also: [1923, 1930] })), ['1923']);
+  // (one near enough to the rider, though not to the stop they are asked from, at once)
+  assert.deepEqual(lines(listFrom(186, [], { mine: 186 }, { also: [-606] })), ['-606']);
 });
 
 test('the nearest stop further away than the longest walk is said in the head of the list, with a sign (#449)', () => {
@@ -300,6 +371,10 @@ test('the nearest stop further away than the longest walk is said in the head of
   assert.match(out, /<\/button><\/p><p class="farther"><svg class="icon"[^>]*><path[^>]*><\/path><\/svg><span>The nearest stop is a 14 min walk away\.<\/span><\/p>/);
   assert.ok(head(listFrom(860, [860], { mine: 860 }), words(de, 'de')).includes('<span>Die nächste Haltestelle ist 14 min zu Fuß entfernt.</span>'));
   assert.doesNotMatch(head(listFrom(186, [186], { mine: 186 })), /farther/);
+  // (and where the nearest one has no connection, or none near enough has, how far one goes for them)
+  const beyond = listFrom(186, [860], { mine: 186, settled: true });
+  assert.ok(head(beyond).includes('</svg><span>The nearest stop with connections is a 14 min walk away.</span></p>'), head(beyond));
+  assert.ok(head(beyond, words(de, 'de')).includes('<span>Die nächste Haltestelle mit Verbindungen ist 14 min zu Fuß entfernt.</span>'));
 });
 
 test('a rider within 30 m of where a ride leaves is there already, as a phone knows its place no better; and no connection from where they are walks as far as going all the way on foot', () => {

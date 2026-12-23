@@ -329,6 +329,7 @@ export default {
   'place.vague': 'Cihê te tenê bi texmînî tê zanîn.',
   'place.none': 'Di nav {count} deq bi peyatî de rawestgeh tune.',
   'place.farther': 'Rawestgeha herî nêzîk {count} deq bi peyatî dûr e.',
+  'place.beyond': 'Rawestgeha herî nêzîk a bi girêdan {count} deq bi peyatî dûr e.',
   'journeys.to': 'Ber bi {stop}',
   'journeys.startSaid': 'Destpêk: {stop}, biguherîne',
   'journeys.goalSaid': 'Armanc: {stop}, biguherîne',

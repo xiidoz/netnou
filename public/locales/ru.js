@@ -329,6 +329,7 @@ export default {
   'place.vague': 'Ваше местоположение известно лишь приблизительно.',
   'place.none': 'Нет остановок в пределах {count} мин пешком.',
   'place.farther': 'До ближайшей остановки {count} мин пешком.',
+  'place.beyond': 'До ближайшей остановки, откуда есть маршруты, {count} мин пешком.',
   'journeys.to': 'До {stop}',
   'journeys.startSaid': 'Откуда: {stop}, изменить',
   'journeys.goalSaid': 'Куда: {stop}, изменить',

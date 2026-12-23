@@ -328,6 +328,7 @@ export default {
   'place.vague': 'An san wurinka a kiyasce kawai.',
   'place.none': 'Babu tasha cikin tafiyar minti {count} a ƙafa.',
   'place.farther': 'Tasha mafi kusa tana da nisan minti {count} a ƙafa.',
+  'place.beyond': 'Tasha mafi kusa mai hanyar tafiya tana da nisan minti {count} a ƙafa.',
   'journeys.to': 'Zuwa {stop}',
   'journeys.startSaid': 'Mafari: {stop}, canza',
   'journeys.goalSaid': 'Wurin zuwa: {stop}, canza',

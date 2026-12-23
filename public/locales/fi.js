@@ -329,6 +329,7 @@ export default {
   'place.vague': 'Sijaintisi tiedetään vain suunnilleen.',
   'place.none': 'Ei pysäkkiä alle {count} minuutin kävelymatkan päässä.',
   'place.farther': 'Lähin pysäkki on {count} minuutin kävelymatkan päässä.',
+  'place.beyond': 'Lähin pysäkki, jolta on yhteyksiä, on {count} minuutin kävelymatkan päässä.',
   'journeys.to': 'Määränpää {stop}',
   'journeys.startSaid': 'Lähtöpaikka: {stop}, muuta',
   'journeys.goalSaid': 'Määränpää: {stop}, muuta',

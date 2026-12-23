@@ -329,6 +329,7 @@ export default {
   'place.vague': 'Twoja lokalizacja jest znana tylko w przybliżeniu.',
   'place.none': 'Brak przystanku w zasięgu {count} min pieszo.',
   'place.farther': 'Najbliższy przystanek jest {count} min pieszo stąd.',
+  'place.beyond': 'Najbliższy przystanek z połączeniami jest {count} min pieszo stąd.',
   'journeys.to': 'Do {stop}',
   'journeys.startSaid': 'Początek: {stop}, zmień',
   'journeys.goalSaid': 'Cel: {stop}, zmień',

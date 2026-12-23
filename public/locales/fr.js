@@ -328,6 +328,7 @@ export default {
   'place.vague': 'Votre position n’est connue qu’approximativement.',
   'place.none': 'Aucun arrêt à moins de {count} min à pied.',
   'place.farther': 'L’arrêt le plus proche est à {count} min à pied.',
+  'place.beyond': 'L’arrêt le plus proche avec des itinéraires est à {count} min à pied.',
   'journeys.to': 'Vers {stop}',
   'journeys.startSaid': 'Départ : {stop}, modifier',
   'journeys.goalSaid': 'Destination : {stop}, modifier',

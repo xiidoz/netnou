@@ -328,6 +328,7 @@ export default {
   'place.vague': 'La teva ubicació només es coneix aproximadament.',
   'place.none': 'No hi ha cap parada a menys de {count} min a peu.',
   'place.farther': 'La parada més propera és a {count} min a peu.',
+  'place.beyond': 'La parada més propera amb trajectes és a {count} min a peu.',
   'journeys.to': 'A {stop}',
   'journeys.startSaid': 'Origen: {stop}, canvia-ho',
   'journeys.goalSaid': 'Destinació: {stop}, canvia-ho',

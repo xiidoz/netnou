@@ -329,6 +329,7 @@ export default {
   'place.vague': 'Din position är bara ungefär känd.',
   'place.none': 'Ingen hållplats inom {count} min gång.',
   'place.farther': 'Till närmaste hållplats är det {count} min gång.',
+  'place.beyond': 'Till närmaste hållplats med resor är det {count} min gång.',
   'journeys.to': 'Till {stop}',
   'journeys.startSaid': 'Start: {stop}, ändra',
   'journeys.goalSaid': 'Destination: {stop}, ändra',

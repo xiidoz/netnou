@@ -328,6 +328,7 @@ export default {
   'place.vague': 'Níl do shuíomh ar eolas ach go garbh.',
   'place.none': 'Níl aon stad laistigh de shiúl {count} nóim.',
   'place.farther': 'Tá siúl {count} nóim. go dtí an stad is gaire.',
+  'place.beyond': 'Tá siúl {count} nóim. go dtí an stad is gaire a bhfuil turais uaidh.',
   'journeys.to': 'Go {stop}',
   'journeys.startSaid': 'Tús: {stop}, athraigh',
   'journeys.goalSaid': 'Ceann scríbe: {stop}, athraigh',

@@ -328,6 +328,7 @@ export default {
   'place.vague': 'మీ లొకేషన్ సుమారుగా మాత్రమే తెలుసు.',
   'place.none': 'కాలినడకన {count} నిమిషాల లోపు స్టాప్ లేదు.',
   'place.farther': 'అతి దగ్గరి స్టాప్ కాలినడకన {count} నిమిషాల దూరంలో ఉంది.',
+  'place.beyond': 'మార్గాలు ఉన్న అతి దగ్గరి స్టాప్ కాలినడకన {count} నిమిషాల దూరంలో ఉంది.',
   'journeys.to': '{stop} వైపు',
   'journeys.startSaid': 'ప్రారంభం: {stop}, మార్చండి',
   'journeys.goalSaid': 'గమ్యం: {stop}, మార్చండి',

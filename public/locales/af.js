@@ -328,6 +328,7 @@ export default {
   'place.vague': 'Jou ligging is net rofweg bekend.',
   'place.none': 'Geen halte binne {count} min te voet nie.',
   'place.farther': 'Die naaste halte is {count} min te voet weg.',
+  'place.beyond': 'Die naaste halte met verbindings is {count} min te voet weg.',
   'journeys.to': 'Na {stop}',
   'journeys.startSaid': 'Vertrekpunt: {stop}, verander',
   'journeys.goalSaid': 'Bestemming: {stop}, verander',

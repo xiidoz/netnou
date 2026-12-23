@@ -329,6 +329,7 @@ export default {
   'place.vague': 'Ваша месцазнаходжанне вядома толькі прыблізна.',
   'place.none': 'Няма прыпынкаў у межах {count} хв пешшу.',
   'place.farther': 'Да бліжэйшага прыпынку {count} хв пешшу.',
+  'place.beyond': 'Да бліжэйшага прыпынку, адкуль ёсць маршруты, {count} хв пешшу.',
   'journeys.to': 'Да {stop}',
   'journeys.startSaid': 'Пачатак: {stop}, змяніць',
   'journeys.goalSaid': 'Пункт прызначэння: {stop}, змяніць',

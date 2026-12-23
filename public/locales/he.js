@@ -328,6 +328,7 @@ export default {
   'place.vague': 'המיקום שלך ידוע רק בקירוב.',
   'place.none': 'אין תחנה במרחק של עד {count} דק׳ הליכה.',
   'place.farther': 'התחנה הקרובה ביותר במרחק {count} דק׳ הליכה.',
+  'place.beyond': 'התחנה הקרובה ביותר עם מסלולים במרחק {count} דק׳ הליכה.',
   'journeys.to': 'אל {stop}',
   'journeys.startSaid': 'מוצא: {stop}, שינוי',
   'journeys.goalSaid': 'יעד: {stop}, שינוי',

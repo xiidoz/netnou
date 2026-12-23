@@ -328,6 +328,7 @@ export default {
   'place.vague': 'Konumun yalnızca yaklaşık olarak biliniyor.',
   'place.none': '{count} dk yürüme mesafesinde durak yok.',
   'place.farther': 'En yakın durak {count} dk yürüme mesafesinde.',
+  'place.beyond': 'Bağlantısı olan en yakın durak {count} dk yürüme mesafesinde.',
   'journeys.to': 'Varış: {stop}',
   'journeys.startSaid': 'Başlangıç: {stop}, değiştir',
   'journeys.goalSaid': 'Varış: {stop}, değiştir',

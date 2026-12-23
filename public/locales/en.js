@@ -460,6 +460,8 @@ export default {
   'place.none': 'No stop within a {count} min walk.',
   // (above the connections from where they are, where even the nearest stop is a longer walk than the maximum they have set)
   'place.farther': 'The nearest stop is a {count} min walk away.',
+  // (where the nearest one has no connections to there)
+  'place.beyond': 'The nearest stop with connections is a {count} min walk away.',
   // The connections from a stop to another (#430). The heading of their list, and the way back to it
   'journeys.to': 'To {stop}',
   'journeys.startSaid': 'Start: {stop}, change',

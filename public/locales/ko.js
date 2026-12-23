@@ -329,6 +329,7 @@ export default {
   'place.vague': '현재 위치를 대략적으로만 알 수 있어요.',
   'place.none': '도보 {count}분 안에 정류장이 없어요.',
   'place.farther': '가장 가까운 정류장은 도보 {count}분 거리에 있어요.',
+  'place.beyond': '경로가 있는 가장 가까운 정류장은 도보 {count}분 거리에 있어요.',
   'journeys.to': '도착지 {stop}',
   'journeys.startSaid': '출발지: {stop}, 변경',
   'journeys.goalSaid': '도착지: {stop}, 변경',

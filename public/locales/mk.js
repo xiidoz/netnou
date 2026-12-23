@@ -329,6 +329,7 @@ export default {
   'place.vague': 'Вашата локација е позната само приближно.',
   'place.none': 'Нема постојка во рамки на {count} мин. пеш.',
   'place.farther': 'Најблиската постојка е на {count} мин. пеш.',
+  'place.beyond': 'Најблиската постојка со врски е на {count} мин. пеш.',
   'journeys.to': 'До {stop}',
   'journeys.startSaid': 'Почеток: {stop}, промени',
   'journeys.goalSaid': 'Дестинација: {stop}, промени',

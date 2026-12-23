@@ -329,6 +329,7 @@ export default {
   'place.vague': 'Ваше місцезнаходження відоме лише приблизно.',
   'place.none': 'Немає зупинок у межах {count} хв пішки.',
   'place.farther': 'До найближчої зупинки {count} хв пішки.',
+  'place.beyond': 'До найближчої зупинки, звідки є маршрути, {count} хв пішки.',
   'journeys.to': 'До {stop}',
   'journeys.startSaid': 'Звідки: {stop}, змінити',
   'journeys.goalSaid': 'Куди: {stop}, змінити',

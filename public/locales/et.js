@@ -329,6 +329,7 @@ export default {
   'place.vague': 'Sinu asukoht on teada vaid ligikaudu.',
   'place.none': '{count} minuti jalgsikäigu kaugusel pole ühtegi peatust.',
   'place.farther': 'Lähim peatus on {count} minuti jalgsikäigu kaugusel.',
+  'place.beyond': 'Lähim marsruutidega peatus on {count} minuti jalgsikäigu kaugusel.',
   'journeys.to': 'Sihtkoht {stop}',
   'journeys.startSaid': 'Lähtekoht: {stop}, muuda',
   'journeys.goalSaid': 'Sihtkoht: {stop}, muuda',

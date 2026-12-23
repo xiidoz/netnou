@@ -329,6 +329,7 @@ export default {
   'place.vague': 'آپ کا مقام صرف اندازاً معلوم ہے۔',
   'place.none': 'پیدل {count} منٹ کے اندر کوئی اسٹاپ نہیں۔',
   'place.farther': 'قریب ترین اسٹاپ پیدل {count} منٹ دور ہے۔',
+  'place.beyond': 'جہاں سے راستہ ملتا ہے، وہ قریب ترین اسٹاپ پیدل {count} منٹ دور ہے۔',
   'journeys.to': '{stop} تک',
   'journeys.startSaid': 'آغاز: {stop}، بدلیں',
   'journeys.goalSaid': 'منزل: {stop}، بدلیں',

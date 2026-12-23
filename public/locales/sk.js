@@ -329,6 +329,7 @@ export default {
   'place.vague': 'Vaša poloha je známa len približne.',
   'place.none': 'Žiadna zastávka do {count} min pešo.',
   'place.farther': 'Najbližšia zastávka je {count} min pešo.',
+  'place.beyond': 'Najbližšia zastávka so spojeniami je {count} min pešo.',
   'journeys.to': 'Do {stop}',
   'journeys.startSaid': 'Začiatok: {stop}, zmeniť',
   'journeys.goalSaid': 'Cieľ: {stop}, zmeniť',

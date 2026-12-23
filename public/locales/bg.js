@@ -329,6 +329,7 @@ export default {
   'place.vague': 'Местоположението ви е известно само приблизително.',
   'place.none': 'Няма спирка в рамките на {count} мин. пеша.',
   'place.farther': 'Най-близката спирка е на {count} мин. пеша.',
+  'place.beyond': 'Най-близката спирка с връзки е на {count} мин. пеша.',
   'journeys.to': 'До {stop}',
   'journeys.startSaid': 'Начало: {stop}, промяна',
   'journeys.goalSaid': 'Дестинация: {stop}, промяна',

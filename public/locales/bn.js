@@ -329,6 +329,7 @@ export default {
   'place.vague': 'আপনার অবস্থান শুধু মোটামুটি জানা আছে।',
   'place.none': 'হেঁটে {count} মিনিটের মধ্যে কোনো স্টপ নেই।',
   'place.farther': 'সবচেয়ে কাছের স্টপ হেঁটে {count} মিনিট দূরে।',
+  'place.beyond': 'যাত্রা আছে এমন সবচেয়ে কাছের স্টপ হেঁটে {count} মিনিট দূরে।',
   'journeys.to': 'গন্তব্য {stop}',
   'journeys.startSaid': 'শুরু: {stop}, পরিবর্তন করুন',
   'journeys.goalSaid': 'গন্তব্য: {stop}, পরিবর্তন করুন',

@@ -5587,6 +5587,8 @@ function askAfresh() {
   selection.turn = (selection.turn ?? 0) + 1;
   delete selection.laterAt;
   delete selection.busy;
+  // (at another pace, or with another longest walk, other stops are close by, and the lines to choose from with them)
+  if (selection.arrival || selection.near) selection.directionsAnew = true;
   if (selection.arrival) {
     delete selection.arrival.since;
     if (selection.data && here() === selection.data.path) history.replaceState({ ...withoutArrival(history.state), ...arrivalStep(selection) }, '', location.href);
@@ -7139,7 +7141,7 @@ const placeAsked = ({ lat, lon }) => `${lat.toFixed(5)},${lon.toFixed(5)}`;
  *   opened: the server counts that as a visit of its address, where visits
  *   are counted (#158). A trip has no address.
  */
-function selectionUrl({ type, id, line, at, route, fromTrip, arrival, near, start, goal, since }, open = false, first = false, lines = state.lines, later = false) {
+function selectionUrl({ type, id, line, at, route, fromTrip, arrival, near, start, goal, since, directionsAnew }, open = false, first = false, lines = state.lines, later = false) {
   // (the connections from a stop to another, #430, from now or, for the later ones, from `since` on; not counted as a visit)
   if (type === 'journeys') return `api/journeys?${new URLSearchParams({ from: placeAsked(start), to: placeAsked(goal), change: state.change, pace: state.pace, walk: state.walk, ...(since ? { since } : {}) })}`;
   // (one of them, by its rides: not counted either)
@@ -7148,10 +7150,11 @@ function selectionUrl({ type, id, line, at, route, fromTrip, arrival, near, star
   // (a line is its name, its mode and its operator together, and its place where lines of the name are in places
   // apart, #152; where it runs is asked for until it is known, #148)
   if (type === 'line') return `api/line?${new URLSearchParams({ name: line.name, mode: line.mode, agency: line.agency, ...(line.at ? { at: line.at.join(',') } : {}), ...(route ? {} : { route: '1' }), ...(open ? { open: '1' } : {}), ...(first && fromTrip ? { trip: fromTrip } : {}) })}`;
-  // (only the lines chosen, #164; once, with the first answer, which lines and directions there are; and all
+  // (only the lines chosen, #164; once, with the first answer, which lines and directions there are, and with the stops close
+  // by again where others are now, askAfresh; and all
   // lines with their next departures while they are shown, #255, which a board does not)
   // (and now and then those after them, for while the connection is lost, #364; of all lines too, where they can be shown)
-  const choice = `${lines.length ? `&lines=${choiceValue(lines)}` : ''}${first ? '&directions=1' : ''}${(state.view === 'lines' || (later && !FIXED)) && state.board === null ? '&list=lines' : ''}${later ? '&later=1' : ''}`;
+  const choice = `${lines.length ? `&lines=${choiceValue(lines)}` : ''}${first || directionsAnew ? '&directions=1' : ''}${(state.view === 'lines' || (later && !FIXED)) && state.board === null ? '&list=lines' : ''}${later ? '&later=1' : ''}`;
   // (from a trip's arrival, #428: the trip, its call there, the minutes to change and the start the list has; and the stops
   // close by, which stay for the visit from the trip, as after the cross; neither for a board, which is from now)
   const around = state.board !== null ? '' : `${arrival ? `&${new URLSearchParams({ trip: arrival.trip, call: arrival.call, change: state.change, ...(arrival.since ? { since: arrival.since } : {}) })}` : ''}${arrival || near ? `&near=1&pace=${state.pace}&walk=${state.walk}` : ''}`;
@@ -7211,7 +7214,8 @@ async function loadSelection(first = false) {
       openAddress();
       return;
     } else if (first && selection.type === 'journeys' && res.status === 503) showBusy(selection);
-    // (a list for other minutes or another pace that the server has no room for: said above the one there is, which is quiet)
+    // (a list for other minutes, another pace or another longest walk that the server has no room for: said above the one
+    // there is, which is quiet)
     else if (selection.type === 'journeys' && res.status === 503) {
       selection.busy = (selection.busy ?? 0) + 1;
       if (journeysContext().waiting) {
@@ -7315,6 +7319,7 @@ function takeAnswer(selection, data, first, sentAt = null) {
   // (of the lines chosen when they were asked for: see renderStation)
   selection.linesShown = choiceValue(state.lines);
   if (data.directions) {
+    delete selection.directionsAnew;
     // (and the sheet to choose them in, opened before they came, with them)
     const waited = choiceDialog.open && !stopDirections();
     state.directions = { id: data.id, list: data.directions };
@@ -7399,30 +7404,42 @@ function takeConnections(selection, data) {
   return mergeConnections(kept, data);
 }
 
-/** The next connections after those listed (#430); by the keyboard, the focus goes to the first of them. */
-async function loadLaterConnections(byKeyboard) {
+/**
+ * The next connections after those listed (#430); by the keyboard, the focus
+ * goes to the first of them. From where the visitor is the next ones may all
+ * begin with too long a walk (fromPlace): then those after them, until the
+ * list has one.
+ * @param most how many answers to ask for at the most
+ */
+async function loadLaterConnections(byKeyboard, most = FILLED) {
   const selection = state.selection;
   if (selection?.type !== 'journeys' || !selection.data?.later || selection.loadingLater) return;
   const { askedWith } = selection;
   selection.loadingLater = true;
   selection.laterBusy = false;
   showSelection();
-  const res = await askServer(selectionUrl({ ...selection, since: selection.data.later })).catch(() => null);
-  const more = res?.ok ? await res.json().catch(() => null) : null;
-  selection.loadingLater = false;
-  const open = state.selection === selection && !selection.left;
-  // (for settings the list is not for any more: the button is there for its own later ones)
-  if (selection.askedWith !== askedWith) {
-    if (open) showSelection();
-    return;
-  }
-  // (too many questions: said above the button, which asks again)
-  selection.laterBusy = res?.status === 503;
-  if (more) {
-    const had = new Set(selection.data.connections.map(connectionKey));
+  const listed = () => connectionsShown(fromHere(selection), now()).map(connectionKey);
+  let open;
+  let more;
+  for (let times = 1; ; times++) {
+    const res = await askServer(selectionUrl({ ...selection, since: selection.data.later })).catch(() => null);
+    more = res?.ok ? await res.json().catch(() => null) : null;
+    selection.loadingLater = false;
+    open = state.selection === selection && !selection.left;
+    // (for settings the list is not for any more: the button is there for its own later ones)
+    if (selection.askedWith !== askedWith) {
+      if (open) showSelection();
+      return;
+    }
+    // (too many questions: said above the button, which asks again)
+    selection.laterBusy = res?.status === 503;
+    if (!more) break;
+    const had = new Set(listed());
     selection.data = appendConnections(selection.data, more);
-    const next = selection.data.connections.find((one) => !had.has(connectionKey(one)));
-    if (byKeyboard && next) focusNext = `journey ${connectionKey(next)}`;
+    const next = listed().find((key) => !had.has(key));
+    if (byKeyboard && next) focusNext = `journey ${next}`;
+    if (next || !open || !selection.data.later || times === most || !placeOf(selection)) break;
+    selection.loadingLater = true;
   }
   if (!open) return;
   showSelection();
@@ -7466,11 +7483,13 @@ function fromHere(selection) {
   if (!place) return data;
   const { pace, walk } = state;
   const { here, seen } = selection;
-  // (a connection that begins with a longer walk than they want is shown only once no later ones are looked for: fillUp)
-  const settled = !data.later || (selection.filled >= FILLED && !selection.loadingLater);
+  // (a connection that begins with a longer walk than they want is shown only once no later ones are looked for, fillUp, or none can be had)
+  const settled = !data.later || ((selection.filled >= FILLED || Boolean(selection.laterBusy || selection.failing)) && !selection.loadingLater);
+  // (what they can still reach changes with the minute, and as one leaves: GONE_S after it)
+  const at = Math.floor(now() / GONE_S);
   // (asked for with each frame of the map)
-  if (here?.data !== data || here.place !== place || here.pace !== pace || here.walk !== walk || here.settled !== settled) {
-    selection.here = { data, place, pace, walk, settled, shown: { ...fromPlace(data, place, { pace, walk, mine: Number(selection.mine), seen, settled }), seen } };
+  if (here?.data !== data || here.place !== place || here.pace !== pace || here.walk !== walk || here.settled !== settled || here.at !== at) {
+    selection.here = { data, place, pace, walk, settled, at, shown: { ...fromPlace(data, place, { pace, walk, now: now(), mine: Number(selection.mine), seen, settled }), seen } };
   }
   return selection.here.shown;
 }
@@ -7482,14 +7501,14 @@ function ownWalks(selection) {
 }
 
 const FEW = 3; // fewer connections than these left to reach are too few to choose from
-const FILLED = 4; // how often a list gets later ones by itself
+const FILLED = 4; // how often a list gets later ones by itself, and how many answers with them a tap on the button asks for at the most
 
 /** From where the visitor is the next connections may leave before they are there: where few are left, the later ones as well. */
 function fillUp(selection, shown) {
   if (!shown.place || !shown.later || selection.loadingLater || selection.laterBusy || selection.failing || journeysContext().waiting || selection.filled >= FILLED) return;
   if (connectionsShown(shown, now()).filter((connection) => !outOfReach(connection, now())).length >= FEW) return;
   selection.filled += 1;
-  loadLaterConnections(false);
+  loadLaterConnections(false, 1);
 }
 
 /**
@@ -7499,7 +7518,8 @@ function fillUp(selection, shown) {
  */
 function openConnection(key) {
   const { data } = state.selection;
-  const connection = data.connections.find((one) => connectionKey(one) === key);
+  // (from where the visitor is it may be one the answer has beside them, fromPlace)
+  const connection = [...data.connections, ...(data.also ?? [])].find((one) => connectionKey(one) === key);
   if (!connection) return;
   const { from, to, now: at } = data;
   select('connection', ridesAsked(connection), { start: from, goal: to, mine: state.selection.mine, fit: true, from: sheetName(), answer: { now: at, from, to, list: data.path, path: connection.path, connection } });
@@ -9210,11 +9230,12 @@ function tickTimes() {
     if ($('panel-said').textContent !== (lostSince() ?? '')) say('');
     return;
   }
-  // (connections say in how many minutes they leave in a sentence as well: drawn anew with the minute, and as one goes, #430)
+  // (connections say in how many minutes they leave in a sentence as well: drawn anew with the minute, and as one goes, #430,
+  // or as those further away take the place of the last one near enough, fromPlace)
   if (state.selection?.type === 'journeys' && state.selection.data && !state.selection.left) {
     const { drawnAt } = state.selection;
     const shown = fromHere(state.selection);
-    if (Math.floor(now() / 60) !== Math.floor(drawnAt / 60) || connectionsShown(shown, now()).length !== connectionsShown(shown, drawnAt).length) showSelection();
+    if (Math.floor(now() / 60) !== Math.floor(drawnAt / 60) || connectionsShown(shown, now()).length !== connectionsShown(shown, drawnAt).length || (state.selection.mine && ownWalks(state.selection) !== state.selection.walksShown)) showSelection();
     return;
   }
   // (one of them, open, as well: and what of it has passed)
@@ -9284,7 +9305,8 @@ function otherLinesHeld() {
 /**
  * What the list of connections is drawn with, beside what all details are:
  * the minutes to change and the longest walk as they are set, and whether the
- * list was asked for with other settings and the new one is still to come.
+ * list was asked for with others, or at another pace, and the new one is
+ * still to come.
  */
 function journeysContext() {
   const { askedWith, busy, loadingLater, laterBusy, ran } = state.selection ?? {};
@@ -9300,7 +9322,8 @@ function renderJourneys(shown, first) {
   const notYet = context.waiting && context.lost ? [el('p', { class: 'panel-empty', text: t('panel.loadFailed') }), retryButton(() => state.selection?.asking?.catch(() => {}) ?? loadSelection())] : [];
   fillPanel([toDom(journeysHead(shown, context, notesList([])))], ...notYet, ...journeyLists(shown, context).map((node) => toDom(node)));
   panelBody.scrollTop = scrollTop;
-  const heard = panelBody.querySelector('.row.journey > .spoken')?.textContent ?? (shown.connections.length || shown.later !== null ? '' : t('journeys.none', { stop: shown.to.name }));
+  // (where there is only the walk to there, that and that there are none)
+  const heard = ['.row.journey > .spoken', '.panel-empty.none'].map((part) => panelBody.querySelector(part)?.textContent).filter(Boolean).join(' ');
   const { selection } = state;
   if (first || (selection.unheard && heard)) say([...['.ran', '.farther'].map((line) => panelHead.querySelector(line)?.textContent), heard].filter(Boolean).join(' '));
   selection.unheard = !heard;

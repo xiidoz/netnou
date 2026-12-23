@@ -329,6 +329,7 @@ export default {
   'place.vague': 'A helyzeted csak hozzávetőleg ismert.',
   'place.none': 'Nincs megálló {count} perces sétatávolságon belül.',
   'place.farther': 'A legközelebbi megálló {count} perc gyalog.',
+  'place.beyond': 'A legközelebbi megálló, ahonnan van útvonal, {count} perc gyalog.',
   'journeys.to': 'Úti cél: {stop}',
   'journeys.startSaid': 'Kiindulópont: {stop}, módosítás',
   'journeys.goalSaid': 'Úti cél: {stop}, módosítás',

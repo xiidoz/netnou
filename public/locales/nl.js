@@ -328,6 +328,7 @@ export default {
   'place.vague': 'Je locatie is alleen bij benadering bekend.',
   'place.none': 'Geen halte binnen {count} min lopen.',
   'place.farther': 'De dichtstbijzijnde halte is {count} min lopen.',
+  'place.beyond': 'De dichtstbijzijnde halte met verbindingen is {count} min lopen.',
   'journeys.to': 'Naar {stop}',
   'journeys.startSaid': 'Start: {stop}, wijzigen',
   'journeys.goalSaid': 'Bestemming: {stop}, wijzigen',

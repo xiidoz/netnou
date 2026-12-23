@@ -329,6 +329,7 @@ export default {
   'place.vague': 'Lokasi Anda hanya diketahui secara kasar.',
   'place.none': 'Tidak ada halte dalam {count} mnt jalan kaki.',
   'place.farther': 'Halte terdekat berjarak {count} mnt jalan kaki.',
+  'place.beyond': 'Halte terdekat yang memiliki rute berjarak {count} mnt jalan kaki.',
   'journeys.to': 'Ke {stop}',
   'journeys.startSaid': 'Asal: {stop}, ubah',
   'journeys.goalSaid': 'Tujuan: {stop}, ubah',

@@ -328,6 +328,7 @@ export default {
   'place.vague': 'A tua localização só é conhecida de forma aproximada.',
   'place.none': 'Nenhuma paragem a menos de {count} min a pé.',
   'place.farther': 'A paragem mais próxima fica a {count} min a pé.',
+  'place.beyond': 'A paragem mais próxima com ligações fica a {count} min a pé.',
   'journeys.to': 'Para {stop}',
   'journeys.startSaid': 'Origem: {stop}, alterar',
   'journeys.goalSaid': 'Destino: {stop}, alterar',

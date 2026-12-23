@@ -329,6 +329,7 @@ export default {
   'place.vague': 'आपकी जगह सिर्फ़ मोटे तौर पर पता है।',
   'place.none': 'पैदल {count} मिनट के अंदर कोई स्टॉप नहीं है।',
   'place.farther': 'सबसे नज़दीकी स्टॉप पैदल {count} मिनट दूर है।',
+  'place.beyond': 'जहाँ से रास्ता मिलता है, वह सबसे नज़दीकी स्टॉप पैदल {count} मिनट दूर है।',
   'journeys.to': '{stop} तक',
   'journeys.startSaid': 'शुरुआत: {stop}, बदलें',
   'journeys.goalSaid': 'गंतव्य: {stop}, बदलें',

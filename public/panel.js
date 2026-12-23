@@ -653,10 +653,20 @@ export const ridesAsked = ({ legs }) => legs.filter((leg) => leg.kind === 'ride'
 /** The trips of these rides (ridesAsked), as api/vehicles has their vehicles; an id of a feed may have any letter in it. */
 export const tripsAsked = (rides) => [...rides.matchAll(/(.+?_\d{8})\.\d+\.\d+(?:,|$)/g)].map(([, trip]) => trip);
 
-/** A list with the connections after its last ones, as asked for from its `later` on. */
+/** Those of `list` that are not among `others`. */
+function without(list, others) {
+  const has = new Set(others.map(connectionKey));
+  return list.filter((one) => !has.has(connectionKey(one)));
+}
+
+/**
+ * A list with the connections after its last ones, as asked for from its
+ * `later` on; and with what an answer has beside them (`also`, for fromPlace).
+ */
 export function appendConnections(data, more) {
-  const has = new Set(data.connections.map(connectionKey));
-  return { ...data, connections: [...data.connections, ...more.connections.filter((one) => !has.has(connectionKey(one)))], later: more.later };
+  const connections = [...data.connections, ...without(more.connections, data.connections)];
+  const also = data.also ?? [];
+  return { ...data, connections, also: without([...also, ...without(more.also ?? [], also)], connections), later: more.later };
 }
 
 /**
@@ -667,9 +677,9 @@ export function appendConnections(data, more) {
  */
 export function mergeConnections(shown, fresh) {
   if (!shown || fresh.later === null) return fresh;
-  const has = new Set(fresh.connections.map(connectionKey));
-  const after = shown.connections.filter((one) => one.departure >= fresh.later && !has.has(connectionKey(one)));
-  return after.length ? { ...fresh, connections: [...fresh.connections, ...after], later: shown.later } : fresh;
+  const after = (list = []) => list.filter((one) => one.departure >= fresh.later);
+  const more = without(after(shown.connections), fresh.connections);
+  return more.length ? appendConnections(fresh, { connections: more, also: after(shown.also), later: shown.later }) : fresh;
 }
 
 // How near to where a ride leaves a rider is there already, in metres: a phone
@@ -693,16 +703,25 @@ const FURTHEST = WALKS.at(-1);
  * those from the nearest stop, however far that is: then the list says so
  * (`farther`, the minutes to it), and has no stop that is further still. What
  * it has shown stays, as their position trembles. And where that leaves
- * nothing, it has what there is rather than none.
+ * nothing they can still reach, it has what there is up to FURTHEST away
+ * rather than none (`beyond`, with `farther` the minutes to the nearest).
+ *
+ * The answer is for one who starts at the stop: a connection by another one,
+ * too far from the rider, may have taken the place of one from the stop
+ * itself, or there may be none though there is one closer to them. What it
+ * has beside its connections for them (`also`) is listed with these, but not
+ * where one of these leaves no earlier, is there as soon and needs no more
+ * changes.
  * @param data as api/journeys or api/connection answers
  * @param place { lat, lon } where the rider is
  * @param pace their walking pace in km/h
  * @param walk their longest walk in minutes
+ * @param now the time, for what they can still reach
  * @param mine how far the stop was, in metres, as it was found to be the nearest to them
  * @param seen the connections the list has shown, by connectionKey
  * @param settled whether no later ones are looked for
  */
-export function fromPlace(data, place, { pace, walk: longest, mine = 0, seen = null, settled = false }) {
+export function fromPlace(data, place, { pace, walk: longest, now, mine = 0, seen = null, settled = false }) {
   const apart = ({ lat, lon }) => metresBetween(place.lat, place.lon, lat, lon);
   const onFoot = (straight) => reckoned(straight, pace);
   const walked = (connection) => {
@@ -718,14 +737,22 @@ export function fromPlace(data, place, { pace, walk: longest, mine = 0, seen = n
   const afoot = ({ legs }) => legs.reduce((sum, leg) => sum + (leg.kind === 'walk' ? leg.metres : 0), 0);
   const own = ({ legs }) => (legs[0].own ? legs[0].minutes : 0);
   const fromStart = (one) => firstRide(one).from.station === data.from.id;
-  const all = data.connections.map(walked).filter((one) => !(afoot(one) >= allTheWay.metres));
-  const wanted = all.filter((one) => own(one) <= most || fromStart(one) || seen?.has(connectionKey(one)));
-  const connections = wanted.length || !settled ? wanted : all;
+  const wasShown = (one) => Boolean(seen?.has(connectionKey(one)));
+  const reachable = (list) => connectionsShown({ connections: list, seen }, now);
+  const [listed, also] = [data.connections, data.also ?? []].map((list) => list.map(walked).filter((one) => !(afoot(one) >= allTheWay.metres)));
+  const near = (one) => own(one) <= most || fromStart(one);
+  const none = !reachable([...listed, ...also].filter(near)).length;
+  const wanted = (one) => near(one) || wasShown(one) || (none && settled && own(one) <= FURTHEST);
+  const kept = listed.filter(wanted);
+  const better = (one) => kept.some((other) => minutesOf(connectionLeaves(other)) >= minutesOf(connectionLeaves(one)) && minutesOf(other.arrival) <= minutesOf(one.arrival) && other.changes <= one.changes);
+  const connections = [...kept, ...also.filter((one) => wanted(one) && (wasShown(one) || !better(one)))];
+  const shown = reachable(connections);
+  const beyond = none && shown.length > 0;
   // (where it was that far as they started from it: they may have gone on since; to the platform a ride leaves from, as its row says)
-  const farther = onFoot(mine).minutes > longest ? Math.min(...(connections.length ? connections.map(own) : [toStart.minutes])) : 0;
+  const farther = beyond ? Math.min(...shown.map(own)) : onFoot(mine).minutes > longest ? Math.min(...(connections.length ? connections.map(own) : [toStart.minutes])) : 0;
   return {
-    ...data, place, connections, farther: farther > longest ? farther : null,
-    walk: allTheWay.minutes <= (settled && !connections.length ? Math.max(most, FURTHEST) : most) ? allTheWay : null,
+    ...data, place, connections, beyond, farther: farther > longest ? farther : null,
+    walk: allTheWay.minutes <= (settled && !shown.length ? Math.max(most, FURTHEST) : most) ? allTheWay : null,
   };
 }
 
@@ -866,8 +893,8 @@ export const busyText = (again, { t }) => (again ? `${t('journeys.busy')} ${t('j
  * name (dayAhead); and at the end the way to the later ones.
  * @param data as api/journeys answers, with later ones after them (appendConnections)
  * @param context { change, waiting, busy, loadingLater, laterBusy, lost }
- *   beside what departures take: the rider's minutes to change; whether they
- *   or the walking pace are others now than the list was asked for with, and
+ *   beside what departures take: the rider's minutes to change; whether they,
+ *   the walking pace or the longest walk are others now than the list was asked for with, and
  *   the server has too many questions to answer the new one, 'again' while
  *   the page asks by itself; whether the later ones are on their way, or the
  *   server has too many questions for them; whether the connection is lost
@@ -902,7 +929,7 @@ export function journeyLists(data, context) {
     ...days.filter((one) => one.rows.length).flatMap((one) => [one.name ? h('h2', { class: 'rows-head day-head' }, one.name) : null, list(one.rows)])].filter(Boolean);
   if (context.lost) return [...lists, h('p', { class: 'panel-empty when-back' }, t('journeys.whenBack'))];
   if (!rows.length && data.later === null) {
-    return [...lists, h('p', { class: 'panel-empty' }, t('journeys.none', { stop: data.to.name })), h('button', { type: 'button', class: 'retry', 'data-focus': 'other' }, t('journeys.other'))];
+    return [...lists, h('p', { class: 'panel-empty none' }, t('journeys.none', { stop: data.to.name })), h('button', { type: 'button', class: 'retry', 'data-focus': 'other' }, t('journeys.other'))];
   }
   if (data.later === null) return lists;
   return [...lists, ...(context.laterBusy ? [crowded(false)] : []), h('div', { class: 'later-row' }, h('button', { type: 'button', class: 'later', 'data-focus': 'later', 'aria-busy': context.loadingLater ? 'true' : null }, context.loadingLater ? t('panel.loading') : t('journeys.later')))];
@@ -1209,10 +1236,10 @@ export const whereKeys = (context, name) => waysSaid(context, name).map((said, k
  * draws the eye to it (#449). Each of these is named by what it shows, which
  * speech input says, and described by what it does (WCAG 2.5.3). The heading is spoken only: the box says it to those who
  * see it; seen as well where no way back stands above the box (`alone`).
- * @param data { from: { name, town }, to: { name, town }, place, farther }
+ * @param data { from: { name, town }, to: { name, town }, place, farther, beyond }
  * @param context { change, walk, settingsOpen, alone }
  */
-export function journeysHead({ from, to, place, farther }, context, ...more) {
+export function journeysHead({ from, to, place, farther, beyond }, context, ...more) {
   const { t, lang, change, walk } = context;
   const link = (name, text) => h('button', { type: 'button', class: `link ${name}`, 'aria-expanded': String(Boolean(context.settingsOpen)), 'aria-controls': 'settings', 'aria-describedby': `${name}-said`, 'data-focus': name }, text);
   const townOf = ({ name, town }) => townToShow(name, town);
@@ -1228,7 +1255,7 @@ export function journeysHead({ from, to, place, farther }, context, ...more) {
     h('p', { class: 'facts journey-facts' },
       h('span', { id: 'least-said', hidden: true }, t('arrival.leastSaid', { count: change })), link('least', `${t('arrival.least', { count: change })} ${t('arrival.change')}`), ' · ',
       h('span', { id: 'longest-said', hidden: true }, t('journeys.change', { what: [t('longest.label'), t('change.said', { count: walk })].join(commaOf(lang)) })), link('longest', t('journeys.longest', { count: walk }))),
-    farther ? h('p', { class: 'farther' }, iconOf(mdiInformationOutline), h('span', {}, t('place.farther', { count: farther }))) : null,
+    farther ? h('p', { class: 'farther' }, iconOf(mdiInformationOutline), h('span', {}, beyond ? t('place.beyond', { count: farther }) : t('place.farther', { count: farther }))) : null,
     ...more,
     context.ran ? h('p', { class: 'ran' }, t('connection.gone', { time: context.time(context.ran) })) : null);
 }

@@ -328,6 +328,7 @@ export default {
   'place.vague': 'Fejn int magħruf biss bejn wieħed u ieħor.',
   'place.none': 'L-ebda waqfa f’{count} min bil-mixi.',
   'place.farther': 'L-eqreb waqfa hija {count} min bil-mixi.',
+  'place.beyond': 'L-eqreb waqfa b’konnessjonijiet hija {count} min bil-mixi.',
   'journeys.to': 'Lejn {stop}',
   'journeys.startSaid': 'Bidu: {stop}, ibdel',
   'journeys.goalSaid': 'Destinazzjoni: {stop}, ibdel',

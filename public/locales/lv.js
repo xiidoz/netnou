@@ -328,6 +328,7 @@ export default {
   'place.vague': 'Jūsu atrašanās vieta ir zināma tikai aptuveni.',
   'place.none': 'Nav pieturas {count} min gājiena attālumā.',
   'place.farther': 'Tuvākā pietura ir {count} min gājiena attālumā.',
+  'place.beyond': 'Tuvākā pietura ar savienojumiem ir {count} min gājiena attālumā.',
   'journeys.to': 'Uz pieturu {stop}',
   'journeys.startSaid': 'Sākums: {stop}, mainīt',
   'journeys.goalSaid': 'Galamērķis: {stop}, mainīt',

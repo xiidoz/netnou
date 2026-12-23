@@ -329,6 +329,7 @@ export default {
   'place.vague': 'موقعیت شما فقط به‌طور تقریبی مشخص است.',
   'place.none': 'در فاصلهٔ {count} دقیقه پیاده ایستگاهی نیست.',
   'place.farther': 'نزدیک‌ترین ایستگاه {count} دقیقه پیاده فاصله دارد.',
+  'place.beyond': 'نزدیک‌ترین ایستگاه دارای مسیر {count} دقیقه پیاده فاصله دارد.',
   'journeys.to': 'به {stop}',
   'journeys.startSaid': 'مبدأ: {stop}، تغییر',
   'journeys.goalSaid': 'مقصد: {stop}، تغییر',

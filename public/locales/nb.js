@@ -329,6 +329,7 @@ export default {
   'place.vague': 'Posisjonen din er bare omtrentlig kjent.',
   'place.none': 'Ingen holdeplass innen {count} min til fots.',
   'place.farther': 'Nærmeste holdeplass er {count} min unna til fots.',
+  'place.beyond': 'Nærmeste holdeplass med reiser er {count} min unna til fots.',
   'journeys.to': 'Til {stop}',
   'journeys.startSaid': 'Start: {stop}, endre',
   'journeys.goalSaid': 'Reisemål: {stop}, endre',

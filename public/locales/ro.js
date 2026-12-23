@@ -328,6 +328,7 @@ export default {
   'place.vague': 'Locația ta este cunoscută doar aproximativ.',
   'place.none': 'Nicio stație la mai puțin de {count} min pe jos.',
   'place.farther': 'Cea mai apropiată stație este la {count} min pe jos.',
+  'place.beyond': 'Cea mai apropiată stație cu legături este la {count} min pe jos.',
   'journeys.to': 'Spre {stop}',
   'journeys.startSaid': 'Plecare: {stop}, modifică',
   'journeys.goalSaid': 'Destinație: {stop}, modifică',
