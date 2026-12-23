@@ -884,8 +884,8 @@ realtime feed going.
 | --- | --- |
 | `from`, `to` | the two stations: the id of each, as [`/api/departures`](#get-apidepartures) takes `station`, or where it is, `latitude,longitude`, as it takes `at` |
 | `change` | the minutes to change, as `/api/departures` takes them: whole minutes from 1 to 60, the nearest of them for less or more; 3 where it is missing or no number |
-| `pace` | the walking pace in km/h: 3, 4, 5, 6 or 7; 5 where it is another or none |
 | `walk` | the longest walk the rider wants, in minutes: to the first ride, for a change and after the last ride, each by itself; 5, 10, 15, 20 or 30; 10 where it is another or none (#449) |
+| `pace` | the walking pace in km/h: 3, 4, 5, 6 or 7; 5 where it is another or none |
 | `since` | leaving no earlier than this, in epoch seconds; now where it is earlier, missing or not a number, and a year ahead at the most. To ask for the next connections, `later` of the answer before |
 
 400 `{ "error": "from and to are needed" }` where one is missing, and
