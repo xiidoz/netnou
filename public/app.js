@@ -17,7 +17,7 @@ import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choic
 import { HELD, heldArea, heldDetails, heldLast, heldPaths, holdArea, holdDetails, holdLast } from './held.js';
 import { appendConnections, busyText, connectionArrives, connectionHead, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, connectionTitle as connectionTitleOf, connectionWay, ridesAsked, tripsAsked, wholeWay, journeyLists, journeysHead, mergeConnections, whereBand, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
 import { BOARD_MAX, BOARD_SHARE, BOARD_STOPS, boardBlocks, boardQuery, boardShare, displayQuery, ledBy, readBoard, readDisplay, readStops } from './display.js';
-import { mdiAppleKeyboardShift, mdiArrowCollapse, mdiArrowExpand, mdiArrowRight, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiCityVariantOutline, mdiCrosshairs, mdiFullscreen, mdiFullscreenExit, mdiHeart, mdiHeartOutline, mdiMinusCircleOutline, mdiNavigation, mdiPlus } from './vendor/material-design-icons/icons.js';
+import { mdiAppleKeyboardShift, mdiArrowCollapse, mdiArrowExpand, mdiArrowRight, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiCityVariantOutline, mdiCrosshairs, mdiFullscreen, mdiFullscreenExit, mdiHeart, mdiHeartOutline, mdiMagnify, mdiMinusCircleOutline, mdiNavigation, mdiPlus } from './vendor/material-design-icons/icons.js';
 import { AttributionControl, MapLibreMap, NavigationControl } from './vendor/maplibre-gl/maplibre-gl.mjs';
 
 // The modes, each with a chip where the timetable has it. Same ids as MODES in
@@ -430,6 +430,7 @@ const state = {
   board: null, // the share of the screen in percent the open stop takes as a board, or null for its details (see "the board")
   extra: [], // the further stops on the board of the open stop: [{ path, joined }], see "a board of several stops"
   adding: null, // while the search is to add a stop to the board: { block } or { block: null } for a block of its own
+  asking: null, // while the details ask where to go: { start, sheet }, see "where to?"
   selection: null, // { type: 'trip' | 'station' | 'line', id, data }, see select()
   lines: [], // the lines and directions of the open stop that are chosen to be shown, none for every line (#164, choice.js)
   directions: null, // what there is to choose from at the open stop: { id, list } as api/departures has it
@@ -2143,7 +2144,8 @@ map.on('click', (event) => {
   settleTap(false);
   if (hit) openHit(hit);
   else if (panel.hidden) closePanel();
-  else tapClose = { at: event.point, moves: state.moves, timer: setTimeout(settleTap, fingerOnMap ? DOUBLE_TAP_MS : DOUBLE_CLICK_MS, true) };
+  // (nor does it take away what is being typed where one asks where to go: that has its own ways out)
+  else if (!state.asking) tapClose = { at: event.point, moves: state.moves, timer: setTimeout(settleTap, fingerOnMap ? DOUBLE_TAP_MS : DOUBLE_CLICK_MS, true) };
 });
 
 /** Opens what a tap or Enter at the crosshair hits (hitTest): the trip of a vehicle, the departures of a stop. */
@@ -2162,6 +2164,11 @@ function openHit(hit) {
   }
   // (the stops of a board are open already, the one it is of and its further stops)
   if (onBoard(hit.station)) return false;
+  // (the very stop one asks from: its departures, which are there under the question)
+  if (state.asking && hit.station.id && state.selection.type === 'station' && state.selection.data.id === hit.station.id) {
+    cancelQuestion(false);
+    return true;
+  }
   if (!hit.station.id) {
     // (a favourite whose stop is not loaded: by its address, which takes a moment)
     clearOfSheet(hit.y);
@@ -4170,14 +4177,24 @@ const searchResults = $('search-results');
 const narrowScreen = matchMedia('(max-width: 720px)'); // as in style.css
 // (a phone held sideways: the header card and the details stand side by side, as on a wide screen, over a low map)
 const lowScreen = matchMedia('(pointer: coarse) and (max-height: 500px) and (min-width: 721px)'); // as in style.css
+const lowSheet = matchMedia('(max-width: 720px) and (max-height: 500px)'); // as in style.css (a small phone held sideways)
 let finder = null; // the thread that searches, once the field has been used
 let finderHasList = false; // whether it has the list, as far as its answers say: until the first one it is loading it
-let turn = 0; // the number of the question it was asked last; an answer to an earlier one is too late
-let found = []; // what choosing each of the results listed does
-let active = -1; // the one the arrow keys have reached, as an index into them
-// How far around the stop one starts from others are not offered to go to (#430): as far as the stops close by of its
-// departures are (NEARBY_M in server/lib/timetable.js).
-const AROUND_START_M = 400;
+let turn = 0; // the number of the question it was asked last
+
+/**
+ * A field to search in and what shows what was found for it: that of the
+ * header card, and that of the question where to go in the details (#445).
+ * The thread that searches is one for both.
+ * @returns { field, results, note, found, active, turn }: its list and the
+ *   note in its place; what choosing each of the results listed does; the one
+ *   the arrow keys have reached, as an index into them, -1 for none; and the
+ *   number of what it asked last, 0 for nothing: an answer to an earlier
+ *   question is too late
+ */
+const searchIn = (field, results, note) => ({ field, results, note, found: [], active: -1, turn: 0 });
+const cardSearch = searchIn(searchField, searchResults, $('search-note'));
+let goalSearch = null; // that of the question where to go, once it has been asked: see "where to?"
 
 /** What the field is for, in the field while it is empty and for a screen reader. */
 const labelSearch = (text) => {
@@ -4185,8 +4202,8 @@ const labelSearch = (text) => {
   searchField.setAttribute('aria-label', text);
 };
 
-/** Has the thread look for what was typed; with nothing typed, it gets the list ready. */
-function ask(query) {
+/** Has the thread look for what was typed into a field; with nothing typed, it gets the list ready. */
+function ask(search) {
   if (!finder) {
     finder = new Worker('search-worker.js', { type: 'module' });
     finder.addEventListener('message', ({ data }) => answered(data));
@@ -4211,12 +4228,14 @@ function ask(query) {
   // (with the names of the modes as the visitor reads them: "bus 33" is a line of the buses)
   const modeNames = Object.fromEntries(DRAW_ORDER.map((mode) => [mode, t(`mode.${mode}`)]));
   // (stops alone where one is added to a board, or is to be gone to: there none for being near what the map shows, and not the
-  // stop one starts from nor those around it, which one walks to, #430)
-  const where = state.adding?.where ?? null;
-  const limits = state.adding ? { towns: 0, lines: 0, stops: SEARCH_LIMIT } : { towns: TOWN_LIMIT, lines: LINE_LIMIT, stops: SEARCH_LIMIT };
+  // stop one starts from, #430)
+  const { name, lat, lon } = (search === goalSearch && state.asking?.start) || {};
+  const from = name === undefined ? null : { name, lat, lon };
+  search.turn = ++turn;
+  const limits = from || state.adding ? { towns: 0, lines: 0, stops: SEARCH_LIMIT } : { towns: TOWN_LIMIT, lines: LINE_LIMIT, stops: SEARCH_LIMIT };
   // (and the favourites, which come first, and are what it lists with nothing typed, with stations near the map below them;
   // and whether the connection is known to be lost: it searches the list it keeps then, without waiting for the network, #367)
-  finder.postMessage({ turn: ++turn, query, near: where ? null : near, view, limits, modeNames, favourites, lost: connectionLost(), away: where ? { lat: where.start.lat, lon: where.start.lon, m: AROUND_START_M } : null });
+  finder.postMessage({ turn, query: search.field.value, near: from ? null : near, view, limits, modeNames, favourites, lost: connectionLost(), from });
 }
 
 /** The list the thread has is not the server's any more: it loads it again with the next question. */
@@ -4226,16 +4245,17 @@ function forgetSearchList() {
 }
 
 /** Marks the result the arrow keys have reached, for the eye and for a screen reader; -1 for none. */
-function setActive(index) {
-  active = index;
-  const rows = [...searchResults.querySelectorAll('[role="option"]')];
+function setActive(search, index) {
+  search.active = index;
+  const { field, results } = search;
+  const rows = [...results.querySelectorAll('[role="option"]')];
   rows.forEach((row, i) => row.setAttribute('aria-selected', String(i === index)));
   const row = rows[index];
   if (row) {
-    searchField.setAttribute('aria-activedescendant', row.id);
+    field.setAttribute('aria-activedescendant', row.id);
     row.scrollIntoView({ block: 'nearest' });
   } else {
-    searchField.removeAttribute('aria-activedescendant');
+    field.removeAttribute('aria-activedescendant');
   }
 }
 
@@ -4249,16 +4269,17 @@ const nameInTown = (name, town, props = {}) =>
   town ? el('span', { class: 'name', ...props }, [el('span', { class: 'stop', text: name }), el('span', { class: 'town', text: town })]) : el('span', { class: 'name', text: name, ...props });
 
 /**
- * Shows the towns, the lines and the stops found below the field, or a note
+ * Shows the towns, the lines and the stops found below a field, or a note
  * in their place; with nothing typed, the favourites and the stations near
  * the map suggested below them (`nearby`, #257).
  */
-function listResults(towns, lines, stops, note = '', nearby = []) {
+function listResults(search, towns, lines, stops, note = '', nearby = []) {
+  const { field, results } = search;
+  const found = (search.found = []);
   const option = (choose, props, children) => {
     found.push(choose);
-    return el('li', { id: `search-result-${found.length - 1}`, role: 'option', 'aria-selected': 'false', onclick: choose, ...props }, children);
+    return el('li', { id: `${results.id}-${found.length - 1}`, role: 'option', 'aria-selected': 'false', onclick: choose, ...props }, children);
   };
-  found = [];
   // A town has a sign where a stop has its dots, and below its name its
   // district where another town has the name too (#24).
   const townRows = towns.map((town) => option(() => chooseTown(town), { class: `place${town.district ? ' in-town' : ''}` }, [
@@ -4288,44 +4309,45 @@ function listResults(towns, lines, stops, note = '', nearby = []) {
     // Below its name the town it is in, where the name does not say that: in small print, as a line has who runs it.
     // (what the dots say, for a screen reader: they say it by colour)
     const kinds = stop.modes.map((mode) => t(`mode.${mode}`));
-    return option(() => chooseStop(stop), { class: stop.town ? 'in-town' : '', title: kinds.join(commaOf(language)) }, [el('span', { class: 'dots' }, dots), nameInTown(stop.name, stop.town), el('span', { class: 'spoken', text: `${commaOf(language)}${formatList(kinds)}` }), ...heart(stop)]);
+    return option(() => (search === goalSearch ? chooseGoal(stop) : chooseStop(stop)), { class: stop.town ? 'in-town' : '', title: kinds.join(commaOf(language)) }, [el('span', { class: 'dots' }, dots), nameInTown(stop.name, stop.town), el('span', { class: 'spoken', text: `${commaOf(language)}${formatList(kinds)}` }), ...heart(stop)]);
   };
   const stopRows = stops.map(stopRow);
   const nearbyRows = nearby.map(stopRow);
   // (each kind under its heading where more than one kind was found; the stations suggested always under theirs, which says why they are there)
   const kinds = [towns, lines, stops, nearby].filter((list) => list.length).length;
   const heading = (list, text, always = false) => ((kinds > 1 || always) && list.length ? [el('li', { class: 'search-heading', role: 'presentation', text })] : []);
-  searchResults.replaceChildren(...heading(towns, t('search.towns')), ...townRows, ...heading(lines, t('search.lines')), ...lineRows, ...heading(stops, t('search.stops')), ...stopRows, ...heading(nearby, t('search.nearby'), true), ...nearbyRows);
-  $('search-note').textContent = note;
-  setActive(-1);
+  results.replaceChildren(...heading(towns, t('search.towns')), ...townRows, ...heading(lines, t('search.lines')), ...lineRows, ...heading(stops, t('search.stops')), ...stopRows, ...heading(nearby, t('search.nearby'), true), ...nearbyRows);
+  search.note.textContent = note;
+  setActive(search, -1);
   // (where a stop is added to a board, what it is added to is said above, also before anything is typed)
-  searchBox.classList.toggle('open', found.length > 0 || note !== '' || state.adding !== null);
-  fitSearchDrop();
+  if (search === cardSearch) {
+    searchBox.classList.toggle('open', found.length > 0 || note !== '' || state.adding !== null);
+    fitSearchDrop();
+  }
   // (the badges of the lines found as wide as the widest, so that their names stand in one column, as in the departures)
-  searchResults.style.removeProperty('--line-badge');
-  const lineBadges = [...searchResults.querySelectorAll('.line .badge')];
-  if (lineBadges.length > 1) searchResults.style.setProperty('--line-badge', `${Math.max(...lineBadges.map((node) => node.getBoundingClientRect().width))}px`);
-  searchField.setAttribute('aria-expanded', String(found.length > 0));
+  results.style.removeProperty('--line-badge');
+  const lineBadges = [...results.querySelectorAll('.line .badge')];
+  if (lineBadges.length > 1) results.style.setProperty('--line-badge', `${Math.max(...lineBadges.map((node) => node.getBoundingClientRect().width))}px`);
+  field.setAttribute('aria-expanded', String(found.length > 0));
 }
 
-function runSearch() {
-  const query = searchField.value;
-  ask(query);
+function runSearch(search = cardSearch) {
+  ask(search);
   // (with nothing typed the thread answers with the favourites and the stations near the map; until it has its list, there is nothing)
-  if (!query.trim()) {
-    if (!finderHasList) listResults([], [], []);
-  } else if (!finderHasList) listResults([], [], [], t('search.loading'));
+  if (!finderHasList) listResults(search, [], [], [], search.field.value.trim() ? t('search.loading') : '');
 }
 
 /** Shows what the thread found, unless something else has been typed since. */
 function answered({ turn: of, failed = false, towns = [], lines, stops, nearby = [] }) {
   // (whatever it was asked: it has the list now, or has not)
   finderHasList = !failed;
-  // (typed on meanwhile)
-  if (of !== turn) return;
-  const typed = searchField.value.trim() !== '';
-  if (failed) listResults([], [], [], typed ? t('search.failed') : '');
-  else listResults(towns, lines, stops, !typed || towns.length || lines.length || stops.length ? '' : state.adding?.where ? t('where.none') : t('search.none'), nearby);
+  // (typed on meanwhile, or its field shut)
+  const search = [cardSearch, goalSearch].find((each) => each?.turn === of);
+  if (!search) return;
+  const typed = search.field.value.trim() !== '';
+  if (failed) listResults(search, [], [], [], typed ? t('search.failed') : '');
+  else listResults(search, towns, lines, stops, !typed || towns.length || lines.length || stops.length ? '' : search === goalSearch ? t('where.none') : t('search.none'), nearby);
+  if (search === goalSearch) sayFound(typed ? stops.length : 0);
 }
 
 // While the keyboard of a screen is up, the list of the search reaches down to
@@ -4358,6 +4380,8 @@ window.visualViewport?.addEventListener('resize', fitSearchDrop);
 window.visualViewport?.addEventListener('scroll', fitSearchDrop);
 // (the press that shuts it: its click goes nowhere, the map's included, whose tap is that very click)
 document.addEventListener('pointerdown', (event) => {
+  // (and that of the question where to go: a press beside the details)
+  if (goalKeyboard && event.pointerType !== 'mouse' && document.activeElement === goalSearch.field && !panel.contains(event.target)) swallowClick(true);
   if (!keyboardUp || event.pointerType === 'mouse' || document.activeElement !== searchField || !searchBox.classList.contains('open') || searchBox.contains(event.target)) return;
   // (the keyboard goes with the field's focus; nor is it left on what was pressed, which did nothing)
   swallowClick(true);
@@ -4396,8 +4420,8 @@ function swallowClick(blur) {
 function closeSearch() {
   endAdding();
   // (an answer that is still to come would open it again)
-  turn++;
-  listResults([], [], []);
+  cardSearch.turn = 0;
+  listResults(cardSearch, [], [], []);
   $('controls').classList.remove('searching');
 }
 
@@ -4430,20 +4454,6 @@ function chooseTown(town) {
 }
 
 function chooseStop(stop) {
-  if (state.adding?.where) {
-    const { where } = state.adding;
-    where.step = false;
-    leaveSearch('');
-    const from = state.selection?.type === 'journeys' ? state.selection.from : sheetName();
-    // (their address takes the place of the step the search had, showAddress; from a list without any connection, of that list's)
-    const go = () => {
-      stepHeld = true;
-      select('journeys', null, { start: where.start, goal: stop, from });
-    };
-    if (state.selection?.type === 'journeys') goStepBack(go);
-    else go();
-    return;
-  }
   if (state.adding) {
     const { block } = state.adding;
     leaveSearch('');
@@ -4457,7 +4467,7 @@ function chooseStop(stop) {
   select('station', null, { at: stop });
 }
 
-searchField.addEventListener('input', runSearch);
+searchField.addEventListener('input', () => runSearch());
 // (true while the page gives the keyboard focus back: the search field does not open the results of last time then, see
 // closePanel, nor do the details bring a row into sight that is not, see fillPanel and showFocused)
 let focusGivenBack = false;
@@ -4466,12 +4476,14 @@ searchField.addEventListener('focus', () => {
   searchField.select();
   if (!focusGivenBack) runSearch();
 });
-searchField.addEventListener('keydown', (event) => {
+/** The keys of a field that searches: the arrows go through what it found, Enter takes one of it. */
+function searchKeys(search, event) {
+  const { found, active } = search;
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     if (!found.length) return;
     event.preventDefault();
     const step = event.key === 'ArrowDown' ? 1 : -1;
-    setActive(active < 0 && step < 0 ? found.length - 1 : (active + step + found.length) % found.length);
+    setActive(search, active < 0 && step < 0 ? found.length - 1 : (active + step + found.length) % found.length);
   } else if (event.key === 'Enter') {
     // without the arrow keys it is the first one, the most likely; and the key does nothing else (a button of a board that gets the focus would take it as a press)
     event.preventDefault();
@@ -4480,11 +4492,14 @@ searchField.addEventListener('keydown', (event) => {
     choose();
     // (the details that open get the focus, and not the start of the page; a stop added to a board has it on the board already)
     if (!panel.hidden && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true });
-  } else if (event.key === 'Escape') {
-    // (and not the details as well, which the same key closes otherwise)
-    event.stopPropagation();
-    cancelSearch();
   }
+}
+searchField.addEventListener('keydown', (event) => {
+  searchKeys(cardSearch, event);
+  if (event.key !== 'Escape') return;
+  // (and not the details as well, which the same key closes otherwise)
+  event.stopPropagation();
+  cancelSearch();
 });
 
 /** Whether the search is behind the button with the lens: in a folded card, and above a board on a narrow screen, as style.css has it. */
@@ -4499,11 +4514,7 @@ const searchBehindLens = () => (state.board !== null ? narrowScreen.matches : do
 function cancelSearch() {
   const adding = endAdding();
   closeSearch();
-  if (adding?.where) {
-    // (back to what opened it, and a keyboard on the screen goes away)
-    searchField.blur();
-    (panelBody.querySelector('[data-focus="where"], [data-focus="other"]') ?? panel).focus({ preventScroll: true });
-  } else if (adding) focusBoard(adding.block === null ? 'add' : `merge:${adding.block}`);
+  if (adding) focusBoard(adding.block === null ? 'add' : `merge:${adding.block}`);
   else if (searchBehindLens()) {
     searchField.blur(); // a keyboard on the screen goes away
     $('search-open').focus();
@@ -4741,7 +4752,7 @@ let tipWaiting = false; // offered before the map had its buttons, and given onc
 
 function offerTip() {
   // (not while the connection is lost: it says that the map shows the vehicle, #382; at a later landing at a stop)
-  if (ASKED || state.display || state.board !== null || state.adding || state.banner || state.note || OFFERING || UNDO || connectionLost()) return;
+  if (ASKED || state.display || state.board !== null || state.adding || state.asking || state.banner || state.note || OFFERING || UNDO || connectionLost()) return;
   if (aboutDialog.open || notesDialog.open || choiceDialog.open || settingsButton.getAttribute('aria-expanded') === 'true') return;
   if (loadSetting('tipped', false) === true) return;
   // (not before the map has its buttons: it goes beside them, see placeBubble; a page sent with its stop is drawn before)
@@ -5905,9 +5916,10 @@ $('map').addEventListener('click', (event) => {
 });
 
 function closePanel() {
-  // (a search for a stop to go to goes first, with its step, and the details once that has gone)
-  if (state.adding) closeSearch();
   if (afterStepBack(closePanel)) return;
+  if (state.adding) closeSearch();
+  // (where one asks where to go, that goes with them: Back brings both again, see "where to?")
+  hideQuestion(true);
   state.moves = (state.moves ?? 0) + 1;
   // (what Enter on the map opened goes under the crosshair again only as those very details close: see "the crosshair")
   if (!openedByCross(state.selection)) cross.opened = null;
@@ -5965,6 +5977,8 @@ document.addEventListener('keydown', (event) => {
     const fromDetails = settingsFrom && panel.querySelector(settingsFrom);
     showSettings(false);
     if (!fromDetails) settingsButton.focus();
+  } else if (state.asking) {
+    cancelQuestion(true);
   } else if (state.selection) {
     // (details opened from others: back to those, as their way back goes, see showWayBack; else closed)
     const back = panelHead.querySelector('.panel-back');
@@ -6286,6 +6300,7 @@ async function openFavouriteStop(stop) {
  *   that is not there, as api/address says it
  */
 function addressGone(path, stop = path) {
+  hideQuestion();
   state.selection = null;
   document.title = withPlainMarks(pageTitle);
   markLost(false);
@@ -6303,10 +6318,6 @@ function addressGone(path, stop = path) {
   runSearch();
 }
 
-// "Where to?" (#430): the search for the stop to go to from the open one, as a
-// step of the history of its own, at the same address: the device's Back ends
-// it and nothing else, and what it finds takes its place (chooseStop). Shut in
-// any other way, its step goes with it (endAdding).
 let stepBack = null; // what is to be done once the page has gone a step back by itself; null where it has not
 function goStepBack(after = () => {}) {
   stepBack = after;
@@ -6336,18 +6347,191 @@ document.addEventListener('click', (event) => {
   event.preventDefault();
 }, true);
 
+// Where to?
+//
+// The question for the stop to go to (#430) is asked in the details of the stop
+// one starts from (#445), where its button was and where its answer, the list
+// of connections, takes their place: a way back to them, the question with
+// where it starts, and a field like the one of the header card, with what is
+// found below it. It lies over the details, which stay as they are under it
+// (state.asking, .panel.asking): asked for anew every so often, scrolled where
+// they were, with the filter they have. On a phone their sheet goes up as far
+// as it can while one asks, as the keyboard takes the lower half of the screen,
+// and down again after. The search of the card stays what it is meanwhile, and
+// the map as well; what is opened from there takes the place of the question.
+//
+// It is a step of the history of its own, at the same address
+// (history.state.where): the device's Back, the way back and Escape end it and
+// nothing else, and the list of connections takes its place. Back from what
+// was opened over it, or closed with it, brings it again with what was typed
+// (askAgain), which stays in the browser as all that is typed into a search.
+
+/** The parts of the question, made when it is asked first: { node, head, body, back, from, said } and its search. */
+let question = null;
+function makeQuestion() {
+  const back = el('button', { type: 'button', class: 'panel-back', onclick: (event) => cancelQuestion(event.detail === 0) }, [icon(mdiChevronLeft), el('span')]);
+  const from = el('p', { class: 'sub' });
+  const field = el('input', {
+    type: 'search', id: 'where-field', role: 'combobox', 'aria-expanded': 'false', 'aria-controls': 'where-results', 'aria-autocomplete': 'list',
+    autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'search', placeholder: t('search.stop'),
+  });
+  // (as the field of the card, see its dir)
+  if (rightToLeft()) field.dir = 'auto';
+  const results = el('ul', { class: 'search-results', id: 'where-results', role: 'listbox', 'aria-label': t('search.stops') });
+  const note = el('p', { class: 'search-note', role: 'status' });
+  const said = el('p', { class: 'spoken', role: 'status' });
+  const head = el('div', { class: 'panel-head' }, [back, el('h1', { text: t('where.title') }), from, el('div', { class: 'search' }, [el('span', { class: 'search-sign' }, [icon(mdiMagnify)]), field])]);
+  const body = el('div', { class: 'where-body' }, [results, note, said]);
+  const node = el('div', { class: 'where', hidden: true }, [head, body]);
+  panelHead.after(node);
+  question = { node, head, body, back, from, said };
+  goalSearch = searchIn(field, results, note);
+  field.addEventListener('input', () => runSearch(goalSearch));
+  field.addEventListener('keydown', (event) => searchKeys(goalSearch, event));
+  // (looked for anew: what the card's search was asked meanwhile may have overtaken it; and up again where the sheet was
+  // pulled down)
+  field.addEventListener('focus', () => {
+    raiseSheet();
+    fitQuestion();
+    runSearch(goalSearch);
+  });
+  field.addEventListener('blur', fitQuestion);
+  // (as in the card's search: a tap on a result leaves the field its focus, and a phone its keyboard, until it is chosen)
+  results.addEventListener('mousedown', (event) => event.preventDefault());
+  sheetDrag(head);
+}
+
 /**
- * Opens the search for the stop to go to.
+ * Asks where to go, in the details, as a step of the history of its own.
  * @param start where from: { name, lat, lon, id, modes }
  * @param name what the field begins with: the stop looked for before, where there were no connections to it
  */
 function openWhere(start, name = '') {
   history.pushState({ ...(history.state ?? {}), where: true }, '', location.href);
-  startSearchMode({ where: { start, step: true } }, t('where.mode', { stop: start.name }));
-  if (!name) return;
-  searchField.value = name;
-  searchField.select();
-  runSearch();
+  showQuestion(start, name);
+}
+
+/** Shows the question over the details (see above). @param typed what its field begins with @param focus whether the field gets the keyboard */
+function showQuestion(start, typed, focus = true) {
+  if (!question) makeQuestion();
+  const { field } = goalSearch;
+  // (the sheet as it was, to go back to: null for as high as it is by itself)
+  state.asking = { start, sheet: panel.classList.contains('sized') ? panel.offsetHeight : null };
+  const name = sheetName();
+  question.back.setAttribute('aria-label', t('panel.back', { name }));
+  question.back.lastChild.textContent = name;
+  question.from.textContent = t('board.from', { stop: start.name });
+  field.setAttribute('aria-label', t('where.mode', { stop: start.name }));
+  field.value = typed;
+  question.said.textContent = '';
+  listResults(goalSearch, [], [], []);
+  question.node.hidden = false;
+  question.body.scrollTop = 0;
+  panel.classList.add('asking');
+  panelHead.inert = panelBody.inert = true;
+  raiseSheet();
+  if (!focus) {
+    runSearch(goalSearch);
+    return;
+  }
+  field.focus({ preventScroll: true });
+  field.select();
+}
+
+/**
+ * On a phone the sheet up as far as it goes while one asks where to go, at
+ * once: a browser that brings the field clear of its keyboard goes by where
+ * the field is as it gets the focus.
+ */
+function raiseSheet() {
+  if (!state.asking || !sheetOpen()) return;
+  panel.classList.add('following');
+  setSheetHeight(sheetHeights()[2]);
+  sheetAtTop = true;
+  void panel.offsetHeight;
+  panel.classList.remove('following');
+  // (the unfolded card gives way, and the sheet goes up with its foot)
+  if (card.unfolded) restCard(true);
+}
+
+/** What was found, for a screen reader: how many stops, once letters have been typed. */
+function sayFound(count) {
+  question.said.textContent = count ? t('facts.stops', { count }) : '';
+}
+
+/** While the keyboard of a screen is up, the last of what is found can be scrolled to above it. */
+let goalKeyboard = false;
+function fitQuestion() {
+  if (!question) return;
+  const view = window.visualViewport;
+  // (as of the card's search: see fitSearchDrop)
+  const typing = view && state.asking && document.activeElement === goalSearch.field && Math.abs(view.scale - 1) < 0.01;
+  goalKeyboard = Boolean(typing) && innerHeight - view.height - view.offsetTop >= 100;
+  const covered = goalKeyboard ? Math.max(0, Math.ceil(question.body.getBoundingClientRect().bottom - view.offsetTop - view.height)) : 0;
+  question.body.style.paddingBottom = question.body.style.scrollPaddingBottom = covered ? `${covered}px` : '';
+}
+window.visualViewport?.addEventListener('resize', fitQuestion);
+window.visualViewport?.addEventListener('scroll', fitQuestion);
+
+/**
+ * Takes the question away, and the details are there again as they are.
+ * @param keep whether its step stays in the history, under what is opened
+ *   next: with what was typed, for Back
+ */
+function hideQuestion(keep = false) {
+  const { asking } = state;
+  if (!asking) return;
+  const { field } = goalSearch;
+  if (keep && history.state?.where && !stepBack) history.replaceState({ ...history.state, where: { typed: field.value } }, '', location.href);
+  state.asking = null;
+  goalSearch.turn = 0;
+  // (a keyboard on the screen goes away)
+  if (question.node.contains(document.activeElement)) document.activeElement.blur();
+  question.node.hidden = true;
+  panel.classList.remove('asking');
+  panelHead.inert = panelBody.inert = false;
+  if (!sheetOpen()) return;
+  if (asking.sheet === null) restNatural(false);
+  else restSheet(Math.min(asking.sheet, sheetHeights()[2]));
+}
+
+/**
+ * Back from the question to the details it was asked in, and with its step in
+ * the history gone.
+ * @param keyboard whether by the keyboard, which gets back to what opened it
+ */
+function cancelQuestion(keyboard) {
+  hideQuestion();
+  goStepBack();
+  if (keyboard) focusWhere();
+}
+const focusWhere = () => (panelBody.querySelector('[data-focus="where"], [data-focus="other"]') ?? panel).focus({ preventScroll: true });
+
+/** The stop to go to chosen: the connections there take the place of the question (showAddress), or of a list without any it was asked in. */
+function chooseGoal(goal) {
+  const { start } = state.asking;
+  const from = state.selection.type === 'journeys' ? state.selection.from : sheetName();
+  const go = () => {
+    stepHeld = true;
+    select('journeys', null, { start, goal, from });
+  };
+  hideQuestion();
+  if (state.selection.type === 'journeys') goStepBack(go);
+  else go();
+}
+
+/**
+ * The question again where the page is at its step and shows the details it
+ * was asked in: after Back from what was opened over it, after Forward, and
+ * after a reload. The field gets the keyboard where that brings no keyboard
+ * onto the screen.
+ */
+function askAgain() {
+  const step = history.state?.where;
+  const { selection } = state;
+  if (!step || state.asking || stepBack || stepHeld || state.board !== null || state.display || !selection?.data || selection.path !== here()) return;
+  const start = selection.type === 'journeys' ? selection.start : selection.type === 'station' ? startOf(selection.data) : null;
+  if (start) showQuestion(start, step.typed ?? '', matchMedia('(hover: hover) and (pointer: fine)').matches);
 }
 
 // Back and forward: what the address names now is opened, or what is open closed.
@@ -6358,9 +6542,13 @@ addEventListener('popstate', () => {
     after();
     return;
   }
-  if (state.adding?.where) {
-    state.adding.where.step = false;
-    closeSearch();
+  // (from the question where to go to the details it was asked in, which are there under it, or from them on to it)
+  const asked = Boolean(state.asking);
+  const typing = asked && question.node.contains(document.activeElement);
+  hideQuestion();
+  if (state.selection?.data && state.selection.path === here() && asked !== Boolean(history.state?.where)) {
+    if (!asked) askAgain();
+    else if (typing && matchMedia('(hover: hover) and (pointer: fine)').matches) focusWhere();
     return;
   }
   stepHeld = false;
@@ -6505,6 +6693,8 @@ function select(type, id, more = {}) {
   state.moves = (state.moves ?? 0) + 1;
   // (opened, not gone back to by the address: see focusBack)
   if (!more.addressed) focusBack = null;
+  if (state.asking && question.node.contains(document.activeElement)) panel.focus({ preventScroll: true });
+  hideQuestion(true);
   closeChoice();
   // (an address that was to load once the connection is back gives way to this; what was said of the last goes)
   state.addressPending = false;
@@ -6998,6 +7188,7 @@ function showSelection(first = false) {
   // (a line the page was sent with is put on the map once the map is there: placeSent)
   else if (type === 'line') renderLine(shown, first && !state.selection.unplaced);
   else renderStation(shown);
+  askAgain();
 }
 // When the page gets another size, the notes in the head have other room (fitNotes).
 map.on('resize', () => showSelection());
@@ -8781,10 +8972,13 @@ function setSheetHeight(height) {
   }
 }
 
+/** The head of the sheet as it is seen: of the details, or of the question where to go that lies over them. */
+const headShown = () => (state.asking ? question.head : panelHead);
+
 /** The heights the sheet rests at, lowest first. */
 function sheetHeights() {
   const safe = parseFloat(getComputedStyle(panel).paddingBottom) || 0;
-  const low = sheetHandle.offsetHeight + panelHead.offsetHeight + safe;
+  const low = sheetHandle.offsetHeight + headShown().offsetHeight + safe;
   const high = sheetTop($('controls').getBoundingClientRect().bottom, sheetGap());
   // (where the highest is lower than the middle, as on a phone on its side under the unfolded card, the middle is that)
   const middle = Math.min(Math.round(SHEET_MIDDLE * viewSize.y), high);
@@ -8796,11 +8990,13 @@ function sheetHeights() {
  * below it. Where that leaves too little for the sheet's bar and head, as on
  * a phone on its side, the grip's strip gives way first, down to 8 px as
  * below the folded card; then the head runs off the foot of the screen,
- * never under the card.
+ * never under the card. Where one asks where to go on so low a screen, whose
+ * keyboard takes half of it, it goes up over the card (style.css).
  */
 function sheetTop(foot, gap) {
+  if (state.asking && lowSheet.matches) return viewSize.y - 8;
   const safe = parseFloat(getComputedStyle(panel).paddingBottom) || 0;
-  const low = sheetHandle.offsetHeight + panelHead.offsetHeight + safe;
+  const low = sheetHandle.offsetHeight + headShown().offsetHeight + safe;
   const room = viewSize.y - foot;
   return Math.round(Math.max(room - gap, Math.min(low, SHEET_MIDDLE * viewSize.y, room - 8)));
 }
@@ -9067,10 +9263,13 @@ sheetHandle.addEventListener('click', () => {
   } else restSheet(next);
 });
 
+/** Has a finger on a part of the sheet's top drag the sheet: on its bar, its head or that of the question where to go. */
+let sheetDrag = null;
 {
   let drag = null; // while a finger is down on the bar or the head: where it began and whether it has moved enough to drag
   const begin = (event) => {
-    if (!narrowScreen.matches || state.board !== null || !event.isPrimary || event.button !== 0) return;
+    // (in a field a finger puts the caret, and moves what is typed)
+    if (!narrowScreen.matches || state.board !== null || !event.isPrimary || event.button !== 0 || event.target.matches('input')) return;
     drag = { id: event.pointerId, y: event.clientY, height: panel.offsetHeight, moved: false, last: [[event.timeStamp, event.clientY]] };
     // From here on all of it comes to this part, wherever the pointer goes: a
     // finger does that by itself, a mouse does not. Not from a button in the
@@ -9087,6 +9286,8 @@ sheetHandle.addEventListener('click', () => {
       drag.moved = true;
       event.currentTarget.setPointerCapture(drag.id);
       panel.classList.add('dragging');
+      // (what is typed into the question where to go waits, and a keyboard on the screen goes away: the field brings both back)
+      if (state.asking && question.node.contains(document.activeElement)) document.activeElement.blur();
     }
     const [, , high] = sheetHeights();
     // (a little past the highest, as a sign that it goes no further, but not under the card)
@@ -9134,16 +9335,26 @@ sheetHandle.addEventListener('click', () => {
   };
   // (and the buttons in its corner, as those in the head: all of the top edge moves the sheet, a button presses only
   // where the finger does not move)
-  for (const part of [sheetHandle, panelHead, ...panel.querySelectorAll(':scope > .heart, :scope > .board-toggle, :scope > .share, :scope > .close')]) {
+  sheetDrag = (part) => {
     part.addEventListener('pointerdown', begin);
     part.addEventListener('pointermove', move);
     part.addEventListener('pointerup', end);
     part.addEventListener('pointercancel', end);
-  }
+  };
+  for (const part of [sheetHandle, panelHead, ...panel.querySelectorAll(':scope > .heart, :scope > .board-toggle, :scope > .share, :scope > .close')]) sheetDrag(part);
 }
 
 // On a wide screen the details are a card at the side, as high as they are by themselves.
-narrowScreen.addEventListener('change', () => setSheetHeight(null));
+narrowScreen.addEventListener('change', () => {
+  setSheetHeight(null);
+  // (while one asks where to go: as high as that needs it, and after it as high as the details are by themselves)
+  if (state.asking) state.asking.sheet = null;
+  raiseSheet();
+});
+map.on('resize', () => {
+  if (state.asking && sheetAtTop) raiseSheet();
+  fitQuestion();
+});
 
 // (the way back after a choice waits for a dialog to close, see offerLanguage)
 for (const dialog of [aboutDialog, notesDialog, choiceDialog, languagesDialog]) dialog.addEventListener('close', () => UNDO && offerLanguage());
@@ -9921,8 +10132,8 @@ function startAdding(block) {
 }
 
 /**
- * Has the search look for one stop, for what `text` says above what it
- * finds: to add it to the board ({ block }), or to go to (#430, { where }).
+ * Has the search of the card look for one stop, for what `text` says above
+ * what it finds: to add it to the board ({ block }).
  */
 function startSearchMode(adding, text) {
   state.adding = adding;
@@ -9947,10 +10158,6 @@ function endAdding() {
   labelSearch(t('search.label'));
   searchResults.removeAttribute('aria-labelledby');
   delete document.documentElement.dataset.adding;
-  if (adding.where?.step) {
-    adding.where.step = false;
-    goStepBack();
-  }
   return adding;
 }
 

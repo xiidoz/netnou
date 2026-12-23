@@ -475,6 +475,10 @@ button { font: inherit; color: inherit; }
 .search-results:empty, .search-note:empty { display: none; }
 .search-results li { display: flex; align-items: center; gap: 9px; padding: 7px 10px; cursor: pointer; }
 .search-results li:hover, .search-results li[aria-selected="true"] { background: var(--bg-subtle); }
+/* (where the system has colours of its own, which leave out that ground: the one the arrow keys have reached framed) */
+@media (forced-colors: active) {
+  .search-results li[aria-selected="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
+}
 /* up to six dots in three columns, so that the names begin below one another */
 .search-results .dots { display: grid; flex: none; grid-template-columns: repeat(3, 8px); gap: 2px; }
 /* a town has its sign where a stop has the dots, as wide as three of them (#24) */
@@ -804,6 +808,33 @@ button:focus-visible, select:focus-visible, .row:focus-visible, .panel:focus-vis
 .panel-back .icon { flex: none; width: 18px; height: 18px; }
 .panel-back span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .panel-back:hover span { text-decoration: underline; }
+/* The question where to go (#430, #445), asked in the details of the stop one starts from, over them ("where to?" in
+   app.js): they keep their place under it, out of sight, and the card its height, with room for a few of the stops found.
+   Only the button to close is left in the corner. */
+.panel.asking { min-height: min(420px, 100% - 2 * var(--gap) - 24px - var(--safe-top) - var(--safe-bottom)); }
+.panel.asking :is(#panel-head, #panel-body) { isolation: isolate; }
+.panel.asking > :is(.heart, .board-toggle, .share, .copied) { display: none; }
+.where { position: absolute; z-index: 1; inset: 0; display: flex; flex-direction: column; background: var(--bg); }
+.where[hidden] { display: none; }
+.where > .panel-head { flex: none; padding-inline-end: 14px; padding-bottom: 14px; }
+.where .panel-back { max-width: calc(100% - 38px); }
+.panel.asking .where > .panel-head h1 { padding-inline-end: 0; }
+.where .search { margin-top: 10px; isolation: isolate; }
+/* (over the field that has the keyboard focus, which lies over what is in the head beside it) */
+.where .search-sign { z-index: 5; }
+.where .search input { height: 40px; font-size: 15px; }
+.where-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.where-body .search-results li { min-height: 40px; padding-inline: 14px; }
+.where-body .search-note { padding: 12px 14px; }
+/* (on a low screen, as of a small phone or one held sideways, whose keyboard leaves little more than the head: all that is
+   above the field in one line, the way back as its arrow alone, the line itself naming where it starts) */
+@media (max-height: 600px) {
+  .where > .panel-head { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; column-gap: 8px; padding-block: 8px; }
+  .where .panel-back { max-width: none; margin: 0; margin-inline-start: -6px; padding: 5px; }
+  .where .panel-back span { display: none; }
+  .where > .panel-head .sub { margin: 0; padding-inline-end: 38px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .where .search { grid-column: 1 / -1; margin-top: 8px; }
+}
 /* (the heading beside the two buttons; what is below it is clear of them) */
 .panel.shareable .panel-head h1, .panel.shareable .panel-head h2 { padding-inline-end: 44px; }
 .panel.favourable .panel-head h1, .panel.favourable .panel-head h2 { padding-inline-end: 88px; }
@@ -1702,6 +1733,11 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
 /* (the way back: below it the name or the badge of a trip; above it the bar of the sheet, which keeps its stroke in the middle for a finger) */
 .panel-back::after { left: 0; right: 0; top: 0; bottom: -6px; }
 .panel-back::before { inset-inline-start: 0; top: -16px; width: min(100%, calc(50vw - 40px)); height: 16px; }
+/* (its arrow alone, over the question where to go on a low screen) */
+@media (max-height: 600px) {
+  .where .panel-back::after { inset: -8px; }
+  .where .panel-back::before { content: none; }
+}
 /* (the minutes to change and the walking pace of a list of connections, side by side or one below the other) */
 .journey-facts .link::after { left: -4px; right: -4px; top: calc(50% - 22px); height: 44px; }
 /* (the chips of the lines to choose, in rows 15 px apart and 6 px side by side) */
@@ -1752,6 +1788,7 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
   .row.stop { min-height: 44px; }
   /* (the results of the search too, which touch as well; not their headings, which are no button) */
   .search-results li:not(.search-heading) { min-height: 44px; }
+  .where .search input { height: 44px; }
   /* (a pixel lower, so that the room of 44 px of each chip ends where the field of the search does, not inside it) */
   .controls > .chips-row { margin-top: 1px; }
   #about-block { margin-top: 11px; }
@@ -1909,9 +1946,17 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
     border-radius: 2px;
     background: var(--border);
   }
+  /* (the question where to go below the bar; its field 16 px, for Safari as well, see the search) */
+  .where { top: 20px; }
+  .panel .where > .panel-head { padding-top: 10px; }
+  @media (max-height: 600px) { .panel .where > .panel-head { padding-top: 4px; } }
+  .where .search input { height: 44px; font-size: 16px; }
+  .panel.asking { min-height: 0; }
+  /* (over the header card where the screen is so low that the sheet goes up over it: sheetTop in app.js) */
+  @media (max-height: 500px) { .panel.asking { z-index: 1002; } }
   /* (a finger on these moves the sheet, not the page under it: the bar, the head and the buttons in its corner, and the
      headings of the dialogs) */
-  .handle, #panel-head, .panel > .heart, .panel > .board-toggle, .panel > .share, .panel > .close,
+  .handle, #panel-head, .where > .panel-head, .panel > .heart, .panel > .board-toggle, .panel > .share, .panel > .close,
   #about-title, #notes-title, #choice-title { touch-action: none; }
   /* (while it moves, its stroke darkens wherever the finger took it, as when it is held; a dialog's as well) */
   .panel.dragging .handle::before, .dialog.dragging .handle::before { background: var(--text-muted); }
@@ -2440,12 +2485,12 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
 
 /* What is typed into a search goes by its own first letter (dir="auto", app.js), so that "Nürnberg Hbf." keeps its full
    stop at its end and the arrows select the way they point; at the side the page reads from, the lens there too. */
-:root[dir="rtl"] :is(#search-field, #languages-search) { text-align: right; }
-:root[dir="rtl"] :is(#search-field, #languages-search):placeholder-shown { direction: rtl; }
+:root[dir="rtl"] :is(#search-field, #where-field, #languages-search) { text-align: right; }
+:root[dir="rtl"] :is(#search-field, #where-field, #languages-search):placeholder-shown { direction: rtl; }
 :root[dir="rtl"] .search input { padding-left: 8px; padding-right: 31px; }
 /* (its cross stays at the far side, whichever way what is typed runs) */
-:root[dir="rtl"] #search-field:not(:placeholder-shown) { padding-left: 30px; }
-:root[dir="rtl"] #search-field::-webkit-search-cancel-button { position: absolute; left: 9px; top: 50%; margin: 0; transform: translateY(-50%); }
+:root[dir="rtl"] :is(#search-field, #where-field):not(:placeholder-shown) { padding-left: 30px; }
+:root[dir="rtl"] :is(#search-field, #where-field)::-webkit-search-cancel-button { position: absolute; left: 9px; top: 50%; margin: 0; transform: translateY(-50%); }
 :root[dir="rtl"] .languages-search input { padding-left: 12px; padding-right: 36px; }
 /* (a line's town and note: two items, each isolated, read from the right; by its first letter the row would find none) */
 :root[dir="rtl"] .line-stops .row .town { unicode-bidi: isolate; min-width: 0; }

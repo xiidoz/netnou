@@ -572,18 +572,31 @@ test('with nothing typed, the favourites are what is listed, in the order they w
   assert.deepEqual(names(''), []);
 });
 
-test('stops around a place are left out, favourites too, and others take their place in the list (#430)', () => {
-  const around = (name, m = 400) => { const [{ lat, lon }] = search(index, name); return { lat, lon, m }; };
+test('to go to, the stop one starts from is left out, as a favourite too, and another takes its place in the list; those close by stay (#430, #445)', () => {
+  const start = (name) => { const [{ lat, lon }] = search(index, name); return { name, lat, lon }; };
+  const from = start('Nürnberg Plärrer');
   const found = (query, more) => search(index, query, more).map((stop) => stop.name);
   assert.equal(found('plärrer')[0], 'Nürnberg Plärrer');
-  assert.deepEqual(found('plärrer', { away: around('nürnberg plärrer') }), found('plärrer').filter((name) => name !== 'Nürnberg Plärrer'));
+  assert.deepEqual(found('plärrer', { from }), found('plärrer').filter((name) => name !== 'Nürnberg Plärrer'));
   // (as many as asked for, where there are)
-  assert.equal(found('nürnberg', { limit: 3, away: around('nürnberg plärrer') }).length, 3);
-  assert.ok(!found('nürnberg', { limit: 30, away: around('nürnberg plärrer') }).includes('Nürnberg Plärrer'));
+  assert.equal(found('nürnberg', { limit: 3, from }).length, 3);
+  assert.ok(!found('nürnberg', { limit: 30, from }).includes('Nürnberg Plärrer'));
   // (the favourites, with nothing typed and among what matches)
   const { stops: favourites } = favouritesIn(index, { stops: [{ name: 'Nürnberg Plärrer', lat: 49.44809, lon: 11.0648 }, { name: 'Hersbruck Plärrer', lat: 49.50526, lon: 11.43553 }] });
-  assert.deepEqual(found('', { favourites, away: around('nürnberg plärrer') }), ['Hersbruck Plärrer']);
-  assert.deepEqual(found('plärrer', { favourites, away: around('nürnberg plärrer') })[0], 'Hersbruck Plärrer');
+  assert.deepEqual(found('', { favourites, from }), ['Hersbruck Plärrer']);
+  assert.deepEqual(found('plärrer', { favourites, from })[0], 'Hersbruck Plärrer');
+  // (one stop on, 200 m away: a ride for those who do not want to walk; and another stop of the start's own name, further off than one stop reaches)
+  const near = buildIndex(listOf([
+    ['Kerkrade', 50.86, 6.07, 100, ['tram']],
+    ['Kerkrade Mitte', 50.8618, 6.07, 90, ['tram']],
+    ['Kerkrade', 50.9, 6.1, 10, ['bus']],
+  ]));
+  const at = { name: 'Kerkrade', lat: 50.86, lon: 6.07 };
+  assert.deepEqual(search(near, 'kerk', { from: at }).map(({ name, lat }) => [name, lat]), [['Kerkrade Mitte', 50.8618], ['Kerkrade', 50.9]]);
+  // (the start as another timetable had it, a little aside)
+  assert.deepEqual(search(near, 'kerk', { from: { ...at, lat: 50.8605 } }).map(({ lat }) => lat), [50.8618, 50.9]);
+  // (one that is not in the list at all leaves none out)
+  assert.equal(search(near, 'kerk', { from: { ...at, name: 'Vaals' } }).length, 3);
 });
 
 test('to go to, the station of a town comes first once the town is typed in full, though others there have more service (#430)', () => {
@@ -600,25 +613,25 @@ test('to go to, the station of a town comes first once the town is typed in full
     ...Array.from({ length: 30 }, (_, k) => [`Platz ${k}`, 48.1 + k / 1000, 11.5, 2000 - k, ['tram'], 'München']),
   ]));
   const found = (query, more) => search(small, query, more).map((stop) => stop.name);
-  const away = { lat: 49.44809, lon: 11.0648, m: 400 };
-  assert.deepEqual(found('Erlangen', { away }), ['Erlangen', 'Erlangen Arcaden']);
-  assert.deepEqual(found(' erlangen ', { away })[0], 'Erlangen');
+  const from = { name: 'Nürnberg Plärrer', lat: 49.44809, lon: 11.0648 };
+  assert.deepEqual(found('Erlangen', { from }), ['Erlangen', 'Erlangen Arcaden']);
+  assert.deepEqual(found(' erlangen ', { from })[0], 'Erlangen');
   // (not yet while it is typed, nor in the search for anything, where the town itself is found; nor a name that is no town's)
-  assert.deepEqual(found('erlang', { away })[0], 'Erlangen Arcaden');
+  assert.deepEqual(found('erlang', { from })[0], 'Erlangen Arcaden');
   assert.deepEqual(found('Erlangen')[0], 'Erlangen Arcaden');
-  assert.deepEqual(found('Rathaus', { away })[0], 'Nürnberg Rathaus');
+  assert.deepEqual(found('Rathaus', { from })[0], 'Nürnberg Rathaus');
   // (a station whose town the list does not know, as one beyond the area's own towns)
   const beyond = buildIndex(listOf([['Bamberg', 49.9, 10.9, 90, ['regional']], ['Nürnberg Bamberger Str.', 49.47, 11.05, 900, ['bus'], 'Nürnberg'], ['Bamberg ZOB', 49.89, 10.89, 500, ['bus']]]));
-  assert.deepEqual(search(beyond, 'Bamberg', { away }).map((stop) => stop.name)[0], 'Bamberg');
+  assert.deepEqual(search(beyond, 'Bamberg', { from }).map((stop) => stop.name)[0], 'Bamberg');
   // (its main station, where the trains go far before where they do not, then the others with long-distance trains, then the rest as ever)
-  assert.deepEqual(found('münchen', { away }).slice(0, 4), ['München Hbf', 'Hauptbahnhof (U, Tram)', 'Ostbahnhof', 'Platz 0']);
-  assert.equal(found('münchen', { away }).length, 8);
+  assert.deepEqual(found('münchen', { from }).slice(0, 4), ['München Hbf', 'Hauptbahnhof (U, Tram)', 'Ostbahnhof', 'Platz 0']);
+  assert.equal(found('münchen', { from }).length, 8);
   assert.ok(!found('münchen').includes('München Hbf'));
   // (a place of the name without its umlaut is another)
   const two = buildIndex(listOf([['Furth', 48.03, 11.6, 90, ['suburban'], 'Oberhaching'], ['Fürth (Bay) Hbf', 49.4697, 10.9897, 80, ['regional'], 'Fürth']]));
-  assert.deepEqual(search(two, 'Fürth', { away }).map((stop) => stop.name), ['Fürth (Bay) Hbf', 'Furth']);
+  assert.deepEqual(search(two, 'Fürth', { from }).map((stop) => stop.name), ['Fürth (Bay) Hbf', 'Furth']);
   // (more words than the town: what they ask for)
-  assert.deepEqual(found('münchen ostbahnhof', { away }), ['Ostbahnhof']);
+  assert.deepEqual(found('münchen ostbahnhof', { from }), ['Ostbahnhof']);
 });
 
 test('a favourite that matches comes first among the stops, the others after it in their order (#245)', () => {
