@@ -196,7 +196,7 @@ const NO_PART = { start: 0, end: 0 };
 
 /**
  * The ids of nodes in their order, each once. They are kept in 32 bits each,
- * for there are a hundred million of them on the footpaths of all of Germany:
+ * for there are 81 million of them on the footpaths of all of Germany:
  * what an id has above those is the same for a whole part of the list, of
  * which there are four, the ids of OpenStreetMap being at 13 billion.
  */

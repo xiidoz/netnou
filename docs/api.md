@@ -850,15 +850,15 @@ from that start without `since`. All of them leave out the trip itself
 (its other runs, on other days, are other trips). Otherwise
 they start at now, as without `trip`. Either way they include the
 departures of the stops close by: those that something leaves from with a
-platform within 400 m of one of the station's platforms. All the
+way there of no more than 520 m on foot. All the
 station's own departures are listed. A trip of a stop close by is listed
 only where it goes on from there to a stop that is neither the station nor
 one of them, as a town bus that loops back to where it started does, and only from the nearest of the
 station and those stops where it does so: from where it needs the shortest
 walk. Each departure of
 such a stop has `stop`, the name of its stop, and `walk`, the walk there as
-`{ metres, minutes }`, counted as for a walk of [`/api/journeys`](#get-apijourneys),
-to its nearest platform that something leaves from. While the arrival is `ahead`, the list has those that leave
+`{ metres, minutes }`, as a walk of [`/api/journeys`](#get-apijourneys) to it
+has them. While the arrival is `ahead`, the list has those that leave
 once the rider has walked there from `start`, so that the `change` minutes
 are what is left after the walk (#430). The 40 then count the
 station's own departures, and those of the stops close by in that time come
@@ -947,7 +947,7 @@ An answer, with the first of its five connections:
 | `changes` | integer | how many times the rider changes; riding on in the same vehicle is none |
 | `legs` | array | the rides and walks in their order |
 | `path` | string | in a connection its own address (#430), see [`/api/address`](#get-apiaddress) |
-| `walk` | object or null | `{ metres, minutes }` where `to` is a walk away: the walk alone, as long as a walk below says, apart from the connections |
+| `walk` | object or null | `{ metres, minutes, path }` where `to` is a walk away: the walk alone, as long as a walk below says, apart from the connections, and its way for a map as in [`/api/connection`](#get-apiconnection) |
 | `later` | integer or null | `since` for the next connections; `null` where the 24 hours hold no more |
 
 A ride (`"kind": "ride"`):
@@ -962,10 +962,12 @@ A ride (`"kind": "ride"`):
 | `twoKinds` | `true` | only where the station `from` has the name of the line in more than one kind that day, such as tram 10 and bus 10 |
 
 A walk (`"kind": "walk"`) from one station to another: `from` and `to` with
-`station` and `name`, `metres` how long it is, taken as the straight line
-between their nearest platforms and 30 % on top for the way around buildings
-and across streets, to 10 m, and `minutes` how long that takes at the pace, in
-whole minutes, rounded up.
+`station` and `name`, `metres` how long the shortest way between two of their
+platforms is on the footpaths and streets of OpenStreetMap, to 10 m, and
+`minutes` how long that takes at the pace, in whole minutes, rounded up. Where
+there is no footpath near one of the two, or the instance has no
+OpenStreetMap extracts, the way is reckoned from the straight line, 30 %
+longer (#449).
 
 How the connections are found:
 
@@ -976,8 +978,8 @@ How the connections are found:
   arrives as early, so that none begins with a long wait on the way. The next
   search starts a minute after the earliest of them.
 - **Changing.** At a station the rider needs `change` minutes from an arrival
-  to a departure; the minute of an arrival is never enough. Stations whose
-  nearest platforms are within 1 km of each other can be walked between: at a
+  to a departure; the minute of an arrival is never enough. Stations with a way
+  of no more than 1.3 km between them can be walked between: at a
   change the walk and then `change` minutes, at the start or the end the walk
   alone. Where `to` is a walk away itself, only rides that spare a part of
   that walk are offered beside it (`walk`): none with as many minutes on foot,
@@ -1018,7 +1020,7 @@ them. Keeps the fetching of the realtime feed going.
 | `from`, `to` | object | the two stations, as `/api/journeys` has them |
 | `list` | string | the address of the page with the connections between them |
 | `path` | string | the address of the page with this connection |
-| `connection` | object | the connection, as one of `/api/journeys` |
+| `connection` | object | the connection, as one of `/api/journeys`; a walk of it has its way as `path` as well, `[lat, lon, lat, lon, …]`, from the platform where the ride before it ends to the one the next ride leaves from (#449). No `path` where there is no way on the footpaths: the walk is then reckoned from the straight line |
 | `rides` | array | what [`/api/trip`](#get-apitrip) says of each ride, in their order, from where one gets on to where one gets off: `realtime`, `cancelled` and `stops` as there, and `path`, the way between them |
 | `vehicles` | array | the vehicles under way on the lines of its rides, in either direction, as far as they are or come between the stops where one gets on and off: `id` as in [`/api/vehicles`](#get-apivehicles), and `from` and `until`, the times it is there, so that a map can make it stand out for as long. One that is there twice is in the list twice |
 
@@ -1031,7 +1033,7 @@ or off, has the times it would have; its stops in `rides` say so.
 eight or not written so, and as `/api/journeys` for `from` and `to`; 404
 `{ "error": "station not found" }`, and `{ "error": "connection not found" }`
 where the timetable does not have one of the trips on its day, or they are no
-connection of these two stations: no more than 1 km to walk to the first ride,
+connection of these two stations: no more than 1.3 km to walk to the first ride,
 between two and after the last. The server logs nothing of it.
 
 ## `GET /api/address`

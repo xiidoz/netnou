@@ -3,7 +3,7 @@
 // import finds with it how long the walks between stations are (walks.js), and
 // the server the way of a walk for the map.
 //
-// It has every street and path of the area, of all of Germany 100 million
+// It has every street and path of the area, of all of Germany 81 million
 // points. So it is kept in small tiles, of which only those around a walk are
 // read; and only where ways meet or end is there a node, between two of which
 // a link has its length and the points it goes by.
