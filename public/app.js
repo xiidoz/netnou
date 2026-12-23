@@ -15,7 +15,7 @@ import { FAVOURITE_NAME_ZOOM, HEART_MIDDLE, NAME_HEIGHT, PLACES_ZOOM, RAIL_MODES
 import { favouritesFrom, isFavourite, lineFavourite, metres, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from './favourites.js';
 import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choice.js';
 import { HELD, heldArea, heldDetails, heldLast, heldPaths, holdArea, holdDetails, holdLast } from './held.js';
-import { appendConnections, busyText, connectionArrives, connectionHead, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, connectionTitle as connectionTitleOf, connectionWay, fromPlace, outOfReach, ridesAsked, startFrom, tripsAsked, underWay, VAGUE_M, WALK_M, wholeWay, journeyLists, journeysHead, mergeConnections, whereBand, whereKeys, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
+import { appendConnections, busyText, connectionArrives, connectionHead, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, connectionTitle as connectionTitleOf, connectionWay, fromPlace, outOfReach, ridesAsked, startFrom, tripsAsked, underWay, VAGUE_M, WALK_M, wholeWay, journeyLists, journeysHead, mergeConnections, whereBand, whereKeys, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, pointsOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
 import { BOARD_MAX, BOARD_SHARE, BOARD_STOPS, boardBlocks, boardQuery, boardShare, displayQuery, ledBy, readBoard, readDisplay, readStops } from './display.js';
 import { mdiAppleKeyboardShift, mdiArrowCollapse, mdiArrowExpand, mdiArrowRight, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiCityVariantOutline, mdiCrosshairs, mdiFullscreen, mdiFullscreenExit, mdiHeart, mdiHeartOutline, mdiMagnify, mdiMinusCircleOutline, mdiNavigation, mdiPlus } from './vendor/material-design-icons/icons.js';
 import { AttributionControl, MapLibreMap, NavigationControl } from './vendor/maplibre-gl/maplibre-gl.mjs';
@@ -1138,13 +1138,32 @@ function marksOf(station, places, zoom, big, project) {
   }), big, MODES);
 }
 
-/** The dashed lines that join the marks of a station (#234): dark on the light map, light on the dark one. */
-function drawJoins(pairs) {
-  if (!pairs.length) return;
+/**
+ * The line of a walk on the screen (routeShown): along its way, and where it
+ * begins or ends at a stop with a mark of its own on to that mark, or to that
+ * of its places it is nearest to.
+ * @returns [{ x, y }, …]
+ */
+function walkLine({ points, from, to }, zoom, big, project) {
+  const line = points.map(({ lat, lon }) => {
+    const [x, y] = project(lat, lon);
+    return { x, y };
+  });
+  const markOf = (stop, { x, y }) => {
+    const { modes, places } = openStop(stop);
+    const far = (mark) => Math.hypot(mark.x - x, mark.y - y);
+    return marksOf({ lat: stop.lat, lon: stop.lon, modes }, places, zoom, big, project).reduce((best, mark) => (far(mark) < far(best) ? mark : best));
+  };
+  return [...(from ? [markOf(from, line[0])] : []), ...line, ...(to ? [markOf(to, line.at(-1))] : [])];
+}
+
+/** The dashed lines that join the marks of a station (#234), and those of the walks of a connection: dark on the light map, light on the dark one. */
+function drawJoins(lines) {
+  if (!lines.length) return;
   ctx.beginPath();
-  for (const [a, b] of pairs) {
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
+  for (const [start, ...others] of lines) {
+    ctx.moveTo(start.x, start.y);
+    for (const { x, y } of others) ctx.lineTo(x, y);
   }
   ctx.strokeStyle = colors.text;
   ctx.lineWidth = 2;
@@ -1197,8 +1216,11 @@ function stationShown(station, zoom) {
  * of its station, or for a line, whose route has the places of its stations
  * alone, that place, as api/stations has it too. Null where nothing with a
  * route is selected.
+ * A walk from or to one of the two stops the connection is between has that
+ * stop with it (`from`, `to`): it goes on to the mark of it, which is not
+ * where its platforms are.
  * @param selection state.selection
- * @returns { parts: [{ paths, mode, stops: [{ lat, lon, key }], keyOf, calls }], walks: [[{ lat, lon }, { lat, lon }]] } or null
+ * @returns { parts: [{ paths, mode, stops: [{ lat, lon, key }], keyOf, calls }], walks: [{ points: [{ lat, lon }, …], from, to }] } or null
  */
 function routeShown(selection) {
   const parts = [];
@@ -1206,12 +1228,16 @@ function routeShown(selection) {
   const ride = ({ path, stops, mode }) => parts.push({ paths: [path], mode, stops: stops.map(({ lat, lon, station }) => ({ lat, lon, key: station })), keyOf: (station) => station.id });
   if (selection?.type === 'trip' && selection.data) ride(selection.data);
   else if (selection?.type === 'connection' && selection.data) {
-    const way = connectionWay(fromHere(selection));
+    const shown = fromHere(selection);
+    const { from, to, connection: { legs } } = shown;
+    const way = connectionWay(shown);
     way.rides.forEach(ride);
-    walks.push(...way.walks);
+    walks.push(...way.walks.map((points) => ({ points })));
+    if (walks.length && legs[0].kind === 'walk' && !legs[0].own) walks[0].from = from;
+    if (walks.length && legs.at(-1).kind === 'walk') walks.at(-1).to = to;
   } else if (selection?.type === 'journeys' && selection.data) {
     const { place, from, to, walk } = fromHere(selection);
-    if (walk) walks.push([place ?? from, to]);
+    if (walk) walks.push({ points: walk.path ? pointsOf(walk.path) : [place ?? from, to], from: place ? null : from, to });
   }
   else if (selection?.type === 'line' && selection.route) {
     const { paths, stations } = selection.route;
@@ -1347,16 +1373,13 @@ function draw() {
     ctx.stroke();
     ctx.globalAlpha = 1;
   }
-  drawJoins((route?.walks ?? []).map((ends) => ends.map(({ lat, lon }) => {
-    const [x, y] = project(lat, lon);
-    return { x, y };
-  })));
+  const big = zoom >= 15; // (the marks of the stops)
+  drawJoins((route?.walks ?? []).map((walk) => walkLine(walk, zoom, big, project)));
   const routeParts = zoom >= ROUTE_STOPS_ZOOM ? route?.parts ?? [] : [];
   // (the stops with the ring of an open one, below: the one a trip or line was opened from, the two ends of a connection)
   const ends = selection?.type === 'connection' && selection.data ? [selection.data.from.id, selection.data.to.id] : [];
   const isOpen = (id) => ends.includes(id) || id === selection?.fromStop?.id;
 
-  const big = zoom >= 15;
   const above = zoom < ALL_STATIONS_ZOOM;
   const shownFavourites = FIXED ? [] : favourites.stops; // (a screen on a wall shows what its address says)
   const isFavouriteStop = (stop) => shownFavourites.some((kept) => sameStop(kept, stop));
@@ -7475,10 +7498,10 @@ function connectionsFromNow() {
 
 /** The walk to the destination, where one gets there on foot as well, on the map, which the card and the sheet make room for. */
 function showWalk() {
-  const { place, from, to } = fromHere(state.selection);
+  const { place, from, to, walk } = fromHere(state.selection);
   const start = place ?? from;
   roomForCross();
-  fitPoints([start.lat, start.lon, to.lat, to.lon]);
+  fitPoints([start.lat, start.lon, to.lat, to.lon, ...(walk.path ?? [])]);
 }
 
 /**

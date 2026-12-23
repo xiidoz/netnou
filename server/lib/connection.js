@@ -5,7 +5,7 @@
 // search would find: also where a change no longer works out, or a trip of it
 // is cancelled.
 
-import { MAX_RIDES, WALK_M, walkSeconds } from './journeys.js';
+import { LONGEST_M, MAX_RIDES, walkSeconds } from './journeys.js';
 import { serviceDayStart } from './time.js';
 
 /**
@@ -71,7 +71,7 @@ export function connectionOf(timetable, realtime, rides, { from, to, pace }) {
   const goTo = (station) => {
     if (station === at) return true;
     const metres = timetable.metresBetween(at, station);
-    if (metres === null || metres > WALK_M) return false;
+    if (metres === null || metres > LONGEST_M) return false;
     legs.push({ walk: { from: at, to: station, metres, seconds: walkSeconds(metres, pace) } });
     at = station;
     return true;
@@ -103,4 +103,22 @@ export function connectionOf(timetable, realtime, rides, { from, to, pace }) {
     changes: legs.filter(({ ride }) => ride && !ride.rideOn).length - 1,
     legs,
   };
+}
+
+/**
+ * The way of each walk of a connection for the map: from the platform where
+ * the ride before it ends to the one where the next one leaves, and at the
+ * start and the end of the connection from any platform of the stop, and to
+ * any. Where a platform is off the footpaths, from or to any of its stop.
+ * @param legs as connectionOf() gives them
+ * @param ways WalkWays (walks.js)
+ * @returns for each leg [lat, lon, …], or null for a ride and where there is no way on the footpaths
+ */
+export function waysOnFoot(timetable, legs, ways) {
+  const platform = (ride, call) => ride && timetable.stopsOf(ride.t).subarray(ride[call], ride[call] + 1);
+  return legs.map(({ walk }, k) => {
+    if (!walk) return null;
+    const [from, to] = [timetable.platformsOf(walk.from), timetable.platformsOf(walk.to)];
+    return ways.way(platform(legs[k - 1]?.ride, 'alight') ?? from, platform(legs[k + 1]?.ride, 'board') ?? to, walk.metres) ?? ways.way(from, to, walk.metres);
+  });
 }

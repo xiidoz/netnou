@@ -9,8 +9,10 @@ import path from 'node:path';
 import { Area, NEAR } from './area.js';
 import { Numbers, readDataset, readDatasetHead, writeDataset } from './dataset.js';
 import { download, publicUrl, reason } from './files.js';
+import { FOOTPATHS_FILE, FOOTPATHS_VERSION, FOOT_KEYS, Footpaths, buildFootpaths, footWay } from './footpaths.js';
+import { giveBack } from './memory.js';
 import { MAIN, NETS, NETWORKS_VERSION, Network, ROADS_AT_ONCE, TILE, buildNetworks, classifyWay, partOf, simplify, tilesOf, windowOf } from './network.js';
-import { readPbfBoundaries, readPbfWays } from './osmpbf.js';
+import { giveBackReading, readPbfBoundaries, readPbfWays } from './osmpbf.js';
 import { NET_OF_MODE, hopKey, routeMode } from './timetable.js';
 import { BORDER_LEVELS, readTowns, townsAmong, writeTowns } from './towns.js';
 
@@ -55,7 +57,9 @@ const LONG_CELL = 0.01;
  *
  * With the networks come the towns in the extracts (towns.js), as `towns`:
  * they are read from the same download, kept beside the networks and used
- * for as long as those are.
+ * for as long as those are. So do the footpaths (footpaths.js), as
+ * `footpaths`: null where there are networks but no footpaths of the same
+ * reading, and the extracts cannot be had again.
  *
  * An area of polygons stays what it is. The extent of an instance without an
  * area follows the timetable: the networks read for an earlier one are used
@@ -69,6 +73,7 @@ export async function loadNetworks({ dataDir, urls, area, scope = area.id, maxAg
   if (!urls.length) return null;
   const cachePath = path.join(dataDir, 'osm-networks.bin');
   const townsPath = path.join(dataDir, 'osm-towns.json.gz');
+  const footpathsPath = path.join(dataDir, FOOTPATHS_FILE);
   const extent = area.polygons.length ? null : area;
 
   let cached = null;
@@ -78,46 +83,64 @@ export async function loadNetworks({ dataDir, urls, area, scope = area.id, maxAg
     if (data.version === NETWORKS_VERSION && data.area === scope && data.sources.join() === urls.join()) {
       // (networks without the towns of their reading are as good as none: both are read again)
       const towns = readTowns(townsPath, { scope, sources: urls, fetchedAt: data.fetchedAt });
-      if (towns) cached = { ...data, towns, nets: whenAskedFor(cachePath) };
+      if (towns) cached = { ...data, towns, nets: whenAskedFor(cachePath), footpaths: footpathsOf(footpathsPath, data) };
       covered = !extent || (Boolean(data.extent) && extent.within(Area.fromJSON(data.extent), NEAR.exit));
     }
   } catch {
     // no usable cache
   }
-  if (cached && covered && Date.now() - Date.parse(cached.fetchedAt) < maxAgeMs) return cached;
+  if (cached?.footpaths && covered && Date.now() - Date.parse(cached.fetchedAt) < maxAgeMs) return cached;
   if (cached && !covered) onProgress('the timetable reaches beyond the OSM data that was kept: reading it again');
 
+  const files = urls.map((_, i) => path.join(dataDir, `osm-${i}.pbf`));
+  // (under a name of their own until everything is read: those there are belong to the networks there are)
+  const newFootpaths = `${footpathsPath}.new`;
   try {
-    const keepNode = (lat, lon) => area.distance(lat, lon) <= NEAR.osm;
-    const readings = []; // what each extract has of roads and tracks
-    const borders = []; // and of borders
+    let bytes = 0;
     for (const [i, url] of urls.entries()) {
-      const file = path.join(dataDir, `osm-${i}.pbf`);
       onProgress(`downloading OSM extract ${publicUrl(url)}`);
-      try {
-        const { size } = await download(url, file, timeoutMs);
-        onProgress(`reading OSM extract (${Math.round(size / 1e6)} MB)`);
-        // (the borders first: what is read of the roads is the larger part, and it is kept until the networks are built)
-        borders.push(readPbfBoundaries(file, BORDER_LEVELS));
-        readings.push(readPbfWays(file, { keys: ['highway', 'railway', 'route', 'aerialway'], classify: classifyWay, keepNode }));
-      } finally {
-        fs.rmSync(file, { force: true });
-      }
+      bytes += (await download(url, files[i], timeoutMs)).size;
     }
-    const fresh = { version: NETWORKS_VERSION, fetchedAt: new Date().toISOString(), area: scope, sources: urls, nets: buildNetworks(readings), ...(extent ? { extent: extent.toJSON() } : {}) };
-    readings.length = 0;
+    onProgress(`reading OSM extract${files.length === 1 ? '' : 's'} (${Math.round(bytes / 1e6)} MB)`);
+    const keepNode = (lat, lon) => area.distance(lat, lon) <= NEAR.osm;
+    const ids = files.length > 1;
+    const about = { fetchedAt: new Date().toISOString(), area: scope, sources: urls, ...(extent ? { extent: extent.toJSON() } : {}) };
+    // (one after the other, what is read for each being larger than what is made of it, and the networks last, which stay in memory)
+    const towns = townsAmong(files.map((file) => readPbfBoundaries(file, BORDER_LEVELS)));
+    const footpaths = buildFootpaths(files.map((file) => readPbfWays(file, { keys: FOOT_KEYS, classify: footWay, keepNode, ids })));
+    writeDataset(newFootpaths, { version: FOOTPATHS_VERSION, ...about, ...footpaths });
+    giveBack(...Object.values(footpaths));
+    const readings = files.map((file) => {
+      const reading = readPbfWays(file, { keys: ['highway', 'railway', 'route', 'aerialway'], classify: classifyWay, keepNode, ids });
+      fs.rmSync(file, { force: true }); // (as large as all that is written next)
+      return reading;
+    });
+    const fresh = { version: NETWORKS_VERSION, ...about, nets: buildNetworks(readings) };
+    readings.forEach(giveBackReading);
     if (!NETS.some((net) => fresh.nets[net].a.length)) throw new Error('no roads or tracks found in the area; do the extracts in NETNOU_OSM_PBF_URLS cover it?');
-    const towns = townsAmong(borders);
     onProgress(`${towns.length} towns in the OSM extracts`);
-    // (the towns first: networks that are kept have their towns beside them)
-    writeTowns(townsPath, { fetchedAt: fresh.fetchedAt, scope, sources: urls, towns });
+    // (the networks last: those that are kept have the towns and the footpaths of their reading beside them)
+    writeTowns(townsPath, { fetchedAt: about.fetchedAt, scope, sources: urls, towns });
+    fs.renameSync(newFootpaths, footpathsPath);
     writeDataset(cachePath, fresh);
     // (where the networks were kept before, as JSON)
     fs.rmSync(path.join(dataDir, 'osm-networks.json.gz'), { force: true });
-    return { ...fresh, towns: readTowns(townsPath, { scope, sources: urls, fetchedAt: fresh.fetchedAt }) };
+    return { ...fresh, towns: readTowns(townsPath, { scope, sources: urls, fetchedAt: about.fetchedAt }), footpaths: footpathsOf(footpathsPath, fresh) };
   } catch (err) {
     onProgress(`OSM data could not be updated (${reason(err)}), ${cached ? `using the copy of ${cached.fetchedAt}` : 'keeping straight lines'}`);
     return cached;
+  } finally {
+    for (const file of [...files, newFootpaths]) fs.rmSync(file, { force: true });
+  }
+}
+
+/** The footpaths kept in a file, or null where they are not of the reading the networks are of. */
+function footpathsOf(file, { fetchedAt, area, sources }) {
+  try {
+    const data = readDatasetHead(file);
+    return data.version === FOOTPATHS_VERSION && data.fetchedAt === fetchedAt && data.area === area && data.sources.join() === sources.join() ? new Footpaths(file) : null;
+  } catch {
+    return null;
   }
 }
 

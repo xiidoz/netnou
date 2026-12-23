@@ -1,7 +1,8 @@
 // Small networks for the tests of the search for connections (#429) and of
 // what is made of its answer (#430): drawn in each test, imported as a feed
 // is. Stations lie on one meridian, so how far apart they are is their
-// latitudes apart: 0.001° is 111 m. Loaded by a test file, which then has a
+// latitudes apart: 0.001° is 111 m. There are no
+// footpaths: a walk is reckoned 30 % longer than that. Loaded by a test file, which then has a
 // directory for them, gone when its tests are done.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -13,6 +14,7 @@ import { buildDataset } from '../server/lib/importer.js';
 import { Gathering, Snapshot } from '../server/lib/snapshot.js';
 import { addDays, serviceDayStart, setTimeZone } from '../server/lib/time.js';
 import { Timetable } from '../server/lib/timetable.js';
+import { buildWalks } from '../server/lib/walks.js';
 import { makeZip } from './helpers.js';
 
 export const MONDAY = '20261116';
@@ -53,7 +55,8 @@ export async function network({ stops, trips }) {
   const zipPath = path.join(dir, `feed-${++made}.zip`);
   fs.writeFileSync(zipPath, makeZip(feed));
   const file = path.join(dir, `feed-${made}.bin`);
-  writeDataset(file, await buildDataset({ zipPath, area: Area.fromBbox([49.3, 10.8, 49.7, 11.3]) }));
+  const data = await buildDataset({ zipPath, area: Area.fromBbox([49.3, 10.8, 49.7, 11.3]) });
+  writeDataset(file, { ...data, walks: buildWalks(data) });
   return new Timetable(readDataset(file));
 }
 

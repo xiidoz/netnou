@@ -11,7 +11,7 @@ import fs from 'node:fs';
 // including the route geometry (shapes.js) and what the importer puts into a
 // field: a stored dataset of another version is discarded and imported again
 // on start.
-export const DATASET_VERSION = 17;
+export const DATASET_VERSION = 18;
 
 const MAGIC = 'netnou dataset\n';
 // Columns begin at a multiple of this, so that a typed array can be laid over
@@ -218,6 +218,23 @@ export function datasetFrom(buffer, { lists = null } = {}) {
   });
 }
 
+/** The top of an open file written by writeDataset: { columns, head, base }, where the columns begin. None where the file ends before they do. */
+function topOf(fd) {
+  const length = Buffer.alloc(16);
+  fs.readSync(fd, length, 0, 16, 0);
+  const topLength = Number(length.toString('latin1'));
+  if (!(topLength > MAGIC.length)) throw new Error('not a dataset');
+  const top = Buffer.alloc(topLength);
+  if (fs.readSync(fd, top, 0, topLength, 16) !== topLength || top.toString('latin1', 0, MAGIC.length) !== MAGIC) throw new Error('not a dataset');
+  const text = top.toString('utf8', MAGIC.length);
+  const cut = text.indexOf('\n');
+  const { columns } = JSON.parse(text.slice(0, cut));
+  const base = 16 + topLength + pad(16 + topLength);
+  const { size } = fs.fstatSync(fd);
+  if (columns.some(({ offset, bytes }) => size < base + offset + bytes)) throw new Error('dataset: unexpected end of file');
+  return { columns, head: text.slice(cut + 1), base };
+}
+
 /**
  * What a dataset written by writeDataset has besides its columns, which are
  * null in it: what is small is read without the rest of the file.
@@ -225,16 +242,46 @@ export function datasetFrom(buffer, { lists = null } = {}) {
 export function readDatasetHead(file) {
   const fd = fs.openSync(file, 'r');
   try {
-    const length = Buffer.alloc(16);
-    fs.readSync(fd, length, 0, 16, 0);
-    const topLength = Number(length.toString('latin1'));
-    if (!(topLength > MAGIC.length)) throw new Error('not a dataset');
-    const top = Buffer.alloc(topLength);
-    if (fs.readSync(fd, top, 0, topLength, 16) !== topLength || top.toString('latin1', 0, MAGIC.length) !== MAGIC) throw new Error('not a dataset');
-    const text = top.toString('utf8', MAGIC.length);
-    return JSON.parse(text.slice(text.indexOf('\n') + 1), (key, value) => (value && typeof value === 'object' && ('$column' in value || '$lines' in value || '$texts' in value) ? null : value));
+    return JSON.parse(topOf(fd).head, (key, value) => (value && typeof value === 'object' && ('$column' in value || '$lines' in value || '$texts' in value) ? null : value));
   } finally {
     fs.closeSync(fd);
+  }
+}
+
+/**
+ * A file written by writeDataset of which parts of columns are read as they
+ * are wanted: `data` is what it has, with { type, offset, count } in place of
+ * a typed array. To be closed again: the file may be replaced by a new one at
+ * any time, and what was opened stays the one it was.
+ */
+export class ColumnFile {
+  constructor(file) {
+    this.fd = fs.openSync(file, 'r');
+    try {
+      const { columns, head, base } = topOf(this.fd);
+      this.base = base;
+      this.data = JSON.parse(head, (key, value) => (value && typeof value === 'object' && '$column' in value ? columns[value.$column] : value));
+    } catch (err) {
+      this.close();
+      throw err;
+    }
+  }
+
+  /** The values `from` to `to` - 1 of a column of `data`, all of them unless said, as a typed array. */
+  read({ type, offset, count }, from = 0, to = count) {
+    const values = new TYPES[type](to - from);
+    const bytes = new Uint8Array(values.buffer);
+    const at = this.base + offset + from * values.BYTES_PER_ELEMENT;
+    for (let done = 0; done < bytes.length;) {
+      const read = fs.readSync(this.fd, bytes, done, Math.min(CHUNK, bytes.length - done), at + done);
+      if (!read) throw new Error('dataset: unexpected end of file');
+      done += read;
+    }
+    return values;
+  }
+
+  close() {
+    fs.closeSync(this.fd);
   }
 }
 

@@ -95,21 +95,24 @@ Server (`server/`):
 | `config.js` | reads and checks the settings (`loadConfig`) |
 | `lib/area.js` | the area as a grid of cells with their distance to it (`Area`, `NEAR`) |
 | `lib/feed.js` | keeps the timetable current: version check, download, worker, retries (`FeedUpdater`) |
-| `lib/import-worker.js` | worker thread: import, route geometry, the towns of the stations, writing the dataset |
+| `lib/import-worker.js` | worker thread: import, route geometry, the towns of the stations, the walks between them, writing the dataset |
 | `lib/importer.js` | cuts the GTFS feed down to the area and stores what repeats in it once (`buildDataset`); documents the dataset layout |
 | `lib/dataset.js` | the dataset as a binary file (`writeDataset`, `readDataset`), loaded into memory that threads share (`loadDataset`, `datasetFrom`), texts as one block (`Texts`) and lists that are stored once (`SharedLists`) |
 | `lib/zip.js`, `lib/csv.js` | read entries straight out of the zip (including zip64) and split CSV lines |
-| `lib/osmpbf.js` | reads an `.osm.pbf` extract, the ways first and then the places of their nodes: its roads and tracks (`readPbfWays`) and its administrative borders (`readPbfBoundaries`) |
+| `lib/osmpbf.js` | reads an `.osm.pbf` extract, the ways first and then the places of their nodes: its roads and tracks or its footpaths (`readPbfWays`) and its administrative borders (`readPbfBoundaries`) |
 | `lib/network.js` | builds routable networks from the ways (`classifyWay`, `buildNetworks`), cuts the roads of a country into tiles (`tilesOf`, `windowOf`) and finds paths (`Network`) |
 | `lib/shapes.js` | route geometry for every hop (`loadNetworks`, `buildSegments`) |
+| `lib/footpaths.js` | the network one can walk on (`footWay`, `buildFootpaths`), kept in a file of which only the tiles around a place are read, and the shortest ways on it (`Footpaths`, `FootNetwork`) |
+| `lib/walks.js` | the walks between stations: how long the way from each to those around it is, kept from one import to the next (`buildWalks`), and the way of one of them for the map (`WalkWays`) |
+| `lib/memory.js` | gives the memory of large lists back as soon as they are done with (`giveBack`) |
 | `lib/kept-routes.js` | the routes of the hops, kept from one import to the next by the places of their stops (`KeptRoutes`) |
 | `lib/towns.js` | which town a station is in: the towns among the borders of the extracts with their districts (`townsAmong`), kept between imports, and the town around a place (`townsOf`) |
 | `lib/timetable.js` | the loaded dataset and the queries of the API (`Timetable`), and the part of it that realtime data is matched against (`Schedule`); finds the trains that run coupled (`findSharedWays`) |
 | `lib/realtime.js` | says when the realtime feed is fetched (`RealtimePoller`), matches it to the trips and gives the portions of a coupled train the same delays where they share their way |
 | `lib/realtime-worker.js` | the thread that fetches the feed, reads it and matches it |
-| `lib/journeys.js` | the search for connections (`Journeys`): the routes of the timetable with their trips in order, the walks between stations within 1 km, lower bounds of the time to a destination, the earliest arrivals by number of rides with live data, and the connections of an answer, each from its latest departure |
+| `lib/journeys.js` | the search for connections (`Journeys`): the routes of the timetable with their trips in order, lower bounds of the time to a destination, the earliest arrivals by number of rides with live data, and the connections of an answer, each from its latest departure |
 | `lib/journeys-thread.js` | starts the thread that searches connections for the timetable in use, hands it one question at a time and the live data when it has changed, keeps answers 30 s (`JourneyThread`); the answer of `/api/journeys` (`answerOf`) |
-| `lib/connection.js` | one connection as it is now, put together again from its rides without a search (`connectionOf`), for `/api/connection` |
+| `lib/connection.js` | one connection as it is now, put together again from its rides without a search (`connectionOf`), and the way of its walks (`waysOnFoot`), for `/api/connection` |
 | `lib/journeys-worker.js` | the thread that searches connections over the dataset's shared memory |
 | `lib/snapshot.js` | the realtime data of one fetch in columns: filled while the feed is read (`Gathering`), read by the timetable (`Snapshot`) |
 | `lib/search-list.js` | the list the page searches in, as small as it gets: the stations in an order in which neighbours follow each other, with their places as differences and their towns named once, and the lines by operator (`searchList`); finds the station the list has at a place |
@@ -233,7 +236,8 @@ of all of Germany to about 98,000 trips and 13,500 stations.
 4. **Interim dataset.** If the server has nothing to show yet, the dataset is
    saved without route geometry and loaded, so that the map works with
    straight lines while the next step runs.
-5. **Route geometry**, see below.
+5. **Route geometry**, see below, then the towns of the stations, and the
+   [walks](#walks) between them.
 6. **Dataset.** The trains that run coupled are looked for
    (`findSharedWays`), the result is written to `dataset.bin` and the main
    thread loads it.
@@ -281,7 +285,7 @@ small (`lib/dataset.js`). Loading reads it into memory and lays the typed
 arrays over it; nothing is parsed but the head. The memory is such that
 threads share it: the one that reads the realtime feed lays its own arrays
 over the same bytes (see [Realtime](#realtime)). The dataset of the default
-area is 38 MB, 27 of them route geometry, and is loaded in a tenth of a
+area is 26 MB, 12 of them route geometry, and is loaded in a tenth of a
 second.
 
 What the API asks goes by pattern, not by trip:
@@ -327,7 +331,8 @@ the default area that is about 60,000 distinct hops, for all of Germany
   that `classifyWay` takes, and then the places of just their nodes: of the
   441 million nodes of the extract of Germany, 32 million. That takes the
   extract of Germany (4.9 GB) two minutes and at most 1.8 GB of memory, and
-  one of 100 MB a second or two.
+  one of 100 MB a second or two. The [footpaths](#walks) are read the same
+  way before them, of which there are more: five minutes for Germany.
 - **Networks.** `classifyWay` sorts OpenStreetMap ways into six networks:
   `road` for buses; `tram`, `subway` and `rail` for vehicles on tracks;
   `ferry` for ferries, on the ways of their routes (`route=ferry`); and
@@ -467,11 +472,11 @@ the default area that is about 60,000 distinct hops, for all of Germany
   to 10 m from where a share of 64 bits would have it, on a coach from
   Warsaw to Berlin.
 - **Time and memory.** For the default area the route step of an import
-  takes the test machine about 40 seconds, the server at most 1 GB of
-  memory. For all of Germany it takes 8 minutes, 3 to read the extract and 5
-  to route, when none of the routes are kept, and the server at most 3.5 GB:
-  it holds the timetable it serves meanwhile. The speeds of the edges take
-  0.2 GB of that. Routing the tracks from edge to
+  takes the test machine about 75 seconds, the server at most 1.1 GB of
+  memory. For all of Germany it takes 17 minutes, 8 to read the extract, 6
+  to route and 3 for the walks, when none of them are kept, and the server at
+  most 3.6 GB: it holds the timetable it serves meanwhile. The speeds of the
+  edges take 0.2 GB of that. Routing the tracks from edge to
   edge, with the tracks that trains share, takes 38 seconds of that where it
   took 27, and 0.1 GB more while they are routed.
 - **Kept from one import to the next.** A route is found again by its
@@ -490,6 +495,58 @@ the default area that is about 60,000 distinct hops, for all of Germany
 
 If no OpenStreetMap data can be loaded at all, the map works with straight
 lines.
+
+## Walks
+
+How far it is from one station to another on foot
+([#449](https://github.com/xiidoz/netnou/issues/449)) is found as the routes of
+the vehicles are: on OpenStreetMap, in the import, and kept.
+
+- **What one can walk on.** `footWay` takes the streets, footpaths, steps,
+  squares and platforms of the extracts, and leaves out what OpenStreetMap
+  says is closed to people on foot: motorways, private ways, a bridge that is
+  shut (`access` or `foot` with `no`, `private`, `military` or
+  `emergency`). A cycle path counts where it is one for
+  people on foot as well, a trunk road where it has a pavement. So does a
+  street whose pavement is mapped as a way of its own beside it
+  (`foot=use_sidepath`): the way along both is as long, and such a pavement
+  often ends where no other way begins. Everything can be walked both ways and
+  at the same pace; steps, crossings and traffic lights cost nothing extra.
+- **The network** is in `osm-footpaths.bin`, in tiles of a fortieth of a
+  degree, so that the import takes the stations square by square with the
+  paths around them, and the server reads the few tiles around one walk. A
+  part of fewer than 100 points that hangs together with nothing else is left
+  out: a platform mapped apart from the paths around it would otherwise be
+  the nearest footpath, and lead nowhere.
+- **From station to station.** From every platform a trip calls at one gets
+  on the nearest footpath within 100 m, straight, and from there on the
+  shortest way to the platforms of the other stations. Where other footpaths
+  are no more than 3 m further away, one gets on whichever is best: two ways
+  side by side may meet only far away. A walk is as long as the shortest of
+  those between two stations. A platform more than 5 km from the others of
+  its station, a mistake of the timetable, does not count. A station with no
+  footpath near any of its platforms has its walks by the straight line, 30 %
+  longer (`estimated`), and so have all without extracts.
+- **What is kept.** The dataset has for every station the others it is a walk
+  of up to 3.5 km to, half an hour at the fastest pace a rider can set, with
+  the metres of the way (`walks`). `osm-walks.bin` has the same by the places
+  of the platforms, and as long as the footpaths are the same, only the walks
+  of new stations are looked for.
+- **The way itself** is looked for when somebody opens a connection
+  (`WalkWays`), which takes milliseconds: all of them kept would be twice as
+  large as the timetable. It goes from the platform where one gets
+  off to the one where one gets on. At the two ends of a connection the map
+  draws it on to the mark of the stop (`walkLine`), which is between its
+  platforms. It is looked for no further than 300 m beyond the length of the
+  walk, which is what keeps it quick.
+- **Time and memory.** The stations of all of Germany have 5.1 million pairs
+  within 3.5 km of way, 1.1 million of them within the 1.3 km of a
+  connection. The import finds them in three minutes, or takes them from
+  `osm-walks.bin` (71 MB) in two seconds; the footpaths take five minutes to
+  read and 3.4 GB of memory, and the file with them is 540 MB. In the dataset
+  the walks are 62 MB. The way of one walk takes 7 ms to find, one in ten
+  more than 17 ms, the longest about 50 ms. For the default area it is
+  260,000 pairs in nine seconds, 37 MB of footpaths, and 1 to 2 ms for a way.
 
 ## Towns
 
@@ -630,9 +687,9 @@ comes in, so each is looked for from three hours before that.
 
 - **Round by round.** The search (RAPTOR: Delling, Pajor and Werneck, 2012)
   goes round by round, one ride more in each, over routes whose trips keep
-  their order. Nothing is prepared in the import: the routes, the walks
-  between stations and the hops between them are laid out when the thread
-  starts.
+  their order. The import prepares only the [walks](#walks): the routes and
+  the hops between stations are laid out when the thread starts. A walk of a
+  connection is no longer than 1.3 km (`LONGEST_M`).
 - **What cannot arrive in time is left out.** Before a search, a lower bound
   of the time from every station to the destination: a search backwards over
   the shortest time of each hop between two stations, as planned or by the
@@ -646,8 +703,8 @@ comes in, so each is looked for from three hours before that.
   far, by the same lower bounds from the start, and the search again from
   that departure is bounded by the arrival it has to match.
 - **Time and memory.** For all of Germany (the feed of 14 December 2026) the
-  thread adds about 220 MB, 260 MB at most, and gives its first answer 2.5
-  to 3.5 seconds after it starts. An answer of five connections takes 0.05
+  thread adds about 220 MB, 260 MB at most, and gives its first answer 1.5
+  to 2.5 seconds after it starts. An answer of five connections takes 0.05
   to 0.4 seconds within a region or between two cities, up to 0.7 seconds
   from a village with few buses, and 1.7 to 2.6 seconds from Berlin to the
   Black Forest.
@@ -683,12 +740,14 @@ The data directory (`NETNOU_DATA_DIR`) holds:
 | `osm-networks.bin` | the routable networks | `NETNOU_OSM_MAX_AGE_DAYS` |
 | `osm-routes.bin` | the routes of the hops, by the places of their stops | as the networks they were found on |
 | `osm-towns.json.gz` | the borders of the towns in the extracts | as the networks, with which they are read |
+| `osm-footpaths.bin` | the footpaths | as the networks, with which they are read |
+| `osm-walks.bin` | the walks between stations, by the places of their platforms | as the footpaths they were found on |
 | `stop-numbers.json` | the numbers in the addresses of stops of one name in a town (#288), with their places | kept, and written anew with each timetable; without it the numbers are given anew |
 | `feed.zip`, `osm-<n>.pbf` | downloads | only during an import |
 
 Everything can be deleted at any time and is rebuilt.
 
-Four constants guard the formats. Bump them when you change what is stored;
+Six constants guard the formats. Bump them when you change what is stored;
 otherwise a server would load a file written by older code:
 
 - `DATASET_VERSION` in `lib/dataset.js`: the layout or meaning of anything
@@ -697,6 +756,10 @@ otherwise a server would load a file written by older code:
   the output of `buildNetworks`. The dataset says which version its routes
   were found on (`source.networks`).
 - `TOWNS_VERSION` in `lib/towns.js`: what is kept of the borders.
+- `FOOTPATHS_VERSION` in `lib/footpaths.js`: `footWay` or the output of
+  `buildFootpaths`. The dataset says which version its walks were found on
+  (`source.footpaths`).
+- `WALKS_VERSION` in `lib/walks.js`: the rules by which walks are found.
 - `KEPT_VERSION` in `lib/kept-routes.js`: the rules of routing, in
   `lib/network.js` and `lib/shapes.js`, or how routes are kept.
 
@@ -1032,7 +1095,8 @@ otherwise a server would load a file written by older code:
   list of all stops it has for the search (`stopsNear`), asks for the
   connections from that stop, and puts the walk from their place before the
   first ride itself (`fromPlace` in `panel.js`), for each ride to the stop it
-  leaves from, by the way the server measures its walks (`countedMetres`).
+  leaves from. The page does not have the footpaths: that walk is reckoned
+  from the straight line, 30 % longer (`estimated`).
   That walk is counted anew as they move, and a connection says in how many
   minutes to set off; one they would no longer reach says that it is tight,
   and later ones are fetched where few of the others are left (`fillUp`). The
@@ -1052,7 +1116,8 @@ otherwise a server would load a file written by older code:
   at once with what the list says of it and then asks `/api/connection` by
   its rides, not by a search, so that it stays the one that was chosen: a
   change that no longer works, a ride that is cancelled or a stop left out is
-  said in its place. The map draws all its rides and walks, rings each of its
+  said in its place. The map draws all its rides, and its walks along the
+  footpaths, rings each of its
   vehicles, and is put once on all of it (`wholeWay`), as on a line. There the
   vehicles it rides with stand out, and of the others of its lines each for as
   long as it is on a stretch one rides, in either direction (`standingOut`):

@@ -24,17 +24,17 @@
   map open ([Realtime polling and traffic](configuration.md#realtime-polling-and-traffic)).
 - Memory: about 1.1 GB for a minute while a timetable is imported, 150 to
   600 MB otherwise.
-- Disk: about 400 MB in the data directory during an import, about 80 MB
-  afterwards.
+- Disk: about 850 MB in the data directory while the extracts are read, about
+  130 MB afterwards.
 
-The figures are approximate and were measured for the default area in October
-2026, where the first start takes about two minutes at 100 Mbit/s; a smaller
+The figures are approximate and were measured for the default area in December
+2026, where the first start takes about three minutes at 100 Mbit/s; a smaller
 area needs less. An instance for all of Germany (`NETNOU_AREA=Germany`)
 downloads the extract of Germany instead, 4.9 GB, about seven minutes at
-100 Mbit/s. Importing it then takes about ten minutes and up to 3.3 GB of
+100 Mbit/s. Importing it then takes about 20 minutes and up to 3.6 GB of
 memory, at the first start and with every new extract; a new timetable takes
 about a minute, and in between the server runs with about 1 GB. It needs
-6 GB of disk while the extract is read, 1.1 GB afterwards.
+8 GB of disk while the extract is read, 2 GB afterwards.
 
 Visitors' browsers load the map behind the vehicles themselves, by default
 from `tiles.openfreemap.org` (see [The map](configuration.md#the-map)), and

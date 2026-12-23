@@ -187,18 +187,13 @@ function mergePlaces(list) {
 }
 
 /**
- * The networks in what readPbfWays read of the extracts (classify:
- * classifyWay), in the form that Network reads: for each of NETS the places
- * of its nodes in 1e-7 degrees (lat, lon) and its edges from node a to node b,
- * with the factor of their cost in percent (f) and the directions they may be
- * used in (d), with SHARED for a track of another kind than the network's
- * own. A way that two extracts have counts once, for the first. A way is cut
- * where a node was not kept, and nodes are numbered as they first come up, in
- * the order of the ways.
+ * What readPbfWays read of several extracts as one: the places of all nodes,
+ * for each extract the number in them of each of its own (null where there is
+ * one extract: they are the same), and for each extract which of its ways
+ * count (null: all). Of a way that two extracts have, the one of the first
+ * counts.
  */
-export function buildNetworks(readings) {
-  const { places, numbers } = mergePlaces(readings.map((reading) => reading.places));
-  // (of a way that two extracts have, the one of the first counts)
+export function mergeReadings(readings) {
   const counts = readings.map(() => null);
   if (readings.length > 1) {
     const seen = new Set();
@@ -211,7 +206,22 @@ export function buildNetworks(readings) {
       });
     });
   }
-  const numberOf = new Int32Array(places.id.length);
+  return { ...mergePlaces(readings.map((reading) => reading.places)), counts };
+}
+
+/**
+ * The networks in what readPbfWays read of the extracts (classify:
+ * classifyWay), in the form that Network reads: for each of NETS the places
+ * of its nodes in 1e-7 degrees (lat, lon) and its edges from node a to node b,
+ * with the factor of their cost in percent (f) and the directions they may be
+ * used in (d), with SHARED for a track of another kind than the network's
+ * own. A way that two extracts have counts once, for the first. A way is cut
+ * where a node was not kept, and nodes are numbered as they first come up, in
+ * the order of the ways.
+ */
+export function buildNetworks(readings) {
+  const { places, numbers, counts } = mergeReadings(readings);
+  const numberOf = new Int32Array(places.lat.length);
   return Object.fromEntries(NETS.map((net) => {
     // What each kind of way is on this network: its own, shared with it, or nothing.
     const asOf = readings.map(({ kinds }) => kinds.map((kind) => {
@@ -221,7 +231,7 @@ export function buildNetworks(readings) {
     // (as long as it can be at most: as many nodes and edges as the ways of the network have nodes)
     let most = 0;
     readings.forEach(({ ways }, r) => {
-      for (let w = 0; w < ways.id.length; w++) if (asOf[r][ways.kind[w]] && (!counts[r] || counts[r][w])) most += ways.start[w + 1] - ways.start[w];
+      for (let w = 0; w < ways.kind.length; w++) if (asOf[r][ways.kind[w]] && (!counts[r] || counts[r][w])) most += ways.start[w + 1] - ways.start[w];
     });
     const lat = new Int32Array(most);
     const lon = new Int32Array(most);
@@ -254,7 +264,7 @@ export function buildNetworks(readings) {
       run.length = 0;
     };
     readings.forEach(({ ways, nodes }, r) => {
-      for (let w = 0; w < ways.id.length; w++) {
+      for (let w = 0; w < ways.kind.length; w++) {
         const as = asOf[r][ways.kind[w]];
         if (!as || (counts[r] && !counts[r][w])) continue;
         const { factor, dir, speed } = as;
@@ -429,7 +439,8 @@ export function partOf(graph, keep, scratch) {
   return part;
 }
 
-class MinHeap {
+/** Numbers, each with a key, of which the one with the smallest key comes out first. */
+export class MinHeap {
   constructor() {
     this.keys = new Float64Array(1 << 12);
     this.values = new Int32Array(1 << 12);

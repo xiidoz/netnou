@@ -11,14 +11,13 @@
 //     get anywhere after it;
 //   - stations: every station a trip calls at, numbered from 0 for the arrays
 //     of the search;
-//   - walks: the stations whose nearest platforms are within WALK_M of each
-//     other, with the metres between those platforms. The feed has no
-//     footpaths: how long a walk takes is estimated from the metres and the
-//     rider's pace (walkSeconds).
+//   - walks: the stations one can walk to from each, with the metres of the
+//     way, as the import has found them (walks.js): how long a walk takes
+//     goes by those and the rider's pace (walkSeconds).
 // It is meant to run in a thread of its own (journeys-worker.js), which lays
 // a Schedule over the bytes of the dataset the server already has.
 
-import { countedMetres, PACE, PACES, paceOf, WALK_M, walkSeconds } from '../../public/panel.js';
+import { countedMetres, estimated, PACE, PACES, paceOf, WALK_M, walkSeconds } from '../../public/panel.js';
 import { addDays, localDate, serviceDayStart } from './time.js';
 
 /** How many connections one answer holds. */
@@ -30,12 +29,12 @@ export const MORE_CHANGES_S = 600;
 /** How far ahead of the time asked for connections may leave, in seconds. */
 export const HORIZON_S = 86_400;
 
-// (the walking paces are those the page has in its settings, and a walk is as
-// long as the page reckons one from where the rider is, #430)
-export { countedMetres, PACE, PACES, paceOf, WALK_M, walkSeconds };
+// (the walking paces are those the page has in its settings, and a walk takes
+// as long as the page says one from where the rider is does, #430)
+export { countedMetres, PACE, PACES, paceOf, walkSeconds };
 
-/** Squares of the grid the walks are found in, in degrees: some 1.1 km north to south. */
-const CELL = 0.01;
+/** The longest walk of a connection, in metres of its way: as far as the page reckons one from where the rider is at most. */
+export const LONGEST_M = estimated(WALK_M);
 
 /**
  * The walks to the stations close by (nearbyStations in timetable.js) at a
@@ -59,9 +58,6 @@ const grow = (array) => {
   longer.set(array);
   return longer;
 };
-
-const metresApart = (lat1, lon1, lat2, lon2) => Math.hypot((lon2 - lon1) * Math.cos((((lat1 + lat2) / 2) * Math.PI) / 180), lat2 - lat1) * 111_320;
-const cellKey = (row, col) => (row + 10_000) * 40_000 + col + 20_000;
 
 /**
  * What each hop of one trip counts for in the lower bounds (lowerBounds),
@@ -229,7 +225,7 @@ export class Journeys {
         }
       }
     }
-    this.#findWalks();
+    this.#takeWalks();
 
     // The trips of each block_id in the order they leave: one vehicle runs
     // them in a row, and a rider stays on from one to the next.
@@ -430,7 +426,7 @@ export class Journeys {
     const out = outward ? (this.hopsOut ??= hopsOut(n, this.hops)) : null;
     time = new Int32Array(n).fill(INF);
     // (walkSeconds, here)
-    const perMinute = 500 * (PACES.includes(pace) ? pace : PACE);
+    const perMinute = 50 * (PACES.includes(pace) ? pace : PACE);
     // A heap of the stations to go on from, the nearest first; where each is in it, -1 where it is not.
     const heap = (this.heap ??= new Int32Array(n));
     const at = (this.heapAt ??= new Int32Array(n).fill(-1));
@@ -480,7 +476,7 @@ export class Journeys {
       const tc = time[c];
       if (out) for (let e = out.start[c]; e < out.start[c + 1]; e++) reach(out.other[e], tc + seconds[out.hop[e]]);
       else for (let e = start[c]; e < start[c + 1]; e++) reach(other[e], tc + seconds[e]);
-      for (let w = walkStart[c]; w < walkStart[c + 1]; w++) reach(walkTo[w], tc + Math.ceil((walkMetres[w] * 39) / perMinute) * 60);
+      for (let w = walkStart[c]; w < walkStart[c + 1]; w++) reach(walkTo[w], tc + Math.ceil((walkMetres[w] * 3) / perMinute) * 60);
     }
     if (this.kept.size >= BOUNDS_KEPT) this.kept.delete(this.kept.keys().next().value);
     this.kept.set(key, time);
@@ -1265,7 +1261,7 @@ export class Journeys {
     return INF;
   }
 
-  /** The stations a walk away from a station (a stop index), each with the metres between their nearest platforms. */
+  /** The stations a walk away from a station (a stop index), each with the metres of the way, nearest first. */
   walksOf(station) {
     const c = this.cid[station];
     if (c === undefined || c < 0) return [];
@@ -1275,102 +1271,29 @@ export class Journeys {
   }
 
   /**
-   * The walks between stations: every platform a trip calls at, in squares
-   * of the grid; for each station the nearest platform of every other one
-   * within WALK_M of one of its own.
+   * The walks between stations as the dataset has them, by the numbers of the
+   * search: from each to those whose way is no longer than LONGEST_M.
    */
-  #findWalks() {
-    const { patternStops, stationOf, stops } = this.schedule;
-    const { lat, lon } = stops;
+  #takeWalks() {
+    const { start, to, metres } = this.schedule.walks;
     const n = this.stationCount;
-    // The platforms trips call at, in the order they are first met.
-    const seen = new Uint8Array(stationOf.length);
-    let platforms = new Int32Array(Math.min(patternStops.length, stationOf.length));
-    let count = 0;
-    for (let k = 0; k < patternStops.length; k++) {
-      const stop = patternStops[k];
-      if (seen[stop]) continue;
-      seen[stop] = 1;
-      platforms[count++] = stop;
-    }
-    platforms = platforms.subarray(0, count);
-    // Those of each station, and those in each square (by its key: row after
-    // row, west to east in a row), each in that order.
-    const ofStation = new Int32Array(n + 1);
-    for (const stop of platforms) ofStation[this.cid[stationOf[stop]] + 1]++;
-    for (let c = 0; c < n; c++) ofStation[c + 1] += ofStation[c];
-    const byStation = new Int32Array(count);
-    {
-      const next = ofStation.slice(0, n);
-      for (const stop of platforms) byStation[next[this.cid[stationOf[stop]]]++] = stop;
-    }
-    const keyOf = new Int32Array(count);
-    for (let i = 0; i < count; i++) keyOf[i] = cellKey(Math.floor(lat[platforms[i]] / CELL), Math.floor(lon[platforms[i]] / CELL));
-    const inCells = new Int32Array(count).map((_, i) => i).sort((a, b) => keyOf[a] - keyOf[b] || a - b);
-    const cellKeys = inCells.map((i) => keyOf[i]);
-    const cellStops = inCells.map((i) => platforms[i]);
-    // (the first of the squares from `key` on)
-    const firstFrom = (key) => {
-      let low = 0;
-      let high = count;
-      while (low < high) {
-        const middle = (low + high) >> 1;
-        if (cellKeys[middle] < key) low = middle + 1;
-        else high = middle;
-      }
-      return low;
-    };
-    // For each station, the other stations in the order first met, each with
-    // the least distance (slot: where it is among them, -1 where it is not;
-    // far: the distances of those of the station at hand).
-    let to = new Int32Array(1 << 21);
-    let metres = new Uint16Array(1 << 21);
-    let far = new Float64Array(1 << 10);
-    let kept = 0;
-    const slot = new Int32Array(n).fill(-1);
-    const walkStart = new Int32Array(n + 1);
-    const reach = Math.ceil(WALK_M / (CELL * 111_320));
+    this.walkStart = new Int32Array(n + 1);
+    // (nearest first: how many of a station's are near enough)
     for (let c = 0; c < n; c++) {
-      walkStart[c] = kept;
-      for (let p = ofStation[c]; p < ofStation[c + 1]; p++) {
-        const from = byStation[p];
-        const row = Math.floor(lat[from] / CELL);
-        const col = Math.floor(lon[from] / CELL);
-        // (a degree of longitude is the shorter the further north)
-        const across = Math.ceil(WALK_M / (CELL * 111_320 * Math.cos((lat[from] * Math.PI) / 180)));
-        for (let r = row - reach; r <= row + reach; r++) {
-          const last = cellKey(r, col + across);
-          for (let i = firstFrom(cellKey(r, col - across)); i < count && cellKeys[i] <= last; i++) {
-            const other = cellStops[i];
-            const o = this.cid[stationOf[other]];
-            if (o === c) continue;
-            // (as far north or south alone as a walk goes at most: further away)
-            if (Math.abs(lat[other] - lat[from]) * 111_320 > WALK_M) continue;
-            const apart = metresApart(lat[from], lon[from], lat[other], lon[other]);
-            if (apart > WALK_M) continue;
-            if (slot[o] < 0) {
-              if (kept === to.length) {
-                to = grow(to);
-                metres = grow(metres);
-              }
-              if (kept - walkStart[c] === far.length) far = grow(far);
-              slot[o] = kept;
-              to[kept] = o;
-              far[kept++ - walkStart[c]] = apart;
-            } else if (apart < far[slot[o] - walkStart[c]]) far[slot[o] - walkStart[c]] = apart;
-          }
-        }
-      }
-      for (let w = walkStart[c]; w < kept; w++) {
-        slot[to[w]] = -1;
-        metres[w] = Math.round(far[w - walkStart[c]]);
+      const from = start[this.station[c]];
+      let w = from;
+      while (w < start[this.station[c] + 1] && metres[w] <= LONGEST_M) w++;
+      this.walkStart[c + 1] = this.walkStart[c] + w - from;
+    }
+    this.walkTo = new Int32Array(this.walkStart[n]);
+    this.walkMetres = new Uint16Array(this.walkStart[n]);
+    for (let c = 0; c < n; c++) {
+      const from = start[this.station[c]] - this.walkStart[c];
+      for (let w = this.walkStart[c]; w < this.walkStart[c + 1]; w++) {
+        this.walkTo[w] = this.cid[to[from + w]];
+        this.walkMetres[w] = metres[from + w];
       }
     }
-    walkStart[n] = kept;
-    this.walkStart = walkStart;
-    // (no copies: the arrays are a little longer than needed)
-    this.walkTo = to.subarray(0, kept);
-    this.walkMetres = metres.subarray(0, kept);
   }
 
 }

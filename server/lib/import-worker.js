@@ -9,16 +9,19 @@
 // this thread and is not needed here: nothing below turns a date into a point
 // in time, the importer only counts calendar days (addDays, weekday).
 
+import path from 'node:path';
 import { parentPort, workerData } from 'node:worker_threads';
 import { Area } from './area.js';
 import { readDataset, writeDataset } from './dataset.js';
 import { buildDataset, callsAt, joinPlatforms } from './importer.js';
 import { KeptRoutes } from './kept-routes.js';
+import { FOOTPATHS_VERSION } from './footpaths.js';
 import { kindsFromTracks } from './kinds.js';
 import { NETWORKS_VERSION } from './network.js';
 import { buildSegments, loadNetworks } from './shapes.js';
 import { findSharedWays } from './timetable.js';
 import { townsOf } from './towns.js';
+import { buildWalks } from './walks.js';
 import { slug } from '../../public/address.js';
 import { townToShow } from '../../public/stops.js';
 
@@ -44,7 +47,7 @@ if (mode === 'routes') {
   // With nothing to show yet, do not make visitors wait for the OSM data:
   // start with straight lines between the stops. (Without OSM extracts that
   // is all there will be, and saving once below is enough.)
-  if (interim && osm.urls.length) save({ ...data, segments: null });
+  if (interim && osm.urls.length) save({ ...data, segments: null, walks: buildWalks(data) });
 }
 
 step = 'routes';
@@ -59,6 +62,8 @@ if (osm.urls.length) {
     }
   });
   networks = await loadNetworks({ dataDir, urls: osm.urls, area: region, scope, maxAgeMs: osm.maxAgeMs, timeoutMs: downloadTimeoutMs, onProgress });
+  // (the footpaths alone could not be had, once more: the stored dataset has all there is from these networks)
+  if (mode === 'routes' && networks && !networks.footpaths && data.source.networks === NETWORKS_VERSION && data.source.osm === networks.fetchedAt) networks = null;
   if (networks) {
     // (the kind of the routes the timetable gives as a tram or a U-Bahn, from the tracks at their stops, before any
     // route is looked for: a bus is looked for on the roads, #358; and trains run coupled with trains, not with buses)
@@ -84,9 +89,15 @@ if (osm.urls.length) {
   }
 }
 if (!networks) data.segments = null;
+// (the walks last, between the stations as they now are; without footpaths by the straight line)
+if (networks || mode !== 'routes') {
+  const footpaths = networks?.footpaths ?? null;
+  data.walks = buildWalks(data, footpaths ? { footpaths, kept: { file: path.join(dataDir, 'osm-walks.bin'), fetchedAt: networks.fetchedAt, scope }, onProgress } : {});
+}
 data.source.osm = networks?.fetchedAt ?? null;
-// (and the kind of networks they were found on: routes found on older ones are found anew, see feed.js)
+// (and the kind of networks and footpaths they were found on: routes and walks found on older ones are found anew, see feed.js)
 data.source.networks = networks ? NETWORKS_VERSION : null;
+data.source.footpaths = networks?.footpaths ? FOOTPATHS_VERSION : null;
 // In mode "routes" without networks nothing has changed: the stored dataset is
 // left alone, and the main thread is not made to load the same timetable again.
 if (networks || mode !== 'routes') save(data);

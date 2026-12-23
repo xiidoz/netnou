@@ -4,24 +4,31 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { answerOf, stationFor } from '../server/lib/journeys-thread.js';
 import { countedMetres, Journeys, paceOf, walkSeconds } from '../server/lib/journeys.js';
+import { estimated } from '../public/panel.js';
 import { localClock } from '../server/lib/time.js';
 import { at, live, MONDAY, network } from './network.js';
 
-test('a walk takes its straight line 30 % longer at the pace, in whole minutes; a pace not offered is 5 km/h', () => {
-  assert.equal(walkSeconds(186, 5), 180);
-  assert.equal(walkSeconds(1000, 3), 1560);
-  assert.equal(walkSeconds(1000, 7), 720);
-  assert.equal(walkSeconds(186, 9), walkSeconds(186, 5));
-  assert.equal(walkSeconds(186, 4.5), walkSeconds(186, 5));
+test('a walk takes the metres of its way at the pace, in whole minutes; a pace not offered is 5 km/h', () => {
+  assert.equal(walkSeconds(242, 5), 180);
+  assert.equal(walkSeconds(1300, 3), 1560); // (26 minutes sharp)
+  assert.equal(walkSeconds(1300, 7), 720);
+  assert.equal(walkSeconds(242, 9), walkSeconds(242, 5));
+  assert.equal(walkSeconds(242, 4.5), walkSeconds(242, 5));
   assert.equal(walkSeconds(0, 5), 0);
 });
 
-test('a walk is as long as its minutes are counted from: the straight line 30 % longer, to 10 m, at least 10', () => {
-  assert.equal(countedMetres(390), 510);
-  assert.equal(countedMetres(606), 790);
-  assert.equal(countedMetres(601), 780);
-  assert.equal(countedMetres(3), 10);
+test('a walk is as long as its minutes are counted from, to 10 m, at least 10', () => {
+  assert.equal(countedMetres(507), 510);
+  assert.equal(countedMetres(788), 790);
+  assert.equal(countedMetres(781), 780);
+  assert.equal(countedMetres(4), 10);
   assert.equal(countedMetres(0), 10);
+});
+
+test('where only the straight line is known, a way is reckoned 30 % longer', () => {
+  assert.equal(estimated(390), 507);
+  assert.equal(estimated(1000), 1300);
+  assert.equal(estimated(0.4), 0);
 });
 
 test('a pace asked for is one of 3 to 7 km/h; any other, or none, is 5', () => {
@@ -49,7 +56,7 @@ test('the trips of a stop sequence are one route in the order they leave; one th
   assert.deepEqual(journeys.tripsOfRoute(route('slow')).map((t) => timetable.tripId(t)), ['slow', 'next']);
 });
 
-test('stations whose nearest platforms are within 1 km can be walked between, both ways, with the metres between those platforms', async () => {
+test('stations with a way of no more than 1.3 km can be walked between, both ways, with the metres of the way', async () => {
   // B has two platforms; Z's own point is 1.2 km north of B, its platform 879 m from B2;
   // F is 1.08 km from B2; E, 557 m south of B1, is only arrived at
   const timetable = await network({
@@ -65,9 +72,9 @@ test('stations whose nearest platforms are within 1 km can be walked between, bo
   const journeys = new Journeys(timetable);
   const station = (id) => timetable.stopIndex.get(id);
   const walks = (id) => Object.fromEntries(journeys.walksOf(station(id)).map((walk) => [timetable.stops.id.get(walk.station), walk.metres]));
-  assert.deepEqual(walks('B'), { Z: 879, E: 557 });
-  assert.deepEqual(walks('Z'), { B: 879, F: 200 });
-  assert.deepEqual(walks('E'), { B: 557 });
+  assert.deepEqual(walks('B'), { E: 724, Z: 1143 });
+  assert.deepEqual(walks('Z'), { F: 260, B: 1143 });
+  assert.deepEqual(walks('E'), { B: 724 });
   assert.deepEqual(walks('A'), {});
 });
 
@@ -375,19 +382,19 @@ test('the five that leave first: one with fewer changes found far ahead does not
 });
 
 test('where the destination is a walk away, the walk is given apart, and the rides as well', async () => {
-  // (A2 601 m north of A: 10 minutes at 5 km/h)
+  // (A2 601 m north of A, a way of 781 m: 10 minutes at 5 km/h)
   const timetable = await network({ stops: { A: 49.40, A2: 49.4054 }, trips: [['4', 'a1', ['A 08:10', 'A2 08:12']]] });
   const answer = connections(timetable, new Journeys(timetable), { from: 'A', to: 'A2', since: '08:00' });
-  assert.deepEqual(answer.walk, { metres: 601, seconds: 600 });
+  assert.deepEqual(answer.walk, { metres: 781, seconds: 600 });
   assert.deepEqual(answer.said, ['4 A 08:10 A2 08:12']);
   // (the other way: the walk, and no ride)
   const far = connections(timetable, new Journeys(timetable), { from: 'A2', to: 'A', since: '08:00' });
-  assert.deepEqual(far.walk, { metres: 601, seconds: 600 });
+  assert.deepEqual(far.walk, { metres: 781, seconds: 600 });
   assert.deepEqual(far.said, []);
 });
 
 test('where the destination is a walk away, no connection has one walk as far, nor further in all: only rides that spare a walk are offered', async () => {
-  // (A2 601 m north of A: 10 minutes at 5 km/h; S 390 m south of A and N 390 m north of A2: 7 minutes each)
+  // (A2 601 m north of A, a way of 781 m: 10 minutes at 5 km/h; S 390 m south of A and N 390 m north of A2: 7 minutes each)
   const stops = { S: 49.3965, A: 49.40, A2: 49.4054, N: 49.4089 };
   const said = async (trips) => {
     const timetable = await network({ stops, trips });
@@ -396,7 +403,7 @@ test('where the destination is a walk away, no connection has one walk as far, n
   const tram = ['4', 'a1', ['A 08:20', 'A2 08:22']];
   // (past it and 7 minutes back: 3 fewer than all the way)
   const answer = await said([tram, ['5', 'n1', ['A 08:05', 'N 08:07']]]);
-  assert.deepEqual(answer.walk, { metres: 601, seconds: 600 });
+  assert.deepEqual(answer.walk, { metres: 781, seconds: 600 });
   assert.deepEqual(answer.said, ['5 A 08:05 N 08:07, walk N A2 7', '4 A 08:20 A2 08:22']);
   // a last walk as long as the one all the way, though one gets there sooner than by the tram
   const far = await network({ stops: { A: 49.40, A2: 49.4054, B: 49.4108 }, trips: [['5', 'b1', ['A 08:01', 'B 08:02']], tram] });

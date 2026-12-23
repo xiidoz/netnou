@@ -1,14 +1,15 @@
 // Departures from a trip's arrival (#428), what the timetable knows for it:
 // when a trip gets to one of its stops (Timetable.arrivalAt), and the stops
-// whose nearest platforms are close enough to change to on foot
-// (Timetable.nearbyStations).
+// close enough to change to on foot (Timetable.nearbyStations), by the walks of
+// a timetable without footpaths: 30 % longer than the straight line between the
+// nearest platforms.
 //
 //   A —— B —— C —— B   the loop trip, at B twice (13:44 and 13:56); tram 4 from B at 13:46 and 13:50:30
 //   A —— B —— C        the night trip, at B at 24:40 of the Monday; tram 4 from B at 24:45, and 0:50 of the Tuesday
 //   N, 300 m north of B; Z, 342 m away, where a trip only ends;  F, a station 456 m
-//   north of B by the platform buses leave from, and 334 m by the one where they only end;  P, a station whose nearest
-//   platform is 362 m east of B, though the station's own point is 435 m away;  W, 379 m west of B, a square of the
-//   index further off than one east of B would be (bus 9 from there at 16:30)
+//   north of B by the platform buses leave from, and 434 m by the one where they only end;  P, a station whose nearest
+//   platform is 362 m east of B, though the station's own point is 435 m away;  W, 379 m west of B (bus 9 from there at
+//   16:30)
 //   at 18:00 from N: tram 4 on to B and C, bus 9 that ends at B, bus 9 to C alone;  at 18:20 bus 9 from P on to N
 //   and C, and bus 9 from P that ends at N;  at 19:00 bus 9 from P out to Q, 3.3 km away, and back to P, and to Q
 //   and on to N, and to Q and on to B;  at 19:20 bus 7 from P out to Q, back to B and on to N, and from P out to Q,
@@ -25,6 +26,7 @@ import { walksTo } from '../server/lib/journeys.js';
 import { Gathering, Snapshot } from '../server/lib/snapshot.js';
 import { serviceDayStart, setTimeZone } from '../server/lib/time.js';
 import { Timetable } from '../server/lib/timetable.js';
+import { buildWalks } from '../server/lib/walks.js';
 import { makeZip } from './helpers.js';
 
 const AREA = Area.fromBbox([49.3, 10.8, 49.7, 11.3]);
@@ -42,7 +44,7 @@ const FEED = {
     'N,Nordtor,49.4227,11.00,0,,',
     'F,Fernweg,49.4241,11.00,1,,',
     'F1,Fernweg,49.4241,11.00,0,F,1',
-    'F2,Fernweg,49.4230,11.00,0,F,2',
+    'F2,Fernweg,49.4239,11.00,0,F,2',
     'P,Post,49.42,11.006,1,,',
     'P1,Post,49.42,11.005,0,P,1',
     'P2,Post,49.42,11.007,0,P,2',
@@ -86,7 +88,8 @@ before(async () => {
   const zipPath = path.join(dir, 'feed.zip');
   fs.writeFileSync(zipPath, makeZip(FEED));
   const file = path.join(dir, 'feed.dataset');
-  writeDataset(file, await buildDataset({ zipPath, area: AREA }));
+  const data = await buildDataset({ zipPath, area: AREA });
+  writeDataset(file, { ...data, walks: buildWalks(data) });
   timetable = new Timetable(readDataset(file));
 });
 
@@ -132,21 +135,25 @@ test('an arrival says whether the stop is skipped or the trip cancelled', () => 
   assert.equal(cancelled.cancelled, true);
 });
 
-test('the stops close by are those with a platform within 400 m of one of the stop\'s, nearest first, the stop itself not', () => {
+test('the stops close by are those with a way of no more than 520 m there, nearest first, the stop itself not', () => {
   const near = timetable.nearbyStations(station('B'));
   assert.deepEqual(near.map(({ station: s }) => timetable.stops.id.get(s)), ['N', 'P', 'W']);
-  assert.ok(Math.abs(near[0].metres - 300) < 5, `N is ${near[0].metres} m away`);
-  assert.ok(Math.abs(near[1].metres - 362) < 5, `P is ${near[1].metres} m away by its nearest platform`);
+  assert.ok(Math.abs(near[0].metres - 391) < 5, `N is ${near[0].metres} m away`);
+  assert.ok(Math.abs(near[1].metres - 470) < 5, `P is ${near[1].metres} m away by its nearest platform`);
   // (W, 379 m west, where a degree of longitude is short: as far as east would be)
-  assert.ok(Math.abs(near[2].metres - 379) < 5, `W is ${near[2].metres} m away`);
-  // (and further, when asked: F, whose buses leave 456 m away)
-  const further = timetable.nearbyStations(station('B'), 500);
-  assert.deepEqual(further.map(({ station: s }) => timetable.stops.id.get(s)).sort(), ['F', 'N', 'P', 'W']);
-  // (the walk there as a connection measures it, to the nearest platform anything calls at: the page says one length for it)
+  assert.ok(Math.abs(near[2].metres - 492) < 5, `W is ${near[2].metres} m away`);
+  // (and further, when asked: F, by its nearest platform)
+  const further = timetable.nearbyStations(station('B'), 600);
+  assert.deepEqual(further.map(({ station: s }) => timetable.stops.id.get(s)), ['N', 'P', 'W', 'F']);
+  assert.ok(Math.abs(further.at(-1).metres - 564) < 5);
+  // (the walk there as a connection has it: the page says one length for it)
   for (const { station: s, metres } of further) assert.equal(metres, timetable.metresBetween(station('B'), s), timetable.stops.id.get(s));
-  assert.ok(Math.abs(further.find(({ station: s }) => timetable.stops.id.get(s) === 'F').metres - 334) < 5);
   // (Z, 342 m away, where trips only end, is no stop to change to)
   assert.ok(!timetable.nearbyStations(station('B'), 3000).some(({ station: s }) => timetable.stops.id.get(s) === 'Z'));
+  assert.ok(timetable.metresBetween(station('B'), station('Z')) < 520);
+  // (and A, 2.2 km away, is none one walks to)
+  assert.equal(timetable.metresBetween(station('B'), station('A')), 2894);
+  assert.equal(timetable.metresBetween(station('B'), station('Q')), null);
 });
 
 const ids = (list) => list.map((dep) => dep.trip.replace(/_\d{8}$/, ''));
