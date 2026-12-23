@@ -38,6 +38,23 @@ export function readRides(text) {
 export const hasRun = ({ arrival, legs }, now) => arrival < now && legs.every(({ ride }) => !ride || ride.arr < now);
 
 /**
+ * When the vehicles of the lines of a connection are on the way one rides,
+ * whatever trip they run and in either direction: what a map shows beside its
+ * own ones. Off that way a vehicle of the same line has nothing to do with it.
+ * @param rides [{ t, board, alight }]: trips by their numbers
+ * @param vehicles those under way (Timetable.vehicles)
+ * @returns [{ id, from, until }], a vehicle once for each time it is there, in
+ *   epoch seconds; without those that have been
+ */
+export function alongRides(timetable, rides, vehicles) {
+  const ways = rides.map(({ t, board, alight }) => ({
+    line: timetable.tripLine[t],
+    stations: new Set(Array.from(timetable.stopsOf(t).subarray(board, alight + 1), (stop) => timetable.stationOf[stop])),
+  }));
+  return vehicles.flatMap((v) => ways.flatMap(({ line, stations }) => (v.lineIndex === line ? v.along(stations).map(([from, until]) => ({ id: v.id, from, until })) : [])));
+}
+
+/**
  * The connection made of these rides, with the times of now, as the search
  * gives it (connections() in journeys.js).
  * @param rides [{ t, date, board, alight }]: trips by their numbers

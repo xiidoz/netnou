@@ -1018,9 +1018,11 @@ otherwise a server would load a file written by older code:
   its rides, not by a search, so that it stays the one that was chosen: a
   change that no longer works, a ride that is cancelled or a stop left out is
   said in its place. The map draws all its rides and walks, rings each of its
-  vehicles, and is put once on all of it (`wholeWay`), as on a line. There all
-  vehicles under way on the lines it takes stand out (`own` in `draw`): the
-  server names them (`vehicles` in `/api/connection`) and keeps them where it
+  vehicles, and is put once on all of it (`wholeWay`), as on a line. There the
+  vehicles it rides with stand out, and of the others of its lines each for as
+  long as it is on a stretch one rides, in either direction (`standingOut`):
+  the server says from when until when that is, by the stops of its trip
+  (`alongRides`, `vehicles` in `/api/connection`), and keeps them where it
   thins out (`lines` in `/api/vehicles`). They carry their line at any zoom,
   whatever kinds are shown; all other vehicles are faded and lie under them,
   with their bubbles, and a tap takes them last (`layerOf`). Opened after its

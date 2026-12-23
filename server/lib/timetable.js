@@ -505,6 +505,33 @@ class Vehicle {
   get times() {
     return this.#timetable.times(this.#trip, this.#date, this.#realtime, this.#row);
   }
+
+  /**
+   * When it is on a way between stations, now or later (#430): from its
+   * arrival at the first of them to when it leaves the last one, for each part
+   * of its trip that calls at two or more of them and at none else. Where it
+   * begins or ends its trip there, for as long as it stands there on the map.
+   * @param stations a Set of station numbers
+   * @returns [[from, until], …] in epoch seconds
+   */
+  along(stations) {
+    const { arr, dep } = this.times;
+    const calls = this.#timetable.stopsOf(this.#trip);
+    const spans = [];
+    let first = -1; // of the part that is being gone through
+    for (let p = this.#from; p <= this.#last + 1; p++) {
+      if (p <= this.#last && stations.has(this.#timetable.stationOf[calls[p]])) {
+        if (first < 0) first = p;
+        continue;
+      }
+      if (first >= 0 && p - first > 1) {
+        const waiting = first === this.#from && this.#now < dep[first];
+        spans.push([waiting ? dep[first] - LEAD_S : arr[first], p > this.#last ? arr[p - 1] + TRAIL_S : dep[p - 1]]);
+      }
+      first = -1;
+    }
+    return spans;
+  }
 }
 
 /**
