@@ -4,11 +4,12 @@
 // and which of those stay, and the minutes to change as typed in the settings;
 // and how the details of the stop list them.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { test } from 'node:test';
 import { LONGEST_WALK_M } from '../server/lib/walks.js';
 import { t as translate } from '../public/i18n.js';
 import en from '../public/locales/en.js';
-import { changeRows, departureLists, kmMinutes, lineLists, PACE, paceOf, PACES, reachOf, readChange, startOf, stepChange, stepPace, stopToday, toHtml, WALK, walkOf, WALKS, walkSeconds } from '../public/panel.js';
+import { changeRows, departureLists, kmMinutes, leftFrom, lineLeftFrom, lineLists, PACE, paceOf, PACES, reachOf, readChange, startOf, stepChange, stepPace, stopToday, toHtml, WALK, walkOf, WALKS, walkSeconds } from '../public/panel.js';
 
 const T = (hhmm, seconds = 0) => Date.parse(`2026-11-16T${hhmm}:00Z`) / 1000 + seconds;
 const dep = (trip, hhmm, delay = 0) => ({ trip, planned: T(hhmm), delay, line: trip, mode: 'tram', to: '', platform: '', cancelled: false, warnings: [] });
@@ -176,6 +177,29 @@ test('a departure that leaves a stop close by as the rider gets there on foot is
   // (arrival at 13:44, at Nürnberg Hbf at 13:46: the trip is long there, and it is the walk that misses it)
   assert.ok(walked('13:46').includes('<span class="minutes change"><span aria-hidden="true">missed</span><span class="spoken">missed</span></span>'), walked('13:46'));
   assert.ok(walked('13:45').includes('<span class="minutes change"><span aria-hidden="true">missed</span><small aria-hidden="true">by 1 min</small><span class="spoken">missed by 1 minute</span></span>'));
+});
+
+test('what is opened from a departure of a stop close by keeps that stop, where one gets on, not the one whose list it is in (#435)', () => {
+  const open = { id: 'B', name: 'Bahnhof', lat: 49, lon: 11 };
+  const own = dep('U2', '13:58');
+  const near = { ...dep('S1', '13:58'), stop: 'Nordtor', station: 'N', at: [49.003, 11.001] };
+  assert.equal(leftFrom(own, open), open);
+  assert.deepEqual(leftFrom(near, open), { id: 'N', name: 'Nordtor', lat: 49.003, lon: 11.001 });
+  // (the row is gone from the answer by the time it is tapped, or the answer is of a server that does not say which stop)
+  assert.equal(leftFrom(undefined, open), open);
+  assert.equal(leftFrom({ ...near, station: undefined }, open), open);
+  // (a line: the stop open where it leaves from there one way or another, else the stop close by its next departure leaves)
+  const line = (name, ...departures) => ({ name, mode: 'tram', agency: null, at: [49, 11], ways: departures.map((departure) => ({ to: '', departure })) });
+  const later = { ...near, planned: near.planned + 600, stop: 'Post', station: 'P', at: [49.004, 11.002] };
+  const lines = [line('U2', own, near), line('S1', later, near, null), line('S2', null)];
+  assert.equal(lineLeftFrom(lines[0], lines, open), open);
+  assert.equal(lineLeftFrom({ name: 'S1', mode: 'tram', agency: null, at: [49, 11] }, lines, open).id, 'N');
+  assert.equal(lineLeftFrom(lines[2], lines, open), open);
+  assert.equal(lineLeftFrom({ name: 'S1', mode: 'tram', agency: 'another', at: [49, 11] }, lines, open), open);
+  assert.equal(lineLeftFrom(lines[1], undefined, open), open);
+  const app = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.match(app, /select\('trip', row\.dataset\.trip, \{ fit: 'unseen', from: sheetName\(\), fromStop: leftFrom\(tripHint\(row\.dataset\.trip\)\?\.dep, stopOpen\(\)\), /);
+  assert.match(app, /selectLine\(line, \{ from: sheetName\(\), fromStop: lineLeftFrom\(line, state\.selection\?\.data\?\.lines, stopOpen\(\)\) \}\);/);
 });
 
 test('a departure from a stop close by says from where and how long the walk there is, on a line of its own under its destination', () => {
