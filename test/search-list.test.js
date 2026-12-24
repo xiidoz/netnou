@@ -4,6 +4,8 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { placeAsked } from '../public/address.js';
+import { parsePlace } from '../server/config.js';
 import { searchList } from '../server/lib/search-list.js';
 
 const MODES = ['subway', 'tram', 'bus', 'suburban', 'regional', 'longdistance', 'other'];
@@ -105,6 +107,17 @@ test('a station of the list is found again by its place', () => {
   assert.equal(at(49.445611, 11.082989), 0);
   for (const [lat, lon] of [[49.44562, 11.08299], [49.44561, 11.083], [11.08299, 49.44561], [NaN, 11.08299], [1e9, -1e9]]) assert.equal(at(lat, lon), -1, `${lat},${lon}`);
   assert.equal(searchList([], [], MODES).at(49.44561, 11.08299), -1);
+});
+
+test('a station is found by its place as the page asks for it, of which its details have more digits than the list', () => {
+  // (halfway between two places of the list: 49.451145 is a little less than that as a number, which toFixed goes by)
+  const stations = [station('Nürnberg Lorenzkirche', 49.451145, 11.077512), station('Halb und halb', 51.478115, 7.222275), station('Westlich', 50.843555, -0.132285), station('Südlich', -33.867855, 151.207325)];
+  for (let i = 0; i < 200; i++) stations.push(station(`Halt ${i}`, (48_000_005 + i * 10_010) / 1e6, (9_000_005 + i * 10_030) / 1e6));
+  const { at } = searchList(stations, [], MODES);
+  assert.deepEqual(stations.filter((stop, i) => at(...parsePlace(placeAsked(stop))) !== i).map(({ name }) => name), []);
+  assert.equal(placeAsked(stations[0]), '49.45115,11.07751');
+  // (as of a stop the search has, whose place it is already)
+  assert.equal(placeAsked({ lat: 49.5, lon: 11 }), '49.50000,11.00000');
 });
 
 test('where a feed has several stations at one place, each has a place of its own in the list', () => {

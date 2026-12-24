@@ -47,6 +47,16 @@ export const stopPath = (name, number = 1) => `stop/${name}${number > 1 ? `/${nu
 export const stopPathAt = (name, lat, lon) => `stop/${slug(name)}@${lat.toFixed(4)},${lon.toFixed(4)}`;
 
 /**
+ * A stop as the page asks the server for it by its place, `lat,lon`: as the
+ * search has it, which holds for as long as the timetable does. The details
+ * of a stop have its place as the timetable gives it, with more digits, so it
+ * is rounded as the server rounds the places of its list (search-list.js):
+ * toFixed alone takes 49.451145 for 49.45114, where the list has 49.45115.
+ */
+const round5 = (degrees) => (Math.round(degrees * 1e5) / 1e5).toFixed(5);
+export const placeAsked = ({ lat, lon }) => `${round5(lat)},${round5(lon)}`;
+
+/**
  * The name of an operator as Netnou has it (#305): as the feed gives it,
  * without a code written before it. A code is a first word of six letters
  * and digits with a digit in it, as gtfs.de writes since its timetable of
