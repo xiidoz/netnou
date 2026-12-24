@@ -8,6 +8,13 @@ This file is written by
 messages when a release is made. Do not edit it by hand; see
 [Releases](CONTRIBUTING.md#releases).
 
+## [0.35.1](https://github.com/xiidoz/netnou/compare/v0.35.0...v0.35.1)
+
+
+### Bug Fixes
+
+* **map:** some stops had no connections because their coordinates were rounded differently ([#458](https://github.com/xiidoz/netnou/issues/458)) ([6955dc8](https://github.com/xiidoz/netnou/commit/6955dc838b5083b55d1d2d655d8f5ca948f5d3eb))
+
 ## [0.35.0](https://github.com/xiidoz/netnou/compare/v0.34.0...v0.35.0) – The Connections Release
 
 Riders now find connections from a stop, or to it from where they are, with changes, live delays and walks along streets and footpaths up to a length they set, and open one with its whole way on the map. Stops opened from a trip list departures from its arrival. Operators' servers import once more for footpaths, needing more disk.
