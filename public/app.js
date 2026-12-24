@@ -15,7 +15,7 @@ import { FAVOURITE_NAME_ZOOM, HEART_MIDDLE, NAME_HEIGHT, PLACES_ZOOM, RAIL_MODES
 import { favouritesFrom, isFavourite, lineFavourite, metres, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from './favourites.js';
 import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choice.js';
 import { HELD, heldArea, heldDetails, heldLast, heldPaths, holdArea, holdDetails, holdLast } from './held.js';
-import { appendConnections, busyText, connectionArrives, connectionHead, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, connectionTitle as connectionTitleOf, connectionWay, fromPlace, outOfReach, ridesAsked, startFrom, tripsAsked, underWay, VAGUE_M, wholeWay, journeyLists, journeysHead, mergeConnections, whereBand, whereKeys, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, reachOf, WALK, walkOf, WALKS, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, pointsOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
+import { appendConnections, busyText, connectionArrives, connectionHead, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, connectionTitle as connectionTitleOf, connectionWay, fromPlace, outOfReach, ridesAsked, startFrom, tripsAsked, underWay, VAGUE_M, walksAsked, wholeWay, journeyLists, journeysHead, mergeConnections, whereBand, whereKeys, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, reachOf, WALK, walkOf, WALKS, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, pointsOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
 import { BOARD_MAX, BOARD_SHARE, BOARD_STOPS, boardBlocks, boardQuery, boardShare, displayQuery, ledBy, readBoard, readDisplay, readStops } from './display.js';
 import { mdiAppleKeyboardShift, mdiArrowCollapse, mdiArrowExpand, mdiArrowRight, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiCityVariantOutline, mdiCrosshairs, mdiFullscreen, mdiFullscreenExit, mdiHeart, mdiHeartOutline, mdiMagnify, mdiMinusCircleOutline, mdiNavigation, mdiPlus } from './vendor/material-design-icons/icons.js';
 import { AttributionControl, MapLibreMap, NavigationControl } from './vendor/maplibre-gl/maplibre-gl.mjs';
@@ -4282,8 +4282,8 @@ function startFinder() {
 const modeNames = () => Object.fromEntries(DRAW_ORDER.map((mode) => [mode, t(`mode.${mode}`)]));
 
 /**
- * The served stops nearest to a place, the nearest first, each with its
- * `metres` (stopsAround in nearby.js): found in the thread, with the list it
+ * The eight served stops nearest to a place as the crow flies, the nearest
+ * first, each with its `metres` (stopsAround in nearby.js): found in the thread, with the list it
  * has, so that the place goes to no server.
  * @param except a stop to leave out: { name, lat, lon }
  * @returns a promise of them, of null where the list cannot be loaded
@@ -6507,6 +6507,9 @@ document.addEventListener('click', (event) => {
 
 const CAN_LOCATE = window.isSecureContext && Boolean(navigator.geolocation); // as for the button on the map
 const WHENCE_MS = 300; // how long "to this stop" looks for where to start before the question shows meanwhile
+const AROUND = 3; // so many of the stops around them are listed to choose from
+const FOOT_WAIT_MS = 2000; // how long it waits for the script that finds walks
+const FOOT_AGAIN_MS = 120_000; // how long after that did not come it is asked for again, as the footpaths are (footpaths.js)
 const VAGUE_WAIT_MS = 4000; // how long it waits for a better position where the first is a rough one
 
 /** The parts of the question, made when it is asked first: { node, head, body, back, title, from, said } and its search. */
@@ -6667,11 +6670,71 @@ function askOwn(tapped) {
   }
 }
 
-/** The stop to start from for connections to `goal` from where the visitor is now, or why there is none (startFrom), with the stops `around`; null where the list of stops cannot be loaded. */
+/**
+ * The stop to start from for connections to `goal` from where the visitor is
+ * now, or why there is none (startFrom), with the stops `around` that are
+ * listed then; null where the list of stops cannot be loaded. The nearest
+ * stop is the one that is so on foot (#449): of more than are listed, as a
+ * river may be before the first of them.
+ */
 async function startNear(goal) {
   const { position, pace } = state;
-  const around = await stopsNear(position, goal);
-  return around && { ...startFrom(position, goal, around, pace), around };
+  const near = await stopsNear(position, goal);
+  if (!near) return null;
+  let found = startFrom(position, goal, near, pace);
+  if (found.start || found.why === 'walk') {
+    await loadFootpaths(position, found.start ?? goal);
+    const walkTo = footWalks?.to(position, [...near, goal].map(({ lat, lon }) => ({ lat, lon, whole: true })), reachOf(WALKS.at(-1), pace));
+    if (walkTo) found = startFrom(position, goal, near, pace, walkTo);
+  }
+  return { ...found, around: near.slice(0, AROUND) };
+}
+
+// The walks from where the visitor is on the footpaths around them (footpaths.js), once there are connections from there.
+let footWalks = null;
+let footScript = null; // the promise that it is there, or is not waited for any longer
+
+/**
+ * Has the footpaths around a stop loaded, as far as the visitor walks at the
+ * most, for the walks from where they are (#449): the server is told of the
+ * stop, and only in which square of a kilometre it is. Without them, and until
+ * they are there, those walks are reckoned from the straight line.
+ * @param minutes how long they walk
+ * @returns a promise that is kept once they are there, or are not waited for any longer; it never fails
+ */
+async function loadFootpaths(place, stop, minutes = state.walk) {
+  footScript ??= Promise.race([import('./footpaths.js').then(({ WalksFrom }) => {
+    footWalks = new WalksFrom({
+      ask: async (query) => {
+        const res = await askServer(`api/footpaths?${query}`);
+        if (!res.ok) throw new Error(`status ${res.status}`);
+        return res.json();
+      },
+      changed: footpathsCame,
+    });
+  }, (err) => {
+    console.warn('footpaths not started:', err);
+    setTimeout(() => { footScript = null; }, FOOT_AGAIN_MS);
+  }), new Promise((done) => { setTimeout(done, FOOT_WAIT_MS); })]);
+  await footScript;
+  await footWalks?.load(place, stop, reachOf(minutes, state.pace));
+}
+
+/** The footpaths around the visitor have come: the walks of what is open are along them now. */
+function footpathsCame() {
+  const { selection } = state;
+  if (!ofJourney(selection) || !selection.mine || !selection.data || selection.left) return;
+  selection.here = null;
+  if (ownWalks(selection) !== selection.walksShown) showSelection();
+  draw();
+}
+
+/** Has the footpaths loaded that connections from where the visitor is need: further ones where they walk further than they want (fromPlace). */
+function keepFootpaths(selection) {
+  const place = selection.mine ? placeOf(selection) : null;
+  if (!place) return;
+  const { beyond, farther } = fromHere(selection);
+  loadFootpaths(place, selection.start, beyond || farther ? WALKS.at(-1) : state.walk);
 }
 
 /** With the position there: on to the connections from it, or what stands in the way of that. */
@@ -6683,7 +6746,7 @@ async function lookAround() {
   const found = await startNear(other);
   if (state.asking !== asking || !asking.wants || asking.looks !== at) return;
   if (found?.start) {
-    chooseEnd(found.start, true);
+    chooseEnd(found.start, found.mine);
     return;
   }
   // (the first position is often a rough one, and a better one on its way)
@@ -6734,6 +6797,7 @@ function placeMoved() {
     else showOwn({ wants: false, own: 'offer' });
   } else if (position && ['vague', 'far'].includes(asking?.why)) lookAgain(asking);
   if (!ofJourney(selection) || !selection.mine || !selection.data || selection.left) return;
+  keepFootpaths(selection);
   // (each second by a step or two: drawn anew only where that changes the minutes one walks; the map draws the walk as it is)
   if (ownWalks(selection) !== selection.walksShown) showSelection();
 }
@@ -6803,19 +6867,17 @@ function backToAsked(stop) {
   return true;
 }
 
-/** That a stop is the nearest to the visitor, and how far, for the connections from it: to say so, and for as long as they are near it (`mine` of select, placeOf, fromPlace). */
-const nearestAt = ({ metres }) => Math.max(1, Math.round(metres));
-
 /**
  * The end asked for chosen: the connections take the place of the question
  * (showAddress), or of the list it was asked in.
- * @param mine whether it is the stop nearest to the visitor, to start from where they are
+ * @param mine of the stop nearest to the visitor, to start from where they are, how far it is on foot (startFrom): to say so,
+ *   and for as long as they are near it (`mine` of select, placeOf, fromPlace)
  */
 function chooseEnd(stop, mine = false) {
   const { end, other } = state.asking;
   const list = state.selection.type === 'journeys' ? state.selection : null;
   // (another destination, and the start stays what it is)
-  const ends = end === 'start' ? { start: stop, goal: other, mine: mine && nearestAt(stop) } : { start: other, goal: stop, mine: list?.mine ?? false };
+  const ends = end === 'start' ? { start: stop, goal: other, mine } : { start: other, goal: stop, mine: list?.mine ?? false };
   const from = list ? list.from : sheetName();
   // (a list that has not loaded has no step of its own to take, unless one was held for it: that is the one of what it was opened from)
   const held = !list || Boolean(list.loaded) || stepHeld;
@@ -6842,7 +6904,7 @@ async function openWhence(by) {
     const found = await Promise.race([startNear(goal), new Promise((done) => setTimeout(done, WHENCE_MS))]);
     if (state.moves !== moves || state.asking || stepBack || !state.selection?.data) return;
     if (found?.start) {
-      select('journeys', null, { start: found.start, goal, mine: nearestAt(found.start), from: sheetName() });
+      select('journeys', null, { start: found.start, goal, mine: found.mine, from: sheetName() });
       return;
     }
   }
@@ -7489,7 +7551,8 @@ function fromHere(selection) {
   const at = Math.floor(now() / GONE_S);
   // (asked for with each frame of the map)
   if (here?.data !== data || here.place !== place || here.pace !== pace || here.walk !== walk || here.settled !== settled || here.at !== at) {
-    selection.here = { data, place, pace, walk, settled, at, shown: { ...fromPlace(data, place, { pace, walk, now: now(), mine: Number(selection.mine), seen, settled }), seen } };
+    const walkTo = footWalks?.to(place, walksAsked(data), reachOf(WALKS.at(-1), pace)) ?? undefined;
+    selection.here = { data, place, pace, walk, settled, at, shown: { ...fromPlace(data, place, { pace, walk, now: now(), mine: Number(selection.mine), walkTo, seen, settled }), seen } };
   }
   return selection.here.shown;
 }
@@ -7617,7 +7680,10 @@ function showSelection(first = false) {
   panel.classList.toggle('stale', stage === 1);
   let shown = data;
   if (ofJourney(state.selection)) shown = fromHere(state.selection);
-  if (ofJourney(state.selection) && state.selection.mine) state.selection.walksShown = ownWalks(state.selection);
+  if (ofJourney(state.selection) && state.selection.mine) {
+    state.selection.walksShown = ownWalks(state.selection);
+    keepFootpaths(state.selection);
+  }
   // (without answers a trip goes on by the page's clock: the stops it has passed, the next; a line's number of vehicles under way is not known)
   if (heldShown(state.selection) && type === 'trip') shown = { ...shown, now: now() };
   if (heldShown(state.selection) && type === 'line') shown = { ...shown, counted: false };

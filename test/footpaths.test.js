@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
-import { FootpathsAround } from '../public/footpaths.js';
+import { FootpathsAround, WalksFrom } from '../public/footpaths.js';
 import { writeDataset } from '../server/lib/dataset.js';
 import { FOOT_KEYS, Footpaths, buildFootpaths, footWay } from '../server/lib/footpaths.js';
 import { readPbfWays } from '../server/lib/osmpbf.js';
@@ -336,4 +336,103 @@ test('on a town of many ways the page and the server agree, and a page with a pa
     } else said.nothing++;
   }
   assert.ok(said.same > 80 && said.part > 60 && said.nothing > 5 && said.tie < 3, JSON.stringify(said));
+});
+
+/** The walks of a page that loads the footpaths of CANAL, with what it asked for and how often it was told of new ones. */
+function page({ answer = null, waits = 5 } = {}) {
+  const footpaths = kept([extract(CANAL.nodes, CANAL.ways)]);
+  const seen = { asked: [], changes: 0, now: 0 };
+  const walks = new WalksFrom({
+    ask: async (query) => {
+      seen.asked.push(query);
+      if (answer) return answer(query, footpaths);
+      const [lat, lon] = new URLSearchParams(query).get('at').split(',').map(Number);
+      return { at: [lat, lon], ...footpaths.within({ lat, lon }, 2000), stops: [] };
+    },
+    changed: () => { seen.changes += 1; },
+    waits,
+    clock: () => seen.now,
+  });
+  return Object.assign(seen, { walks });
+}
+
+test('the page loads the footpaths around a stop by the square it is in and how far one walks, once, and none where it has them', async () => {
+  const seen = page();
+  const { walks } = seen;
+  const [here, stop] = [at(10, 5), at(300, 5)];
+  assert.equal(walks.to(here, [stop], 2000), null);
+  // (asked for with every position that comes meanwhile)
+  await Promise.all([walks.load(here, stop, 833), walks.load(at(12, 5), stop, 833)]);
+  assert.deepEqual([seen.asked, seen.changes], [['at=49.45%2C11.07&reach=1000'], 1]);
+  near(walks.to(here, [stop], 2000)(stop).metres, 300, 3);
+  // another stop, or a longer walk, on footpaths that are there
+  await walks.load(here, at(1000, 5), 833);
+  await walks.load(here, stop, 1900);
+  assert.equal(seen.asked.length, 1);
+  // … and where these end before that, further ones
+  await walks.load(here, stop, 2100);
+  await walks.load(here, stop, 2100);
+  assert.deepEqual(seen.asked.slice(1), ['at=49.45%2C11.07&reach=2500']);
+  // (from far away there is nothing to say)
+  assert.equal(walks.to(at(9000, 5), [stop], 2000), null);
+});
+
+test('the walks from a place are found once for the stops asked for, until one has gone some steps', async () => {
+  const { walks } = page();
+  const [stop, over] = [at(300, 5), at(30, 390)];
+  await walks.load(at(10, 5), stop, 833);
+  const found = walks.to(at(10, 5), [stop, { ...over, whole: true }], 3000);
+  near(found(over, true).metres, 5 + 990 + BRIDGE + 970 + 10, 3);
+  // (what was not asked for, or as another kind of stop, is not known)
+  assert.equal(found(over), undefined);
+  assert.equal(walks.to(at(13, 5), [stop, { ...over, whole: true }], 3000), found);
+  assert.notEqual(walks.to(at(13, 5), [stop], 3000), found);
+  const on = walks.to(at(60, 5), [stop, { ...over, whole: true }], 3000);
+  near(on(stop).metres, 250, 3);
+});
+
+test('footpaths that do not come hold nothing up, are not asked for again at once, and are taken in when they come late', async (t) => {
+  const { mock: said } = t.mock.method(console, 'warn', () => {});
+  let come;
+  const late = page({ answer: (query, footpaths) => new Promise((done) => { come = () => done({ at: [49.45, 11.07], ...footpaths.within(at(0, 0), 2000), stops: [] }); }) });
+  const [here, stop] = [at(10, 5), at(300, 5)];
+  await late.walks.load(here, stop, 833);
+  assert.deepEqual([late.changes, late.walks.to(here, [stop], 2000)], [0, null]);
+  await late.walks.load(here, stop, 833);
+  come();
+  await new Promise((done) => setTimeout(done, 5));
+  assert.deepEqual([late.asked.length, late.changes], [1, 1]);
+  near(late.walks.to(here, [stop], 2000)(stop).metres, 300, 3);
+  // failed: again after two minutes
+  const failing = page({ answer: async () => { throw new Error('no connection'); } });
+  await failing.walks.load(here, stop, 833);
+  failing.now += 119_000;
+  await failing.walks.load(here, stop, 833);
+  assert.equal(failing.asked.length, 1);
+  failing.now += 2000;
+  await failing.walks.load(here, stop, 833);
+  assert.deepEqual([failing.asked.length, failing.changes, said.callCount()], [2, 0, 2]);
+  // none there: that is an answer
+  const none = page({ answer: async () => ({ at: [49.45, 11.07], radius: 0, nodes: [], links: { from: [], to: [], points: [] }, steps: [], stops: [] }) });
+  await none.walks.load(here, stop, 833);
+  none.now += 1e9;
+  await none.walks.load(here, stop, 833);
+  assert.deepEqual([none.asked.length, none.changes, none.walks.to(here, [stop], 2000)], [1, 0, null]);
+});
+
+test('the page keeps the footpaths of the last few places, and of those that hold a place the ones that go furthest around it', async () => {
+  // (one street of a kilometre to the north in each square)
+  const { walks, asked } = page({ answer: async (query) => ({ at: new URLSearchParams(query).get('at').split(',').map(Number), radius: 2000, nodes: [-500, 0, 1000, 0], links: { from: [0], to: [1], points: [0] }, steps: [], stops: [] }) });
+  await walks.load(at(10, 5), at(10, 5), 833);
+  for (const north of [5000, 10_000, 15_000]) await walks.load(at(north, 5), at(north, 5), 833);
+  assert.ok(walks.to(at(10, 5), [], 2000));
+  await walks.load(at(20_000, 5), at(20_000, 5), 833);
+  assert.equal(walks.to(at(10, 5), [], 2000), null);
+  assert.equal(asked.length, 5);
+  await walks.load(at(10, 5), at(10, 5), 833);
+  assert.equal(asked.length, 6);
+  // 1,100 m north the next square is asked for, whose street goes on where the other one ends: that is taken
+  await walks.load(at(1300, 5), at(1100, 5), 833);
+  assert.equal(asked.length, 7);
+  near(walks.to(at(1500, 5), [at(1200, 5)], 2000)(at(1200, 5)).metres, 310, 3);
 });

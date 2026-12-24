@@ -606,7 +606,7 @@ test('"To this stop" starts where the visitor is, once they said so, and says wh
   assert.match(app, /else if \(event\.target\.closest\('\[data-focus\^="whence"\]'\)\) openWhence\(by\);\s*else if \(event\.target\.closest\('\[data-focus\^="where"\]'\)\) openWhere\('goal', startOf\(state\.selection\.data\), \{ by \}\);/);
   assert.match(app, /const keys = state\.display \? \[\] : whereKeys\(drawn, board\.name\)\.map\(\(node\) => toDom\(node\)\);/);
   // the position is known: the list at once; else, or where that takes a moment longer, the question, which goes on by itself
-  assert.match(app, /const found = await Promise\.race\(\[startNear\(goal\), new Promise\(\(done\) => setTimeout\(done, WHENCE_MS\)\)\]\);\s*if \(state\.moves !== moves \|\| state\.asking \|\| stepBack \|\| !state\.selection\?\.data\) return;\s*if \(found\?\.start\) \{\s*select\('journeys', null, \{ start: found\.start, goal, mine: nearestAt\(found\.start\), from: sheetName\(\) \}\);\s*return;/);
+  assert.match(app, /const found = await Promise\.race\(\[startNear\(goal\), new Promise\(\(done\) => setTimeout\(done, WHENCE_MS\)\)\]\);\s*if \(state\.moves !== moves \|\| state\.asking \|\| stepBack \|\| !state\.selection\?\.data\) return;\s*if \(found\?\.start\) \{\s*select\('journeys', null, \{ start: found\.start, goal, mine: found\.mine, from: sheetName\(\) \}\);\s*return;/);
   assert.match(app, /openWhere\('start', goal, \{ by, wants: watch !== null \}\);/);
   // the stops around it are looked for in the thread of the search, with the list it has: the position goes to no server
   assert.match(app, /finder\.postMessage\(\{ of, around: \{ lat, lon \}, except: \{ name: except\.name, lat: except\.lat, lon: except\.lon \}, /);
@@ -617,9 +617,9 @@ test('"To this stop" starts where the visitor is, once they said so, and says wh
   // refused, failed or outside the area: said below the row, not in the note of the map as well
   assert.match(app, /if \(!asking\?\.wants\) return false;\s*Object\.assign\(asking, \{ wants: false, own: 'refused', said: text \}\);/);
   // the start changed for a stop is that stop; the destination changed, the start stays where the visitor is
-  assert.match(app, /const ends = end === 'start' \? \{ start: stop, goal: other, mine: mine && nearestAt\(stop\) \} : \{ start: other, goal: stop, mine: list\?\.mine \?\? false \};/);
+  assert.match(app, /const ends = end === 'start' \? \{ start: stop, goal: other, mine \} : \{ start: other, goal: stop, mine: list\?\.mine \?\? false \};/);
   // (kept as how far that stop was then, for as long as the list is from there, #449)
-  assert.match(app, /const nearestAt = \(\{ metres \}\) => Math\.max\(1, Math\.round\(metres\)\);/);
+  assert.match(app, /chooseEnd\(found\.start, found\.mine\);/);
   // swapped, it starts at a stop, in the same step
   assert.match(app, /stepHeld \|\|= Boolean\(loaded\);\s*select\('journeys', null, \{ start: goal, goal: start, from \}\);/);
 });
@@ -637,6 +637,9 @@ test('connections from where the visitor is are reckoned in the page, and said t
   assert.match(app, /if \(type === 'connection' && data && underWay\(data\.connection, now\(\)\)\) return selection\.place \?\? null;/);
   assert.match(app, /if \(ofJourney\(state\.selection\)\) shown = fromHere\(state\.selection\);/);
   assert.match(app, /const shown = fromHere\(selection\);[^;]*= shown;\s*const way = connectionWay\(shown\);/);
+  // along the footpaths around that stop, which the page loads by the square it is in (#449): their place goes along nowhere
+  assert.match(app, /askServer\(`api\/footpaths\?\$\{query\}`\)/);
+  assert.match(withoutComments(read('footpaths.js')), /const query = String\(new URLSearchParams\(\{ at: squareOf\(stop\)\.join\(','\), reach: reachStep\(metres\) \}\)\);/);
   // drawn anew as they move only where that changes the minutes they walk
   assert.match(app, /if \(ownWalks\(selection\) !== selection\.walksShown\) showSelection\(\);/);
   assert.match(app, /state\.selection\.walksShown = ownWalks\(state\.selection\);/);
@@ -3087,29 +3090,38 @@ test('the line that says that the map turns stands beside the button, clear of t
  */
 function fromWhereOneIs({ later = null, connections = [] } = {}) {
   const north = (metres) => ({ lat: 49.45 + metres / 111_320, lon: 11.06 });
-  const page = { now: Date.parse('2026-11-16T13:37:00Z') / 1000, draws: 0, fetched: 0, locates: 0, chosen: null, stops: [], north, answers: [], opened: null };
+  const page = { now: Date.parse('2026-11-16T13:37:00Z') / 1000, draws: 0, fetched: 0, locates: 0, chosen: null, stops: [], north, answers: [], opened: null, loads: [], ways: null };
   const goal = { name: 'Ziel', ...north(20_000) };
   const context = {
     state: { position: null, change: 3, pace: 5, walk: 10, asking: null, selection: null }, watch: 1, now: () => page.now, metres: metresBetween,
-    reachOf: panel.reachOf, WALKS: panel.WALKS, VAGUE_M: panel.VAGUE_M, fromPlace: panel.fromPlace, startFrom: panel.startFrom, connectionsShown: panel.connectionsShown, outOfReach: panel.outOfReach, underWay: () => false,
+    reachOf: panel.reachOf, walksAsked: panel.walksAsked, WALKS: panel.WALKS, VAGUE_M: panel.VAGUE_M, fromPlace: panel.fromPlace, startFrom: panel.startFrom, connectionsShown: panel.connectionsShown, outOfReach: panel.outOfReach, underWay: () => false,
     ofJourney: (selection) => ['journeys', 'connection'].includes(selection?.type), journeysContext: () => ({}), t: (key, { count } = {}) => (count ? `${key} ${count}` : key), icon: () => ({}), mdiCrosshairs: '', formatKm: String,
     goalSearch: { field: { value: '', blur() {} }, listed: [] }, goalKeyboard: false, listResults() {}, sayFound() {}, el: (tag, props) => props,
     stopsNear: async () => page.stops, chooseEnd: (stop) => { page.chosen = stop.name; context.state.asking = null; }, startLocating: () => { page.locates += 1; }, showLocating() {},
     // (as the real one does)
     showSelection: () => { page.draws += 1; context.state.selection.walksShown = page.ownWalks(context.state.selection); }, loadLaterConnections: (byKeyboard, most) => { assert.deepEqual([byKeyboard, most], [false, 1]); page.fetched += 1; },
-    setTimeout: (run) => { page.wait = run; }, clearTimeout() {}, Date: { now: () => page.now * 1000 }, JSON, Boolean, Object, Math, Number,
+    setTimeout: (run, ms) => { if (ms > 2000 && ms < 120_000) page.wait = run; }, clearTimeout() {}, Date: { now: () => page.now * 1000 }, JSON, Boolean, Object, Math, Number, Promise, console: { warn() {} }, draw() {},
     GONE_S: panel.GONE_S, connectionKey: panel.connectionKey, ridesAsked: panel.ridesAsked, appendConnections: panel.appendConnections, mergeConnections: panel.mergeConnections,
     selectionUrl: ({ since }) => since, askServer: async (since) => ({ ok: true, json: async () => page.answers.shift()?.(since) }), say() {}, loadSelection() {}, showFocused() {}, document: {}, focusNext: null,
     select: (type, id, { answer }) => { page.opened = answer.connection; }, sheetName: () => '',
   };
   const source = [
-    ...constants(['VAGUE_WAIT_MS']),
+    ...constants(['VAGUE_WAIT_MS', 'AROUND', 'FOOT_WAIT_MS', 'FOOT_AGAIN_MS']),
+    // (the script of the footpaths: a stand-in that keeps what is loaded, and says of a stop what the test has, by its metres north)
     part('/**\n * What the question where from lists', '/** While the keyboard of a screen is up'), part('// How far from the stop their connections', '/**\n * Opens a connection of the list'),
     `const list = (() => { ${part('/** The settings that connections are asked', '/** Whether these details are the connections between')} return { askedWithNow, takeConnections, loadLaterConnections }; })();`,
     part('/**\n * Opens a connection of the list', '/** Opens the trip of a ride'),
-    '({ askOwn, placeMoved, placeRefused, placeOf, fromHere, ownWalks, fillUp, openConnection, ...list, focused: () => focusNext })',
+    '({ askOwn, startNear, placeMoved, placeRefused, placeOf, fromHere, ownWalks, fillUp, openConnection, ...list, focused: () => focusNext })',
   ].join('\n');
-  Object.assign(page, vm.runInNewContext(source, context), {
+  class WalksFrom {
+    constructor({ changed }) { page.come = changed; }
+
+    async load(place, stop, metres) { page.loads.push([Math.round((stop.lat - 49.45) * 111_320), metres]); await page.waits; }
+
+    to() { return page.ways && (({ lat }, whole = false) => page.ways[`${Math.round((lat - 49.45) * 111_320)}${whole ? ' whole' : ''}`]); }
+  }
+  context.script = async () => { if (page.scriptFails) throw new Error('no connection'); return { WalksFrom }; };
+  Object.assign(page, vm.runInNewContext(source.replaceAll("import('./footpaths.js')", 'script()'), context), {
     state: context.state,
     // a position comes, so many metres north of the stop
     async at(metres, accuracy = 10) {
@@ -3141,6 +3153,67 @@ test('a list from where the visitor is is drawn anew only where their position c
   for (const metres of [3000, 4000, 5000, 6000]) await page.at(metres);
   assert.equal(page.placeOf(page.state.selection), null);
   assert.equal(page.draws, draws + 2);
+});
+
+test('from where the visitor is one starts at the stop that is nearest on foot, once the footpaths around them are there (#449)', async () => {
+  const page = fromWhereOneIs();
+  const stop = (metres) => ({ name: `${metres} m`, metres: Math.abs(metres), ...page.north(metres) });
+  page.stops = [-200, 260, 300, 700].map(stop);
+  page.ways = { '-200 whole': { metres: 1400 }, '300 whole': { metres: 330 } };
+  page.asks();
+  page.askOwn(true);
+  await page.at(0);
+  assert.equal(page.chosen, '300 m');
+  // (the footpaths are those around the stop next to them, as far as they walk at the most: 10 minutes at 5 km/h)
+  assert.deepEqual(page.loads[0], [-200, 833]);
+  const { start, mine, around } = await page.startNear({ name: 'Ziel', ...page.north(20_000) });
+  assert.deepEqual([start.name, mine, around.length], ['300 m', 330, 3]);
+  // (none are needed to say that the place is a rough one, or no stop near)
+  page.loads.length = 0;
+  page.stops = [stop(3000)];
+  assert.equal((await page.startNear({ name: 'Ziel', ...page.north(20_000) })).why, 'far');
+  assert.deepEqual(page.loads, []);
+  // where they cannot be had, as before
+  const without = fromWhereOneIs();
+  without.scriptFails = true;
+  without.stops = page.stops = [-200, 260].map(stop);
+  without.asks();
+  without.askOwn(true);
+  await without.at(0);
+  assert.deepEqual([without.chosen, without.loads], ['-200 m', []]);
+});
+
+test('a list from where the visitor is is drawn anew as the footpaths come, and loads those further around where they walk further than they want (#449)', async () => {
+  const far = leaving('14:30');
+  Object.assign(far.legs[0].from, { station: 'b', lat: 49.45 + 900 / 111_320 });
+  const page = fromWhereOneIs({ connections: [leaving('14:30'), far] });
+  page.list(260);
+  await page.at(200);
+  const { selection } = page.state;
+  const minutes = () => page.fromHere(selection).connections.map(({ legs }) => legs[0].minutes);
+  assert.deepEqual([minutes(), page.loads[0]], [[4], [0, 833]]);
+  const { draws } = page;
+  // (there, but they change no minutes: only the map is drawn, along them)
+  page.ways = { 0: { metres: 290, path: [1, 2, 3, 4] } };
+  page.come();
+  assert.deepEqual([page.draws, page.fromHere(selection).connections[0].legs[0].path], [draws, [1, 2, 3, 4]]);
+  page.ways = { 0: { metres: 640 } };
+  page.come();
+  assert.deepEqual([page.draws, minutes()], [draws + 1, [8]]);
+  // (the way to the only stop with connections is 20 minutes)
+  page.ways = { 0: { metres: 1600 }, 900: { metres: 1400 }, '0 whole': { metres: 100 } };
+  selection.data.connections[0].legs[0].from.station = 'c';
+  selection.data.later = null;
+  page.come();
+  assert.deepEqual([minutes(), page.fromHere(selection).beyond], [[20, 17], true]);
+  page.loads.length = 0;
+  await page.at(201);
+  assert.deepEqual(page.loads[0], [0, 2500]);
+  // (one from a stop asks for none)
+  page.list(false);
+  page.loads.length = 0;
+  await page.at(202);
+  assert.deepEqual(page.loads, []);
 });
 
 test('a list from the nearest stop, however far that was, stays from where the visitor is as far again by half (#449)', async () => {

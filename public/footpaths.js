@@ -1,8 +1,8 @@
 // The shortest ways on foot on a network of footpaths (#449). The server finds
 // with it how long the walks between stations are, and the way of one for the
 // map (server/lib/footpaths.js); the page the walk from where the visitor is,
-// a place that leaves the browser no more than anything they type. Loaded by
-// the page once it is needed. Nothing in here knows either of them.
+// a place that leaves the browser no more than anything they type
+// (WalksFrom). Loaded by the page once it is needed.
 
 const M_PER_DEG = 111_320;
 // Points of a line are left out where it is no further than this from them, in metres.
@@ -426,9 +426,15 @@ export class FootpathsAround {
   }
 
   /** How far a place is from the edge of these footpaths, in metres: less than 0 outside of them. */
-  inside({ lat, lon }) {
-    const { corner, kx, ky } = this.network;
-    return this.radius - Math.hypot((lon * 1e6 - corner[1]) * kx, (lat * 1e6 - corner[0]) * ky);
+  inside(place) {
+    const [lat, lon] = this.network.corner;
+    return this.radius - this.apart(place, { lat: lat * 1e-6, lon: lon * 1e-6 });
+  }
+
+  /** How far two places are from each other as the crow flies, in metres. */
+  apart(a, b) {
+    const { kx, ky } = this.network;
+    return Math.hypot((a.lon - b.lon) * 1e6 * kx, (a.lat - b.lat) * 1e6 * ky);
   }
 
   /** The platforms of the stop at a place, { lat, lon } each: that place alone where these footpaths came without the stop. */
@@ -474,5 +480,80 @@ export class FootpathsAround {
       if (least === Infinity) return undefined;
       return least > limit ? null : { least };
     });
+  }
+}
+
+// How long a page waits for footpaths before it goes on without them, in ms.
+const WAITS_MS = 2000;
+// How long after footpaths did not come they are asked for again, in ms.
+const AGAIN_MS = 120_000;
+// The footpaths around so many places are kept.
+const AREAS = 4;
+// As long as the visitor is this near to where they were, in metres, their walks are what they were.
+const STEPS_M = 5;
+
+/**
+ * The walks of a page from where its visitor is, on the footpaths it loads
+ * around the stops next to them.
+ */
+export class WalksFrom {
+  /**
+   * @param ask loads what api/footpaths answers to a query
+   * @param changed called when there are more footpaths than before
+   * @param waits how long load waits at the most, in ms
+   */
+  constructor({ ask, changed, waits = WAITS_MS, clock = Date.now }) {
+    Object.assign(this, { ask, changed, waits, clock });
+    this.areas = []; // { query, around }, the last loaded first
+    this.asked = new Map(); // query → { soon, failed: when }
+    this.last = null;
+  }
+
+  /**
+   * Loads the footpaths around a stop, unless those that are there go so many
+   * metres around the place already.
+   * @returns a promise that is kept once they are there, or are not waited for any longer
+   */
+  load(place, stop, metres) {
+    if (this.areas.some(({ around }) => around.inside(place) >= metres)) return Promise.resolve();
+    const query = String(new URLSearchParams({ at: squareOf(stop).join(','), reach: reachStep(metres) }));
+    const before = this.asked.get(query);
+    if (before && !(before.failed !== null && this.clock() - before.failed >= AGAIN_MS)) return before.soon;
+    const asked = { soon: null, failed: null };
+    this.asked.set(query, asked);
+    const come = this.ask(query).then((answer) => {
+      // (an instance without any: that stays so)
+      if (!answer.nodes.length) return;
+      this.areas.unshift({ query, around: new FootpathsAround(answer) });
+      for (const gone of this.areas.splice(AREAS)) this.asked.delete(gone.query);
+      this.last = null;
+      this.changed();
+    }).catch((err) => {
+      console.warn('footpaths not loaded:', err);
+      asked.failed = this.clock();
+    });
+    // (one deadline for all that wait for them, however late they ask)
+    asked.soon = Promise.race([come, new Promise((done) => { setTimeout(done, this.waits); })]);
+    return asked.soon;
+  }
+
+  /**
+   * The walks from a place to some stops, found once for as long as it is
+   * about the same place, the same stops and the same footpaths.
+   * @param stops [{ lat, lon, whole }], as walks of FootpathsAround takes them, and `limit`
+   * @returns what says of each of those stops, by { lat, lon } and whether it is a whole one, what walks does of it; null where no footpaths are there for the place
+   */
+  to(place, stops, limit) {
+    const key = ({ lat, lon }, whole = false) => `${lat} ${lon} ${Boolean(whole)}`;
+    const which = [limit, ...stops.map((stop) => key(stop, stop.whole))].join();
+    const { last } = this;
+    if (last?.which === which && last.around.apart(last.place, place) <= STEPS_M) return last.found;
+    const [best] = this.areas.map(({ around }) => around).filter((around) => around.inside(place) >= 0).sort((a, b) => b.inside(place) - a.inside(place));
+    if (!best) return null;
+    const walks = best.walks(place, stops, limit);
+    const by = new Map(stops.map((stop, i) => [key(stop, stop.whole), walks[i]]));
+    const found = (stop, whole) => by.get(key(stop, whole));
+    this.last = { which, place, around: best, found };
+    return found;
   }
 }

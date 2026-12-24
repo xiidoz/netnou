@@ -143,7 +143,7 @@ export function nearby(places, near, { limit = MOST, except = [] } = {}) {
  * @param except the number of a stop to leave out, the one they go to
  * @returns up to `limit` of { i, metres }, the nearest first
  */
-export function stopsAround({ count, lat, lon, service }, at, { limit = 3, except = -1 } = {}) {
+export function stopsAround({ count, lat, lon, service }, at, { limit = 8, except = -1 } = {}) {
   const nearest = [];
   for (let i = 0; i < count; i++) {
     if (!service[i] || i === except) continue;
