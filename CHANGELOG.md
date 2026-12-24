@@ -8,6 +8,31 @@ This file is written by
 messages when a release is made. Do not edit it by hand; see
 [Releases](CONTRIBUTING.md#releases).
 
+## [0.35.0](https://github.com/xiidoz/netnou/compare/v0.34.0...v0.35.0) (2026-12-24)
+
+
+### Features
+
+* **api:** connections between two stations, with changes, walks and live data ([#437](https://github.com/xiidoz/netnou/issues/437)) ([9600c2d](https://github.com/xiidoz/netnou/commit/9600c2d66981ca07e28d879c4205a03c1f6b4de1))
+* **map:** "Where to?" asks in the details of the stop, where its button is ([#447](https://github.com/xiidoz/netnou/issues/447)) ([b61f096](https://github.com/xiidoz/netnou/commit/b61f096f7f7309356b371e0afa494f76ca5de848))
+* **map:** "Where to?" on a stop lists the connections leaving now ([#440](https://github.com/xiidoz/netnou/issues/440)) ([c164d2d](https://github.com/xiidoz/netnou/commit/c164d2dd16d0f78fadd8a59e36699afbaa72b1eb))
+* **map:** a connection opens with all its rides, walks and changes, on the map as well ([#441](https://github.com/xiidoz/netnou/issues/441)) ([07ea1b8](https://github.com/xiidoz/netnou/commit/07ea1b889e201c3f573af71edcfe7191063ae0dc))
+* **map:** a stop opened from a trip lists departures from its arrival with minutes to change ([#432](https://github.com/xiidoz/netnou/issues/432)) ([a4afcaa](https://github.com/xiidoz/netnou/commit/a4afcaaffbdc6546e179fcf853fabadb4708b747))
+* **map:** a walking pace, minutes left after a walk and 3 minutes to change by default ([#439](https://github.com/xiidoz/netnou/issues/439)) ([e19f340](https://github.com/xiidoz/netnou/commit/e19f3407492770dde796e18ba8ba54040071c27d))
+* **map:** an open line fades the other vehicles instead of hiding them ([#442](https://github.com/xiidoz/netnou/issues/442)) ([#443](https://github.com/xiidoz/netnou/issues/443)) ([1edd58b](https://github.com/xiidoz/netnou/commit/1edd58be3fb57c6d31b263f331ae809c5305fdbd))
+* **map:** connections to a stop from where you are, with the walk there as the first step ([#448](https://github.com/xiidoz/netnou/issues/448)) ([101954b](https://github.com/xiidoz/netnou/commit/101954ba8641e8598e06abff91418834649b6890))
+* **map:** set the longest walk you want in a connection, from 5 to 30 minutes ([#449](https://github.com/xiidoz/netnou/issues/449)) ([#452](https://github.com/xiidoz/netnou/issues/452)) ([13442ef](https://github.com/xiidoz/netnou/commit/13442effad57757f26a9ad2b0e615bd0cbe3e955))
+* **map:** the walk from your location follows the streets and footpaths ([#449](https://github.com/xiidoz/netnou/issues/449)) ([#453](https://github.com/xiidoz/netnou/issues/453)) ([10bc8f6](https://github.com/xiidoz/netnou/commit/10bc8f6c374acdbc32388eb59b6f73dea3f51327))
+* **map:** walks in connections go along the real footpaths, and take as long as those do ([#450](https://github.com/xiidoz/netnou/issues/450)) ([3dcf54d](https://github.com/xiidoz/netnou/commit/3dcf54d090127fe6fd5955e3f1aef291f3c7610a))
+
+
+### Bug Fixes
+
+* **api:** to a stop close by, no connection walks as far as going all the way on foot ([#446](https://github.com/xiidoz/netnou/issues/446)) ([827e82a](https://github.com/xiidoz/netnou/commit/827e82a092c6e7e7c582094329a2ee6f268f457d))
+* **map:** a trip you board at a stop close by opens at that stop, with its ring ([#435](https://github.com/xiidoz/netnou/issues/435)) ([#455](https://github.com/xiidoz/netnou/issues/455)) ([0cd0d49](https://github.com/xiidoz/netnou/commit/0cd0d49cdbbf11067f3122577c3aa7ed573fa33f))
+* **map:** an open connection highlights only vehicles on the stretches it takes ([#444](https://github.com/xiidoz/netnou/issues/444)) ([7eb51c1](https://github.com/xiidoz/netnou/commit/7eb51c13a78fbb22ad6522d1f0a24860119c67b4))
+* **map:** the minutes to change no longer cut destinations short in some languages ([#434](https://github.com/xiidoz/netnou/issues/434)) ([#454](https://github.com/xiidoz/netnou/issues/454)) ([e77f8e6](https://github.com/xiidoz/netnou/commit/e77f8e66a5b7038893a140cc786fead5bb503d58))
+
 ## [0.34.0](https://github.com/xiidoz/netnou/compare/v0.33.0...v0.34.0) – The Compass Release
 
 Riders now turn the map with two fingers, and a compass needle turns it back to north. A second press on the location button turns the map with the way a rider faces, from the phone's compass or, on board, the vehicle's movement. On phones held sideways, the map's buttons stay free, and operators' visit reports say whether the page started.
