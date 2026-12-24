@@ -1857,7 +1857,8 @@ export class Timetable extends Schedule {
   /**
    * A departure as the board lists it, from what leaving() found.
    * @param asked the station whose departures are listed: one of another, a
-   *   stop close by (#428), says its name (`stop`)
+   *   stop close by (#428), says its name (`stop`), and which one it is and
+   *   where (`station`, `at`), for what is opened from it (#435)
    * @param walks and the walk there from the one asked for (`walk`), where
    *   they are given (#430)
    */
@@ -1865,7 +1866,7 @@ export class Timetable extends Schedule {
     const route = this.tripRoute[t];
     return {
       trip: `${this.tripId(t)}_${date}`,
-      ...(station !== undefined && station !== asked ? { stop: this.stops.name[station], ...(walks?.has(station) ? { walk: walks.get(station) } : {}) } : {}),
+      ...(station !== undefined && station !== asked ? { stop: this.stops.name[station], station: this.stops.id.get(station), at: [round5(this.stops.lat[station]), round5(this.stops.lon[station])], ...(walks?.has(station) ? { walk: walks.get(station) } : {}) } : {}),
       line: this.lineName(route),
       mode: this.routeModes[route],
       to: this.headsignAt(t, p),

@@ -15,7 +15,7 @@ import { FAVOURITE_NAME_ZOOM, HEART_MIDDLE, NAME_HEIGHT, PLACES_ZOOM, RAIL_MODES
 import { favouritesFrom, isFavourite, lineFavourite, metres, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from './favourites.js';
 import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choice.js';
 import { HELD, heldArea, heldDetails, heldLast, heldPaths, holdArea, holdDetails, holdLast } from './held.js';
-import { appendConnections, busyText, estimated, connectionArrives, connectionHead, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, connectionTitle as connectionTitleOf, connectionWay, fromPlace, outOfReach, ridesAsked, startFrom, tripsAsked, underWay, VAGUE_M, walksAsked, wholeWay, journeyLists, journeysHead, mergeConnections, whereBand, whereKeys, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, reachOf, WALK, walkOf, WALKS, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, pointsOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
+import { appendConnections, busyText, estimated, connectionArrives, connectionHead, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, connectionTitle as connectionTitleOf, connectionWay, fromPlace, outOfReach, ridesAsked, startFrom, tripsAsked, underWay, VAGUE_M, walksAsked, wholeWay, journeyLists, journeysHead, mergeConnections, whereBand, whereKeys, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, reachOf, WALK, walkOf, WALKS, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, leftFrom, lineLeftFrom, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, pointsOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
 import { BOARD_MAX, BOARD_SHARE, BOARD_STOPS, boardBlocks, boardQuery, boardShare, displayQuery, ledBy, readBoard, readDisplay, readStops } from './display.js';
 import { mdiAppleKeyboardShift, mdiArrowCollapse, mdiArrowExpand, mdiArrowRight, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiCityVariantOutline, mdiCrosshairs, mdiFullscreen, mdiFullscreenExit, mdiHeart, mdiHeartOutline, mdiMagnify, mdiMinusCircleOutline, mdiNavigation, mdiPlus } from './vendor/material-design-icons/icons.js';
 import { AttributionControl, MapLibreMap, NavigationControl } from './vendor/maplibre-gl/maplibre-gl.mjs';
@@ -7835,11 +7835,13 @@ panel.addEventListener('click', (event) => {
   if (toLine || station) event.preventDefault();
   const loading = state.selection && !state.selection.loaded && Boolean(state.selection.asking);
   // (what these details open has the way back to them: see "the way back")
-  if (row) select('trip', row.dataset.trip, { fit: 'unseen', from: sheetName(), fromStop: stopOpen(), hint: tripHint(row.dataset.trip) });
+  if (row) select('trip', row.dataset.trip, { fit: 'unseen', from: sheetName(), fromStop: leftFrom(tripHint(row.dataset.trip)?.dep, stopOpen()), hint: tripHint(row.dataset.trip) });
   else if (station) select('station', station.dataset.station, { from: sheetName(), hint: { name: station.title } });
   else if (way) showWay(Number(way.dataset.way));
-  else if (toLine) selectLine(JSON.parse(toLine.dataset.line), { from: sheetName(), fromStop: stopOpen() });
-  else if (view) showView(view.dataset.view);
+  else if (toLine) {
+    const line = JSON.parse(toLine.dataset.line);
+    selectLine(line, { from: sheetName(), fromStop: lineLeftFrom(line, state.selection?.data?.lines, stopOpen()) });
+  } else if (view) showView(view.dataset.view);
   else if (event.target.closest('.arrival .least')) openSettingsAt(changeField, '.arrival .least', event);
   else if (event.target.closest('.journey-facts .least')) openSettingsAt(changeField, '.journey-facts .least', event);
   else if (event.target.closest('.journey-facts .longest')) openSettingsAt(document.querySelector('[data-walk-choice][aria-pressed="true"]'), '.journey-facts .longest', event);
@@ -7951,7 +7953,8 @@ const connectionTimes = ({ connection }) => `${formatTime(connectionLeaves(conne
  * The stop whose details are open, as a trip or a line opened from them keeps
  * it (fromStop, with the way back in the history: see "the way back"): its
  * stop is chosen, with a ring in their list and on the map, and they open
- * with it in view. Null where no stop is open.
+ * with it in view. Null where no stop is open. What leaves from a stop close
+ * by keeps that one instead (leftFrom in panel.js).
  */
 function stopOpen() {
   const data = state.selection?.type === 'station' ? state.selection.data : null;

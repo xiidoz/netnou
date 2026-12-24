@@ -167,6 +167,11 @@ test('from an arrival: what leaves the stop and those close by from the start, t
   // (a quiet stop lists at least ten, from further ahead: the first ones are those of the hour)
   assert.deepEqual(ids(board.departures).slice(0, 4), ['b-1', 'from-n', 'b-2', 'from-p']);
   assert.deepEqual(board.departures.slice(0, 4).map((dep) => dep.stop ?? null), [null, 'Nordtor', null, 'Post']);
+  // (and which stop that is and where, so that the page can open its trip with it chosen, #435)
+  assert.deepEqual(board.departures.slice(0, 4).map((dep) => dep.station ?? null), [null, 'N', null, 'P']);
+  const { lat, lon } = timetable.departures('N', at('13:30'), null);
+  assert.deepEqual(board.departures[1].at, [lat, lon].map((degrees) => Math.round(degrees * 1e5) / 1e5));
+  assert.ok(!('at' in board.departures[0]));
   // (the stop's own name and place stay those of the stop asked for)
   assert.equal(board.name, 'Bahnhof');
   // (once the start has passed, from now: tram 4 at 13:46 has left by 13:47)
@@ -226,6 +231,7 @@ test('all lines from an arrival: the next departure each way from a stop close b
   const nine = (pace) => timetable.linesAt('B', at('13:30'), null, { from: at('13:45'), near: near(), walks: walks(pace), leaveOut: loop() }).find((line) => line.name === '9').ways.find((way) => way.to === 'Campus').departure;
   assert.equal(nine(5).trip, `from-n_${MONDAY}`);
   assert.deepEqual(nine(5).walk, { metres: 390, minutes: 5 });
+  assert.equal(nine(5).station, 'N');
   // (a slow walker misses that and the one from P at 13:54: the next one is from W at 16:30)
   assert.equal(nine(3).trip, `from-w_${MONDAY}`);
   // (and those after the next, which the page keeps for while its connection is lost, say their walk too)

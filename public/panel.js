@@ -529,6 +529,27 @@ export function departureRow(dep, signed, context, byLine = false, resting = fal
 }
 
 /**
+ * The stop a departure leaves from, for the trip opened from it to be shown
+ * with that stop chosen: one close by, where it leaves from there (#435), else
+ * the one whose details are open.
+ * @param open that one, as stopOpen in app.js has it
+ */
+export function leftFrom(dep, open) {
+  return dep?.station ? { id: dep.station, name: dep.stop, lat: dep.at[0], lon: dep.at[1] } : open;
+}
+
+/**
+ * The same for a line opened from the list of all lines: the stop close by
+ * its next departure leaves from, where it leaves the open one no way.
+ * @param line { name, mode, agency, at } @param lines those of the answer
+ */
+export function lineLeftFrom({ name, mode, agency, at }, lines, open) {
+  const line = lines?.find((one) => one.name === name && one.mode === mode && one.agency === agency && String(one.at) === String(at));
+  const next = (line?.ways ?? []).map((way) => way.departure).filter(Boolean).sort((a, b) => leavesAt(a) - leavesAt(b));
+  return next.every((dep) => dep.station) ? leftFrom(next[0], open) : open;
+}
+
+/**
  * The arrival a list of a stop's departures is from (#428): that of the
  * answer, where the page asks for the list from an arrival (context.change);
  * null where there is none, or the trip has arrived and the list is from now.
