@@ -373,6 +373,17 @@ export class FootNetwork {
   }
 }
 
+/** The side of the squares the page asks for footpaths by, in degrees: about a kilometre. */
+export const SQUARE = 0.01;
+/**
+ * The square a stop is in, by its middle, [lat, lon]: what the page asks for
+ * the footpaths around it by, which says neither where the visitor is nor
+ * which stop is next to them.
+ */
+export const squareOf = ({ lat, lon }) => [lat, lon].map((degrees) => Math.round(degrees / SQUARE) / Math.round(1 / SQUARE) + 0); // (no -0)
+/** How far one walks at the most, in metres, as the page asks for it: in steps, so that there are few answers. */
+export const reachStep = (metres) => Math.min(3500, Math.max(500, Math.ceil((metres || 1000) / 500) * 500));
+
 // The unit of the places a page is sent, in millionths of a degree: some metre.
 const UNIT = 10;
 // A stop is told by where it is, to this many of those units.
@@ -424,8 +435,8 @@ export class FootpathsAround {
   platformsAt({ lat, lon }) {
     const [north, east] = [lat, lon].map((degrees, i) => (degrees * 1e6 - this.network.corner[i]) / UNIT);
     const stop = this.stops.find((places) => Math.abs(places[0] - north) <= SAME_PLACE && Math.abs(places[1] - east) <= SAME_PLACE);
-    // (a stop of one platform is where that is)
-    if (!stop || stop.length < 4) return [{ lat, lon }];
+    // (one that is where its only platform is comes without)
+    if (!stop) return [{ lat, lon }];
     return stop.flatMap((_, i) => (i < 2 || i % 2 ? [] : [{ lat: (stop[i] * UNIT + this.network.corner[0]) * 1e-6, lon: (stop[i + 1] * UNIT + this.network.corner[1]) * 1e-6 }]));
   }
 

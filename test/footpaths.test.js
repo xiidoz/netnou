@@ -256,13 +256,13 @@ test('a page knows where the footpaths it has say nothing: beside them, beyond t
 
 test('to a whole stop one walks to its nearest platform, to one of its platforms to that', () => {
   const footpaths = kept([extract(CANAL.nodes, CANAL.ways)]);
-  // a stop in the middle of the water, with a platform on either side; and one of a single place
-  const around = sent(footpaths, [400, 200], 2000, { stops: [[[300, 200], [300, 10], [300, 390]], [[600, 5]]] });
+  // a stop in the middle of the water, with a platform on either side; and one whose only platform is 100 m from it
+  const around = sent(footpaths, [400, 200], 2000, { stops: [[[300, 200], [300, 10], [300, 390]], [[600, 5], [500, 5]]] });
   const to = (north, east, whole) => around.walks(at(100, 0), [{ ...at(north, east), whole }], 3000)[0]?.metres;
   near(to(300, 200, true), 210, 3);
   assert.equal(to(300, 200, false), undefined);
   near(to(300, 390, false), 900 + BRIDGE + 700 + 10, 3);
-  near(to(600, 5, true), 505, 3);
+  near(to(600, 5, true), 405, 3);
   // (one the footpaths come without counts as the place it is)
   near(to(700, 5, true), 605, 3);
 });

@@ -12,10 +12,14 @@ import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
+import { FootpathsAround } from '../public/footpaths.js';
 import { LANGUAGES } from '../public/i18n.js';
 import { leavesAt } from '../public/panel.js';
+import { writeDataset } from '../server/lib/dataset.js';
+import { buildFootpaths, FOOT_KEYS, FOOTPATHS_FILE, footWay } from '../server/lib/footpaths.js';
+import { readPbfWays } from '../server/lib/osmpbf.js';
 import { addDays } from '../server/lib/time.js';
-import { encodeFeed, makeZip, startUpstream } from './helpers.js';
+import { encodeFeed, makePbf, makeZip, startUpstream } from './helpers.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const BBOX = [49.3, 10.8, 49.7, 11.3];
@@ -611,6 +615,38 @@ test('/api/journeys: the connections between two stations (#429)', async () => {
     const asked = await get(`/api/journeys?${query}`);
     assert.equal(asked.status, 404, query);
     assert.deepEqual(asked.json, { error: 'station not found' }, query);
+  }
+});
+
+test('/api/footpaths: those around the square of a stop, for the walk from where a visitor is (#449)', async () => {
+  // no OpenStreetMap: an answer without any
+  const none = await get('/api/footpaths?at=49.4,11&reach=500');
+  assert.deepEqual([none.status, none.json], [200, { at: [49.4, 11], radius: 0, nodes: [], links: { from: [], to: [], points: [] }, steps: [], stops: [] }]);
+  // (a winding street from Alpha to the north, as the import keeps it)
+  const extract = path.join(dir, 'foot.osm.pbf');
+  const nodes = Array.from({ length: 251 }, (_, i) => [i + 1, 49.4 + i * 0.0002, 11 + (i % 2) * 0.00005]);
+  fs.writeFileSync(extract, makePbf(nodes, [...nodes.keys()].slice(1).map((i) => [i, [i, i + 1], { highway: 'residential' }])));
+  writeDataset(path.join(dir, 'data', FOOTPATHS_FILE), { fetchedAt: 'today', ...buildFootpaths([readPbfWays(extract, { keys: FOOT_KEYS, classify: footWay })], { least: 1 }) });
+  const { status, headers, json } = await get('/api/footpaths?at=49.4,11&reach=1000');
+  assert.equal(status, 200);
+  assert.deepEqual([json.at, json.stops], [[49.4, 11], []]);
+  assert.ok(json.radius > 1600 && json.radius < 4500, String(json.radius));
+  assert.ok(json.links.from.length > 0 && json.links.from.length === json.links.points.length);
+  const [{ metres }] = new FootpathsAround(json).walks({ lat: 49.401, lon: 11 }, [{ lat: 49.41, lon: 11 }], 2000);
+  assert.ok(metres > 1002 && metres < 1025, String(metres));
+  // the same for all in the square, and for reaches of the same step, and kept by a browser until it changes
+  assert.deepEqual([headers['cache-control'], headers['x-robots-tag']], ['no-cache', 'noindex']);
+  for (const query of ['at=49.40321,10.9961&reach=833', 'at=49.4,11']) assert.equal((await get(`/api/footpaths?${query}`)).headers.etag, headers.etag, query);
+  assert.notEqual((await get('/api/footpaths?at=49.41,11&reach=1000')).headers.etag, headers.etag);
+  const again = await request('/api/footpaths?at=49.4,11&reach=1000', { headers: { 'If-None-Match': headers.etag } });
+  assert.deepEqual([again.status, again.body.length], [304, 0]);
+  const packed = await request('/api/footpaths?at=49.4,11&reach=1000', { headers: { 'Accept-Encoding': 'gzip' } });
+  assert.equal(packed.headers['content-encoding'], 'gzip');
+  assert.deepEqual(JSON.parse(zlib.gunzipSync(packed.body)), json);
+  // without a place there is nothing to answer
+  for (const query of ['', '?at=x', '?at=49.4', '?at=95,11', '?at=49.4,200']) {
+    const res = await get(`/api/footpaths${query}`);
+    assert.deepEqual([res.status, res.json], [400, { error: 'at is needed' }], query);
   }
 });
 
