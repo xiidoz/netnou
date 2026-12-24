@@ -6,6 +6,7 @@ import zlib from 'node:zlib';
 import { journeysPath, parseAddress, stopPath } from '../public/address.js';
 import { readChoice } from '../public/choice.js';
 import { readDisplay, readStops } from '../public/display.js';
+import { reachStep, squareOf } from '../public/footpaths.js';
 import { t, textsIn } from '../public/i18n.js';
 import { nearby, placesOf } from '../public/nearby.js';
 import { CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, startOf } from '../public/panel.js';
@@ -20,6 +21,7 @@ import { publicPath } from './lib/files.js';
 import { FOOTPATHS_FILE, Footpaths } from './lib/footpaths.js';
 import { answerOf, JourneyThread, stationFor } from './lib/journeys-thread.js';
 import { MAX_RIDES, PACE, paceOf, reachOf, WALK, walkOf, walksTo } from './lib/journeys.js';
+import { OwnWalks } from './lib/own-walk.js';
 import { RealtimePoller } from './lib/realtime.js';
 import { addressTitle, inlineHashes, LANGUAGE_CODES, languageFor, ownFiles, PAGE_INLINE, pageVersion, panelHtml, pictureSize, renderManifest, renderPage, robotsTxt, securityPolicy, serviceWorker, shellOf, sitemapFiles, titleOf, versionsOfFiles } from './lib/page.js';
 import { localDate, momentOf, setTimeZone, timeZone } from './lib/time.js';
@@ -49,6 +51,8 @@ const userAgent = `Netnou/${build.version} (+${homepage})`;
 let timetable = null;
 // The ways of the walks between its stops, looked up on the footpaths the import keeps (#449).
 let walkWays = null;
+// And what a page needs to find the walk from where its visitor is.
+let ownWalks = null;
 
 const realtime = new RealtimePoller({
   url: config.realtimeUrl,
@@ -83,7 +87,9 @@ const feed = new FeedUpdater({
   log,
   onTimetable(next) {
     timetable = next;
-    walkWays = new WalkWays(new Footpaths(path.join(config.dataDir, FOOTPATHS_FILE)), next.stops);
+    const footpaths = new Footpaths(path.join(config.dataDir, FOOTPATHS_FILE));
+    walkWays = new WalkWays(footpaths, next.stops);
+    ownWalks = new OwnWalks(footpaths, next);
     // Trip ids are only valid within one feed version.
     realtime.reset();
     journeys.reset();
@@ -153,8 +159,10 @@ function takes(accepted, coding) {
  * A body that is sent again and again, with its compressed forms, each made
  * once: gzip when it is first asked for, Brotli from then on beside the
  * requests. Until that is there, a browser that takes Brotli gets gzip.
+ * @param seldom whether many such bodies are sent no more than once: Brotli,
+ *   which takes a second of work for a large one, is made for the second
  */
-function keep(body) {
+function keep(body, { seldom = false } = {}) {
   let gzipped = null;
   let smallest = null; // with Brotli; false while it is being made, and for good if that fails
   return {
@@ -163,7 +171,8 @@ function keep(body) {
     pick(accepted) {
       if (takes(accepted, 'br')) {
         if (smallest) return ['br', smallest];
-        if (smallest === null) {
+        if (seldom) seldom = false;
+        else if (smallest === null) {
           smallest = false;
           brotli(body, (err, packed) => {
             if (!err) smallest = packed;
@@ -890,6 +899,16 @@ function searchList() {
   return searchCache;
 }
 
+/** Sends an answer that is kept, { body, etag }, or says that the browser has it. @param options as keep takes them */
+function sendKept(req, res, answer, options) {
+  const headers = { ETag: answer.etag, 'Cache-Control': 'no-cache', ...NOT_LISTED };
+  if (etagMatches(req, answer.etag)) {
+    res.writeHead(304, { ...headers, Vary: 'Accept-Encoding' });
+    return res.end();
+  }
+  return send(req, res, 200, MIME['.json'], answer.body, headers, (answer.packed ??= keep(answer.body, options)));
+}
+
 // The stations the search suggests before anything is typed, for the first
 // view of the instance (#257): written into every page as it is sent, as links
 // to their pages, from which a search engine finds its way to the lines of
@@ -1077,14 +1096,16 @@ function handleApi(req, res, url) {
     // All stations and lines at once, for the search of the page, which
     // happens in the browser: what somebody types is nothing the server gets
     // to see.
-    case '/api/search': {
-      const list = searchList();
-      const headers = { ETag: list.etag, 'Cache-Control': 'no-cache', ...NOT_LISTED };
-      if (etagMatches(req, list.etag)) {
-        res.writeHead(304, { ...headers, Vary: 'Accept-Encoding' });
-        return res.end();
-      }
-      return send(req, res, 200, MIME['.json'], list.body, headers, (list.packed ??= keep(list.body)));
+    case '/api/search':
+      return sendKept(req, res, searchList());
+
+    // The footpaths around a stop, for the page to find the walk from where
+    // its visitor is by itself (#449): it says only in which square of about
+    // a kilometre the stop next to them is.
+    case '/api/footpaths': {
+      const [lat, lon] = parsePlace(url.searchParams.get('at')) ?? [];
+      if (!(Math.abs(lat) < 90 && Math.abs(lon) <= 180)) return sendJson(req, res, 400, { error: 'at is needed' });
+      return sendKept(req, res, ownWalks.answer(squareOf({ lat, lon }), reachStep(Number(url.searchParams.get('reach')))), { seldom: true });
     }
 
     // The vehicles of one line that are under way. A line is named as

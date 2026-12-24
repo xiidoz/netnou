@@ -55,6 +55,7 @@ const SHELL = [
   'choice.js',
   'display.js',
   'favourites.js',
+  'footpaths.js',
   'held.js',
   'i18n.js',
   'languages.js',

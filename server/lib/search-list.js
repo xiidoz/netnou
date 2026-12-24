@@ -29,18 +29,18 @@ const UNIT = 1e5;
 const SIDE = 2 ** 26;
 
 /**
- * How far along Hilbert's curve through a square of SIDE by SIDE the point
- * (x, y) is: points near each other are near each other on the curve, and
+ * How far along Hilbert's curve through a square of `side` by `side`, a power
+ * of 2, the point (x, y) is: points near each other are near each other on the curve, and
  * no two are at the same place of it.
  */
-function alongCurve(x, y) {
+export function alongCurve(x, y, side = SIDE) {
   let along = 0;
-  for (let half = SIDE / 2; half >= 1; half /= 2) {
+  for (let half = side / 2; half >= 1; half /= 2) {
     const right = (x & half) > 0 ? 1 : 0;
     const up = (y & half) > 0 ? 1 : 0;
     along = along * 4 + ((3 * right) ^ up);
     if (!up) {
-      if (right) [x, y] = [SIDE - 1 - x, SIDE - 1 - y];
+      if (right) [x, y] = [side - 1 - x, side - 1 - y];
       [x, y] = [y, x];
     }
   }

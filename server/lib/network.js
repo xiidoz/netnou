@@ -4,6 +4,8 @@
 // cable cars and monorails – and the shortest-path search that turns "stop A,
 // then stop B" into the geometry in between.
 
+import { MinHeap } from '../../public/footpaths.js';
+
 export const NETS = ['road', 'rail', 'subway', 'tram', 'ferry', 'cable'];
 
 // Bump when classifyWay, the cost factors or the output of buildNetworks
@@ -437,59 +439,6 @@ export function partOf(graph, keep, scratch) {
   }
   for (const i of part.global) scratch[i] = -1;
   return part;
-}
-
-/** Numbers, each with a key, of which the one with the smallest key comes out first. */
-export class MinHeap {
-  constructor() {
-    this.keys = new Float64Array(1 << 12);
-    this.values = new Int32Array(1 << 12);
-    this.size = 0;
-  }
-
-  push(key, value) {
-    if (this.size === this.keys.length) {
-      const keys = new Float64Array(this.size * 2);
-      const values = new Int32Array(this.size * 2);
-      keys.set(this.keys);
-      values.set(this.values);
-      this.keys = keys;
-      this.values = values;
-    }
-    const { keys, values } = this;
-    let i = this.size++;
-    while (i > 0) {
-      const parent = (i - 1) >> 1;
-      if (keys[parent] <= key) break;
-      keys[i] = keys[parent];
-      values[i] = values[parent];
-      i = parent;
-    }
-    keys[i] = key;
-    values[i] = value;
-  }
-
-  /** Removes the smallest entry; its key and value are left in topKey/topValue. */
-  pop() {
-    const { keys, values } = this;
-    this.topKey = keys[0];
-    this.topValue = values[0];
-    const n = --this.size;
-    const key = keys[n];
-    const value = values[n];
-    let i = 0;
-    for (;;) {
-      let child = 2 * i + 1;
-      if (child >= n) break;
-      if (child + 1 < n && keys[child + 1] < keys[child]) child++;
-      if (keys[child] >= key) break;
-      keys[i] = keys[child];
-      values[i] = values[child];
-      i = child;
-    }
-    keys[i] = key;
-    values[i] = value;
-  }
 }
 
 const CELL_M = 120;
@@ -1064,50 +1013,4 @@ export function pathLength(path) {
   let length = 0;
   for (let i = 2; i < path.length; i += 2) length += Math.hypot(path[i] - path[i - 2], path[i + 1] - path[i - 1]);
   return length;
-}
-
-/**
- * Douglas-Peucker: drops points that deviate less than `tolerance` metres.
- * Of a path with speeds (Network.timed) it keeps every point where the speed
- * changes, and the speeds of the pieces between those it keeps, so that a
- * vehicle still changes its speed where it did (#264).
- */
-export function simplify(path, tolerance) {
-  const n = path.length / 2;
-  if (n <= 2) return path;
-  const keep = new Uint8Array(n);
-  keep[0] = keep[n - 1] = 1;
-  const { speeds } = path;
-  if (speeds) for (let i = 1; i < n - 1; i++) if (speeds[i] !== speeds[i - 1]) keep[i] = 1;
-  const stack = [0, n - 1];
-  while (stack.length) {
-    const last = stack.pop();
-    const first = stack.pop();
-    const ax = path[2 * first];
-    const ay = path[2 * first + 1];
-    const dx = path[2 * last] - ax;
-    const dy = path[2 * last + 1] - ay;
-    const lengthSq = dx * dx + dy * dy;
-    let worst = -1;
-    let worstDistance = tolerance;
-    for (let i = first + 1; i < last; i++) {
-      const px = path[2 * i] - ax;
-      const py = path[2 * i + 1] - ay;
-      const t = lengthSq ? Math.min(1, Math.max(0, (px * dx + py * dy) / lengthSq)) : 0;
-      const distance = Math.hypot(px - dx * t, py - dy * t);
-      if (distance > worstDistance) {
-        worst = i;
-        worstDistance = distance;
-      }
-    }
-    if (worst > 0) {
-      keep[worst] = 1;
-      stack.push(first, worst, worst, last);
-    }
-  }
-  const out = [];
-  for (let i = 0; i < n; i++) if (keep[i]) out.push(path[2 * i], path[2 * i + 1]);
-  // (between two points that are kept the speed does not change: that of the piece from the first)
-  if (speeds) out.speeds = speeds.filter((_, i) => keep[i] && i < n - 1);
-  return out;
 }

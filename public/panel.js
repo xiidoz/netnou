@@ -686,8 +686,30 @@ export function mergeConnections(shown, fresh) {
 // knows its place no better than that.
 const THERE_M = 30;
 
-/** A walk of which only the straight line is known, in metres, as it is reckoned at a pace: { metres, minutes }. */
-const reckoned = (straight, pace) => ({ metres: countedMetres(estimated(straight)), minutes: walkSeconds(estimated(straight), pace) / 60 });
+/**
+ * How long the walk from where the rider is to a stop is, in metres, with its
+ * `path` where one is known: as the footpaths have it (walks of
+ * FootpathsAround, #449), or reckoned from the straight line, where they say
+ * nothing or that it is longer than so much.
+ * @param found what walkTo says of the stop
+ * @param straight how far it is as the crow flies
+ */
+const wayOf = (found, straight) => (found?.metres === undefined ? { metres: Math.max(estimated(straight), found?.least ?? 0) } : { metres: found.metres, path: found.path });
+/** Such a walk as it is said at a pace: { metres, minutes }, with its path. */
+const walkAt = ({ metres, path }, pace) => ({ metres: countedMetres(metres), minutes: walkSeconds(metres, pace) / 60, ...(path ? { path } : {}) });
+
+/**
+ * The stops fromPlace asks how far they are on foot, for all of them to be
+ * looked for at once: the two that an answer is between, each `whole`, as any
+ * platform will do, and where the first ride of each of its connections
+ * leaves.
+ * @returns [{ lat, lon, whole }]
+ */
+export function walksAsked({ from, to, connection, connections = [connection], also = [] }) {
+  const first = [...connections, ...also].map((one) => firstRide(one).from).filter(({ lat }) => lat !== undefined);
+  return [...[from, to].map(({ lat, lon }) => ({ lat, lon, whole: true })), ...first.map(({ lat, lon }) => ({ lat, lon, whole: false }))];
+}
+
 /** The longest walk that is offered where nothing is nearer, whatever a rider has set, in minutes (#449). */
 const FURTHEST = WALKS.at(-1);
 
@@ -696,7 +718,8 @@ const FURTHEST = WALKS.at(-1);
  * beginning (#430): before the first ride the walk from there to where it
  * leaves (`own`), in place of one from the stop, and the walk alone where
  * that is not too long, without the connections one would walk as far for.
- * The page reckons it by itself, for its list and for an open connection:
+ * The page finds it by itself, for its list and for an open connection, on
+ * the footpaths it has loaded (`walkTo`, #449) or from the straight line:
  * where a rider is goes to no server.
  *
  * None of a list begins with a longer walk than they want (#449), but for
@@ -717,22 +740,27 @@ const FURTHEST = WALKS.at(-1);
  * @param pace their walking pace in km/h
  * @param walk their longest walk in minutes
  * @param now the time, for what they can still reach
- * @param mine how far the stop was, in metres, as it was found to be the nearest to them
+ * @param mine how far the stop was on foot, in metres, as it was found to be the nearest to them
+ * @param walkTo what the footpaths say of the way to a stop, { metres, path }, { least }, null where it has none of FURTHEST, or undefined (walks of FootpathsAround): asked with { lat, lon } and whether any of its platforms will do
  * @param seen the connections the list has shown, by connectionKey
  * @param settled whether no later ones are looked for
  */
-export function fromPlace(data, place, { pace, walk: longest, now, mine = 0, seen = null, settled = false }) {
+export function fromPlace(data, place, { pace, walk: longest, now, mine = 0, walkTo = () => undefined, seen = null, settled = false }) {
   const apart = ({ lat, lon }) => metresBetween(place.lat, place.lon, lat, lon);
-  const onFoot = (straight) => reckoned(straight, pace);
+  // (without a way of FURTHEST it is further than that. But where that is so of the stop started from as well, the footpaths have a gap around the rider)
+  const gap = walkTo(data.from, true) === null;
+  const beyondReach = gap ? null : { least: reachOf(FURTHEST, pace) + 1 };
+  const onFoot = (stop, whole) => walkAt(wayOf(walkTo(stop, whole) === null ? beyondReach : walkTo(stop, whole), apart(stop)), pace);
   const walked = (connection) => {
     const first = connection.legs.findIndex((leg) => leg.kind === 'ride');
-    const metres = apart(connection.legs[first].from);
-    if (Number.isNaN(metres)) return connection;
+    const { from } = connection.legs[first];
+    const straight = apart(from);
+    if (Number.isNaN(straight)) return connection;
     const legs = connection.legs.slice(first);
-    return { ...connection, legs: metres < THERE_M ? legs : [{ kind: 'walk', own: true, ...onFoot(metres) }, ...legs] };
+    return { ...connection, legs: straight < THERE_M ? legs : [{ kind: 'walk', own: true, ...onFoot(from, false) }, ...legs] };
   };
   if (data.connection) return { ...data, place, connection: walked(data.connection) };
-  const [toStart, allTheWay] = [data.from, data.to].map((stop) => onFoot(apart(stop)));
+  const [toStart, allTheWay] = [data.from, data.to].map((stop) => onFoot(stop, true));
   const most = Math.max(longest, toStart.minutes || 0);
   const afoot = ({ legs }) => legs.reduce((sum, leg) => sum + (leg.kind === 'walk' ? leg.metres : 0), 0);
   const own = ({ legs }) => (legs[0].own ? legs[0].minutes : 0);
@@ -749,7 +777,7 @@ export function fromPlace(data, place, { pace, walk: longest, now, mine = 0, see
   const shown = reachable(connections);
   const beyond = none && shown.length > 0;
   // (where it was that far as they started from it: they may have gone on since; to the platform a ride leaves from, as its row says)
-  const farther = beyond ? Math.min(...shown.map(own)) : onFoot(mine).minutes > longest ? Math.min(...(connections.length ? connections.map(own) : [toStart.minutes])) : 0;
+  const farther = beyond ? Math.min(...shown.map(own)) : walkAt({ metres: mine }, pace).minutes > longest ? Math.min(...(connections.length ? connections.map(own) : [toStart.minutes])) : 0;
   return {
     ...data, place, connections, beyond, farther: farther > longest ? farther : null,
     walk: allTheWay.minutes <= (settled && !shown.length ? Math.max(most, FURTHEST) : most) ? allTheWay : null,
@@ -763,24 +791,27 @@ const AT_STOP_M = 150;
 
 /**
  * Where a journey from where the rider is starts for the server (fromPlace):
- * at the nearest served stop, from which it knows the walks to those around
- * it as well.
+ * at the served stop that is nearest on foot, from which it knows the walks
+ * to those around it as well.
  * @param position { lat, lon, accuracy } of the rider
  * @param goal { lat, lon } of the stop to go to
  * @param near the nearest served stops but that one, each with its `metres` (stopsAround in nearby.js)
  * @param pace their walking pace in km/h
- * @returns { start } or { why }: that the place is only roughly known
+ * @param walkTo what the footpaths say of the way to a stop, as fromPlace takes it
+ * @returns { start, mine }, the stop and how far it is on foot in metres, or { why }: that the place is only roughly known
  *   ('vague'), that they are at the stop to go to ('there') or only that one
  *   is no further than FURTHEST ('walk'), both with the `walk` there, or none
  *   is ('far'). The nearest is started from also where it is a longer walk
- *   than they want (#449, fromPlace)
+ *   than they want (#449, fromPlace); one the footpaths have no way of
+ *   FURTHEST to only where there is no other
  */
-export function startFrom(position, goal, near, pace) {
+export function startFrom(position, goal, near, pace, walkTo = () => undefined) {
   if (position.accuracy > VAGUE_M) return { why: 'vague' };
   const metres = metresBetween(position.lat, position.lon, goal.lat, goal.lon);
-  const walk = reckoned(metres, pace);
+  const walk = walkAt(wayOf(walkTo(goal, true), metres), pace);
   if (metres < AT_STOP_M) return { why: 'there', walk };
-  if (near.length && reckoned(near[0].metres, pace).minutes <= FURTHEST) return { start: near[0] };
+  const [first] = near.map((start) => ({ start, cut: walkTo(start, true) === null, ...wayOf(walkTo(start, true), start.metres) })).sort((a, b) => a.cut - b.cut || a.metres - b.metres);
+  if (first && walkAt(first, pace).minutes <= FURTHEST) return { start: first.start, mine: Math.max(1, Math.round(first.metres)) };
   return walk.minutes <= FURTHEST ? { why: 'walk', walk } : { why: 'far' };
 }
 

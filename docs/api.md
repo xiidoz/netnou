@@ -13,6 +13,7 @@ open to other clients as well.
 - [`GET /api/line`](#get-apiline)
 - [`GET /api/trip`](#get-apitrip)
 - [`GET /api/departures`](#get-apidepartures)
+- [`GET /api/footpaths`](#get-apifootpaths)
 - [`GET /api/journeys`](#get-apijourneys)
 - [`GET /api/connection`](#get-apiconnection)
 - [`GET /api/address`](#get-apiaddress)
@@ -28,10 +29,11 @@ shortened where marked with `…`.
 - Only `GET` and `HEAD`. There is no authentication and there are no CORS
   headers, so a page on another origin cannot call the API from a browser.
 - Answers are JSON in UTF-8, compressed with gzip when the client accepts it
-  and the body is larger than 1 kB. The list for the search, which is the
-  same for everybody, comes with Brotli where the client accepts that.
-- Answers carry `Cache-Control: no-store`, except `/api/area` and
-  `/api/search`, which have an `ETag` and answer `304` to a matching
+  and the body is larger than 1 kB. The list for the search and the
+  footpaths around a stop, which are the same for everybody, come with Brotli
+  where the client accepts that.
+- Answers carry `Cache-Control: no-store`, except `/api/area`,
+  `/api/search` and `/api/footpaths`, which have an `ETag` and answer `304` to a matching
   `If-None-Match`.
 - Answers carry `X-Robots-Tag: noindex`: search engines may fetch them, as
   the page does, but are asked not to list them.
@@ -52,8 +54,8 @@ shortened where marked with `…`.
 | Code | When | Body |
 | --- | --- | --- |
 | 200 | success | see the endpoints |
-| 304 | `/api/area` or `/api/search` with a matching `If-None-Match` | none |
-| 400 | the URL cannot be decoded; for `/api/journeys` and `/api/connection`, what they need is missing | none; `{ "error": "…" }` for those two |
+| 304 | `/api/area`, `/api/search` or `/api/footpaths` with a matching `If-None-Match` | none |
+| 400 | the URL cannot be decoded; for `/api/journeys`, `/api/connection` and `/api/footpaths`, what they need is missing | none; `{ "error": "…" }` for those three |
 | 404 | unknown trip, station, line, connection or path | `{ "error": "…" }` |
 | 405 | any method other than `GET` and `HEAD`; the `Allow` header names them | none |
 | 500 | an error in the server | none |
@@ -873,6 +875,50 @@ rest stay those of the station asked for.
 ones with the `severity` `"warning"` or `"severe"`: what is wrong with it
 right now, such as the reason for a delay. For most departures there are
 none.
+
+## `GET /api/footpaths`
+
+The footpaths around a stop, for a page to find the walk from where its
+visitor is by itself (#449): where that is goes to no server. The page says
+only in which square of about a kilometre the stop next to them is, and gets
+what is on the way from anywhere such a stop is the nearest one. Does not touch
+the realtime feed, and the server logs nothing of it.
+
+| Parameter | Meaning |
+| --- | --- |
+| `at` | `lat,lon` in that square; it is taken as its middle, to 0.01 degrees |
+| `reach` | how far one walks at the most, in metres: taken as the next step of 500, from 500 to 3500; 1000 without it |
+
+```json
+{
+  "at": [49.45, 11.08],
+  "radius": 2301,
+  "nodes": [-1204, -388, 3, 21, …],
+  "links": { "from": [0, 0, 1, …], "to": [1, 4, 2, …], "points": [0, 2, 0, …] },
+  "steps": [4, 11, -2, 9, …],
+  "stops": [[-439, 299, -325, 206, -263, 284, …], …]
+}
+```
+
+Places are in units of 0.00001 degrees, about a metre, latitude first.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `at` | array | the middle of the square, `[lat, lon]` in degrees |
+| `radius` | number | how far around it the footpaths are complete, in metres. A walk that leaves this circle may be there without being in the answer |
+| `nodes` | array | the places where footpaths meet or end, `lat, lon, …`: the first from `at`, each of the others from the one before |
+| `links` | object | the footpaths between two nodes: `from` the number of the one, as what it is more than that of the link before; `to` how much more the number of the other is; `points` how many points are between them |
+| `steps` | array | those points of all links one after the other, `lat, lon, …`: each from the one before, the first of a link from its `from` |
+| `stops` | array | the stations on them whose platforms are elsewhere than the station itself: of each its place, as [`/api/stations`](#get-apistations) has it, and those of its platforms, all from `at` |
+
+A footpath is as long as its line. The answer is the smaller the fewer
+footpaths there are: with 1000 m some 25 kB compressed around most stops and
+about 100 kB in the middle of a large city, with 2500 m or more up to 200 kB. It
+has no more than about 40,000 nodes: where there are more, `radius` is what is
+left with them. Without any, as on an instance that reads no
+OpenStreetMap, `radius` is 0 and the lists are empty.
+
+400 `{ "error": "at is needed" }` where it is missing or no place.
 
 ## `GET /api/journeys`
 

@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { t as translate } from '../public/i18n.js';
 import de from '../public/locales/de.js';
 import en from '../public/locales/en.js';
-import { appendConnections, caughtOnlyLate, connectionHead, connectionOver, connectionsShown, connectionTimeline, connectionTitle, connectionWay, fromPlace, journeyLists, journeysHead, mergeConnections, outOfReach, ridesAsked, startFrom, toHtml, tripsAsked, whereBand, wholeWay } from '../public/panel.js';
+import { appendConnections, caughtOnlyLate, connectionHead, connectionOver, connectionsShown, connectionTimeline, connectionTitle, connectionWay, estimated, fromPlace, journeyLists, journeysHead, mergeConnections, outOfReach, ridesAsked, startFrom, toHtml, tripsAsked, walksAsked, whereBand, wholeWay } from '../public/panel.js';
 
 const T = (hhmm, day = 16) => Date.parse(`2026-11-${day}T${hhmm}:00Z`) / 1000;
 /** A ride: line, kind, from – to as planned, with the delays in minutes (null: none reported) where it is late. */
@@ -234,17 +234,17 @@ test('a journey from where the rider is starts at the nearest served stop within
   const here = { ...HERE, accuracy: 20 };
   const stops = (...all) => all.map((metres) => ({ name: `${metres} m`, metres }));
   const goal = north(5000);
-  assert.deepEqual(startFrom(here, goal, stops(240, 600), 5), { start: { name: '240 m', metres: 240 } });
+  assert.deepEqual(startFrom(here, goal, stops(240, 600), 5), { start: { name: '240 m', metres: 240 }, mine: 312 });
   // (1.92 km are the half hour at 5 km/h, 2.5 km of a way)
-  assert.deepEqual(startFrom(here, goal, stops(1923), 5), { start: { name: '1923 m', metres: 1923 } });
+  assert.deepEqual(startFrom(here, goal, stops(1923), 5), { start: { name: '1923 m', metres: 1923 }, mine: 2500 });
   assert.deepEqual([startFrom(here, goal, stops(1924), 5), startFrom(here, goal, stops(1200), 3)], [{ why: 'far' }, { why: 'far' }]);
   assert.deepEqual(startFrom(here, goal, [], 5), { why: 'far' });
   // (a place that may be a quarter away from the true one, as in a train)
   assert.deepEqual(startFrom({ ...here, accuracy: 501 }, goal, stops(240), 5), { why: 'vague' });
-  assert.deepEqual(startFrom({ ...here, accuracy: 500 }, goal, stops(240), 5), { start: { name: '240 m', metres: 240 } });
+  assert.deepEqual(startFrom({ ...here, accuracy: 500 }, goal, stops(240), 5), { start: { name: '240 m', metres: 240 }, mine: 312 });
   // (at the very stop to go to: from here to here is no journey; some way from it, it is, also where that is the nearest stop)
   assert.deepEqual(startFrom(here, north(149), stops(240), 5), { why: 'there', walk: { metres: 190, minutes: 3 } });
-  assert.deepEqual(startFrom(here, north(151), stops(240), 5), { start: { name: '240 m', metres: 240 } });
+  assert.deepEqual(startFrom(here, north(151), stops(240), 5), { start: { name: '240 m', metres: 240 }, mine: 312 });
   // (and with no other stop around, the walk is all there is to say)
   assert.deepEqual(startFrom(here, north(600), stops(2000), 5), { why: 'walk', walk: { metres: 780, minutes: 10 } });
 });
@@ -273,7 +273,7 @@ test('from where the rider is the list goes by when to set off, and has the walk
 
 /**
  * A list from the rider's place, asked from a stop `start` metres north of them, whose rides leave so many metres north:
- * those of 'start' from the stop itself. A minute apart from 14:20 on, or [metres, leaves, arrives].
+ * those of 'start' from the stop itself. (`mine` as the straight line to it, as well.) A minute apart from 14:20 on, or [metres, leaves, arrives].
  */
 const listFrom = (start, rides, set = {}, { also = [], ...more } = {}) => {
   const place = (metres) => ({ lat: 49.4500 + metres / 111_320, lon: 11.0600 });
@@ -281,7 +281,7 @@ const listFrom = (start, rides, set = {}, { also = [], ...more } = {}) => {
     const [metres, leaves, arrives] = [one, `14:${20 + k}`, '14:50'].map((usual, i) => [one].flat()[i] ?? usual);
     return from(connection(ride(`${metres}`, 'bus', leaves, arrives)), 0, { ...place(metres), ...(metres === start || Math.abs(metres - start) === 20 ? { station: 'start' } : {}) });
   });
-  return fromPlace({ ...answer(connectionsOf(rides), { also: connectionsOf(also), ...more }), from: { id: 'start', name: 'Ab', ...place(start) }, to: { id: 'z', name: 'Ziel', ...place(more.goal ?? 9000) } }, HERE, { ...SET, ...set });
+  return fromPlace({ ...answer(connectionsOf(rides), { also: connectionsOf(also), ...more }), from: { id: 'start', name: 'Ab', ...place(start) }, to: { id: 'z', name: 'Ziel', ...place(more.goal ?? 9000) } }, HERE, { ...SET, ...set, ...(set.mine ? { mine: estimated(set.mine) } : {}) });
 };
 const lines = ({ connections }) => connections.map(({ legs }) => legs.find(({ kind }) => kind === 'ride').line);
 
@@ -363,6 +363,57 @@ test('from where the rider is the list has what the answer has beside its connec
   assert.deepEqual(lines(listFrom(186, [], { mine: 186, settled: true }, { also: [1923, 1930] })), ['1923']);
   // (one near enough to the rider, though not to the stop they are asked from, at once)
   assert.deepEqual(lines(listFrom(186, [], { mine: 186 }, { also: [-606] })), ['-606']);
+});
+
+// The ways on the footpaths (#449), as FootpathsAround finds them: a stop by how far it is to the north of the rider.
+const NORTH = (metres) => ({ lat: 49.4500 + metres / 111_320, lon: 11.0600 });
+const onWays = (ways) => ({ lat }, whole) => ways[`${Math.round((lat - 49.45) * 111_320)}${whole ? ' whole' : ''}`];
+
+test('along the footpaths a journey from where the rider is starts at the stop that is nearest on foot, which another one may be as the crow flies (#449)', () => {
+  const here = { ...HERE, accuracy: 20 };
+  const stops = [240, 300, 400].map((metres) => ({ name: `${metres} m`, metres, ...NORTH(metres) }));
+  const start = (ways) => { const { start: stop, mine, why } = startFrom(here, NORTH(5000), stops, 5, onWays(ways)); return stop ? [stop.name, mine] : why; };
+  assert.deepEqual(start({ '240 whole': { metres: 900 }, '300 whole': { metres: 410 }, '400 whole': { metres: 415 } }), ['300 m', 410]);
+  // (what the footpaths say nothing of is reckoned, 30 % longer; a way that must lead around those that are there is that long at the least)
+  assert.deepEqual(start({ '240 whole': { metres: 900 } }), ['300 m', 390]);
+  assert.deepEqual(start({ '240 whole': { least: 1500 }, '300 whole': { least: 100 }, '400 whole': { metres: 380 } }), ['400 m', 380]);
+  assert.deepEqual(start({ '240 whole': { metres: 2510 }, '300 whole': { least: 2501 }, '400 whole': { least: 2501 } }), 'far');
+  // (one without a way of half an hour is behind any other; where none has one, the footpaths have a gap where they are)
+  assert.deepEqual(start({ '240 whole': null, '300 whole': { metres: 1500 }, '400 whole': { least: 1400 } }), ['400 m', 1400]);
+  assert.deepEqual(start({ '240 whole': null, '300 whole': null, '400 whole': null }), ['240 m', 312]);
+  // (and so is the walk to the destination, where that is all there is)
+  assert.deepEqual(startFrom(here, NORTH(600), [], 5, onWays({ '600 whole': { metres: 1210, path: [1, 2, 3, 4] } })).walk, { metres: 1210, minutes: 15, path: [1, 2, 3, 4] });
+});
+
+test('along the footpaths the walk to a ride and to the destination is as long as its way, and has it for the map (#449)', () => {
+  const path = [49.45, 11.06, 49.451, 11.061, NEAR.lat, NEAR.lon];
+  const set = { ...SET, walkTo: onWays({ 186: { metres: 612, path }, '-606': { least: 900 }, '5000 whole': { metres: 700, path: [49.45, 11.06, 49.46, 11.06] } }) };
+  const data = { ...answer([from(BUS_THEN_S1, 0, NEAR), from(WALK_THEN_S1, 0, FAR)]), to: { name: 'Ziel', ...NORTH(5000) } };
+  const list = fromPlace(data, HERE, { ...set, walk: 15 });
+  assert.deepEqual(list.connections.map(({ legs }) => legs[0]), [{ kind: 'walk', own: true, metres: 610, minutes: 8, path }]);
+  assert.deepEqual(list.walk, { metres: 700, minutes: 9, path: [49.45, 11.06, 49.46, 11.06] });
+  // (the other one begins with 900 m at the least: further than all the way there. Without that way, the 30 % on top)
+  assert.deepEqual(fromPlace(data, HERE, { ...set, walk: 15, walkTo: onWays({ '-606': { least: 1100 } }) }).connections.map(({ legs }) => [legs[0].metres, legs[0].minutes, legs[0].path]), [[240, 3, undefined], [1100, 14, undefined]]);
+  // (a stop and a destination without a way of half an hour are no walk, however near they are; where that is so of the start as well, the footpaths have a gap where they are)
+  const near = { ...data, from: { ...data.from, ...NEAR }, to: { name: 'Ziel', ...NORTH(700) } };
+  const cut = (ways) => { const { connections, walk } = fromPlace(near, HERE, { ...set, walk: 15, walkTo: onWays(ways) }); return [connections.map(({ legs }) => legs[0].metres), walk?.metres ?? null]; };
+  assert.deepEqual(cut({ '186 whole': { metres: 250 }, 186: { metres: 250 }, '-606': null, '700 whole': null }), [[250], null]);
+  assert.deepEqual(cut({ '186 whole': null, 186: null, '-606': null, '700 whole': null }), [[240, 790], 910]);
+  // an open one, on the map: from the place along the way, to where the ride leaves
+  const one = fromPlace(opened(from(DIRECT, 0, NEAR)), HERE, set);
+  assert.deepEqual([one.connection.legs[0].minutes, one.connection.legs[0].path], [8, path]);
+  const way = { ...one, rides: [{ path: [NEAR.lat, NEAR.lon, 49.1, 11.1], stops: [NEAR, { lat: 49.1, lon: 11.1 }] }] };
+  assert.deepEqual(connectionWay(way).walks[0], [HERE, { lat: 49.451, lon: 11.061 }, NEAR]);
+  assert.ok(wholeWay(way).includes(49.451));
+});
+
+test('the walks from where the rider is are asked for all at once: to the two stops, and to where the first ride of each connection leaves (#449)', () => {
+  const [a, z] = [{ id: 'a', ...NORTH(10) }, { id: 'z', ...NORTH(9000) }];
+  const list = { ...answer([from(BUS_THEN_S1, 0, NEAR), from(WALK_THEN_S1, 0, FAR)], { also: [from(DIRECT, 0, NORTH(50))] }), from: a, to: z };
+  assert.deepEqual(walksAsked(list), [{ ...NORTH(10), whole: true }, { ...NORTH(9000), whole: true }, NEAR, FAR, NORTH(50)].map(({ lat, lon, whole = false }) => ({ lat, lon, whole })));
+  assert.deepEqual(walksAsked({ ...opened(from(DIRECT, 0, NEAR)), from: a, to: z }).at(-1), { ...NEAR, whole: false });
+  // (an answer that does not say where a ride leaves)
+  assert.equal(walksAsked({ ...answer([DIRECT]), from: a, to: z }).length, 2);
 });
 
 test('the nearest stop further away than the longest walk is said in the head of the list, with a sign (#449)', () => {

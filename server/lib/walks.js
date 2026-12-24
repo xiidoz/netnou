@@ -5,8 +5,8 @@
 // departures of the stops close by and an open connection all take them from
 // the dataset.
 
-import { ON_FOOT_M } from './footpaths.js';
 import { Numbers, readDataset, writeDataset } from './dataset.js';
+import { ON_FOOT_M } from '../../public/footpaths.js';
 import { estimated } from '../../public/panel.js';
 
 /** The longest way that is kept, in metres: half an hour at the fastest pace a rider can set. */

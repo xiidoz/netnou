@@ -102,8 +102,9 @@ Server (`server/`):
 | `lib/osmpbf.js` | reads an `.osm.pbf` extract, the ways first and then the places of their nodes: its roads and tracks or its footpaths (`readPbfWays`) and its administrative borders (`readPbfBoundaries`) |
 | `lib/network.js` | builds routable networks from the ways (`classifyWay`, `buildNetworks`), cuts the roads of a country into tiles (`tilesOf`, `windowOf`) and finds paths (`Network`) |
 | `lib/shapes.js` | route geometry for every hop (`loadNetworks`, `buildSegments`) |
-| `lib/footpaths.js` | the network one can walk on (`footWay`, `buildFootpaths`), kept in a file of which only the tiles around a place are read, and the shortest ways on it (`Footpaths`, `FootNetwork`) |
+| `lib/footpaths.js` | the network one can walk on (`footWay`, `buildFootpaths`), kept in a file of which only the tiles around a place are read (`Footpaths`); the shortest ways on it are found by `FootNetwork` in the page's file of the same name |
 | `lib/walks.js` | the walks between stations: how long the way from each to those around it is, kept from one import to the next (`buildWalks`), and the way of one of them for the map (`WalkWays`) |
+| `lib/own-walk.js` | the footpaths around a stop, for the page to find the walk from where its visitor is (`OwnWalks`), for `/api/footpaths` |
 | `lib/memory.js` | gives the memory of large lists back as soon as they are done with (`giveBack`) |
 | `lib/kept-routes.js` | the routes of the hops, kept from one import to the next by the places of their stops (`KeptRoutes`) |
 | `lib/towns.js` | which town a station is in: the towns among the borders of the extracts with their districts (`townsAmong`), kept between imports, and the town around a place (`townsOf`) |
@@ -140,6 +141,7 @@ Page (`public/`):
 | `favourites.js` | the stops and lines a visitor marks with the heart (#245): what is kept of them in the browser, and when a stop or a line of another timetable is the one kept |
 | `panel.js` | what the details of a stop and of a line list, as a tree of elements: the page makes it into its own, the server writes it into the page of an address as it is at that moment (#254); for the page and the server |
 | `search.js` | finding stops, lines and towns by name: matching and order, the favourites first, without the page around it |
+| `footpaths.js` | the shortest ways on foot in a network of footpaths (`FootNetwork`), for the server and the page, and for the page the walks from where its visitor is (`WalksFrom`); loaded with the first connections from there |
 | `nearby.js` | the stations the search suggests near the map before anything is typed (#257): stations close together as one place, the biggest places near the map or the busiest towns in view; for the page and the server |
 | `search-worker.js` | the thread that loads the list of stops, lines and towns and searches it |
 | `i18n.js`, `locales/`, `languages.js` | texts in the visitor's language, and the list of languages behind the gear (#392); see [translating.md](translating.md) |
@@ -539,6 +541,21 @@ the vehicles are: on OpenStreetMap, in the import, and kept.
   draws it on to the mark of the stop (`walkLine`), which is between its
   platforms. It is looked for no further than 300 m beyond the length of the
   walk, which is what keeps it quick.
+- **From where a visitor is** the page finds the way itself, as their place
+  stays in the browser. It loads the footpaths around the stop next to them
+  (`/api/footpaths`), as far as they walk at the most, and searches them with
+  the code the server has (`public/footpaths.js`). The server learns which
+  square of a hundredth of a degree that stop is in, about a kilometre,
+  besides the stop the connections are asked from. Mostly the two are the same
+  stop; where another one is the shorter walk, it can tell that the visitor is
+  where the one is nearest in a straight line and the other on foot. The
+  answer is the same for all who are in that square, so that it is put
+  together once and kept compressed. They are some 25 kB around most stops,
+  100 kB in the middle of a large city, once for as long as the visitor is
+  around there. Between two footpaths that meet far away a position that is a
+  few metres off would have the minutes jump: as long as the visitor can still
+  be where they were, by how exact their position is, the walks stay those
+  from there (`LEAP_M`).
 - **Time and memory.** The stations of all of Germany have 5.1 million pairs
   within 3.5 km of way. The import finds them in three minutes, or takes
   them from `osm-walks.bin` (71 MB) in two seconds; the footpaths take five minutes to
@@ -1104,12 +1121,21 @@ otherwise a server would load a file written by older code:
   position shown on the map, the button "to this stop" opens the list at
   once; it waits for the position where it is on its way, for 4 seconds at the
   most for a better one where the first is a rough one, and offers their
-  place again if that comes later. The server is not told where they are: the page looks for the served stop nearest to them in the
-  list of all stops it has for the search (`stopsNear`), asks for the
-  connections from that stop, and puts the walk from their place before the
-  first ride itself (`fromPlace` in `panel.js`), for each ride to the stop it
-  leaves from. The page does not have the footpaths: that walk is reckoned
-  from the straight line, 30 % longer (`estimated`).
+  place again if that comes later. The server is not told where they are: the
+  page looks for the served stop that is the shortest walk from them, among
+  the eight nearest in the list of all stops it has for the search
+  (`stopsNear`, `startFrom`), asks for the connections from that stop, and
+  puts the walk from their place before the first ride itself (`fromPlace` in
+  `panel.js`), for each ride to the stop it leaves from. It finds these walks
+  on the [footpaths](#walks) around, which it loads for that, and draws them
+  on the map. Where the nearest stop is further than the longest walk, it
+  loads more of them before it settles on one, as a stop at their edge may
+  be further than it looks. Until they are there, for 2 seconds at the most
+  before the list opens, and without them the walk is reckoned from the
+  straight line, 30 % longer (`estimated`). It is as well
+  where they have no way of half an hour to any stop around, as they then
+  have a gap at that place. A stop without such a way, as across a river, is
+  not started from where another one has one.
   That walk is counted anew as they move, and a connection says in how many
   minutes to set off; one they would no longer reach says that it is tight,
   and later ones are fetched where few of the others are left (`fillUp`). The
@@ -1128,7 +1154,7 @@ otherwise a server would load a file written by older code:
   those from stops further away, up to 30 minutes, rather than none, and says
   how far the nearest of these is. Where no
   stop is as near as that, or the position is a rough one, the question says
-  so and lists the nearest stops to choose from (`startFrom`).
+  so and lists the nearest stops to choose from.
 - **An open connection** ([#430](https://github.com/xiidoz/netnou/issues/430)).
   A connection of the list opens with all its rides, as details at an address
   of their own (`connectionHead`, `connectionTimeline`): the stops where one
