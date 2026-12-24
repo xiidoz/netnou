@@ -305,7 +305,7 @@ export default {
   'arrival.title': 'చేరిక',
   'arrival.least': 'కనీసం {count} నిమి.',
   'arrival.change': 'మారడానికి',
-  'arrival.short': '{count} నిమి. మాత్రమే',
+  'arrival.short': '{count} నిమి.\nమాత్రమే',
   'arrival.missed': 'తప్పిపోతుంది',
   'arrival.by': '{count} నిమి. తేడాతో',
   'arrival.onArrival': 'చేరగానే',

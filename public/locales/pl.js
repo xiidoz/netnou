@@ -309,7 +309,7 @@ export default {
   'arrival.short': 'tylko {count} min',
   'arrival.missed': 'ucieknie',
   'arrival.by': 'o {count} min',
-  'arrival.onArrival': 'przy przyjeździe',
+  'arrival.onArrival': 'przy\nprzyjeździe',
   'arrival.none': 'Brak odjazdów w ciągu 24 godzin po przyjeździe.',
   'arrival.said': { one: '{count} minuta na przesiadkę', few: '{count} minuty na przesiadkę', many: '{count} minut na przesiadkę', other: '{count} minuty na przesiadkę' },
   'arrival.shortSaid': { one: 'tylko {count} minuta na przesiadkę', few: 'tylko {count} minuty na przesiadkę', many: 'tylko {count} minut na przesiadkę', other: 'tylko {count} minuty na przesiadkę' },

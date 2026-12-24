@@ -119,6 +119,9 @@ English is the reference. A locale file has exactly the keys of `en.js`.
   for the language. English and German have `one` and `other`; Polish, for
   example, has `one`, `few`, `many` and `other`, and its file has to give all
   four. The test checks this.
+- **A line break** is `\n`. The few texts that may need one say so in their
+  comment in `en.js`: they stand in a narrow column that is as wide as its
+  longest line. The test names a line that is too long.
 - **Comments** in `en.js` explain where a text appears and what a placeholder
   stands for. Translating them is optional.
 - Numbers and times of day are formatted by the browser for the language;

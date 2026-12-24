@@ -309,7 +309,7 @@ export default {
   'arrival.short': 'само {count} мин.',
   'arrival.missed': 'пропуштено',
   'arrival.by': 'за {count} мин.',
-  'arrival.onArrival': 'при пристигнување',
+  'arrival.onArrival': 'при\nпристигнување',
   'arrival.none': 'Нема поаѓања во 24 часа по пристигнувањето.',
   'arrival.said': { one: '{count} минута за прекачување', other: '{count} минути за прекачување' },
   'arrival.shortSaid': { one: 'само {count} минута за прекачување', other: 'само {count} минути за прекачување' },
