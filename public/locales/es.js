@@ -256,6 +256,7 @@ export default {
   'facts.linesOfToday': { one: 'Hoy circula {count} de {all} líneas', many: 'Hoy circulan {count} de {all} líneas', other: 'Hoy circulan {count} de {all} líneas' },
   'facts.linesNearby': { one: 'Hoy circula {count} línea aquí y cerca', many: 'Hoy circulan {count} líneas aquí y cerca', other: 'Hoy circulan {count} líneas aquí y cerca' },
   'facts.stopToday': '{lines}, de {first} a {last}',
+  'facts.stopAllDay': '{lines}, las 24 horas',
   'facts.until': '{often} hasta las {until}',
   'facts.first': 'primer viaje {time}',
   'facts.last': 'último viaje {time}',

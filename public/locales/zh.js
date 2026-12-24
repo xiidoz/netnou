@@ -257,6 +257,7 @@ export default {
   'facts.linesOfToday': { other: '今天{all}条线路中有{count}条运营' },
   'facts.linesNearby': { other: '今天此处及附近有{count}条线路运营' },
   'facts.stopToday': '{lines}，{first}至{last}',
+  'facts.stopAllDay': '{lines}，全天24小时',
   'facts.until': '{until}前{often}',
   'facts.first': '首班车{time}',
   'facts.last': '末班车{time}',

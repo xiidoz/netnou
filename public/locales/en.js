@@ -365,6 +365,8 @@ export default {
   // with the stops close by, which a stop opened from a trip lists too (#428)
   'facts.linesNearby': { one: '{count} line runs here and nearby today', other: '{count} lines run here and nearby today' },
   'facts.stopToday': '{lines}, from {first} to {last}',
+  // (a stop that something leaves at any hour of the day and the night, #436)
+  'facts.stopAllDay': '{lines}, around the clock',
   'facts.until': '{often} until {until}',
   'facts.first': 'first trip {time}',
   'facts.last': 'last trip {time}',

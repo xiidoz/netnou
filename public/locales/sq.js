@@ -256,6 +256,7 @@ export default {
   'facts.linesOfToday': { one: 'Sot qarkullon {count} nga {all} linjat', other: 'Sot qarkullojnë {count} nga {all} linjat' },
   'facts.linesNearby': { one: 'Sot këtu dhe afër qarkullon {count} linjë', other: 'Sot këtu dhe afër qarkullojnë {count} linja' },
   'facts.stopToday': '{lines}, nga {first} deri në {last}',
+  'facts.stopAllDay': '{lines}, ditë e natë',
   'facts.until': '{often} deri në {until}',
   'facts.first': 'udhëtimi i parë {time}',
   'facts.last': 'udhëtimi i fundit {time}',

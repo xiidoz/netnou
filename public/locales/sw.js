@@ -256,6 +256,7 @@ export default {
   'facts.linesOfToday': { one: 'Njia {count} kati ya {all} inahudumu leo', other: 'Njia {count} kati ya {all} zinahudumu leo' },
   'facts.linesNearby': { one: 'Njia {count} inahudumu hapa na karibu leo', other: 'Njia {count} zinahudumu hapa na karibu leo' },
   'facts.stopToday': '{lines}, kuanzia {first} hadi {last}',
+  'facts.stopAllDay': '{lines}, usiku na mchana',
   'facts.until': '{often} hadi {until}',
   'facts.first': 'safari ya kwanza {time}',
   'facts.last': 'safari ya mwisho {time}',

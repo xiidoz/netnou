@@ -256,6 +256,7 @@ export default {
   'facts.linesOfToday': { one: '{count} van {all} lyne ry vandag', other: '{count} van {all} lyne ry vandag' },
   'facts.linesNearby': { one: '{count} lyn ry vandag hier en naby', other: '{count} lyne ry vandag hier en naby' },
   'facts.stopToday': '{lines}, van {first} tot {last}',
+  'facts.stopAllDay': '{lines}, dag en nag',
   'facts.until': '{often} tot {until}',
   'facts.first': 'eerste rit {time}',
   'facts.last': 'laaste rit {time}',

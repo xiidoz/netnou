@@ -256,6 +256,7 @@ export default {
   'facts.linesOfToday': { one: '{count} as {all} líne ag rith inniu', two: '{count} as {all} líne ag rith inniu', few: '{count} as {all} líne ag rith inniu', many: '{count} as {all} líne ag rith inniu', other: '{count} as {all} líne ag rith inniu' },
   'facts.linesNearby': { one: 'Líne amháin ag rith anseo agus in aice láimhe inniu', two: '{count} líne ag rith anseo agus in aice láimhe inniu', few: '{count} líne ag rith anseo agus in aice láimhe inniu', many: '{count} líne ag rith anseo agus in aice láimhe inniu', other: '{count} líne ag rith anseo agus in aice láimhe inniu' },
   'facts.stopToday': '{lines}, ó {first} go {last}',
+  'facts.stopAllDay': '{lines}, de lá agus d’oíche',
   'facts.until': '{often} go dtí {until}',
   'facts.first': 'an chéad turas {time}',
   'facts.last': 'an turas deireanach {time}',

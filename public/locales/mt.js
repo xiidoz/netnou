@@ -256,6 +256,7 @@ export default {
   'facts.linesOfToday': { one: 'Illum topera {count} linja minn {all}', two: 'Illum joperaw {count} linji minn {all}', few: 'Illum joperaw {count} linji minn {all}', many: 'Illum joperaw {count}-il linja minn {all}', other: 'Illum joperaw {count} linja minn {all}' },
   'facts.linesNearby': { one: 'Illum topera {count} linja hawn u fil-qrib', two: 'Illum joperaw {count} linji hawn u fil-qrib', few: 'Illum joperaw {count} linji hawn u fil-qrib', many: 'Illum joperaw {count}-il linja hawn u fil-qrib', other: 'Illum joperaw {count} linja hawn u fil-qrib' },
   'facts.stopToday': '{lines}, minn {first} sa {last}',
+  'facts.stopAllDay': '{lines}, lejl u nhar',
   'facts.until': '{often} sa {until}',
   'facts.first': 'l-ewwel vjaġġ {time}',
   'facts.last': 'l-aħħar vjaġġ {time}',

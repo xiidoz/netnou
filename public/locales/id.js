@@ -257,6 +257,7 @@ export default {
   'facts.linesOfToday': { other: '{count} dari {all} rute beroperasi hari ini' },
   'facts.linesNearby': { other: '{count} rute beroperasi hari ini di sini dan sekitarnya' },
   'facts.stopToday': '{lines}, dari {first} sampai {last}',
+  'facts.stopAllDay': '{lines}, 24 jam',
   'facts.until': '{often} sampai {until}',
   'facts.first': 'perjalanan pertama {time}',
   'facts.last': 'perjalanan terakhir {time}',

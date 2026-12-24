@@ -257,6 +257,7 @@ export default {
   'facts.linesOfToday': { one: 'আজ {all}টির মধ্যে {count}টি লাইন চলে', other: 'আজ {all}টির মধ্যে {count}টি লাইন চলে' },
   'facts.linesNearby': { one: 'আজ এখানে ও কাছাকাছি {count}টি লাইন চলে', other: 'আজ এখানে ও কাছাকাছি {count}টি লাইন চলে' },
   'facts.stopToday': '{lines}, {first} থেকে {last} পর্যন্ত',
+  'facts.stopAllDay': '{lines}, চব্বিশ ঘণ্টা',
   'facts.until': '{until} পর্যন্ত {often}',
   'facts.first': 'প্রথম ট্রিপ {time}',
   'facts.last': 'শেষ ট্রিপ {time}',

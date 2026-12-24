@@ -257,6 +257,7 @@ export default {
   'facts.linesOfToday': { one: 'Danas vozi {count} od {all} linija', few: 'Danas voze {count} od {all} linija', other: 'Danas vozi {count} od {all} linija' },
   'facts.linesNearby': { one: 'Danas ovdje i u blizini vozi {count} linija', few: 'Danas ovdje i u blizini voze {count} linije', other: 'Danas ovdje i u blizini vozi {count} linija' },
   'facts.stopToday': '{lines}, od {first} do {last}',
+  'facts.stopAllDay': '{lines}, danonoćno',
   'facts.until': '{often} do {until}',
   'facts.first': 'prva vožnja u {time}',
   'facts.last': 'zadnja vožnja u {time}',

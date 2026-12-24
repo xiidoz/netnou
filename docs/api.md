@@ -751,6 +751,9 @@ it (#254). `path` is the address of the station's page, as
 line below its name on the page says it: `date`, that day (yyyymmdd), which
 the page lets go of in what it holds once it is over (#375); `first` and `last`, the times of
 its first and last departure, `null` where nothing leaves it that day;
+`allDay`, `true` where something leaves it at least every two hours, day and
+night: such a day goes from midnight to midnight, and the page says that
+instead of the two times (#436);
 `lines`, how many lines leave it that day, and `all`, how many on any day
 of the timetable; `twoKinds`, the names it has that day in more than one
 kind, such as tram 4 and a bus 4 that stands in for it, whose badges on the
@@ -867,8 +870,8 @@ are what is left after the walk (#430). The 40 then count the
 station's own departures, and those of the stops close by in that time come
 on top, up to 120 in all, so a busy station lists as far ahead as it would
 alone. `directions` and `lines`
-then cover their lines too, and `today` counts the lines and times of them
-all, says `"nearby": true`, and has no `all`. `name`, `path` and the
+then cover their lines too, and `today` counts the lines of them
+all, has the times of the day they make together, says `"nearby": true`, and has no `all`. `name`, `path` and the
 rest stay those of the station asked for.
 
 `warnings` of a departure are those of the notes of its trip that warn, the
