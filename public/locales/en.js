@@ -428,6 +428,9 @@ export default {
   // them: "at least 2 min" over "to change"), and a cross that shows the departures from now.
   'arrival.title': 'Arrival',
   'arrival.least': 'at least {count} min',
+  // The texts on the right of a departure (from here to "on arrival") stand in a column as wide as its longest line, and
+  // the destinations have the rest: one longer than about 13 letters in the first line, or 16 beneath, has a \n where it is
+  // to break ("seulement\n2 min" in French). Elsewhere on the page that is a space.
   // under the minutes of each departure, and of the button: what they are
   'arrival.change': 'to change',
   // fewer minutes than the rider set

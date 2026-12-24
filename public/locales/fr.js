@@ -305,7 +305,7 @@ export default {
   'arrival.title': 'Arrivée',
   'arrival.least': 'au moins {count} min',
   'arrival.change': 'pour changer',
-  'arrival.short': 'seulement {count} min',
+  'arrival.short': 'seulement\n{count} min',
   'arrival.missed': 'manqué',
   'arrival.by': 'de {count} min',
   'arrival.onArrival': 'à l’arrivée',

@@ -7,8 +7,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
 import { LONGEST_WALK_M } from '../server/lib/walks.js';
-import { t as translate } from '../public/i18n.js';
+import { LANGUAGES, t as translate } from '../public/i18n.js';
 import en from '../public/locales/en.js';
+import fr from '../public/locales/fr.js';
 import { changeRows, departureLists, kmMinutes, leftFrom, lineLeftFrom, lineLists, PACE, paceOf, PACES, reachOf, readChange, startOf, stepChange, stepPace, stopToday, toHtml, WALK, walkOf, WALKS, walkSeconds } from '../public/panel.js';
 
 const T = (hhmm, seconds = 0) => Date.parse(`2026-11-16T${hhmm}:00Z`) / 1000 + seconds;
@@ -170,6 +171,27 @@ test('a departure from an arrival that the trip misses says so on one line, by h
   assert.ok(said.includes('<button type="button" class="row departure times-both missed" data-trip="S4">'));
   assert.ok(said.includes('<span class="minutes change"><span aria-hidden="true">missed</span><small aria-hidden="true">by 1 min</small><span class="spoken">missed by 1 minute</span></span>'));
   assert.ok(said.includes('<span class="minutes change"><span aria-hidden="true">missed</span><small aria-hidden="true">on arrival</small><span class="spoken">missed, leaves on arrival</span></span>'));
+});
+
+test('in no language a line of the minutes to change is much longer than in English: the column is as wide as its longest line, and all destinations of the list are as much shorter (#434)', async () => {
+  const letters = (text, code) => [...new Intl.Segmenter(code, { granularity: 'grapheme' }).segment(text)].length;
+  for (const [code] of LANGUAGES) {
+    const texts = (await import(new URL(`../public/locales/${code}.js`, import.meta.url))).default;
+    // (the minutes themselves larger and bold, what they are beneath in small print; a word can be longer than that, and stays whole)
+    for (const [key, most] of [['arrival.short', 13], ['arrival.missed', 13], ['arrival.by', 16], ['arrival.onArrival', 16], ['arrival.change', 16]]) {
+      for (const line of texts[key].replace('{count}', '2').split('\n')) {
+        assert.ok(letters(line, code) <= most, `${code}: "${line}" of ${key} is longer than ${most} letters: a \\n where it is to break`);
+        assert.equal(line, line.trim(), `${code}: ${key} has a space beside its line break`);
+      }
+    }
+  }
+});
+
+test('a break in the text of the minutes to change is one in their column, and none in the sentence for a screen reader (#434)', () => {
+  const said = html(departureLists(stopOf([dep('U2', '13:45')]), { ...drawing({ change: 2 }), t: (key, params) => translate(key, params, fr) }));
+  assert.ok(said.includes('<span aria-hidden="true">seulement\n1 min</span>'), said);
+  assert.ok(said.includes('<span class="spoken">seulement 1 minute pour changer</span>'), said);
+  assert.match(fs.readFileSync(new URL('../public/style.css', import.meta.url), 'utf8'), /\.row\.departure \.minutes\.change \{[^}]*text-align: end;[^}]*white-space: pre;/);
 });
 
 test('a departure that leaves a stop close by as the rider gets there on foot is missed, and does not say that it leaves on arrival (#430)', () => {

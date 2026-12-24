@@ -309,7 +309,7 @@ export default {
   'arrival.short': 'само {count} мин.',
   'arrival.missed': 'изпуснат',
   'arrival.by': 'с {count} мин.',
-  'arrival.onArrival': 'при пристигане',
+  'arrival.onArrival': 'при\nпристигане',
   'arrival.none': 'Няма заминавания в 24-те часа след пристигането.',
   'arrival.said': { one: '{count} минута за прекачване', other: '{count} минути за прекачване' },
   'arrival.shortSaid': { one: 'само {count} минута за прекачване', other: 'само {count} минути за прекачване' },

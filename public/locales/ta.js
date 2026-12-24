@@ -305,7 +305,7 @@ export default {
   'arrival.title': 'வருகை',
   'arrival.least': 'குறைந்தது {count} நிமி.',
   'arrival.change': 'மாறுவதற்கு',
-  'arrival.short': '{count} நிமி. மட்டும்',
+  'arrival.short': '{count} நிமி.\nமட்டும்',
   'arrival.missed': 'தவறும்',
   'arrival.by': '{count} நிமி.',
   'arrival.onArrival': 'வந்தவுடன்',
