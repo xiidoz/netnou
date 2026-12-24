@@ -54,6 +54,11 @@ export default {
   'pace.more': 'Faster',
   'pace.speed': '{kmh} km/h · 1 km in {count} min',
   'pace.said': '{step}, {kmh} km/h',
+  // the longest walk a rider wants to make to a stop, from one or between two, right below the walking pace: 5, 10, 15, 20
+  // or 30 minutes, in five buttons, and below them how far that is at the pace; it holds for each walk, not for all of a
+  // connection together
+  'longest.label': 'Maximum walking time',
+  'longest.reach': '{count} min · up to {metres} m',
   // the time of day at the top of the board of a stop, which a screen with a clock of its own can do without
   'clock.label': 'Clock on the board',
   'clock.on': 'Show',
@@ -452,14 +457,18 @@ export default {
   'start.title': 'To {stop}, from where?',
   'place.mine': 'My location',
   'place.vague': 'Your location is only roughly known.',
-  'place.none': 'No stop within 1 km of you.',
+  'place.none': 'No stop within a {count} min walk.',
+  // (above the connections from where they are, where even the nearest stop is a longer walk than the maximum they have set)
+  'place.farther': 'The nearest stop is a {count} min walk away.',
+  // (where the nearest one has no connections to there)
+  'place.beyond': 'The nearest stop with connections is a {count} min walk away.',
   // The connections from a stop to another (#430). The heading of their list, and the way back to it
   'journeys.to': 'To {stop}',
   'journeys.startSaid': 'Start: {stop}, change',
   'journeys.goalSaid': 'Destination: {stop}, change',
   'journeys.swap': 'Swap start and destination',
-  // under the heading, after the stop they start from and the minutes to change: the walking pace, {step} one of pace.verySlow to pace.veryFast in small letters; and what a screen reader hears of it as the link it is ({what} the same text)
-  'journeys.pace': '{step} walking pace',
+  // under the heading, after the stop they start from and the minutes to change: the longest walk; and what a screen reader hears of it as the link it is ({what} longest.label with its minutes)
+  'journeys.longest': 'max. {count} min walk',
   'journeys.change': '{what}, change it',
   // how long a connection takes, from an hour on, and the hours as spoken
   'journeys.hours': '{hours} h',

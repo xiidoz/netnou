@@ -19,12 +19,12 @@ import { FeedUpdater } from './lib/feed.js';
 import { publicPath } from './lib/files.js';
 import { FOOTPATHS_FILE, Footpaths } from './lib/footpaths.js';
 import { answerOf, JourneyThread, stationFor } from './lib/journeys-thread.js';
-import { MAX_RIDES, PACE, paceOf, walksTo } from './lib/journeys.js';
+import { MAX_RIDES, PACE, paceOf, reachOf, WALK, walkOf, walksTo } from './lib/journeys.js';
 import { RealtimePoller } from './lib/realtime.js';
 import { addressTitle, inlineHashes, LANGUAGE_CODES, languageFor, ownFiles, PAGE_INLINE, pageVersion, panelHtml, pictureSize, renderManifest, renderPage, robotsTxt, securityPolicy, serviceWorker, shellOf, sitemapFiles, titleOf, versionsOfFiles } from './lib/page.js';
 import { localDate, momentOf, setTimeZone, timeZone } from './lib/time.js';
 import { sharesFor, thinOut, ZOOM_ALL, ZOOM_MIN } from './lib/thinning.js';
-import { LITE_AHEAD_S, MODES, lite } from './lib/timetable.js';
+import { LITE_AHEAD_S, MODES, NEARBY_M, lite } from './lib/timetable.js';
 import { describeBuild, githubReleases, UpdateChecker } from './lib/update.js';
 import { reportedAs, Visits } from './lib/visits.js';
 import { WalkWays } from './lib/walks.js';
@@ -398,11 +398,12 @@ function addressAnswer({ type, found, path, list, ran }) {
  * @param near with the departures of the stops close by too (#428), each
  *   with the name of its stop, as for the whole visit from a trip
  * @param pace the rider's walking pace in km/h, for the walks to those (#430)
+ * @param walk the longest walk there they set, in minutes (#449)
  */
-function departuresAnswer(stationId, now, { chosen = [], directions = false, lines = false, later = false, arrival: asked = null, near: nearAsked = false, pace = PACE } = {}) {
+function departuresAnswer(stationId, now, { chosen = [], directions = false, lines = false, later = false, arrival: asked = null, near: nearAsked = false, pace = PACE, walk = WALK } = {}) {
   const station = timetable.stopIndex.get(stationId);
   const arrival = asked && station !== undefined ? arrivalOf(asked, station, now) : null;
-  const walks = walksTo((arrival || nearAsked) && station !== undefined ? timetable.nearbyStations(station) : [], pace);
+  const walks = walksTo((arrival || nearAsked) && station !== undefined ? timetable.nearbyStations(station, Math.min(NEARBY_M, reachOf(walk, pace))) : [], pace);
   const near = [...walks.keys()];
   const around = { from: arrival?.start ?? null, near, walks, leaveOut: arrival ? { t: arrival.t, date: asked.date } : null };
   // (where the trip has got later since the list was opened, what it may now miss comes on top of the limit; the
@@ -475,8 +476,8 @@ const stopFacts = (stationId, now) => facts(timetable).stop(timetable.stopIndex.
 const todayOf = (known) => ({ date: known.date, first: known.first, last: known.last, lines: known.lines.size, all: known.all, twoKinds: twoKinds(known.lines.keys()) });
 
 /**
- * What api/journeys answers (#430): the connections found, each with its
- * address, the two stops as the page names and draws them and the address of
+ * What api/journeys answers (#430): the connections found and those beside
+ * them (`also`, #449), each with its address, the two stops as the page names and draws them and the address of
  * their list; the way of the walk all the way as its `path`; and of each ride whether its stop has the name of its line in
  * two kinds that day, whose badge then says the kind (todayOf).
  */
@@ -532,9 +533,10 @@ function connectionsAnswer(answer, ends, now) {
     return names.get(id).includes(line);
   };
   const list = journeysPath(ends.from.path, ends.to.path);
-  const { connections, ...given } = answerOf(answer.timetable, answer, now, twoKindsAt);
+  const { connections, also, ...given } = answerOf(answer.timetable, answer, now, twoKindsAt);
   const pathOf = ({ legs }) => addressesNow().connectionPath(list, legs.flatMap(({ ride }) => (ride ? [ride] : [])));
-  return { ...given, connections: connections.map((connection, i) => ({ ...connection, path: pathOf(answer.connections[i]) })), list };
+  const addressed = (listed, found) => listed.map((connection, i) => ({ ...connection, path: pathOf(found[i]) }));
+  return { ...given, connections: addressed(connections, answer.connections), also: addressed(also, answer.also ?? []), list };
 }
 
 /** Of lines by their index, the names that more than one kind of them has. */
@@ -1138,7 +1140,7 @@ function handleApi(req, res, url) {
       const station = at ? searchList().stationAt(...at) : url.searchParams.get('station');
       // (only the lines and directions chosen, where some are: public/choice.js, #164)
       // (opened from a trip, from its arrival there, with the stops close by: #428)
-      const answer = departuresAnswer(station ?? '', now, { chosen: readChoice(url.searchParams.get('lines')), directions: url.searchParams.get('directions') === '1', lines: url.searchParams.get('list') === 'lines', later: url.searchParams.get('later') === '1', arrival: askedArrival(url.searchParams), near: url.searchParams.get('near') === '1', pace: paceOf(url.searchParams.get('pace')) });
+      const answer = departuresAnswer(station ?? '', now, { chosen: readChoice(url.searchParams.get('lines')), directions: url.searchParams.get('directions') === '1', lines: url.searchParams.get('list') === 'lines', later: url.searchParams.get('later') === '1', arrival: askedArrival(url.searchParams), near: url.searchParams.get('near') === '1', pace: paceOf(url.searchParams.get('pace')), walk: walkOf(url.searchParams.get('walk')) });
       if (!answer) return sendJson(req, res, 404, { error: 'station not found' });
       realtime.touch();
       visitOpened(req, res, url, answer.path, (language, words) => stopTitle(answer.name, words, townToShow(answer.name, answer.town)));
@@ -1148,9 +1150,10 @@ function handleApi(req, res, url) {
     case '/api/journeys': {
       // The connections from one station to another (#429): ?from=&to= their
       // ids as /api/departures takes them, &change= the rider's minutes to
-      // change as there, &pace= their walking pace in km/h, &since= leaving
-      // no earlier (epoch seconds; now where it is earlier or none). Where a
-      // rider goes is theirs: nothing of it is logged.
+      // change as there, &pace= their walking pace in km/h, &walk= how many
+      // minutes a walk may take at most, &since= leaving no earlier (epoch
+      // seconds; now where it is earlier or none). Where a rider goes is
+      // theirs: nothing of it is logged.
       const params = url.searchParams;
       const { from, to, status, error } = endsAsked(params);
       if (error) return sendJson(req, res, status, { error });
@@ -1158,7 +1161,7 @@ function handleApi(req, res, url) {
       // (a year ahead at the most: beyond it no timetable runs, nor can the clock name a day)
       const since = Math.min(now + SINCE_MAX_S, Math.max(now, Math.floor(Number(params.get('since'))) || 0));
       // (searched in the thread, which may take a second; the answer in the names of the timetable it was searched in)
-      journeys.ask({ from, to, since, change: changeOf(params.get('change')) * 60, pace: paceOf(params.get('pace')) }, realtime.snapshot).then(
+      journeys.ask({ from, to, since, change: changeOf(params.get('change')) * 60, pace: paceOf(params.get('pace')), longest: walkOf(params.get('walk')) }, realtime.snapshot).then(
         (answer) => sendJson(req, res, 200, journeysAnswer(answer, from, to, now)),
         () => sendJson(req, res, 503, { error: 'the search for connections is not available just now' }),
       ).catch((err) => log(`Journeys: the answer could not be sent: ${err.message}`));

@@ -141,14 +141,18 @@ test('rides that are none, or that do not join, are no connection', async () => 
   none([ride(timetable, 'a1', 1, 0), good[1], good[2]]);
   none([ride(timetable, 'a1', 1, 1), good[1], good[2]]);
   none([ride(timetable, 'a1', -1, 1), good[1], good[2]]);
-  // (a walk of 1.5 km that the timetable has: longer than any the search takes)
-  const afar = await network({ stops: { A: 49.40, B: 49.42, X: 49.43034, C: 49.45 }, trips: [['4', 'a1', ['A 08:00', 'B 08:10']], ['5', 'x1', ['X 08:50', 'C 09:00']]] });
-  assert.equal(afar.metresBetween(afar.stopIndex.get('B'), afar.stopIndex.get('X')), 1496);
-  assert.equal(rebuilt(afar, null, [ride(afar, 'a1', 0, 1), ride(afar, 'x1', 0, 1)], { from: 'A', to: 'C' }), null);
   // (further apart than one walks: B and C, the start, the destination)
   none([good[0], good[2]]);
   none(good, { from: 'C', to: 'D' });
   none(good, { from: 'A', to: 'B' });
+});
+
+test('a connection somebody else has asked for opens whatever its walks: as far as one walks between two stations at all (#449)', async () => {
+  // (B to X 3,496 m: 42 minutes at 5 km/h; to Y a few metres more than the walks are kept for)
+  const timetable = await network({ stops: { A: 49.40, B: 49.42, X: 49.44416, Y: 49.4442, C: 49.45 }, trips: [['4', 'a1', ['A 08:00', 'B 08:10']], ['5', 'x1', ['X 08:55', 'C 09:00']], ['6', 'y1', ['Y 08:55', 'C 09:00']]] });
+  const legs = (last) => rebuilt(timetable, null, [ride(timetable, 'a1', 0, 1), ride(timetable, last, 0, 1)], { from: 'A', to: 'C' })?.legs.map((leg) => leg.walk?.metres ?? 'ride') ?? null;
+  assert.deepEqual(legs('x1'), ['ride', 3496, 'ride']);
+  assert.equal(legs('y1'), null);
 });
 
 test('the rides asked for: each trip with its day, and the calls where one gets on and off; at most eight', () => {

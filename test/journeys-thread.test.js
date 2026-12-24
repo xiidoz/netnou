@@ -71,7 +71,7 @@ function watched(getTimetable, options = {}) {
 }
 
 const at = (clock) => serviceDayStart(MONDAY) + Number(clock.slice(0, 2)) * 3600 + Number(clock.slice(3)) * 60;
-const question = (timetable, clock) => ({ from: timetable.stopIndex.get('A'), to: timetable.stopIndex.get('C'), since: at(clock), change: 60, pace: 5 });
+const question = (timetable, clock) => ({ from: timetable.stopIndex.get('A'), to: timetable.stopIndex.get('C'), since: at(clock), change: 60, pace: 5, longest: 10 });
 
 /** A snapshot with trip u480 (08:00) late by `minutes` at every stop. */
 function late(timetable, minutes) {
@@ -117,9 +117,12 @@ test('the same question within the time answers are kept reaches the thread once
     assert.equal(seen.questions.length, 1);
     await thread.ask({ ...q, pace: 3 }, null);
     assert.equal(seen.questions.length, 2);
+    // (as is one with another longest walk, #449)
+    await thread.ask({ ...q, longest: 20 }, null);
+    assert.deepEqual(seen.questions.map(({ longest }) => longest), [10, 10, 20]);
     t.mock.timers.tick(250);
     await thread.ask(q, null);
-    assert.equal(seen.questions.length, 3);
+    assert.equal(seen.questions.length, 4);
   } finally {
     thread.reset();
   }

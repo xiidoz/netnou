@@ -156,6 +156,18 @@
           </div>
           <span class="under" id="pace-speed"></span>
         </div>
+        <!-- The longest walk a rider wants (#449), in minutes; beneath it how far that is at their pace, which app.js writes. -->
+        <div class="setting" role="group" aria-labelledby="longest-label" aria-describedby="longest-reach">
+          <span id="longest-label" data-i18n="longest.label">Maximum walking time</span>
+          <div class="segmented">
+            <button type="button" data-walk-choice="5" aria-pressed="false">5</button>
+            <button type="button" data-walk-choice="10" aria-pressed="true">10</button>
+            <button type="button" data-walk-choice="15" aria-pressed="false">15</button>
+            <button type="button" data-walk-choice="20" aria-pressed="false">20</button>
+            <button type="button" data-walk-choice="30" aria-pressed="false">30</button>
+          </div>
+          <span class="under" id="longest-reach"></span>
+        </div>
         <div class="setting" role="group" aria-labelledby="clock-label">
           <span id="clock-label" data-i18n="clock.label">Clock on the board</span>
           <div class="segmented">

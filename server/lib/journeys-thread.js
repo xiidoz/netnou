@@ -21,7 +21,7 @@ const round5 = (value) => Math.round(value * 1e5) / 1e5;
  * minute of the next departure, as the page counts them (changeRows in
  * public/panel.js): none before the first ride or riding on.
  */
-export function answerOf(timetable, { connections, walk, later }, now, twoKinds = () => false) {
+export function answerOf(timetable, { connections, also = [], walk, later }, now, twoKinds = () => false) {
   const { stops, stationOf } = timetable;
   const station = (s) => ({ station: stops.id.get(s), name: stops.name[s] });
   const call = (t, p) => {
@@ -56,9 +56,11 @@ export function answerOf(timetable, { connections, walk, later }, now, twoKinds 
       };
     });
   };
+  const given = ({ departure, arrival, changes, legs }) => ({ departure, arrival, changes, legs: legsOf(legs) });
   return {
     now,
-    connections: connections.map(({ departure, arrival, changes, legs }) => ({ departure, arrival, changes, legs: legsOf(legs) })),
+    connections: connections.map(given),
+    also: also.map(given),
     walk: walk && { metres: countedMetres(walk.metres), minutes: walk.seconds / 60 },
     later,
   };
@@ -94,7 +96,8 @@ export class JourneyThread {
   /**
    * The connections for a question, searched in the timetable in use.
    * @param question { from, to: indexes of stations; since: epoch seconds;
-   *   change: seconds; pace: km/h } as connections() in journeys.js takes them
+   *   change: seconds; pace: km/h; longest: minutes } as connections() in
+   *   journeys.js takes them
    * @param snapshot the live data to count (Snapshot), or null
    * @returns a promise of the answer of connections(), with the timetable it
    *   was searched in; rejected where that timetable is no longer in use, or
@@ -109,7 +112,7 @@ export class JourneyThread {
       const thread = this.thread;
       // (a question is the same within its minute: departures are by the minute)
       const since = Math.floor(question.since / 60) * 60;
-      const key = `${question.from} ${question.to} ${question.change} ${question.pace} ${since}`;
+      const key = `${question.from} ${question.to} ${question.change} ${question.pace} ${question.longest} ${since}`;
       const now = Date.now();
       // (kept in the order they were asked: the oldest go first)
       for (const [old, kept] of thread.kept) {

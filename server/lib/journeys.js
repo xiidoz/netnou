@@ -17,11 +17,13 @@
 // It is meant to run in a thread of its own (journeys-worker.js), which lays
 // a Schedule over the bytes of the dataset the server already has.
 
-import { countedMetres, estimated, PACE, PACES, paceOf, WALK_M, walkSeconds } from '../../public/panel.js';
+import { countedMetres, PACE, PACES, paceOf, reachOf, WALK, walkOf, WALKS, walkSeconds } from '../../public/panel.js';
 import { addDays, localDate, serviceDayStart } from './time.js';
 
 /** How many connections one answer holds. */
 export const COUNT = 5;
+/** How many it holds at most beside them (`also`, connections). */
+const ALSO_COUNT = 2 * COUNT;
 /** The most rides a connection may have. */
 export const MAX_RIDES = 8;
 /** How much earlier a connection with one change more has to arrive to be offered as well, in seconds. */
@@ -29,12 +31,10 @@ export const MORE_CHANGES_S = 600;
 /** How far ahead of the time asked for connections may leave, in seconds. */
 export const HORIZON_S = 86_400;
 
-// (the walking paces are those the page has in its settings, and a walk takes
-// as long as the page says one from where the rider is does, #430)
-export { countedMetres, PACE, PACES, paceOf, walkSeconds };
-
-/** The longest walk of a connection, in metres of its way: as far as the page reckons one from where the rider is at most. */
-export const LONGEST_M = estimated(WALK_M);
+// (the walking paces and the longest walks are those the page has in its
+// settings, and a walk takes as long as the page says one from where the rider
+// is does, #430)
+export { countedMetres, PACE, PACES, paceOf, reachOf, WALK, walkOf, walkSeconds };
 
 /**
  * The walks to the stations close by (nearbyStations in timetable.js) at a
@@ -405,18 +405,18 @@ export class Journeys {
   /**
    * Lower bounds on the time from every station to the given one, in
    * seconds – or, `outward`, from the given one to every other. However a
-   * rider goes, by trips and walks, it takes at least this long, also with
-   * the live data – but not counting the minutes to change. A search leaves
-   * out what cannot beat a connection it has by them. Kept for a few
-   * stations.
+   * rider goes, by trips and by walks of up to `longest` minutes, it takes at
+   * least this long, also with the live data – but not counting the minutes to
+   * change. A search leaves out what cannot beat a connection it has by them.
+   * Kept for a few stations.
    */
-  lowerBounds(station, pace, realtime = null, outward = false) {
+  lowerBounds(station, pace, longest, realtime = null, outward = false) {
     const hops = this.#hopsWith(realtime);
     if (this.kept.hops !== hops) {
       this.kept = new Map();
       this.kept.hops = hops;
     }
-    const key = `${outward ? 'from' : 'to'} ${station} ${pace}`;
+    const key = `${outward ? 'from' : 'to'} ${station} ${pace} ${longest}`;
     let time = this.kept.get(key);
     if (time) return time;
     const { start, other, seconds } = hops;
@@ -427,6 +427,7 @@ export class Journeys {
     time = new Int32Array(n).fill(INF);
     // (walkSeconds, here)
     const perMinute = 50 * (PACES.includes(pace) ? pace : PACE);
+    const furthest = reachOf(longest, pace);
     // A heap of the stations to go on from, the nearest first; where each is in it, -1 where it is not.
     const heap = (this.heap ??= new Int32Array(n));
     const at = (this.heapAt ??= new Int32Array(n).fill(-1));
@@ -476,7 +477,7 @@ export class Journeys {
       const tc = time[c];
       if (out) for (let e = out.start[c]; e < out.start[c + 1]; e++) reach(out.other[e], tc + seconds[out.hop[e]]);
       else for (let e = start[c]; e < start[c + 1]; e++) reach(other[e], tc + seconds[e]);
-      for (let w = walkStart[c]; w < walkStart[c + 1]; w++) reach(walkTo[w], tc + Math.ceil((walkMetres[w] * 3) / perMinute) * 60);
+      for (let w = walkStart[c]; w < walkStart[c + 1] && walkMetres[w] <= furthest; w++) reach(walkTo[w], tc + Math.ceil((walkMetres[w] * 3) / perMinute) * 60);
     }
     if (this.kept.size >= BOUNDS_KEPT) this.kept.delete(this.kept.keys().next().value);
     this.kept.set(key, time);
@@ -605,6 +606,8 @@ export class Journeys {
    * @param since leaving no earlier, epoch seconds
    * @param change the rider's minutes to change, in seconds
    * @param pace the rider's walking pace in km/h (walkSeconds)
+   * @param longest how many minutes a walk may take at most (WALKS in panel.js)
+   * @param first how many the walk before the first ride may take, where that is another; 0 for none
    * @param realtime a Snapshot (snapshot.js) or null
    * @returns [{ rides, departure, arrival, legs }]: departure and arrival in
    *   epoch seconds; legs { ride: { t, date, board, alight, dep, arr, rideOn,
@@ -617,7 +620,7 @@ export class Journeys {
    * @param apart a journey with more rides is looked for only where it
    *   arrives this many seconds earlier than the last one found, at least
    */
-  search({ from, to, since, change, pace, realtime = null, arriveBy = null, rides = MAX_RIDES, apart = 0 }) {
+  search({ from, to, since, change, pace, longest = WALK, first: firstWalk = longest, realtime = null, arriveBy = null, rides = MAX_RIDES, apart = 0 }) {
     const s = this.schedule;
     const origin = this.cid[s.stationOf[from]];
     const target = this.cid[s.stationOf[to]];
@@ -626,7 +629,7 @@ export class Journeys {
     // destination in time, by the lower bounds of the time to get there: before
     // the earliest arrival found so far, and by `arriveBy` (A*, with RAPTOR's
     // rounds: what is left out could not have become a connection).
-    const toTarget = this.lowerBounds(target, pace, realtime);
+    const toTarget = this.lowerBounds(target, pace, longest, realtime);
     const { lastTime } = this;
     const { tripBlock } = s;
     const b = this.#buffers();
@@ -727,10 +730,12 @@ export class Journeys {
     // destination alone: that is no connection, and the rides are offered
     // whether or not they are quicker, see connections.)
     const direct = this.#allTheWay(origin, target, pace);
+    const furthest = reachOf(longest, pace);
+    const firstReach = firstWalk ? reachOf(firstWalk, pace) : -1;
     walk[0][origin] = 0;
     walkFrom[0][origin] = -1;
     mark(origin);
-    for (let w = walkStart[origin]; w < walkStart[origin + 1]; w++) {
+    for (let w = walkStart[origin]; w < walkStart[origin + 1] && walkMetres[w] <= firstReach; w++) {
       const o = walkTo[w];
       const seconds = walkSeconds(walkMetres[w], pace);
       if (o === target || seconds >= direct) continue;
@@ -853,7 +858,7 @@ export class Journeys {
         const c = reachedList[i];
         reached[c] = 0;
         mark(c);
-        for (let w = walkStart[c]; w < walkStart[c + 1]; w++) {
+        for (let w = walkStart[c]; w < walkStart[c + 1] && walkMetres[w] <= furthest; w++) {
           const o = walkTo[w];
           const seconds = walkSeconds(walkMetres[w], pace);
           if (seconds >= direct) continue;
@@ -879,29 +884,62 @@ export class Journeys {
 
   /**
    * The connections of an answer: from `since` on, up to COUNT of them that
-   * leave within HORIZON_S, in the order they leave. A search from a time
-   * gives the earliest arrivals by number of rides (search); of those, one
-   * with a change more is offered only where it arrives MORE_CHANGES_S
-   * earlier; each then leaves as late as it can and still arrives as early
-   * (latestDeparture), so that it does not begin with a long wait on the
-   * way; and the next search starts a minute after the earliest of them.
+   * leave within HORIZON_S, in the order they leave (#leaving).
+   *
+   * A rider need not start at the stop itself, but may be near it (#449):
+   * then they may be too far from the stop that a connection walks to first,
+   * or have another one close by. The server cannot tell, and is not to; so
+   * every answer has beside its connections (`also`) what such a rider needs
+   * more: where some begin with a walk, those without one that leave in the
+   * same time, though another leaves later and arrives earlier; where there
+   * are none, those that begin with a walk up to twice as long as the longest
+   * one wanted, of half an hour at the most.
    * @returns { connections: [{ departure, arrival, changes, legs }],
-   *   walk: { metres, seconds } where the destination is a walk away, or
-   *   null; later: the time to ask from for the next ones, or null }
+   *   also: the like of them,
+   *   walk: { metres, seconds } where the destination is a walk of no more
+   *   than `longest` minutes away, or of the longest one can set where there
+   *   is no connection, or null; later: the time to ask from for the next ones, or null }
    */
-  connections({ from, to, since, change, pace, realtime = null }) {
-    const asked = { from, to, change, pace, realtime };
+  connections({ from, to, since, change, pace, longest = WALK, realtime = null }) {
     const s = this.schedule;
     const near = this.walksOf(s.stationOf[from]).find((walk) => walk.station === s.stationOf[to]);
-    const walk = near ? { metres: near.metres, seconds: walkSeconds(near.metres, pace) } : null;
+    const allTheWay = near ? { metres: near.metres, seconds: walkSeconds(near.metres, pace) } : null;
+    const asked = { from, to, change, pace, longest, realtime };
     const end = since + HORIZON_S;
+    const connections = this.#leaving(asked, since, end, COUNT, allTheWay);
+    const later = connections.length === COUNT ? connections[COUNT - 1].departure + 60 : null;
+    let also = [];
+    if (!connections.length) {
+      const first = Math.min(2 * longest, WALKS.at(-1));
+      if (first > longest) also = this.#leaving({ ...asked, first }, since, end, COUNT, allTheWay);
+    } else if (connections.some(({ legs }) => legs[0].walk)) {
+      const listed = new Set(connections.map(({ legs }) => legsKey(legs)));
+      also = this.#leaving({ ...asked, first: 0 }, since, later === null ? end : later - 1, ALSO_COUNT, allTheWay).filter(({ legs }) => !listed.has(legsKey(legs)));
+    }
+    const most = connections.length ? longest : WALKS.at(-1);
+    const walk = allTheWay && allTheWay.seconds <= most * 60 ? allTheWay : null;
+    return { connections, also, walk, later };
+  }
+
+  /**
+   * Up to `count` connections that leave from `since` to `end`, in the order
+   * they leave. A search from a time gives the earliest arrivals by number of
+   * rides (search); of those, one with a change more is offered only where it
+   * arrives MORE_CHANGES_S earlier; each then leaves as late as it can and
+   * still arrives as early (latestDeparture), so that it does not begin with a
+   * long wait on the way; and the next search starts a minute after the
+   * earliest of them.
+   * @param asked the question as search takes it, but for the time
+   * @param allTheWay the walk to the destination, { metres, seconds }, or null: none one walks as far for
+   */
+  #leaving(asked, since, end, count, allTheWay) {
     const found = [];
     const seen = new Set();
     // A connection is sure to be among the first once the searches have
     // passed the time it leaves: one found further ahead, as the one with the
     // fewest changes often is, may yet have others leave before it.
-    const sure = (t) => found.reduce((count, connection) => count + (connection.departure < t ? 1 : 0), 0);
-    for (let t = since; t <= end && sure(t) < COUNT;) {
+    const sure = (t) => found.reduce((sum, connection) => sum + (connection.departure < t ? 1 : 0), 0);
+    for (let t = since; t <= end && sure(t) < count;) {
       const kept = [];
       // (one with a change more is looked for only where it arrives MORE_CHANGES_S earlier)
       for (const journey of this.search({ ...asked, since: t, apart: MORE_CHANGES_S })) {
@@ -922,7 +960,7 @@ export class Journeys {
         if (best.departure > end) continue;
         // (two walks that are as long together as the one all the way spare nobody anything: as one such, #allTheWay)
         const walked = best.legs.reduce((seconds, leg) => seconds + (leg.walk?.seconds ?? 0), 0);
-        if (walk && walked > 0 && walked >= walk.seconds) continue;
+        if (allTheWay && walked > 0 && walked >= allTheWay.seconds) continue;
         const key = legsKey(best.legs);
         if (seen.has(key)) continue;
         seen.add(key);
@@ -931,8 +969,7 @@ export class Journeys {
       t = next + 60;
     }
     found.sort((a, b) => a.departure - b.departure || a.arrival - b.arrival);
-    const connections = found.slice(0, COUNT);
-    return { connections, walk, later: connections.length === COUNT ? connections[COUNT - 1].departure + 60 : null };
+    return found.slice(0, count);
   }
 
   /**
@@ -943,7 +980,7 @@ export class Journeys {
    * @param after only a departure later than this is of interest (epoch
    *   seconds), or null: where there is none, null
    */
-  latestDeparture({ from, to, since, arriveBy, rides, change, pace, realtime = null, after = null }) {
+  latestDeparture({ from, to, since, arriveBy, rides, change, pace, longest = WALK, first: firstWalk = longest, realtime = null, after = null }) {
     const s = this.schedule;
     const origin = this.cid[s.stationOf[from]];
     const target = this.cid[s.stationOf[to]];
@@ -954,7 +991,7 @@ export class Journeys {
     // only where one could be there leaving then: no sooner than `least`
     // and the lower bound of the time from `from` to it.
     let least = Math.max(0, after === null ? 0 : after - since + 1);
-    const away = this.lowerBounds(origin, pace, realtime, true);
+    const away = this.lowerBounds(origin, pace, Math.max(longest, firstWalk), realtime, true);
     const b = this.#buffers();
     // (the arrays of search, the other way round: by when one has to be at a
     // station to get on there, and by when to be there off a vehicle)
@@ -1037,9 +1074,12 @@ export class Journeys {
     const by = arriveBy - since;
     if (by < least) return null;
     const direct = this.#allTheWay(origin, target, pace);
+    const furthest = reachOf(longest, pace);
+    const firstReach = firstWalk ? reachOf(firstWalk, pace) : -1;
+    const eitherReach = Math.max(furthest, firstReach);
     need[0][target] = by;
     mark(target);
-    for (let w = walkStart[target]; w < walkStart[target + 1]; w++) {
+    for (let w = walkStart[target]; w < walkStart[target + 1] && walkMetres[w] <= furthest; w++) {
       const o = walkTo[w];
       const seconds = walkSeconds(walkMetres[w], pace);
       if (o === origin || seconds >= direct) continue;
@@ -1128,12 +1168,13 @@ export class Journeys {
           nk[c] = bk[c] - change;
           mark(c);
         }
-        for (let w = walkStart[c]; w < walkStart[c + 1]; w++) {
+        for (let w = walkStart[c]; w < walkStart[c + 1] && walkMetres[w] <= eitherReach; w++) {
           const o = walkTo[w];
           const seconds = walkSeconds(walkMetres[w], pace);
           if (seconds >= direct) continue;
-          if (o === origin && bk[c] - seconds >= 0) latest = Math.max(latest, bk[c] - seconds);
+          if (o === origin && walkMetres[w] <= firstReach && bk[c] - seconds >= 0) latest = Math.max(latest, bk[c] - seconds);
           least = Math.max(least, latest);
+          if (walkMetres[w] > furthest) continue;
           if (bk[c] - change - seconds > nk[o] && bk[c] - change - seconds >= least + away[o]) {
             nk[o] = bk[c] - change - seconds;
             mark(o);
@@ -1254,7 +1295,8 @@ export class Journeys {
   /**
    * How long the walk all the way takes, in seconds, where the destination
    * is a walk away from the start, else INF: a connection with a walk as long
-   * would spare the rider nothing, so none is looked for by way of one.
+   * would spare the rider nothing, so none is looked for by way of one. Also
+   * where it is longer than any the rider wants.
    */
   #allTheWay(origin, target, pace) {
     for (let w = this.walkStart[origin]; w < this.walkStart[origin + 1]; w++) if (this.walkTo[w] === target) return walkSeconds(this.walkMetres[w], pace);
@@ -1272,19 +1314,14 @@ export class Journeys {
 
   /**
    * The walks between stations as the dataset has them, by the numbers of the
-   * search: from each to those whose way is no longer than LONGEST_M.
+   * search: of each station the nearest first, so that a search has seen all
+   * it takes at the first one that is too long (reachOf).
    */
   #takeWalks() {
     const { start, to, metres } = this.schedule.walks;
     const n = this.stationCount;
     this.walkStart = new Int32Array(n + 1);
-    // (nearest first: how many of a station's are near enough)
-    for (let c = 0; c < n; c++) {
-      const from = start[this.station[c]];
-      let w = from;
-      while (w < start[this.station[c] + 1] && metres[w] <= LONGEST_M) w++;
-      this.walkStart[c + 1] = this.walkStart[c] + w - from;
-    }
+    for (let c = 0; c < n; c++) this.walkStart[c + 1] = this.walkStart[c] + start[this.station[c] + 1] - start[this.station[c]];
     this.walkTo = new Int32Array(this.walkStart[n]);
     this.walkMetres = new Uint16Array(this.walkStart[n]);
     for (let c = 0; c < n; c++) {

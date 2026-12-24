@@ -606,7 +606,7 @@ test('"To this stop" starts where the visitor is, once they said so, and says wh
   assert.match(app, /else if \(event\.target\.closest\('\[data-focus\^="whence"\]'\)\) openWhence\(by\);\s*else if \(event\.target\.closest\('\[data-focus\^="where"\]'\)\) openWhere\('goal', startOf\(state\.selection\.data\), \{ by \}\);/);
   assert.match(app, /const keys = state\.display \? \[\] : whereKeys\(drawn, board\.name\)\.map\(\(node\) => toDom\(node\)\);/);
   // the position is known: the list at once; else, or where that takes a moment longer, the question, which goes on by itself
-  assert.match(app, /const found = await Promise\.race\(\[startNear\(goal\), new Promise\(\(done\) => setTimeout\(done, WHENCE_MS\)\)\]\);\s*if \(state\.moves !== moves \|\| state\.asking \|\| stepBack \|\| !state\.selection\?\.data\) return;\s*if \(found\?\.start\) \{\s*select\('journeys', null, \{ start: found\.start, goal, mine: true, from: sheetName\(\) \}\);\s*return;/);
+  assert.match(app, /const found = await Promise\.race\(\[startNear\(goal\), new Promise\(\(done\) => setTimeout\(done, WHENCE_MS\)\)\]\);\s*if \(state\.moves !== moves \|\| state\.asking \|\| stepBack \|\| !state\.selection\?\.data\) return;\s*if \(found\?\.start\) \{\s*select\('journeys', null, \{ start: found\.start, goal, mine: nearestAt\(found\.start\), from: sheetName\(\) \}\);\s*return;/);
   assert.match(app, /openWhere\('start', goal, \{ by, wants: watch !== null \}\);/);
   // the stops around it are looked for in the thread of the search, with the list it has: the position goes to no server
   assert.match(app, /finder\.postMessage\(\{ of, around: \{ lat, lon \}, except: \{ name: except\.name, lat: except\.lat, lon: except\.lon \}, /);
@@ -617,7 +617,9 @@ test('"To this stop" starts where the visitor is, once they said so, and says wh
   // refused, failed or outside the area: said below the row, not in the note of the map as well
   assert.match(app, /if \(!asking\?\.wants\) return false;\s*Object\.assign\(asking, \{ wants: false, own: 'refused', said: text \}\);/);
   // the start changed for a stop is that stop; the destination changed, the start stays where the visitor is
-  assert.match(app, /const ends = end === 'start' \? \{ start: stop, goal: other, mine \} : \{ start: other, goal: stop, mine: Boolean\(list\?\.mine\) \};/);
+  assert.match(app, /const ends = end === 'start' \? \{ start: stop, goal: other, mine: mine && nearestAt\(stop\) \} : \{ start: other, goal: stop, mine: list\?\.mine \?\? false \};/);
+  // (kept as how far that stop was then, for as long as the list is from there, #449)
+  assert.match(app, /const nearestAt = \(\{ metres \}\) => Math\.max\(1, Math\.round\(metres\)\);/);
   // swapped, it starts at a stop, in the same step
   assert.match(app, /stepHeld \|\|= Boolean\(loaded\);\s*select\('journeys', null, \{ start: goal, goal: start, from \}\);/);
 });
@@ -626,10 +628,10 @@ test('connections from where the visitor is are reckoned in the page, and said t
   const app = withoutComments(read('app.js'));
   // (the server is asked from the stop next to them, and neither the address nor what is stored has that it is from there; the
   // step of the history has, for Back and a reload)
-  assert.match(app, /if \(type === 'journeys'\) return `api\/journeys\?\$\{new URLSearchParams\(\{ from: placeAsked\(start\), to: placeAsked\(goal\), change: state\.change, pace: state\.pace, /);
+  assert.match(app, /if \(type === 'journeys'\) return `api\/journeys\?\$\{new URLSearchParams\(\{ from: placeAsked\(start\), to: placeAsked\(goal\), change: state\.change, pace: state\.pace, walk: state\.walk, /);
   assert.doesNotMatch(/function storable\([\s\S]*?\n\}/.exec(app)[0], /mine|place/);
-  assert.match(app, /history\.replaceState\(selection\.mine \? \{ \.\.\.step, mine: true \} : step, '', location\.href\);/);
-  assert.match(app, /back\.selection\.mine = Boolean\(history\.state\?\.mine\);/);
+  assert.match(app, /if \(here\(\) === data\.path && \(mine \|\| false\) !== \(selection\.mine \|\| false\)\) history\.replaceState\(selection\.mine \? \{ \.\.\.step, mine: selection\.mine \} : step, '', location\.href\);/);
+  assert.match(app, /back\.selection\.mine = history\.state\?\.mine;/);
   assert.equal(app.match(/mine: history\.state\?\.mine/g).length, 2);
   // as they show, and as the map draws them, from there; an open one whose ride has left from where they set off
   assert.match(app, /if \(type === 'connection' && data && underWay\(data\.connection, now\(\)\)\) return selection\.place \?\? null;/);
@@ -673,13 +675,13 @@ test('an address of connections whose stop is gone looks for the one that is (#4
 test('later connections on their way or refused are said as long as they are, not until the list is drawn again (#430)', () => {
   const app = withoutComments(read('app.js'));
   // (asked for with a pace that has changed meanwhile: not taken, and the button is itself again)
-  assert.match(app, /const open = state\.selection === selection && !selection\.left;\s*if \(selection\.askedWith !== askedWith\) \{\s*if \(open\) showSelection\(\);\s*return;\s*\}/);
+  assert.match(app, /open = state\.selection === selection && !selection\.left;\s*if \(selection\.askedWith !== askedWith\) \{\s*if \(open\) showSelection\(\);\s*return;\s*\}/);
   assert.match(app, /function takeConnections\(selection, data\) \{[\s\S]*?selection\.laterBusy = false;[\s\S]*?return mergeConnections\(kept, data\);/);
 });
 
-test('the list of connections asks again by itself, with its own minutes and pace, and keeps nothing of an answer with others (#430)', () => {
+test('the list of connections asks again by itself, with its own minutes, pace and longest walk, and keeps nothing of an answer with others (#430)', () => {
   const app = withoutComments(read('app.js'));
-  assert.match(app, /if \(type === 'journeys'\) return `api\/journeys\?\$\{new URLSearchParams\(\{ from: placeAsked\(start\), to: placeAsked\(goal\), change: state\.change, pace: state\.pace, \.\.\.\(since \? \{ since \} : \{\}\) \}\)\}`;/);
+  assert.match(app, /if \(type === 'journeys'\) return `api\/journeys\?\$\{new URLSearchParams\(\{ from: placeAsked\(start\), to: placeAsked\(goal\), change: state\.change, pace: state\.pace, walk: state\.walk, \.\.\.\(since \? \{ since \} : \{\}\) \}\)\}`;/);
   assert.match(app, /selection\.type === 'journeys' \? JOURNEYS_REFRESH_MS : /);
   // (where a rider goes is kept in the page alone: not in the browser for a start without a connection)
   assert.match(app, /if \(entry\.board === null && selection\.type !== 'journeys' && !selection\.arrival && !selection\.near\) holdDetails\(/);
@@ -859,10 +861,11 @@ test('while the server has too many questions for connections, the page asks aga
 
 test('what a search for connections comes to is heard, once: that it takes a while, the first of them, that there are none (#430)', () => {
   const app = withoutComments(read('app.js'));
-  assert.match(app, /const heard = panelBody\.querySelector\('\.row\.journey > \.spoken'\)\?\.textContent \?\? \(shown\.connections\.length \? '' : t\('journeys\.none', \{ stop: shown\.to\.name \}\)\);/);
-  // (before it, where the list is in place of a shared one that has run, that)
+  // (where there is only the walk to there, that and that there are none)
+  assert.match(app, /const heard = \['\.row\.journey > \.spoken', '\.panel-empty\.none'\]\.map\(\(part\) => panelBody\.querySelector\(part\)\?\.textContent\)\.filter\(Boolean\)\.join\(' '\);/);
+  // (before it, where the list is in place of a shared one that has run, that; and that the nearest stop is further than their longest walk, #449)
   // (the first the visitor can reach from where they are, once it is there: the next ones may all leave before)
-  assert.match(app, /if \(first \|\| \(selection\.unheard && heard\)\) say\(\[panelHead\.querySelector\('\.ran'\)\?\.textContent, heard\]\.filter\(Boolean\)\.join\(' '\)\);\s*selection\.unheard = !heard;/);
+  assert.match(app, /if \(first \|\| \(selection\.unheard && heard\)\) say\(\[\.\.\.\['\.ran', '\.farther'\]\.map\(\(line\) => panelHead\.querySelector\(line\)\?\.textContent\), heard\]\.filter\(Boolean\)\.join\(' '\)\);\s*selection\.unheard = !heard;/);
   assert.match(app, /said\.textContent = t\('panel\.loading'\);\s*say\(t\('panel\.loading'\)\);/);
   // (back from one of them by the keyboard: on its row)
   assert.match(app, /if \(selection\.type === 'connection' && selection\.data\) return \(\) => \[\.\.\.panelBody\.querySelectorAll\('\[data-journey\]'\)\]\.find\(\(node\) => node\.dataset\.journey === connectionKey\(selection\.data\.connection\)\);/);
@@ -877,6 +880,29 @@ test('the page says "offline" of its own connection, not a word that connections
 
 test('the walk to a stop close by stays on one line where it fits on one (#430)', () => {
   assert.match(read('style.css'), /\.row\.departure\.merged > \.stop \.walk \{ display: inline-block; \}/);
+});
+
+test('the longest walk is one of five buttons right after the walking pace, with how far that is beneath them, and is sent for connections and the stops close by (#449)', () => {
+  const html = read('index.html').replace(/<!--[\s\S]*?-->/g, '');
+  const at = html.indexOf('<div class="setting" role="group" aria-labelledby="longest-label" aria-describedby="longest-reach">');
+  assert.ok(html.indexOf('id="pace-speed"') < at && at < html.indexOf('id="clock-label"'), 'after the walking pace, before the clock');
+  assert.equal(html.indexOf('<div class="setting"', html.indexOf('id="pace-speed"')), at);
+  const row = html.slice(at, html.indexOf('<div class="setting"', at + 1));
+  assert.match(row, /<span id="longest-label" data-i18n="longest\.label">Maximum walking time<\/span>\s*<div class="segmented">/);
+  assert.deepEqual([...row.matchAll(/<button type="button" data-walk-choice="(\d+)" aria-pressed="(\w+)">(\d+)<\/button>/g)].map((match) => match.slice(1)), [['5', 'false', '5'], ['10', 'true', '10'], ['15', 'false', '15'], ['20', 'false', '20'], ['30', 'false', '30']]);
+  assert.match(row, /<span class="under" id="longest-reach"><\/span>/);
+  const app = withoutComments(read('app.js'));
+  assert.match(app, /walk: walkOf\(loadSetting\('walk', WALK\)\),/);
+  // (each figure as the language writes it, said with its minutes; the reach, to 10 m and never more than it is, goes with the pace)
+  assert.match(app, /button\.textContent = formatNumber\(walk\);\s*button\.setAttribute\('aria-label', t\('change\.said', \{ count: walk \}\)\);/);
+  assert.match(app, /\$\('longest-reach'\)\.textContent = t\('longest\.reach', \{ count: state\.walk, metres: Math\.floor\(reachOf\(state\.walk, state\.pace\) \/ 10\) \* 10 \}\);/);
+  assert.match(app.slice(app.indexOf('function showPace() {'), app.indexOf('function setPace(')), /showWalk\w*\(\);/);
+  // (another one is a new question, as another pace is)
+  assert.match(app, /saveSetting\('walk', walk\);\s*if \(state\.selection\?\.arrival \|\| state\.selection\?\.near \|\| ofJourney\(state\.selection\)\) askAfresh\(\);/);
+  // (above the connections it opens the settings at the one that is chosen, right below the pace)
+  assert.match(app, /else if \(event\.target\.closest\('\.journey-facts \.longest'\)\) openSettingsAt\(document\.querySelector\('\[data-walk-choice\]\[aria-pressed="true"\]'\), '\.journey-facts \.longest', event\);/);
+  // (the sign of what goes beyond it stands out from the text beside it)
+  assert.match(read('style.css'), /\.panel-head \.farther \.icon \{[^}]*color: var\(--accent\);/);
 });
 
 test('the walking pace is a spin button of five steps after the minutes to change, with what a step means beneath it, sent for the stops close by (#430)', () => {
@@ -899,7 +925,7 @@ test('the walking pace is a spin button of five steps after the minutes to chang
   assert.match(app, /paceField\.setAttribute\('aria-valuetext', t\('pace\.said', \{ step: names\[step\]\.textContent, kmh: state\.pace \}\)\);/);
   assert.match(app, /paceLess\.setAttribute\('aria-disabled', String\(step === 0\)\);/);
   assert.match(app, /paceMore\.setAttribute\('aria-disabled', String\(step === PACES\.length - 1\)\);/);
-  assert.match(app, /arrival \|\| near \? `&near=1&pace=\$\{state\.pace\}` : ''/);
+  assert.match(app, /arrival \|\| near \? `&near=1&pace=\$\{state\.pace\}&walk=\$\{state\.walk\}` : ''/);
   // (the names share one cell, so that − and + stay where they are from step to step)
   const css = read('style.css');
   // (the settings are taller with it: where the screen, or the visitor's letters, leave them no room, what is in their box
@@ -3061,22 +3087,27 @@ test('the line that says that the map turns stands beside the button, clear of t
  */
 function fromWhereOneIs({ later = null, connections = [] } = {}) {
   const north = (metres) => ({ lat: 49.45 + metres / 111_320, lon: 11.06 });
-  const page = { now: Date.parse('2026-11-16T13:37:00Z') / 1000, draws: 0, fetched: 0, locates: 0, chosen: null, stops: [], north };
+  const page = { now: Date.parse('2026-11-16T13:37:00Z') / 1000, draws: 0, fetched: 0, locates: 0, chosen: null, stops: [], north, answers: [], opened: null };
   const goal = { name: 'Ziel', ...north(20_000) };
   const context = {
-    state: { position: null, pace: 5, asking: null, selection: null }, watch: 1, now: () => page.now, metres: metresBetween,
-    WALK_M: panel.WALK_M, VAGUE_M: panel.VAGUE_M, fromPlace: panel.fromPlace, startFrom: panel.startFrom, connectionsShown: panel.connectionsShown, outOfReach: panel.outOfReach, underWay: () => false,
-    ofJourney: (selection) => ['journeys', 'connection'].includes(selection?.type), journeysContext: () => ({}), t: (key) => key, icon: () => ({}), mdiCrosshairs: '', formatKm: String,
+    state: { position: null, change: 3, pace: 5, walk: 10, asking: null, selection: null }, watch: 1, now: () => page.now, metres: metresBetween,
+    reachOf: panel.reachOf, WALKS: panel.WALKS, VAGUE_M: panel.VAGUE_M, fromPlace: panel.fromPlace, startFrom: panel.startFrom, connectionsShown: panel.connectionsShown, outOfReach: panel.outOfReach, underWay: () => false,
+    ofJourney: (selection) => ['journeys', 'connection'].includes(selection?.type), journeysContext: () => ({}), t: (key, { count } = {}) => (count ? `${key} ${count}` : key), icon: () => ({}), mdiCrosshairs: '', formatKm: String,
     goalSearch: { field: { value: '', blur() {} }, listed: [] }, goalKeyboard: false, listResults() {}, sayFound() {}, el: (tag, props) => props,
     stopsNear: async () => page.stops, chooseEnd: (stop) => { page.chosen = stop.name; context.state.asking = null; }, startLocating: () => { page.locates += 1; }, showLocating() {},
     // (as the real one does)
-    showSelection: () => { page.draws += 1; context.state.selection.walksShown = page.ownWalks(context.state.selection); }, loadLaterConnections: () => { page.fetched += 1; },
-    setTimeout: (run) => { page.wait = run; }, clearTimeout() {}, Date: { now: () => page.now * 1000 }, JSON, Boolean, Object,
+    showSelection: () => { page.draws += 1; context.state.selection.walksShown = page.ownWalks(context.state.selection); }, loadLaterConnections: (byKeyboard, most) => { assert.deepEqual([byKeyboard, most], [false, 1]); page.fetched += 1; },
+    setTimeout: (run) => { page.wait = run; }, clearTimeout() {}, Date: { now: () => page.now * 1000 }, JSON, Boolean, Object, Math, Number,
+    GONE_S: panel.GONE_S, connectionKey: panel.connectionKey, ridesAsked: panel.ridesAsked, appendConnections: panel.appendConnections, mergeConnections: panel.mergeConnections,
+    selectionUrl: ({ since }) => since, askServer: async (since) => ({ ok: true, json: async () => page.answers.shift()?.(since) }), say() {}, loadSelection() {}, showFocused() {}, document: {}, focusNext: null,
+    select: (type, id, { answer }) => { page.opened = answer.connection; }, sheetName: () => '',
   };
   const source = [
     ...constants(['VAGUE_WAIT_MS']),
     part('/**\n * What the question where from lists', '/** While the keyboard of a screen is up'), part('// How far from the stop their connections', '/**\n * Opens a connection of the list'),
-    '({ askOwn, placeMoved, placeRefused, placeOf, fromHere, ownWalks, fillUp })',
+    `const list = (() => { ${part('/** The settings that connections are asked', '/** Whether these details are the connections between')} return { askedWithNow, takeConnections, loadLaterConnections }; })();`,
+    part('/**\n * Opens a connection of the list', '/** Opens the trip of a ride'),
+    '({ askOwn, placeMoved, placeRefused, placeOf, fromHere, ownWalks, fillUp, openConnection, ...list, focused: () => focusNext })',
   ].join('\n');
   Object.assign(page, vm.runInNewContext(source, context), {
     state: context.state,
@@ -3086,7 +3117,7 @@ function fromWhereOneIs({ later = null, connections = [] } = {}) {
       page.placeMoved();
       await new Promise((done) => setImmediate(done));
     },
-    list() { context.state.selection = { type: 'journeys', mine: true, start: north(0), goal, filled: 0, data: { from: { name: 'Ab', ...north(0) }, to: goal, connections, later, walk: null } }; },
+    list(mine = 1) { context.state.selection = { type: 'journeys', mine, start: north(0), goal, filled: 0, data: { from: { id: 'a', name: 'Ab', ...north(0) }, to: goal, connections, later, walk: null } }; },
     asks() { context.state.asking = { end: 'start', other: goal, own: 'offer', wants: false, said: '', around: [] }; },
   });
   return page;
@@ -3110,6 +3141,140 @@ test('a list from where the visitor is is drawn anew only where their position c
   for (const metres of [3000, 4000, 5000, 6000]) await page.at(metres);
   assert.equal(page.placeOf(page.state.selection), null);
   assert.equal(page.draws, draws + 2);
+});
+
+test('a list from the nearest stop, however far that was, stays from where the visitor is as far again by half (#449)', async () => {
+  const page = fromWhereOneIs({ connections: [leaving('14:30')] });
+  const from = async (metres) => { await page.at(metres); return page.placeOf(page.state.selection) !== null; };
+  page.list(300);
+  assert.deepEqual([await from(1490), await from(1510)], [true, false]);
+  page.list(1800);
+  assert.deepEqual([await from(1510), await from(2690), await from(2710)], [true, true, false]);
+  // (and says so while it is further than their longest walk)
+  await page.at(1800);
+  assert.equal(page.fromHere(page.state.selection).farther, 29);
+  page.state.walk = 30;
+  assert.equal(page.fromHere(page.state.selection).farther, null);
+});
+
+test('where nothing the list has leaves near enough, later connections are looked for first, then what there is is listed (#449)', async () => {
+  const far = leaving('14:30');
+  Object.assign(far.legs[0].from, { station: 'b', lat: 49.45 - 900 / 111_320 });
+  const page = fromWhereOneIs({ later: 1, connections: [far] });
+  page.list(100);
+  page.state.position = { ...page.north(100), accuracy: 10 };
+  const { selection } = page.state;
+  for (let k = 1; k <= 4; k++) {
+    const shown = page.fromHere(selection);
+    assert.equal(shown.connections.length, 0, String(k));
+    page.fillUp(selection, shown);
+    assert.equal(page.fetched, k);
+    // (while the last ones are on their way it is not yet known)
+    selection.loadingLater = true;
+    assert.equal(page.fromHere(selection).connections.length, 0, String(k));
+    selection.loadingLater = false;
+  }
+  assert.equal(page.fromHere(selection).connections.length, 1);
+  // (or at once where there are none later, or none can be had: the server has too many questions, or does not answer)
+  for (const [none, now] of [[({ data }) => { data.later = null; }, true], [(open) => { open.laterBusy = true; }, true], [(open) => { open.failing = true; }, true], [() => {}, false]]) {
+    page.list(100);
+    none(page.state.selection);
+    assert.equal(page.fromHere(page.state.selection).connections.length, now ? 1 : 0, String(none));
+  }
+});
+
+test('what is further away takes the place of what is near enough as soon as that is out of reach, or has left, and the list is drawn anew (#449)', async () => {
+  // (the near one leaves at 13:39, 2 minutes away; the other one is 15 minutes away)
+  const far = leaving('14:30', 'S1');
+  Object.assign(far.legs[0].from, { station: 'b', lat: 49.45 - 900 / 111_320 });
+  const page = fromWhereOneIs({ connections: [leaving('13:39'), far] });
+  page.list(100);
+  await page.at(100);
+  const { selection } = page.state;
+  const listed = () => panel.connectionsShown(page.fromHere(selection), page.now).map(({ legs }) => legs.at(-1).line);
+  const asShown = () => { selection.walksShown = page.ownWalks(selection); selection.seen = new Set(page.fromHere(selection).connections.map(panel.connectionKey)); };
+  assert.deepEqual([listed(), page.fromHere(selection).beyond], [['U1'], false]);
+  asShown();
+  // (too late to set off for it, but the list has shown it: until it has left, half a minute after)
+  page.now += 100;
+  assert.deepEqual([listed(), page.ownWalks(selection) === selection.walksShown], [['U1'], true]);
+  page.now += 51;
+  assert.deepEqual([listed(), page.fromHere(selection).beyond, page.ownWalks(selection) === selection.walksShown], [['S1'], true, false]);
+  assert.match(withoutComments(read('app.js')), /connectionsShown\(shown, drawnAt\)\.length \|\| \(state\.selection\.mine && ownWalks\(state\.selection\) !== state\.selection\.walksShown\)\) showSelection\(\);/);
+});
+
+test('a connection the answer has beside the others is opened as any of them, and one is told from another by all that were listed (#449)', async () => {
+  // (the later one of the stop itself is listed, as the other stop is too far)
+  const away = (hhmm) => { const one = leaving(hhmm, 'S1'); Object.assign(one.legs[0].from, { station: 'b', lat: 49.45 - 900 / 111_320 }); return one; };
+  const page = fromWhereOneIs({ later: 1, connections: [away('14:30')] });
+  page.list(100);
+  const { selection } = page.state;
+  Object.assign(selection, { askedWith: page.askedWithNow(), seen: new Set() });
+  selection.data.also = [leaving('14:20')];
+  await page.at(100);
+  page.openConnection(panel.connectionKey(leaving('14:20')));
+  assert.equal(page.opened.legs[0].line, 'U1');
+  // (the later ones by the keyboard: it goes to the first that is new in the list, not to one that is not listed)
+  page.answers = [() => ({ connections: [away('15:30')], also: [leaving('15:20')], later: null })];
+  await page.loadLaterConnections(true);
+  assert.equal(page.focused(), `journey ${panel.connectionKey(leaving('15:20'))}`);
+});
+
+test('the later connections from where the visitor is are asked for until the list has one of them, as many times as it fills itself at the most (#449)', async () => {
+  const away = (hhmm) => { const one = leaving(hhmm, 'S1'); Object.assign(one.legs[0].from, { station: 'b', lat: 49.45 - 900 / 111_320 }); return one; };
+  const asks = async (answers, { mine = 100, first = [leaving('14:20')] } = {}) => {
+    const page = fromWhereOneIs({ later: 1, connections: first });
+    page.list(mine);
+    const { selection } = page.state;
+    Object.assign(selection, { askedWith: page.askedWithNow(), seen: new Set(), filled: 4 });
+    if (mine) await page.at(100);
+    const asked = [];
+    page.answers = answers.map((connections, k) => (since) => { asked.push(since); assert.ok(selection.loadingLater); return { connections, later: k + 2 }; });
+    await page.loadLaterConnections(true);
+    assert.equal(selection.loadingLater, false);
+    return [asked, page.focused()];
+  };
+  const key = (one) => `journey ${panel.connectionKey(one)}`;
+  // (those of a stop that is too far are none to the visitor)
+  assert.deepEqual(await asks([[away('15:00')], [away('15:10')], [leaving('15:20')], [leaving('15:30')]]), [[1, 2, 3], key(leaving('15:20'))]);
+  assert.deepEqual(await asks([[away('15:00')], [away('15:10')], [away('15:20')], [away('15:30')], [leaving('15:40')]]), [[1, 2, 3, 4], null]);
+  // (where the list has only such ones, and where it is from the stop itself: the next ones as they are)
+  assert.deepEqual(await asks([[away('15:00')], [away('15:10')]], { first: [away('14:20')] }), [[1], key(away('15:00'))]);
+  assert.deepEqual(await asks([[away('15:00')], [away('15:10')]], { mine: false }), [[1], key(away('15:00'))]);
+});
+
+test('connections asked for with another longest walk begin anew, without what was listed before (#449)', () => {
+  const page = fromWhereOneIs({ connections: [leaving('14:30')], later: 9e9 });
+  page.list(100);
+  const { selection } = page.state;
+  const fresh = () => ({ from: { id: 'a' }, to: { id: 'z' }, connections: [leaving('14:00')], later: 2 });
+  assert.equal(page.askedWithNow(), '3 5 10');
+  Object.assign(selection, { askedWith: page.askedWithNow(), seen: new Set(['x']), filled: 3, laterBusy: true });
+  assert.equal(page.takeConnections(selection, fresh()).connections.length, 2);
+  assert.deepEqual([[...selection.seen], selection.filled, selection.laterBusy], [['x'], 3, false]);
+  page.state.walk = 20;
+  assert.equal(page.takeConnections(selection, fresh()).connections.length, 1);
+  assert.deepEqual([[...selection.seen], selection.filled, selection.askedWith], [[], 0, '3 5 20']);
+});
+
+test('what is said of the nearest stop is part of what a list is drawn anew for (#449)', async () => {
+  const page = fromWhereOneIs({ connections: [leaving('14:30')] });
+  page.list(860);
+  await page.at(860);
+  const { selection } = page.state;
+  const before = page.ownWalks(selection);
+  selection.mine = 100;
+  selection.here = null;
+  assert.notEqual(page.ownWalks(selection), before);
+});
+
+test('with another pace or longest walk the directions to choose from are asked for again, where a list has the stops close by (#449)', () => {
+  const source = withoutComments(read('app.js'));
+  const { selectionUrl } = vm.runInNewContext(`${part('const placeAsked = ', ';')};${part('function selectionUrl(', '\nasync function loadSelection(')}({ selectionUrl })`, { state: { lines: [], view: 'departures', board: null, change: 3, pace: 5, walk: 10 }, FIXED: false, URLSearchParams, encodeURIComponent, choiceValue: () => '' });
+  const asks = (selection, first = false) => selectionUrl({ type: 'station', id: 'a', near: true, ...selection }, false, first).includes('&directions=1');
+  assert.deepEqual([asks({}, true), asks({}), asks({ directionsAnew: true })], [true, false, true]);
+  assert.match(source, /if \(selection\.arrival \|\| selection\.near\) selection\.directionsAnew = true;/);
+  assert.match(source, /if \(data\.directions\) \{\s*delete selection\.directionsAnew;/);
 });
 
 test('while a list is open a rough position, as the one of the network in a tunnel, does not take the place of the last good one', async () => {
@@ -3157,12 +3322,12 @@ test('where the position is a rough one, or no stop is near it, a better one off
   await page.at(210, 10);
   assert.deepEqual([page.state.asking.own, page.state.asking.said, page.state.asking.around.length, page.chosen], ['offer', '', 0, null]);
   // (none within a walk; then in a town)
-  page.stops = [{ name: 'Weit', metres: 1900 }];
+  page.stops = [{ name: 'Weit', metres: 1950 }];
   page.askOwn(true);
   await new Promise((done) => setImmediate(done));
-  assert.equal(page.state.asking.said, 'place.none');
+  assert.equal(page.state.asking.said, 'place.none 30');
   await page.at(300);
-  assert.equal(page.state.asking.said, 'place.none');
+  assert.equal(page.state.asking.said, 'place.none 30');
   page.stops = [{ name: 'Halt', metres: 300 }];
   await page.at(1500);
   assert.deepEqual([page.state.asking.own, page.state.asking.said, page.chosen], ['offer', '', null]);

@@ -540,9 +540,8 @@ the vehicles are: on OpenStreetMap, in the import, and kept.
   platforms. It is looked for no further than 300 m beyond the length of the
   walk, which is what keeps it quick.
 - **Time and memory.** The stations of all of Germany have 5.1 million pairs
-  within 3.5 km of way, 1.1 million of them within the 1.3 km of a
-  connection. The import finds them in three minutes, or takes them from
-  `osm-walks.bin` (71 MB) in two seconds; the footpaths take five minutes to
+  within 3.5 km of way. The import finds them in three minutes, or takes
+  them from `osm-walks.bin` (71 MB) in two seconds; the footpaths take five minutes to
   read and 3.4 GB of memory, and the file with them is 540 MB. In the dataset
   the walks are 62 MB. The way of one walk takes 7 ms to find, one in ten
   more than 17 ms, the longest about 50 ms. For the default area it is
@@ -688,26 +687,39 @@ comes in, so each is looked for from three hours before that.
 - **Round by round.** The search (RAPTOR: Delling, Pajor and Werneck, 2012)
   goes round by round, one ride more in each, over routes whose trips keep
   their order. The import prepares only the [walks](#walks): the routes and
-  the hops between stations are laid out when the thread starts. A walk of a
-  connection is no longer than 1.3 km (`LONGEST_M`).
+  the hops between stations are laid out when the thread starts. No walk of a
+  connection is longer than the longest one the rider has set, 5 to 30
+  minutes at their pace (`reachOf`): of the walks of a station, nearest
+  first, a search takes those up to that far.
 - **What cannot arrive in time is left out.** Before a search, a lower bound
   of the time from every station to the destination: a search backwards over
   the shortest time of each hop between two stations, as planned or by the
-  live data, and the walks at the rider's pace, without the minutes to
-  change. A station from which the destination cannot be reached before the
-  best arrival found so far is not looked into. The bounds are kept for the
+  live data, and the walks at the rider's pace, up to the longest they want,
+  without the minutes to change. A station from which the destination cannot
+  be reached before the best arrival found so far is not looked into. The bounds are kept for the
   last four searches.
 - **Each connection from its latest departure.** A search back from the
   arrival finds the latest one can leave. It looks only at stations one
   could get to in time leaving no earlier than the latest departure found so
   far, by the same lower bounds from the start, and the search again from
   that departure is bounded by the arrival it has to match.
+- **For one who starts near the stop.** A connection that walks to another
+  stop first can take the place of one from the stop itself, but may be of
+  no use to a rider who is near the stop, not at it. An answer has those as
+  well, beside its connections (`also`,
+  [#449](https://github.com/xiidoz/netnou/issues/449)): where some of these
+  begin with a walk, a second search without any for the same time, and
+  where there are none, one with a first walk of up to twice the longest
+  one. Every question gets them, so that the server cannot tell the
+  questions of riders who are asking from where they are
+  ([The page](#the-page)).
 - **Time and memory.** For all of Germany (the feed of 14 December 2026) the
-  thread adds about 220 MB, 260 MB at most, and gives its first answer 1.5
+  thread adds about 300 MB and gives its first answer 1.5
   to 2.5 seconds after it starts. An answer of five connections takes 0.05
   to 0.4 seconds within a region or between two cities, up to 0.7 seconds
   from a village with few buses, and 1.7 to 2.6 seconds from Berlin to the
-  Black Forest.
+  Black Forest. About a quarter of that, on average, is for what it has
+  beside them.
 
 ## Failures and retries
 
@@ -1077,7 +1089,8 @@ otherwise a server would load a file written by older code:
   from now on, asked again every minute, as often as the realtime feed is
   fetched. The later ones a visitor has asked for stay after the new answer
   as they came (`mergeConnections`), unless they were for other minutes to
-  change or another walking pace; each day to come has its own heading. A
+  change, another walking pace or another longest walk; each day to come has
+  its own heading. A
   ride has its delay as the flag a vehicle has on the map, and the sign of a
   warning where one only catches it because it is late: without its delay
   less than a minute would be left to change to it, after the ride and the
@@ -1103,10 +1116,19 @@ otherwise a server would load a file written by older code:
   address is that of the connections from the stop, and only the step in the
   history knows that they are from where the visitor is (`mine`): whoever
   gets the link sees them from the stop, as the visitor does whose position is
-  not shown, or who is further than 1.5 km from it by then. A stop is near
-  enough within 1 km (`WALK_M`); where none is, or the position is a rough
-  one, the question says so and lists the nearest stops to choose from
-  (`startFrom`).
+  not shown, or who is further than 1.5 km from it by then, or half as far
+  again as it was when it was found (`placeOf`). The nearest stop is taken
+  also where it is a longer walk than the visitor wants, up to 30 minutes
+  ([#449](https://github.com/xiidoz/netnou/issues/449)): the list then says
+  so above the connections, and has none from a stop further still. Else it
+  has only connections that begin with a walk no longer than the longest one,
+  as counted from their place, and puts in what the answer has beside its
+  connections for that ([Connections](#connections)). Where none of those can
+  be reached any more, and no later one is found in four answers, it has
+  those from stops further away, up to 30 minutes, rather than none, and says
+  how far the nearest of these is. Where no
+  stop is as near as that, or the position is a rough one, the question says
+  so and lists the nearest stops to choose from (`startFrom`).
 - **An open connection** ([#430](https://github.com/xiidoz/netnou/issues/430)).
   A connection of the list opens with all its rides, as details at an address
   of their own (`connectionHead`, `connectionTimeline`): the stops where one

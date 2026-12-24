@@ -56,7 +56,7 @@ test('the trips of a stop sequence are one route in the order they leave; one th
   assert.deepEqual(journeys.tripsOfRoute(route('slow')).map((t) => timetable.tripId(t)), ['slow', 'next']);
 });
 
-test('stations with a way of no more than 1.3 km can be walked between, both ways, with the metres of the way', async () => {
+test('stations can be walked between as far as the walks are kept, both ways, with the metres of the way, nearest first', async () => {
   // B has two platforms; Z's own point is 1.2 km north of B, its platform 879 m from B2;
   // F is 1.08 km from B2; E, 557 m south of B1, is only arrived at
   const timetable = await network({
@@ -72,10 +72,11 @@ test('stations with a way of no more than 1.3 km can be walked between, both way
   const journeys = new Journeys(timetable);
   const station = (id) => timetable.stopIndex.get(id);
   const walks = (id) => Object.fromEntries(journeys.walksOf(station(id)).map((walk) => [timetable.stops.id.get(walk.station), walk.metres]));
-  assert.deepEqual(walks('B'), { E: 724, Z: 1143 });
-  assert.deepEqual(walks('Z'), { F: 260, B: 1143 });
-  assert.deepEqual(walks('E'), { B: 724 });
-  assert.deepEqual(walks('A'), {});
+  assert.deepEqual(walks('B'), { E: 724, Z: 1143, F: 1404, A: 2894 });
+  assert.deepEqual(walks('Z'), { F: 260, B: 1143, E: 1895 });
+  assert.deepEqual(walks('E'), { B: 724, Z: 1895, F: 2157, A: 2171 });
+  assert.deepEqual(walks('D'), {});
+  assert.deepEqual(journeys.walksOf(station('E')).map(({ metres }) => metres), [724, 1895, 2157, 2171]);
 });
 
 const clock = (epoch) => `${localClock(epoch).slice(0, 2)}:${localClock(epoch).slice(2)}`;
@@ -92,8 +93,8 @@ function said(timetable, journey) {
 }
 
 /** The search's answer with the earliest arrival, in words. */
-function fastest(timetable, journeys, { from, to, since, change = 60, pace = 5, realtime = null }) {
-  const found = journeys.search({ from: timetable.stopIndex.get(from), to: timetable.stopIndex.get(to), since: at(since), change, pace, realtime });
+function fastest(timetable, journeys, { from, to, since, change = 60, pace = 5, longest = 30, realtime = null }) {
+  const found = journeys.search({ from: timetable.stopIndex.get(from), to: timetable.stopIndex.get(to), since: at(since), change, pace, longest, realtime });
   return found.length ? said(timetable, found.at(-1)) : null;
 }
 
@@ -138,6 +139,27 @@ test('a change with a walk takes the walk and then the minutes to change; a walk
   assert.equal(fastest(timetable, journeys, { from: 'B', to: 'W', since: '08:10', change: 600 }), 'walk B Z 9, X Z1 08:20 W 09:00');
   // (at the end likewise)
   assert.equal(fastest(timetable, journeys, { from: 'A', to: 'Z', since: '07:55', change: 600 }), '4 A 08:00 B 08:10, walk B Z 9');
+});
+
+test('no walk of a connection is longer than the longest one set: not at the start, for a change, nor at the end (#449)', async () => {
+  // Z1, the platform of Z, is 724 m on foot from B: 9 minutes at 5 km/h, 11 at 4, 15 at 3
+  const timetable = await network({
+    stops: { A: 49.40, B: 49.42, Z: [49.4308], Z1: [49.4250, 'Z'], W: 49.50 },
+    trips: [['4', 'a1', ['A 08:00', 'B 08:10']], ['X', 'x1', ['Z1 08:30', 'W 09:00']]],
+  });
+  // (in the order from the shortest on, of one search: what it keeps of a question is not taken for one with other walks)
+  const journeys = new Journeys(timetable);
+  for (const [pace, first] of [[5, 10], [4, 15], [3, 15]]) {
+    for (const longest of [5, 10, 15, 20, 30]) {
+      const walk = `walk B Z ${{ 5: 9, 4: 11, 3: 15 }[pace]}`;
+      const asked = { since: '07:55', pace, longest };
+      const found = [['A', 'W'], ['B', 'W'], ['A', 'Z']].map(([from, to]) => fastest(timetable, journeys, { ...asked, from, to }));
+      assert.deepEqual(found, longest < first ? [null, null, null] : [`4 A 08:00 B 08:10, ${walk}, X Z1 08:30 W 09:00`, `${walk}, X Z1 08:30 W 09:00`, `4 A 08:00 B 08:10, ${walk}`], `${longest} min at ${pace} km/h`);
+    }
+  }
+  // (10 minutes where a question says none)
+  const asked = { from: timetable.stopIndex.get('B'), to: timetable.stopIndex.get('W'), since: at('07:55'), change: 60 };
+  assert.deepEqual([5, 4].map((pace) => journeys.connections({ ...asked, pace }).connections.length), [1, 0]);
 });
 
 test('live data: a late feeder misses its change; a late trip is taken though its timetable time had passed, and one now leaving before it first', async () => {
@@ -242,9 +264,10 @@ test('riding on in the same vehicle, the next trip of its block, is no change an
 });
 
 /** The connections of an answer, in words. */
-function connections(timetable, journeys, { from, to, since, change = 60, pace = 5, realtime = null }) {
-  const answer = journeys.connections({ from: timetable.stopIndex.get(from), to: timetable.stopIndex.get(to), since: typeof since === 'number' ? since : at(since), change, pace, realtime });
-  return { ...answer, said: answer.connections.map((connection) => said(timetable, connection)) };
+function connections(timetable, journeys, { from, to, since, change = 60, pace = 5, longest = 30, realtime = null }) {
+  const answer = journeys.connections({ from: timetable.stopIndex.get(from), to: timetable.stopIndex.get(to), since: typeof since === 'number' ? since : at(since), change, pace, longest, realtime });
+  const inWords = (list) => list.map((connection) => said(timetable, connection));
+  return { ...answer, said: inWords(answer.connections), beside: inWords(answer.also) };
 }
 
 test('a connection with one change more is offered as well only where it arrives at least 10 minutes earlier', async () => {
@@ -416,6 +439,107 @@ test('where the destination is a walk away, no connection has one walk as far, n
   assert.deepEqual(both.said, ['4 A 08:20 A2 08:22']);
 });
 
+test('where the destination is a longer walk away than the longest one set, it is not offered, nor a connection one walks as far for (#449)', async () => {
+  const timetable = await network({
+    // (A2 is 16 minutes from A; N is 8 from A2, M 8 from A)
+    stops: { A: 49.40, M: 49.4043, N: 49.4047, A2: 49.4090 },
+    trips: [['4', 't1', ['A 08:20', 'A2 08:22']], ['5', 'n1', ['A 08:05', 'N 08:07']], ['6', 'm1', ['M 08:32', 'N 08:34']]],
+  });
+  const journeys = new Journeys(timetable);
+  const asked = { from: 'A', to: 'A2', since: '08:00' };
+  const answer = connections(timetable, journeys, { ...asked, longest: 10 });
+  assert.equal(answer.walk, null);
+  // (and not M's bus with a walk of 8 minutes before and after it: as far as all the way)
+  assert.deepEqual(answer.said, ['5 A 08:05 N 08:07, walk N A2 8', '4 A 08:20 A2 08:22']);
+  const further = connections(timetable, journeys, { ...asked, longest: 20 });
+  assert.deepEqual(further.walk, { metres: 1303, seconds: 960 });
+  assert.deepEqual(further.said, answer.said);
+});
+
+test('where nothing goes to a destination a walk away, the walk is given though it is longer than the longest one set, up to half an hour (#449)', async () => {
+  // (A2 is 16 minutes from A, A3 31)
+  const timetable = await network({ stops: { A: 49.40, A2: 49.4090, A3: 49.4178 }, trips: [['4', 't1', ['A2 08:20', 'A 08:22']], ['5', 't2', ['A3 08:20', 'A 08:23']]] });
+  const journeys = new Journeys(timetable);
+  const walk = (to, more = {}) => connections(timetable, journeys, { from: 'A', to, since: '08:00', longest: 5, ...more }).walk;
+  assert.deepEqual(walk('A2'), { metres: 1303, seconds: 960 });
+  assert.equal(walk('A3'), null);
+  assert.equal(walk('A3', { pace: 6 }).seconds, 1560);
+});
+
+test('beside connections that begin with a walk, those without one that leave in the same time: who starts elsewhere may not get to the other stop (#449)', async () => {
+  // (T is 8 minutes from S; by its fast tram one leaves S later than by the bus from S, and is there sooner)
+  const stops = { S: 49.40, T: 49.4045, G: 49.50 };
+  const hours = ['08', '09', '10', '11', '12', '13', '14'];
+  const buses = hours.map((hh) => ['5', `s${hh}`, [`S ${hh}:10`, `G ${hh}:50`], { service: 'MO' }]);
+  const trams = hours.map((hh) => ['4', `t${hh}`, [`T ${hh}:20`, `G ${hh}:40`], { service: 'MO' }]);
+  const timetable = await network({ stops, trips: [...buses, ...trams] });
+  const journeys = new Journeys(timetable);
+  const asked = { from: 'S', to: 'G', since: '08:05', longest: 10 };
+  const answer = connections(timetable, journeys, asked);
+  assert.deepEqual(answer.said, ['08', '09', '10', '11', '12'].map((hh) => `walk S T 8, 4 T ${hh}:20 G ${hh}:40`));
+  assert.equal(answer.later, at('12:13'));
+  // (not the bus at 13:10, which leaves after the last of them)
+  assert.deepEqual(answer.beside, ['08', '09', '10', '11', '12'].map((hh) => `5 S ${hh}:10 G ${hh}:50`));
+  // where fewer are left (they run on Mondays only), those of all the 24 hours
+  const last = connections(timetable, journeys, { ...asked, since: '13:05' });
+  assert.equal(last.later, null);
+  assert.deepEqual(last.beside, ['5 S 13:10 G 13:50', '5 S 14:10 G 14:50']);
+  // one that is listed is not there twice, and without a first walk there is nothing to add
+  const quick = await network({ stops, trips: [['5', 'q', ['S 08:12', 'G 08:30'], { service: 'MO' }], ...trams.slice(0, 1), ...buses.slice(1, 2), ...trams.slice(1, 2)] });
+  const both = connections(quick, new Journeys(quick), asked);
+  assert.deepEqual(both.said, ['5 S 08:12 G 08:30', 'walk S T 8, 4 T 09:20 G 09:40']);
+  assert.deepEqual(both.beside, ['5 S 09:10 G 09:50']);
+  const short = connections(timetable, journeys, { ...asked, longest: 5 });
+  assert.deepEqual([short.said.length, short.beside], [5, []]);
+});
+
+test('where nothing goes within the longest walk, the connections that begin with one up to twice as long, of half an hour at the most, are there beside them (#449)', async () => {
+  // (T is 14 minutes from S, U 16 from T: a change there is no first walk)
+  const timetable = await network({
+    stops: { S: 49.40, T: 49.4080, U: 49.4170, G: 49.50, H: 49.55 },
+    trips: [['4', 't1', ['T 08:20', 'G 08:40']], ['5', 's1', ['G 08:20', 'S 08:40']], ['6', 'u1', ['U 08:40', 'H 09:00']]],
+  });
+  const journeys = new Journeys(timetable);
+  const answer = (longest, to = 'G') => {
+    const { said, beside, later } = connections(timetable, journeys, { from: 'S', to, since: '08:00', longest });
+    return [said, beside, later];
+  };
+  assert.deepEqual(answer(10), [[], ['walk S T 14, 4 T 08:20 G 08:40'], null]);
+  assert.deepEqual(answer(5), [[], [], null]);
+  assert.deepEqual(answer(20), [['walk S T 14, 4 T 08:20 G 08:40'], [], null]);
+  // (U is 30 minutes from S: with 15, twice as long; with 10 not, nor by a walk from T)
+  assert.deepEqual(answer(15, 'H'), [[], ['walk S U 30, 6 U 08:40 H 09:00'], null]);
+  assert.deepEqual(answer(10, 'H'), [[], [], null]);
+});
+
+test('leaving as late as one can: by no walk that is too long, at the start, for a change, or at the end (#449)', async () => {
+  // (to B early or late, for the same bus on; T is 8 minutes from S, F from E, and E2 from G)
+  const stops = { S: 49.40, T: 49.4045, B: 49.45, E: 49.43, F: 49.4345, E2: 49.4955, G: 49.50 };
+  const trips = [['5', 'b1', ['S 08:10', 'B 08:15']], ['5', 'b2', ['S 08:25', 'B 08:30']], ['6', 'g1', ['B 08:40', 'G 08:50']]];
+  const others = {
+    start: [['4', 'x1', ['T 08:45', 'G 08:49']]],
+    change: [['4', 'x1', ['S 08:30', 'E 08:32']], ['4', 'x2', ['F 08:44', 'G 08:49']]],
+    end: [['4', 'x1', ['S 08:30', 'E2 08:35']]],
+  };
+  for (const [where, more] of Object.entries(others)) {
+    const timetable = await network({ stops, trips: [...trips, ...more] });
+    const journeys = new Journeys(timetable);
+    const asked = { from: 'S', to: 'G', since: '08:05' };
+    assert.equal(connections(timetable, journeys, { ...asked, longest: 5 }).said[0], '5 S 08:25 B 08:30, 6 B 08:40 G 08:50', where);
+    const further = connections(timetable, journeys, { ...asked, longest: 10 });
+    assert.match(further.said[0], /walk/, where);
+    // (and beside it, where the walk is the first)
+    if (where === 'start') assert.equal(further.beside[0], '5 S 08:25 B 08:30, 6 B 08:40 G 08:50');
+  }
+  // where only a longer first walk gets one anywhere (T is 14 minutes from S), the walk for a change is no longer for that (F is 14 from E)
+  const timetable = await network({
+    stops: { S: 49.40, T: 49.4080, B: 49.45, E: 49.43, F: 49.4380, G: 49.50 },
+    trips: [['5', 'b1', ['T 08:20', 'B 08:25']], ['5', 'b2', ['T 08:35', 'B 08:40']], ['6', 'g1', ['B 08:50', 'G 09:00']], ['4', 'x1', ['T 08:40', 'E 08:42']], ['4', 'x2', ['F 08:57', 'G 08:59']], ['7', 's1', ['G 08:20', 'S 08:40']]],
+  });
+  const only = connections(timetable, new Journeys(timetable), { from: 'S', to: 'G', since: '08:00', longest: 10 });
+  assert.deepEqual([only.said, only.beside[0]], [[], 'walk S T 14, 5 T 08:35 B 08:40, 6 B 08:50 G 09:00']);
+});
+
 test('to a stop at the very place, the rides without a walk stay', async () => {
   const timetable = await network({ stops: { A: 49.40, A2: 49.40, B: 49.42 }, trips: [['4', 'a1', ['A 08:10', 'B 08:20', 'A2 08:30']]] });
   const answer = connections(timetable, new Journeys(timetable), { from: 'A', to: 'A2', since: '08:00' });
@@ -477,7 +601,7 @@ test('a ride says where its stop has the line\'s name in two kinds, for a badge 
 test('where the destination is a walk away, the answer gives the walk in minutes', async () => {
   const timetable = await network({ stops: { A: 49.40, A2: 49.4054 }, trips: [['4', 'a1', ['A 08:10', 'A2 08:12']]] });
   const result = new Journeys(timetable).connections({ from: timetable.stopIndex.get('A2'), to: timetable.stopIndex.get('A'), since: at('08:00'), change: 60, pace: 5, realtime: null });
-  assert.deepEqual(answerOf(timetable, result, at('08:00')), { now: at('08:00'), connections: [], walk: { metres: 780, minutes: 10 }, later: null });
+  assert.deepEqual(answerOf(timetable, result, at('08:00')), { now: at('08:00'), connections: [], also: [], walk: { metres: 780, minutes: 10 }, later: null });
 });
 
 test('a station is asked for by its id; a platform, or an id the timetable does not have, is no station', async () => {

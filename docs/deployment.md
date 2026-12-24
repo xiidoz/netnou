@@ -283,10 +283,10 @@ Worth watching:
   keeps nothing of either. Where the report is to say whether the page
   started, it holds them in memory until that is known, for 30 seconds at
   most
-  ([Counting visits](configuration.md#counting-visits)). The page stores ten settings in the browser's
+  ([Counting visits](configuration.md#counting-visits)). The page stores eleven settings in the browser's
   `localStorage` (`netnou.lang`, `netnou.theme`, `netnou.flags`,
   `netnou.hiddenModes`, `netnou.colorBy`, `netnou.view`, `netnou.times`,
-  `netnou.clock`, `netnou.change`, `netnou.pace`), whether it has shown its one tip
+  `netnou.clock`, `netnou.change`, `netnou.pace`, `netnou.walk`), whether it has shown its one tip
   (`netnou.tipped`), whether the visitor wants no more offers of the browser's
   language (`netnou.offerLanguage`), the stops and lines the visitor made favourites
   (`netnou.favourites`: their names, places, modes and operators, and the
