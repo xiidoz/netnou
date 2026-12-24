@@ -8,7 +8,9 @@ This file is written by
 messages when a release is made. Do not edit it by hand; see
 [Releases](CONTRIBUTING.md#releases).
 
-## [0.35.0](https://github.com/xiidoz/netnou/compare/v0.34.0...v0.35.0) (2026-12-24)
+## [0.35.0](https://github.com/xiidoz/netnou/compare/v0.34.0...v0.35.0) – The Connections Release
+
+Riders now find connections from a stop, or to it from where they are, with changes, live delays and walks along streets and footpaths up to a length they set, and open one with its whole way on the map. Stops opened from a trip list departures from its arrival. Operators' servers import once more for footpaths, needing more disk.
 
 
 ### Features
