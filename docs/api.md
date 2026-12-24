@@ -859,7 +859,8 @@ only where it goes on from there to a stop that is neither the station nor
 one of them, as a town bus that loops back to where it started does, and only from the nearest of the
 station and those stops where it does so: from where it needs the shortest
 walk. Each departure of
-such a stop has `stop`, the name of its stop, and `walk`, the walk there as
+such a stop has `stop`, the name of its stop, `station`, the id of it, `at`,
+where it is as `[lat, lon]`, and `walk`, the walk there as
 `{ metres, minutes }`, as a walk of [`/api/journeys`](#get-apijourneys) to it
 has them. While the arrival is `ahead`, the list has those that leave
 once the rider has walked there from `start`, so that the `change` minutes
