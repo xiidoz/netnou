@@ -309,7 +309,7 @@ export default {
   'arrival.short': 'лише {count} хв',
   'arrival.missed': 'не встигнути',
   'arrival.by': 'на {count} хв',
-  'arrival.onArrival': 'під час прибуття',
+  'arrival.onArrival': 'під час\nприбуття',
   'arrival.none': 'Немає відправлень протягом 24 годин після прибуття.',
   'arrival.said': { one: '{count} хвилина на пересадку', few: '{count} хвилини на пересадку', many: '{count} хвилин на пересадку', other: '{count} хвилини на пересадку' },
   'arrival.shortSaid': { one: 'лише {count} хвилина на пересадку', few: 'лише {count} хвилини на пересадку', many: 'лише {count} хвилин на пересадку', other: 'лише {count} хвилини на пересадку' },

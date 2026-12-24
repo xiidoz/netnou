@@ -308,7 +308,7 @@ export default {
   'arrival.short': 'dak {count} tu',
   'arrival.missed': 'imekosekana',
   'arrival.by': 'kwa dak {count}',
-  'arrival.onArrival': 'wakati wa kuwasili',
+  'arrival.onArrival': 'wakati wa\nkuwasili',
   'arrival.none': 'Hakuna safari ndani ya saa 24 baada ya kuwasili.',
   'arrival.said': { one: 'dakika {count} za kubadilisha', other: 'dakika {count} za kubadilisha' },
   'arrival.shortSaid': { one: 'dakika {count} tu za kubadilisha', other: 'dakika {count} tu za kubadilisha' },

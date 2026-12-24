@@ -305,7 +305,7 @@ export default {
   'arrival.title': 'Teacht',
   'arrival.least': '{count} nóim. ar a laghad',
   'arrival.change': 'le hathrú',
-  'arrival.short': 'gan ach {count} nóim.',
+  'arrival.short': 'gan ach\n{count} nóim.',
   'arrival.missed': 'caillte',
   'arrival.by': 'faoi {count} nóim.',
   'arrival.onArrival': 'ar theacht',

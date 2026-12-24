@@ -1321,7 +1321,9 @@ summary.days-head .icon { align-self: center; width: 20px; height: 20px; color: 
 /* A list from a trip's arrival at the stop (#428, departureLists in panel.js). On the right of a departure the minutes
    to change over what they are; a departure the trip misses in one line, a finger high, in grey: "missed" over by
    how much, also one from a stop close by (after .merged, as strong). */
-.row.departure .minutes.change { display: grid; justify-items: end; line-height: 1.15; }
+/* (the column is as wide as the longest line in the list, so a long text says itself where it breaks, #434: with a max-width
+   it would break as well, but the column would stay as wide as that, wider than the lines that are left) */
+.row.departure .minutes.change { display: grid; justify-items: end; text-align: end; line-height: 1.15; white-space: pre; }
 .row.departure .minutes.change small { color: var(--text-muted); font-size: 12px; font-weight: 400; }
 .row.departure.missed { grid-template-rows: auto; min-height: 44px; padding-block: 2px; }
 .row.departure.missed > :is(.badge, .name, .minutes) { grid-row: 1; }
