@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
+import { FootpathsAround } from '../public/footpaths.js';
 import { writeDataset } from '../server/lib/dataset.js';
 import { FOOT_KEYS, Footpaths, buildFootpaths, footWay } from '../server/lib/footpaths.js';
 import { readPbfWays } from '../server/lib/osmpbf.js';
@@ -198,4 +199,141 @@ test('when the kept footpaths are replaced, ways are looked for on the new ones'
   // … and there is none without them
   fs.rmSync(file);
   assert.equal(walk(footpaths, [10, 20], [500, 0]), null);
+});
+
+// ---- as a page loads them, for the walk from where its visitor is ----
+
+/** The footpaths within `radius` metres of a place, as the page has them once they are sent. */
+const sent = (footpaths, [north, east], radius, { most, stops = [] } = {}) => {
+  const middle = at(north, east);
+  const units = (degrees, from) => Math.round((degrees - from) * 1e5);
+  const list = stops.map((places) => places.flatMap((spot) => [units(at(...spot).lat, middle.lat), units(at(...spot).lon, middle.lon)]));
+  return new FootpathsAround(JSON.parse(JSON.stringify({ at: [middle.lat, middle.lon], ...footpaths.within(middle, radius, most), stops: list })));
+};
+/** The walk from one place to another on them. */
+const walked = (around, from, to, limit = 3000) => around.walks(at(...from), [at(...to)], limit)[0];
+
+test('a page finds the same ways on the footpaths it is sent as the server does', () => {
+  const footpaths = kept([extract(CANAL.nodes, CANAL.ways)]);
+  const around = sent(footpaths, [400, 200], 2000);
+  const over = walked(around, [10, 20], [30, 390]);
+  near(over.metres, walk(footpaths, [10, 20], [30, 390]).metres, 3);
+  // (from the place itself to the stop, over the bridge)
+  assert.equal(over.path.length, 16);
+  const [south, west] = place(10, 20);
+  near((over.path[0] - south) * 111_320, 0, 1.2);
+  near((over.path[1] - west) * 72_370, 0, 1.2);
+  near((Math.max(...over.path.filter((_, i) => i % 2 === 0)) - place(1050, 0)[0]) * 111_320, 0, 1.2);
+  // several stops at once, each with its own; and asked again from another place
+  const all = around.walks(at(100, 5), [at(-100, 5), at(300, 5), at(30, 390)], 3000);
+  all.forEach(({ metres }, i) => near(metres, [210, 210, 5 + 900 + BRIDGE + 970 + 10][i], 3));
+  near(walked(around, [300, 5], [500, 5]).metres, 210);
+});
+
+test('a page knows where the footpaths it has say nothing: beside them, beyond them, and of a way that may lead around them', () => {
+  const footpaths = kept([extract(CANAL.nodes, CANAL.ways)]);
+  const all = sent(footpaths, [400, 200], 2000);
+  // no footpath within 100 m of the visitor, or of the stop
+  assert.equal(walked(all, [500, 200], [500, 5]), undefined);
+  assert.equal(walked(all, [500, 5], [500, 200]), undefined);
+  // too far, and surely so
+  assert.equal(walked(all, [10, 20], [30, 390], 2300), null);
+  // (the streets go on beyond the edge, and are there up to their next node)
+  near(walked(sent(footpaths, [0, 200], 700), [10, 5], [-150, 5]).metres, 170, 3);
+  // without the bridge: 700 m around the middle, of which the visitor is 200 m away and the stop 192 m. A way
+  // outside of them is 1,008 m at the least
+  const part = sent(footpaths, [0, 200], 700);
+  assert.equal(walked(part, [10, 5], [30, 390], 900), null);
+  const { least, ...rest } = walked(part, [10, 5], [30, 390]);
+  near(least, 1400 - Math.hypot(10, 195) - Math.hypot(30, 190), 2);
+  assert.deepEqual(rest, {});
+  // (one that is outside of them)
+  assert.equal(walked(part, [10, 5], [990, 5]), undefined);
+  assert.equal(walked(part, [990, 5], [10, 5]), undefined);
+  // none at all, as without OpenStreetMap
+  assert.equal(walked(new FootpathsAround({ at: [49.45, 11.07], radius: 2000, nodes: [], links: { from: [], to: [], points: [] }, steps: [], stops: [] }), [0, 0], [30, 30]), undefined);
+});
+
+test('to a whole stop one walks to its nearest platform, to one of its platforms to that', () => {
+  const footpaths = kept([extract(CANAL.nodes, CANAL.ways)]);
+  // a stop in the middle of the water, with a platform on either side; and one of a single place
+  const around = sent(footpaths, [400, 200], 2000, { stops: [[[300, 200], [300, 10], [300, 390]], [[600, 5]]] });
+  const to = (north, east, whole) => around.walks(at(100, 0), [{ ...at(north, east), whole }], 3000)[0]?.metres;
+  near(to(300, 200, true), 210, 3);
+  assert.equal(to(300, 200, false), undefined);
+  near(to(300, 390, false), 900 + BRIDGE + 700 + 10, 3);
+  near(to(600, 5, true), 505, 3);
+  // (one the footpaths come without counts as the place it is)
+  near(to(700, 5, true), 605, 3);
+});
+
+test('where there are more footpaths than a page is to load, it gets those closer by, and is told how far they go', () => {
+  const nodes = {}; // a street with a turning every 50 m
+  const ways = [];
+  for (let i = 0; i <= 40; i++) {
+    nodes[2 * i + 1] = [50 * i, 0];
+    nodes[2 * i + 2] = [50 * i, 20];
+    ways.push([[2 * i + 1, 2 * i + 2], { highway: 'footway' }]);
+  }
+  ways.push([Object.keys(nodes).filter((id) => id % 2).map(Number), { highway: 'residential' }]);
+  const footpaths = kept([extract(nodes, ways)]);
+  assert.equal(footpaths.within(at(1000, 0), 1500).radius, 1500);
+  const few = footpaths.within(at(1000, 0), 1500, 42);
+  // (42 of them are within 549 m, and those on the footpaths up to 100 m further come along)
+  near(few.radius, 549, 2);
+  assert.ok(few.nodes.length / 2 < 60, String(few.nodes.length / 2));
+  assert.ok(walked(sent(footpaths, [1000, 0], 1500, { most: 42 }), [900, 5], [1200, 5]));
+  assert.equal(new Footpaths(path.join(dir, 'none.bin')).within(at(0, 0), 1000), null);
+});
+
+test('on a town of many ways the page and the server agree, and a page with a part of them never says that a walk is shorter than it is', () => {
+  let seed = 7;
+  const random = () => {
+    seed = (seed * 48_271) % 2_147_483_647;
+    return seed / 2_147_483_647;
+  };
+  // 30 by 30 crossings about 90 m apart, a third of the streets between them missing, some with a bend
+  const nodes = {};
+  const ways = [];
+  const id = (r, c) => 1 + r * 30 + c;
+  for (let r = 0; r < 30; r++) for (let c = 0; c < 30; c++) nodes[id(r, c)] = [90 * r + 40 * random(), 90 * c + 40 * random()];
+  let bend = 1000;
+  for (let r = 0; r < 30; r++) {
+    for (let c = 0; c < 30; c++) {
+      for (const [r2, c2] of [[r + 1, c], [r, c + 1]]) {
+        if (r2 > 29 || c2 > 29 || random() < 0.33) continue;
+        const [from, to] = [nodes[id(r, c)], nodes[id(r2, c2)]];
+        const bent = random() < 0.3;
+        if (bent) nodes[++bend] = [(from[0] + to[0]) / 2 + 30 * random(), (from[1] + to[1]) / 2 + 30 * random()];
+        ways.push([[id(r, c), ...(bent ? [bend] : []), id(r2, c2)], { highway: 'residential' }]);
+      }
+    }
+  }
+  const footpaths = kept([extract(nodes, ways)], { least: 20 });
+  const [whole, part] = [3000, 800].map((radius) => sent(footpaths, [1350, 1350], radius));
+  // (which footpath a place is on may be up to the last metre, and the page has the places to a metre)
+  const said = { same: 0, tie: 0, part: 0, least: 0, none: 0, nothing: 0 };
+  for (let i = 0; i < 150; i++) {
+    const [from, to] = [0, 1].map(() => [1350 + 1300 * (random() - 0.5), 1350 + 1300 * (random() - 0.5)]);
+    const truth = walk(footpaths, from, to, 1500);
+    // (about as long as the longest: the places of the page, to a metre, may put it on the other side)
+    if (truth?.metres > 1490) continue;
+    const all = walked(whole, from, to, 1500);
+    if (truth) {
+      if (all && Math.abs(all.metres - truth.metres) <= 5) said.same++;
+      else said.tie++;
+    } else assert.ok(!all || all.metres > 1490, JSON.stringify([from, to, all]));
+    const some = walked(part, from, to, 1500);
+    if (some?.metres) {
+      assert.ok(some.metres >= Math.min(all.metres, truth?.metres ?? Infinity) - 5, JSON.stringify([from, to, some.metres, truth?.metres]));
+      said.part++;
+    } else if (some?.least) {
+      assert.ok(!truth || some.least <= truth.metres + 5);
+      said.least++;
+    } else if (some === null) {
+      assert.equal(truth, null);
+      said.none++;
+    } else said.nothing++;
+  }
+  assert.ok(said.same > 80 && said.part > 60 && said.nothing > 5 && said.tie < 3, JSON.stringify(said));
 });

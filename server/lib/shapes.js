@@ -11,10 +11,11 @@ import { Numbers, readDataset, readDatasetHead, writeDataset } from './dataset.j
 import { download, publicUrl, reason } from './files.js';
 import { FOOTPATHS_FILE, FOOTPATHS_VERSION, FOOT_KEYS, Footpaths, buildFootpaths, footWay } from './footpaths.js';
 import { giveBack } from './memory.js';
-import { MAIN, NETS, NETWORKS_VERSION, Network, ROADS_AT_ONCE, TILE, buildNetworks, classifyWay, partOf, simplify, tilesOf, windowOf } from './network.js';
+import { MAIN, NETS, NETWORKS_VERSION, Network, ROADS_AT_ONCE, TILE, buildNetworks, classifyWay, partOf, tilesOf, windowOf } from './network.js';
 import { giveBackReading, readPbfBoundaries, readPbfWays } from './osmpbf.js';
 import { NET_OF_MODE, hopKey, routeMode } from './timetable.js';
 import { BORDER_LEVELS, readTowns, townsAmong, writeTowns } from './towns.js';
+import { simplify } from '../../public/footpaths.js';
 
 // snapRadius: how far a stop may be from its road/track (rail stops are often
 // the station centre). snapPenalty: cost per metre of that offset.
