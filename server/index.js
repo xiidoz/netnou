@@ -90,7 +90,6 @@ const feed = new FeedUpdater({
     const footpaths = new Footpaths(path.join(config.dataDir, FOOTPATHS_FILE));
     walkWays = new WalkWays(footpaths, next.stops);
     ownWalks = new OwnWalks(footpaths, next);
-    footpathsKept.clear();
     // Trip ids are only valid within one feed version.
     realtime.reset();
     journeys.reset();
@@ -160,8 +159,10 @@ function takes(accepted, coding) {
  * A body that is sent again and again, with its compressed forms, each made
  * once: gzip when it is first asked for, Brotli from then on beside the
  * requests. Until that is there, a browser that takes Brotli gets gzip.
+ * @param seldom whether many such bodies are sent no more than once: Brotli,
+ *   which takes a second of work for a large one, is made for the second
  */
-function keep(body) {
+function keep(body, { seldom = false } = {}) {
   let gzipped = null;
   let smallest = null; // with Brotli; false while it is being made, and for good if that fails
   return {
@@ -170,7 +171,8 @@ function keep(body) {
     pick(accepted) {
       if (takes(accepted, 'br')) {
         if (smallest) return ['br', smallest];
-        if (smallest === null) {
+        if (seldom) seldom = false;
+        else if (smallest === null) {
           smallest = false;
           brotli(body, (err, packed) => {
             if (!err) smallest = packed;
@@ -897,33 +899,14 @@ function searchList() {
   return searchCache;
 }
 
-// The footpaths around the squares asked for last (api/footpaths), up to so
-// many, each of some 300 kB and as much again compressed: put together from
-// thousands of them, and the same for everybody there.
-const FOOTPATHS_KEPT = 30;
-const footpathsKept = new Map();
-
-function footpathsAround(square, reach) {
-  const key = `${square} ${reach}`;
-  let answer = footpathsKept.get(key);
-  footpathsKept.delete(key);
-  if (!answer) {
-    const body = Buffer.from(JSON.stringify(ownWalks.around(square, reach)));
-    answer = { body, etag: `"${crypto.createHash('sha1').update(body).digest('hex').slice(0, 16)}"`, packed: null };
-    if (footpathsKept.size >= FOOTPATHS_KEPT) footpathsKept.delete(footpathsKept.keys().next().value);
-  }
-  footpathsKept.set(key, answer);
-  return answer;
-}
-
-/** Sends an answer that is kept, { body, etag, packed }, or says that the browser has it. */
-function sendKept(req, res, answer) {
+/** Sends an answer that is kept, { body, etag }, or says that the browser has it. @param options as keep takes them */
+function sendKept(req, res, answer, options) {
   const headers = { ETag: answer.etag, 'Cache-Control': 'no-cache', ...NOT_LISTED };
   if (etagMatches(req, answer.etag)) {
     res.writeHead(304, { ...headers, Vary: 'Accept-Encoding' });
     return res.end();
   }
-  return send(req, res, 200, MIME['.json'], answer.body, headers, (answer.packed ??= keep(answer.body)));
+  return send(req, res, 200, MIME['.json'], answer.body, headers, (answer.packed ??= keep(answer.body, options)));
 }
 
 // The stations the search suggests before anything is typed, for the first
@@ -1122,7 +1105,7 @@ function handleApi(req, res, url) {
     case '/api/footpaths': {
       const [lat, lon] = parsePlace(url.searchParams.get('at')) ?? [];
       if (!(Math.abs(lat) < 90 && Math.abs(lon) <= 180)) return sendJson(req, res, 400, { error: 'at is needed' });
-      return sendKept(req, res, footpathsAround(squareOf({ lat, lon }), reachStep(Number(url.searchParams.get('reach')))));
+      return sendKept(req, res, ownWalks.answer(squareOf({ lat, lon }), reachStep(Number(url.searchParams.get('reach')))), { seldom: true });
     }
 
     // The vehicles of one line that are under way. A line is named as

@@ -20,19 +20,19 @@ function answers(list) {
     stops.lon.push(lon);
     return stops.lat.push(lat) - 1;
   };
-  const own = new Map();
+  const platformsOf = new Map();
   const stations = list.map(([spot, platforms], i) => {
     const { lat, lon } = at(...spot);
-    own.set(add(spot), platforms.map(add));
+    platformsOf.set(add(spot), platforms.map(add));
     return { id: `s${i}`, lat: Math.round(lat * 1e5) / 1e5, lon: Math.round(lon * 1e5) / 1e5 };
   });
-  const numbers = [...own.keys()];
+  const numbers = [...platformsOf.keys()];
   const timetable = {
     stations,
     stops,
     stationService: list.map(([, , none]) => (none ? 0 : 5)),
     stopIndex: { get: (id) => numbers[Number(id.slice(1))] },
-    platformsOf: (station) => own.get(station),
+    platformsOf: (station) => platformsOf.get(station),
   };
   const footpaths = {
     within(middle, radius, most) {
@@ -40,7 +40,8 @@ function answers(list) {
       return { radius: Math.min(radius, 9000), nodes: [1, 2], links: { from: [], to: [], points: [] }, steps: [] };
     },
   };
-  return { asked, of: (reach) => new OwnWalks(footpaths, timetable).around([49.45, 11.07], reach) };
+  const own = new OwnWalks(footpaths, timetable);
+  return { asked, own, of: (reach) => own.around([49.45, 11.07], reach) };
 }
 const HALF = Math.hypot(0.005 * M_PER_DEG, 0.005 * EAST);
 const near = (actual, expected, by) => assert.ok(Math.abs(actual - expected) <= by, `${actual}, not ${expected}`);
@@ -86,6 +87,28 @@ test('with the footpaths come the platforms of the stops on them, where these ar
   assert.ok(radius > 1600);
   // (in units of 1e-5 degrees from the middle, some metre: the place of the stop first)
   assert.deepEqual(stops, [[90, 0, 108, 0, 72, 0], [-269, 276, -269, 359]]);
+  // (one with its only platform where it is comes along where it could be taken for another of them)
+  const beside = answers([[[0, 0], [[0, 0]]], [[1.2, 1], [[60, 0]]], [[4, 0], [[4, 0]]]]).of(1000);
+  assert.deepEqual(beside.stops, [[1, 1, 54, 0], [0, 0, 0, 0]]);
+});
+
+test('the answer for a square is put together once, and those asked for last are kept', () => {
+  const { own, asked } = answers([[[0, 0], [[0, 0]]]]);
+  const answer = own.answer([49.45, 11.07], 1000);
+  assert.equal(JSON.parse(answer.body).at[1], 11.07);
+  assert.match(answer.etag, /^"[0-9a-f]{16}"$/);
+  assert.equal(own.answer([49.45, 11.07], 1000), answer);
+  assert.equal(asked.length, 1);
+  own.answer([49.45, 11.07], 1500);
+  assert.equal(asked.length, 2);
+  for (let i = 0; i < 28; i++) own.answer([50, i], 1000);
+  assert.equal(own.answer([49.45, 11.07], 1000), answer);
+  // (30 of them, the one asked for longest ago goes first)
+  own.answer([50, 28], 1000);
+  assert.equal(asked.length, 31);
+  assert.equal(own.answer([49.45, 11.07], 1000), answer);
+  own.answer([49.45, 11.07], 1500);
+  assert.equal(asked.length, 32);
 });
 
 test('without footpaths the answer has none, and the page reckons the walk', () => {

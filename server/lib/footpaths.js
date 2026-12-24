@@ -290,7 +290,8 @@ export class Footpaths {
       const at = (degrees) => Math.floor(Math.round(degrees * 1e6) / TILE);
       const up = LINK_M / M_PER_DEG;
       const aside = up / Math.cos((Math.max(Math.abs(south), Math.abs(north)) * Math.PI) / 180);
-      const [r0, c0, r1, c1] = [at(south - up), at(west - aside), at(north + up), at(east + aside)];
+      // (no further than the row goes: near a pole that is all of it, and beyond its end is the next one)
+      const [r0, c0, r1, c1] = [at(south - up), Math.max(at(west - aside), -7200), at(north + up), Math.min(at(east + aside), 7199)];
       // The tiles of a row lie one after the other in the file.
       const rows = [];
       let [nodes, links, steps] = [0, 0, 0];
@@ -350,8 +351,8 @@ export class Footpaths {
   /**
    * The footpaths around a place for a page to load (api/footpaths): all
    * that anybody within `radius` metres of it can be on (ON_FOOT_M), each link
-   * with both its ends. Of a smaller circle where more than `most` nodes are
-   * in that one. In whole units of 1e-5 degrees, each number as what it is
+   * with both its ends. Of a smaller circle where that would be more than
+   * `most` nodes, but for those ends. In whole units of 1e-5 degrees, each number as what it is
    * more than the one before, in an order in which near ones follow each
    * other: that packs well.
    * @returns { radius, nodes, links: { from, to, points }, steps }, see
@@ -364,8 +365,8 @@ export class Footpaths {
     const { corner, kx, ky, x, y, a, b, length, links, pointStart, px, py } = network;
     const [x0, y0] = [(lon * 1e6 - corner[1]) * kx, (lat * 1e6 - corner[0]) * ky];
     const apart = x.map((_, v) => Math.hypot(x[v] - x0, y[v] - y0));
-    const inside = apart.filter((metres) => metres <= radius);
-    if (inside.length > most) radius = Math.floor(inside.sort()[most]) - 1;
+    const inside = apart.filter((metres) => metres <= radius + ON_FOOT_M);
+    if (inside.length > most) radius = Math.max(0, Math.floor(inside.sort()[most]) - 1 - ON_FOOT_M);
 
     const far = radius + ON_FOOT_M;
     /** Whether a link comes that near anywhere: one may go through with neither of its ends in there. */

@@ -265,6 +265,9 @@ test('to a whole stop one walks to its nearest platform, to one of its platforms
   near(to(600, 5, true), 405, 3);
   // (one the footpaths come without counts as the place it is)
   near(to(700, 5, true), 605, 3);
+  // (of two that are a metre from each other each has its own)
+  const two = sent(footpaths, [400, 200], 2000, { stops: [[[300, 200], [300, 10]], [[301.2, 200], [500, 5]]] });
+  assert.deepEqual([[300, 200], [301.2, 200]].map((spot) => Math.round(two.walks(at(100, 0), [{ ...at(...spot), whole: true }], 3000)[0].metres / 10)), [21, 41]);
 });
 
 test('where there are more footpaths than a page is to load, it gets those closer by, and is told how far they go', () => {
@@ -279,10 +282,12 @@ test('where there are more footpaths than a page is to load, it gets those close
   const footpaths = kept([extract(nodes, ways)]);
   assert.equal(footpaths.within(at(1000, 0), 1500).radius, 1500);
   const few = footpaths.within(at(1000, 0), 1500, 42);
-  // (42 of them are within 549 m, and those on the footpaths up to 100 m further come along)
-  near(few.radius, 549, 2);
-  assert.ok(few.nodes.length / 2 < 60, String(few.nodes.length / 2));
+  // (42 of them are within 549 m; of those on the footpaths up to 100 m further come along)
+  near(few.radius, 449, 2);
+  assert.ok(few.nodes.length / 2 <= 44, String(few.nodes.length / 2));
   assert.ok(walked(sent(footpaths, [1000, 0], 1500, { most: 42 }), [900, 5], [1200, 5]));
+  // (at a pole, where no degree is as wide as a metre, none: not those of all other places)
+  for (const lat of [90, -90, 89.99]) assert.equal(footpaths.around([lat - 0.01, 11, lat + 0.01, 11.1]).x.length, 0, String(lat));
   assert.equal(new Footpaths(path.join(dir, 'none.bin')).within(at(0, 0), 1000), null);
 });
 
@@ -385,10 +390,38 @@ test('the walks from a place are found once for the stops asked for, until one h
   near(found(over, true).metres, 5 + 990 + BRIDGE + 970 + 10, 3);
   // (what was not asked for, or as another kind of stop, is not known)
   assert.equal(found(over), undefined);
-  assert.equal(walks.to(at(13, 5), [stop, { ...over, whole: true }], 3000), found);
+  assert.equal(walks.to(at(14, 5), [stop, { ...over, whole: true }], 3000), found);
+  near(walks.to(at(17, 5), [stop, { ...over, whole: true }], 3000)(stop).metres, 293, 2);
+  assert.notEqual(walks.to(at(17, 5), [stop, { ...over, whole: true }], 3000), found);
   assert.notEqual(walks.to(at(13, 5), [stop], 3000), found);
   const on = walks.to(at(60, 5), [stop, { ...over, whole: true }], 3000);
   near(on(stop).metres, 250, 3);
+});
+
+test('a place that trembles between two footpaths that meet far away stays on the one it was on, until one has gone on (#449)', async () => {
+  // two ways side by side, 12 m apart, that meet 900 m north
+  const footpaths = kept([extract({ 1: [0, 0], 2: [900, 0], 3: [900, 12], 4: [0, 12], 5: [500, 0] }, [[[1, 5, 2, 3, 4], { highway: 'footway' }]])]);
+  const { walks } = page({ answer: async () => ({ at: [49.45, 11.07], ...footpaths.within(at(0, 0), 2000), stops: [] }) });
+  const [stop, other] = [at(10, -2), at(60, -2)];
+  await walks.load(at(100, 2), stop, 833);
+  const from = (north, east, accuracy, stops = [stop]) => { const place = { ...at(north, east), accuracy }; return Math.round(walks.to(place, stops, 3000)(stops[0]).metres / 10); };
+  assert.equal(from(100, 2, 10), 9);
+  assert.equal(from(101, 10, 10), 9);
+  assert.equal(from(104, 11, 10), 9);
+  // (also where other stops are asked for by then: from where they were)
+  assert.equal(from(101, 10, 10, [other]), 4);
+  assert.equal(from(100, 1, 10), 9);
+  // as one goes along it is counted on
+  assert.equal(from(130, 1, 10), 12);
+  assert.equal(from(150, 2, 10), 14);
+  // … and where one has gone over to the other way, or the phone knows it better, it is that one
+  assert.equal(from(151, 11, 3), 166);
+  assert.equal(from(150, 2, 10), 166);
+  assert.equal(from(172, 2, 10), 17);
+  // (a rough position holds it no longer than 50 m)
+  assert.equal(from(195, 11, 90), 17);
+  assert.equal(from(218, 11, 90), 17);
+  assert.equal(from(226, 11, 90), 158);
 });
 
 test('footpaths that do not come hold nothing up, are not asked for again at once, and are taken in when they come late', async (t) => {

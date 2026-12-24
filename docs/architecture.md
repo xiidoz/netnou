@@ -545,11 +545,17 @@ the vehicles are: on OpenStreetMap, in the import, and kept.
   stays in the browser. It loads the footpaths around the stop next to them
   (`/api/footpaths`), as far as they walk at the most, and searches them with
   the code the server has (`public/footpaths.js`). The server learns which
-  square of a hundredth of a degree the stop is in, about a kilometre, and
-  less from that than from the question for the connections, which names the
-  stop. The answer is the same for all who are in that square, so that it is
-  put together once and kept compressed. A stop is some 30 kB, in a large city
-  up to 100 kB, once for as long as the visitor is around there.
+  square of a hundredth of a degree that stop is in, about a kilometre,
+  besides the stop the connections are asked from. Mostly the two are the same
+  stop; where another one is the shorter walk, it can tell that the visitor is
+  where the one is nearest in a straight line and the other on foot. The
+  answer is the same for all who are in that square, so that it is put
+  together once and kept compressed. They are some 25 kB around most stops,
+  100 kB in the middle of a large city, once for as long as the visitor is
+  around there. Between two footpaths that meet far away a position that is a
+  few metres off would have the minutes jump: as long as the visitor can still
+  be where they were, by how exact their position is, the walks stay those
+  from there (`LEAP_M`).
 - **Time and memory.** The stations of all of Germany have 5.1 million pairs
   within 3.5 km of way. The import finds them in three minutes, or takes
   them from `osm-walks.bin` (71 MB) in two seconds; the footpaths take five minutes to

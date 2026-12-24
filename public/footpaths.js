@@ -386,8 +386,8 @@ export const reachStep = (metres) => Math.min(3500, Math.max(500, Math.ceil((met
 
 // The unit of the places a page is sent, in millionths of a degree: some metre.
 const UNIT = 10;
-// A stop is told by where it is, to this many of those units.
-const SAME_PLACE = 2;
+/** A stop is told by where it is, to this many of those units. */
+export const SAME_PLACE = 2;
 
 /**
  * The footpaths around a place as api/footpaths answers with them, and the
@@ -440,8 +440,13 @@ export class FootpathsAround {
   /** The platforms of the stop at a place, { lat, lon } each: that place alone where these footpaths came without the stop. */
   platformsAt({ lat, lon }) {
     const [north, east] = [lat, lon].map((degrees, i) => (degrees * 1e6 - this.network.corner[i]) / UNIT);
-    const stop = this.stops.find((places) => Math.abs(places[0] - north) <= SAME_PLACE && Math.abs(places[1] - east) <= SAME_PLACE);
-    // (one that is where its only platform is comes without)
+    // (the one that is nearest to it: another one may be a metre away)
+    let [stop, least] = [null, SAME_PLACE];
+    for (const places of this.stops) {
+      const off = Math.max(Math.abs(places[0] - north), Math.abs(places[1] - east));
+      if (off <= least && (off < least || !stop)) [stop, least] = [places, off];
+    }
+    // (one that is where its only platform is comes without, but beside another one)
     if (!stop) return [{ lat, lon }];
     return stop.flatMap((_, i) => (i < 2 || i % 2 ? [] : [{ lat: (stop[i] * UNIT + this.network.corner[0]) * 1e-6, lon: (stop[i + 1] * UNIT + this.network.corner[1]) * 1e-6 }]));
   }
@@ -491,6 +496,13 @@ const AGAIN_MS = 120_000;
 const AREAS = 4;
 // As long as the visitor is this near to where they were, in metres, their walks are what they were.
 const STEPS_M = 5;
+// Between two footpaths that meet far away a place that is a few metres off is
+// on the one or on the other, and the walks from it differ by any length. A
+// walk that is this much longer or shorter than before, in metres, though they
+// have hardly moved is taken for that, for as long as they can still be where
+// they were: twice as far as their position may be off, and this far at the most.
+const LEAP_M = 80;
+const HELD_M = 50;
 
 /**
  * The walks of a page from where its visitor is, on the footpaths it loads
@@ -539,7 +551,9 @@ export class WalksFrom {
 
   /**
    * The walks from a place to some stops, found once for as long as it is
-   * about the same place, the same stops and the same footpaths.
+   * about the same place, the same stops and the same footpaths. As the place
+   * trembles they stay those from where it was (LEAP_M).
+   * @param place { lat, lon, accuracy }, how far it may be off in metres
    * @param stops [{ lat, lon, whole }], as walks of FootpathsAround takes them, and `limit`
    * @returns what says of each of those stops, by { lat, lon } and whether it is a whole one, what walks does of it; null where no footpaths are there for the place
    */
@@ -547,13 +561,27 @@ export class WalksFrom {
     const key = ({ lat, lon }, whole = false) => `${lat} ${lon} ${Boolean(whole)}`;
     const which = [limit, ...stops.map((stop) => key(stop, stop.whole))].join();
     const { last } = this;
-    if (last?.which === which && last.around.apart(last.place, place) <= STEPS_M) return last.found;
+    const same = last?.which === which;
+    const moved = last ? last.around.apart(last.place, place) : Infinity;
+    const held = moved <= Math.max(STEPS_M, Math.min(2 * (place.accuracy ?? 0), HELD_M));
+    if (same && (moved <= STEPS_M || (held && last.off && last.around.apart(last.off, place) <= STEPS_M))) return last.found;
     const [best] = this.areas.map(({ around }) => around).filter((around) => around.inside(place) >= 0).sort((a, b) => b.inside(place) - a.inside(place));
     if (!best) return null;
-    const walks = best.walks(place, stops, limit);
-    const by = new Map(stops.map((stop, i) => [key(stop, stop.whole), walks[i]]));
-    const found = (stop, whole) => by.get(key(stop, whole));
-    this.last = { which, place, around: best, found };
+    const from = (spot) => {
+      const walks = best.walks(spot, stops, limit);
+      const by = new Map(stops.map((stop, i) => [key(stop, stop.whole), walks[i]]));
+      return (stop, whole) => by.get(key(stop, whole));
+    };
+    const found = from(place);
+    if (held && last.around === best) {
+      const before = same ? last.found : from(last.place);
+      const long = (walks, stop) => walks(stop, stop.whole)?.metres ?? Infinity;
+      if (stops.some((stop) => Math.abs(long(found, stop) - long(before, stop)) > LEAP_M + 1.5 * moved)) {
+        this.last = { which, place: last.place, around: best, found: before, off: place };
+        return before;
+      }
+    }
+    this.last = { which, place, around: best, found, off: null };
     return found;
   }
 }

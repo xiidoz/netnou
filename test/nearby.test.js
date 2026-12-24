@@ -71,6 +71,8 @@ test('the stops a visitor can start from are the nearest that are served, each w
   assert.deepEqual(around({ lat: 53.5523, lon: 10.0085 }, { limit: 3 }), [['Hamburg, HBF/Kirchenallee', 11], ['Hamburg, Hauptbahnhof Süd', 70], ['Hamburg Hbf', 131]]);
   // (but for the one to go to; however far, where none is near)
   assert.deepEqual(around({ lat: 49.4481, lon: 11.0648 }, { limit: 2, except: numberOf('Nürnberg Plärrer') }).map(([name]) => name), ['Nürnberg Hbf', 'Hamburg, Berliner Tor']);
+  // (eight of them, of which the nearest on foot is looked for, #449)
+  assert.equal(stopsAround(index, { lat: 53.5523, lon: 10.0085 }).length, 8);
   // (not one where nothing stops)
   const idle = buildIndex(searchList([['Alt', 53.55, 0], ['Neu', 53.56, 5]].map(([name, lat, service]) => ({ name, lat, lon: 10, service, modes: ['bus'], town: 0 })), [], MODES, [{ name: 'Hamburg', district: null }]).list);
   assert.deepEqual(stopsAround(idle, { lat: 53.55, lon: 10 }, { limit: 2 }).map(({ i }) => stopOf(idle, i).name), ['Neu']);

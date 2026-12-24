@@ -912,9 +912,10 @@ Places are in units of 0.00001 degrees, about a metre, latitude first.
 | `stops` | array | the stations on them whose platforms are elsewhere than the station itself: of each its place, as [`/api/stations`](#get-apistations) has it, and those of its platforms, all from `at` |
 
 A footpath is as long as its line. The answer is the smaller the fewer
-footpaths there are: some 30 kB compressed around most stops, up to about 100 kB in
-the middle of a large city, and never more than 40,000 nodes; there `radius`
-is what is left with them. Without any, as on an instance that reads no
+footpaths there are: with 1000 m some 25 kB compressed around most stops and
+about 100 kB in the middle of a large city, with 2500 m or more up to 200 kB. It
+has no more than about 40,000 nodes: where there are more, `radius` is what is
+left with them. Without any, as on an instance that reads no
 OpenStreetMap, `radius` is 0 and the lists are empty.
 
 400 `{ "error": "at is needed" }` where it is missing or no place.

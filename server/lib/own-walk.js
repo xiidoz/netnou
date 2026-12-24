@@ -5,7 +5,8 @@
 // the footpaths as far as one may walk from anywhere that a stop of the square
 // is the nearest one, and the page finds the way (FootpathsAround).
 
-import { squareOf, SQUARE } from '../../public/footpaths.js';
+import crypto from 'node:crypto';
+import { SAME_PLACE, SQUARE, squareOf } from '../../public/footpaths.js';
 
 /** How many nodes of the footpaths are sent at the most: in a city those of 2 to 3 km around the square. */
 export const MOST_NODES = 40_000;
@@ -14,6 +15,10 @@ export const MOST_NODES = 40_000;
 const FARTHEST_M = 2700;
 // In how many directions around a stop is looked how far it is the nearest one.
 const DIRECTIONS = 24;
+// The answers for the squares asked for last are kept, up to so many: each is
+// put together from thousands of footpaths, and the same for everybody there.
+// Most are of 50 to 400 kB, in the middle of a large city of up to 700.
+const KEPT = 30;
 
 const M_PER_DEG = 111_320;
 
@@ -22,6 +27,21 @@ export class OwnWalks {
   constructor(footpaths, timetable) {
     this.footpaths = footpaths;
     this.timetable = timetable;
+    this.kept = new Map();
+  }
+
+  /** What around finds as it is sent, { body, etag }: the same object for as long as it is kept. */
+  answer(square, reach) {
+    const key = `${square} ${reach}`;
+    let answer = this.kept.get(key);
+    this.kept.delete(key);
+    if (!answer) {
+      const body = Buffer.from(JSON.stringify(this.around(square, reach)));
+      answer = { body, etag: `"${crypto.createHash('sha1').update(body).digest('hex').slice(0, 16)}"` };
+      if (this.kept.size >= KEPT) this.kept.delete(this.kept.keys().next().value);
+    }
+    this.kept.set(key, answer);
+    return answer;
   }
 
   /**
@@ -56,12 +76,14 @@ export class OwnWalks {
   /**
    * The platforms of the stations that have them elsewhere than where they
    * are themselves: of each its place and those of its platforms, as one list
-   * of steps from the middle of the square in units of 1e-5 degrees.
+   * of steps from the middle of the square in units of 1e-5 degrees. And of
+   * those whose only platform is where they are, the ones beside such a
+   * station: the page tells them by their place.
    */
   #platforms([lat, lon], around) {
     const { stops, stopIndex } = this.timetable;
     const from = (place) => [Math.round((place.lat - lat) * 1e5), Math.round((place.lon - lon) * 1e5)];
-    const list = [];
+    const [list, alone] = [[], []];
     for (const { station } of around) {
       const own = from(station);
       const platforms = new Map();
@@ -70,8 +92,11 @@ export class OwnWalks {
         platforms.set(String(place), place);
       }
       if (platforms.size > 1 || (platforms.size && !platforms.has(String(own)))) list.push([...own, ...[...platforms.values()].flat()]);
+      else alone.push(own);
     }
-    return list;
+    const beside = new Set();
+    for (const [north, east] of list) for (let i = -SAME_PLACE; i <= SAME_PLACE; i++) for (let k = -SAME_PLACE; k <= SAME_PLACE; k++) beside.add(String([north + i, east + k]));
+    return [...list, ...alone.filter((own) => beside.has(String(own))).map((own) => [...own, ...own])];
   }
 }
 

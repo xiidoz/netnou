@@ -238,7 +238,7 @@ test('the service worker finds the page it kept, whatever is asked for besides',
 test('what the scripts of the page import is precached with them', () => {
   for (const file of shell.filter((name) => name.endsWith('.js') || name.endsWith('.mjs'))) {
     const folder = file.includes('/') ? file.slice(0, file.lastIndexOf('/') + 1) : '';
-    for (const [, target] of withoutComments(read(file)).matchAll(/\bfrom\s*['"]\.\/([^'"]+)['"]/g)) {
+    for (const [, target] of withoutComments(read(file)).matchAll(/\b(?:from\s*|import\()['"]\.\/([^'"]+)['"]/g)) {
       assert.ok(shell.includes(folder + target), `${file} imports ${folder}${target}, which is not in SHELL of sw.js`);
     }
   }
@@ -3090,17 +3090,17 @@ test('the line that says that the map turns stands beside the button, clear of t
  */
 function fromWhereOneIs({ later = null, connections = [] } = {}) {
   const north = (metres) => ({ lat: 49.45 + metres / 111_320, lon: 11.06 });
-  const page = { now: Date.parse('2026-11-16T13:37:00Z') / 1000, draws: 0, fetched: 0, locates: 0, chosen: null, stops: [], north, answers: [], opened: null, loads: [], ways: null };
+  const page = { now: Date.parse('2026-11-16T13:37:00Z') / 1000, draws: 0, fetched: 0, locates: 0, chosen: null, stops: [], north, answers: [], opened: null, loads: [], ways: null, timers: [] };
   const goal = { name: 'Ziel', ...north(20_000) };
   const context = {
     state: { position: null, change: 3, pace: 5, walk: 10, asking: null, selection: null }, watch: 1, now: () => page.now, metres: metresBetween,
-    reachOf: panel.reachOf, walksAsked: panel.walksAsked, WALKS: panel.WALKS, VAGUE_M: panel.VAGUE_M, fromPlace: panel.fromPlace, startFrom: panel.startFrom, connectionsShown: panel.connectionsShown, outOfReach: panel.outOfReach, underWay: () => false,
+    reachOf: panel.reachOf, estimated: panel.estimated, walksAsked: panel.walksAsked, WALKS: panel.WALKS, VAGUE_M: panel.VAGUE_M, fromPlace: panel.fromPlace, startFrom: panel.startFrom, connectionsShown: panel.connectionsShown, outOfReach: panel.outOfReach, underWay: () => false,
     ofJourney: (selection) => ['journeys', 'connection'].includes(selection?.type), journeysContext: () => ({}), t: (key, { count } = {}) => (count ? `${key} ${count}` : key), icon: () => ({}), mdiCrosshairs: '', formatKm: String,
     goalSearch: { field: { value: '', blur() {} }, listed: [] }, goalKeyboard: false, listResults() {}, sayFound() {}, el: (tag, props) => props,
     stopsNear: async () => page.stops, chooseEnd: (stop) => { page.chosen = stop.name; context.state.asking = null; }, startLocating: () => { page.locates += 1; }, showLocating() {},
     // (as the real one does)
     showSelection: () => { page.draws += 1; context.state.selection.walksShown = page.ownWalks(context.state.selection); }, loadLaterConnections: (byKeyboard, most) => { assert.deepEqual([byKeyboard, most], [false, 1]); page.fetched += 1; },
-    setTimeout: (run, ms) => { if (ms > 2000 && ms < 120_000) page.wait = run; }, clearTimeout() {}, Date: { now: () => page.now * 1000 }, JSON, Boolean, Object, Math, Number, Promise, console: { warn() {} }, draw() {},
+    setTimeout: (run, ms) => { if (ms > 2000 && ms < 120_000) page.wait = run; else page.timers.push([run, ms]); }, clearTimeout() {}, Date: { now: () => page.now * 1000 }, JSON, Boolean, Object, Math, Number, Promise, console: { warn() {} }, draw() {},
     GONE_S: panel.GONE_S, connectionKey: panel.connectionKey, ridesAsked: panel.ridesAsked, appendConnections: panel.appendConnections, mergeConnections: panel.mergeConnections,
     selectionUrl: ({ since }) => since, askServer: async (since) => ({ ok: true, json: async () => page.answers.shift()?.(since) }), say() {}, loadSelection() {}, showFocused() {}, document: {}, focusNext: null,
     select: (type, id, { answer }) => { page.opened = answer.connection; }, sheetName: () => '',
@@ -3120,7 +3120,7 @@ function fromWhereOneIs({ later = null, connections = [] } = {}) {
 
     to() { return page.ways && (({ lat }, whole = false) => page.ways[`${Math.round((lat - 49.45) * 111_320)}${whole ? ' whole' : ''}`]); }
   }
-  context.script = async () => { if (page.scriptFails) throw new Error('no connection'); return { WalksFrom }; };
+  context.script = async () => { await page.scriptWaits; if (page.scriptFails) throw new Error('no connection'); return { WalksFrom }; };
   Object.assign(page, vm.runInNewContext(source.replaceAll("import('./footpaths.js')", 'script()'), context), {
     state: context.state,
     // a position comes, so many metres north of the stop
@@ -3190,6 +3190,37 @@ test('from where the visitor is one starts at the stop that is nearest on foot, 
   assert.deepEqual([without.chosen, without.loads], ['-200 m', []]);
 });
 
+test('the script of the footpaths holds nothing up: where it is late the footpaths are asked for once it is there, and where it does not come it is asked for again (#449)', async () => {
+  const settle = () => new Promise((done) => setImmediate(done));
+  const page = fromWhereOneIs({ connections: [leaving('14:30')] });
+  page.stops = [{ name: 'Ab', metres: 200, ...page.north(0) }];
+  let come;
+  page.scriptWaits = new Promise((done) => { come = done; });
+  page.state.position = { ...page.north(200), accuracy: 10 };
+  const found = page.startNear({ name: 'Ziel', ...page.north(20_000) });
+  await settle();
+  assert.deepEqual(page.timers.map(([, ms]) => ms), [2000]);
+  page.timers.shift()[0]();
+  assert.equal((await found).start.name, 'Ab');
+  page.list(260);
+  await settle();
+  assert.deepEqual(page.loads, []);
+  come();
+  await settle();
+  assert.deepEqual(page.loads, [[0, 833]]);
+  // it does not come: again after two minutes
+  const without = fromWhereOneIs();
+  Object.assign(without, { stops: page.stops, scriptFails: true });
+  without.state.position = page.state.position;
+  await without.startNear({ name: 'Ziel', ...page.north(20_000) });
+  without.scriptFails = false;
+  await without.startNear({ name: 'Ziel', ...page.north(20_000) });
+  assert.deepEqual(without.loads, []);
+  without.timers.find(([, ms]) => ms === 120_000)[0]();
+  await without.startNear({ name: 'Ziel', ...page.north(20_000) });
+  assert.deepEqual(without.loads, [[0, 833]]);
+});
+
 test('a list from where the visitor is is drawn anew as the footpaths come, and loads those further around where they walk further than they want (#449)', async () => {
   const far = leaving('14:30');
   Object.assign(far.legs[0].from, { station: 'b', lat: 49.45 + 900 / 111_320 });
@@ -3228,7 +3259,10 @@ test('a list from the nearest stop, however far that was, stays from where the v
   const from = async (metres) => { await page.at(metres); return page.placeOf(page.state.selection) !== null; };
   page.list(300);
   assert.deepEqual([await from(1490), await from(1510)], [true, false]);
-  page.list(1800);
+  // (1800 m, which is a walk of 2340 m without the footpaths; on them it was one of 2700 m to a stop far nearer than that)
+  page.list(2700);
+  assert.deepEqual([await from(3110), await from(3120)], [true, false]);
+  page.list(2340);
   assert.deepEqual([await from(1510), await from(2690), await from(2710)], [true, true, false]);
   // (and says so while it is further than their longest walk)
   await page.at(1800);
