@@ -741,13 +741,16 @@ const FURTHEST = WALKS.at(-1);
  * @param walk their longest walk in minutes
  * @param now the time, for what they can still reach
  * @param mine how far the stop was on foot, in metres, as it was found to be the nearest to them
- * @param walkTo what the footpaths say of the way to a stop, { metres, path }, { least } or undefined (walks of FootpathsAround): asked with { lat, lon } and whether any of its platforms will do
+ * @param walkTo what the footpaths say of the way to a stop, { metres, path }, { least }, null where it has none of FURTHEST, or undefined (walks of FootpathsAround): asked with { lat, lon } and whether any of its platforms will do
  * @param seen the connections the list has shown, by connectionKey
  * @param settled whether no later ones are looked for
  */
 export function fromPlace(data, place, { pace, walk: longest, now, mine = 0, walkTo = () => undefined, seen = null, settled = false }) {
   const apart = ({ lat, lon }) => metresBetween(place.lat, place.lon, lat, lon);
-  const onFoot = (stop, whole) => walkAt(wayOf(walkTo(stop, whole), apart(stop)), pace);
+  // (without a way of FURTHEST it is further than that. But where that is so of the stop started from as well, the footpaths have a gap around the rider)
+  const gap = walkTo(data.from, true) === null;
+  const beyondReach = gap ? null : { least: reachOf(FURTHEST, pace) + 1 };
+  const onFoot = (stop, whole) => walkAt(wayOf(walkTo(stop, whole) === null ? beyondReach : walkTo(stop, whole), apart(stop)), pace);
   const walked = (connection) => {
     const first = connection.legs.findIndex((leg) => leg.kind === 'ride');
     const { from } = connection.legs[first];
@@ -799,14 +802,15 @@ const AT_STOP_M = 150;
  *   ('vague'), that they are at the stop to go to ('there') or only that one
  *   is no further than FURTHEST ('walk'), both with the `walk` there, or none
  *   is ('far'). The nearest is started from also where it is a longer walk
- *   than they want (#449, fromPlace)
+ *   than they want (#449, fromPlace); one the footpaths have no way of
+ *   FURTHEST to only where there is no other
  */
 export function startFrom(position, goal, near, pace, walkTo = () => undefined) {
   if (position.accuracy > VAGUE_M) return { why: 'vague' };
   const metres = metresBetween(position.lat, position.lon, goal.lat, goal.lon);
   const walk = walkAt(wayOf(walkTo(goal, true), metres), pace);
   if (metres < AT_STOP_M) return { why: 'there', walk };
-  const [first] = near.map((start) => ({ start, ...wayOf(walkTo(start, true), start.metres) })).sort((a, b) => a.metres - b.metres);
+  const [first] = near.map((start) => ({ start, cut: walkTo(start, true) === null, ...wayOf(walkTo(start, true), start.metres) })).sort((a, b) => a.cut - b.cut || a.metres - b.metres);
   if (first && walkAt(first, pace).minutes <= FURTHEST) return { start: first.start, mine: Math.max(1, Math.round(first.metres)) };
   return walk.minutes <= FURTHEST ? { why: 'walk', walk } : { why: 'far' };
 }

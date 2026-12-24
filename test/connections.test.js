@@ -378,6 +378,9 @@ test('along the footpaths a journey from where the rider is starts at the stop t
   assert.deepEqual(start({ '240 whole': { metres: 900 } }), ['300 m', 390]);
   assert.deepEqual(start({ '240 whole': { least: 1500 }, '300 whole': { least: 100 }, '400 whole': { metres: 380 } }), ['400 m', 380]);
   assert.deepEqual(start({ '240 whole': { metres: 2510 }, '300 whole': { least: 2501 }, '400 whole': { least: 2501 } }), 'far');
+  // (one without a way of half an hour is behind any other; where none has one, the footpaths have a gap where they are)
+  assert.deepEqual(start({ '240 whole': null, '300 whole': { metres: 1500 }, '400 whole': { least: 1400 } }), ['400 m', 1400]);
+  assert.deepEqual(start({ '240 whole': null, '300 whole': null, '400 whole': null }), ['240 m', 312]);
   // (and so is the walk to the destination, where that is all there is)
   assert.deepEqual(startFrom(here, NORTH(600), [], 5, onWays({ '600 whole': { metres: 1210, path: [1, 2, 3, 4] } })).walk, { metres: 1210, minutes: 15, path: [1, 2, 3, 4] });
 });
@@ -391,6 +394,11 @@ test('along the footpaths the walk to a ride and to the destination is as long a
   assert.deepEqual(list.walk, { metres: 700, minutes: 9, path: [49.45, 11.06, 49.46, 11.06] });
   // (the other one begins with 900 m at the least: further than all the way there. Without that way, the 30 % on top)
   assert.deepEqual(fromPlace(data, HERE, { ...set, walk: 15, walkTo: onWays({ '-606': { least: 1100 } }) }).connections.map(({ legs }) => [legs[0].metres, legs[0].minutes, legs[0].path]), [[240, 3, undefined], [1100, 14, undefined]]);
+  // (a stop and a destination without a way of half an hour are no walk, however near they are; where that is so of the start as well, the footpaths have a gap where they are)
+  const near = { ...data, from: { ...data.from, ...NEAR }, to: { name: 'Ziel', ...NORTH(700) } };
+  const cut = (ways) => { const { connections, walk } = fromPlace(near, HERE, { ...set, walk: 15, walkTo: onWays(ways) }); return [connections.map(({ legs }) => legs[0].metres), walk?.metres ?? null]; };
+  assert.deepEqual(cut({ '186 whole': { metres: 250 }, 186: { metres: 250 }, '-606': null, '700 whole': null }), [[250], null]);
+  assert.deepEqual(cut({ '186 whole': null, 186: null, '-606': null, '700 whole': null }), [[240, 790], 910]);
   // an open one, on the map: from the place along the way, to where the ride leaves
   const one = fromPlace(opened(from(DIRECT, 0, NEAR)), HERE, set);
   assert.deepEqual([one.connection.legs[0].minutes, one.connection.legs[0].path], [8, path]);
