@@ -257,6 +257,7 @@ export default {
   'facts.linesOfToday': { one: '{count} af {all} leiðum gengur í dag', other: '{count} af {all} leiðum ganga í dag' },
   'facts.linesNearby': { one: '{count} leið gengur hér og í grennd í dag', other: '{count} leiðir ganga hér og í grennd í dag' },
   'facts.stopToday': '{lines}, frá kl. {first} til {last}',
+  'facts.stopAllDay': '{lines}, allan sólarhringinn',
   'facts.until': '{often} til kl. {until}',
   'facts.first': 'fyrsta ferð kl. {time}',
   'facts.last': 'síðasta ferð kl. {time}',

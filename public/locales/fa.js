@@ -257,6 +257,7 @@ export default {
   'facts.linesOfToday': { one: '{count} از {all} خط امروز فعال است', other: '{count} از {all} خط امروز فعال است' },
   'facts.linesNearby': { one: '{count} خط امروز اینجا و در نزدیکی فعال است', other: '{count} خط امروز اینجا و در نزدیکی فعال است' },
   'facts.stopToday': '{lines}، از {first} تا {last}',
+  'facts.stopAllDay': '{lines}، شبانه‌روزی',
   'facts.until': 'تا {until} {often}',
   'facts.first': 'اولین سرویس {time}',
   'facts.last': 'آخرین سرویس {time}',

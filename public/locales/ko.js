@@ -257,6 +257,7 @@ export default {
   'facts.linesOfToday': { other: '오늘 {all}개 중 {count}개 노선 운행' },
   'facts.linesNearby': { other: '오늘 이곳과 근처에서 {count}개 노선 운행' },
   'facts.stopToday': '{lines}, {first}~{last}',
+  'facts.stopAllDay': '{lines}, 24시간',
   'facts.until': '{until}까지 {often}',
   'facts.first': '첫차 {time}',
   'facts.last': '막차 {time}',

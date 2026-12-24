@@ -257,6 +257,7 @@ export default {
   'facts.linesOfToday': { one: 'Täna sõidab {count} liin {all}-st', other: 'Täna sõidab {count} liini {all}-st' },
   'facts.linesNearby': { one: 'Täna sõidab siin ja lähedal {count} liin', other: 'Täna sõidab siin ja lähedal {count} liini' },
   'facts.stopToday': '{lines}, kella {first}–{last}',
+  'facts.stopAllDay': '{lines}, ööpäev läbi',
   'facts.until': '{often} kuni kella {until}',
   'facts.first': 'esimene reis kell {time}',
   'facts.last': 'viimane reis kell {time}',

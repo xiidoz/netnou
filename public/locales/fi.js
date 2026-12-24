@@ -257,6 +257,7 @@ export default {
   'facts.linesOfToday': { one: '{count} linja {all}:stä kulkee tänään', other: '{count} linjaa {all}:stä kulkee tänään' },
   'facts.linesNearby': { one: '{count} linja kulkee tänään täällä ja lähellä', other: '{count} linjaa kulkee tänään täällä ja lähellä' },
   'facts.stopToday': '{lines}, klo {first}–{last}',
+  'facts.stopAllDay': '{lines}, ympäri vuorokauden',
   'facts.until': '{often} klo {until} asti',
   'facts.first': 'ensimmäinen vuoro klo {time}',
   'facts.last': 'viimeinen vuoro klo {time}',

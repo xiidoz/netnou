@@ -214,23 +214,58 @@ export function stretchOf(hours) {
   return null;
 }
 
+const HOUR_S = 3600;
+// A stop that nothing leaves for no longer than this at any hour is served
+// around the clock (#436). In the feed of all of Germany few stops pause for
+// between one hour and two: those with buses all night pause for less, those
+// that are quiet at night for more.
+const AROUND_THE_CLOCK_S = 2 * HOUR_S;
+
+/** The times of a service day by the clock, in seconds from 0:00: each once, in order. */
+const byTheClock = (times) => [...new Set(times.map((time) => ((time % 86400) + 86400) % 86400))].sort((a, b) => a - b);
+
+/**
+ * Whether a pause between two departures of the same date can be where a
+ * service day ends, the later one the first of the next: what leaves before 5
+ * in the morning is the end of a night, and so is what leaves before 9 where
+ * nothing follows until the evening, as after a night line, or where the
+ * morning then begins, as after the night buses of a weekend. Any other is a
+ * quiet midday or afternoon, before which it is the same day (#436).
+ */
+const endsDay = (before, after) => before < 5 * HOUR_S || (before < 9 * HOUR_S && (after <= 9.5 * HOUR_S || after >= 17 * HOUR_S));
+
 /**
  * The first and the last of the times something leaves in a service day, in
- * seconds of it: around the longest pause of the 24 hours, so that a line
- * that runs on past midnight, written as 0:41 on its day by some feeds and
- * as 24:41 by others, has its last trip at 0:41 and not its first.
+ * seconds of it: around the longest pause of the 24 hours that a day can end
+ * with (endsDay), so that a line that runs on past midnight, written as 0:41
+ * on its day by some feeds and as 24:41 by others, has its last trip at 0:41
+ * and not its first.
  * @returns { first, last } with last > first (24 hours added where it is past midnight), or null
  */
 export function spanOf(times) {
   if (!times.length) return null;
-  const day = [...new Set(times.map((time) => ((time % 86400) + 86400) % 86400))].sort((a, b) => a - b);
+  const day = byTheClock(times);
   let pause = day[0] + 86400 - day.at(-1);
   let first = day[0];
   let last = day.at(-1);
   for (let k = 1; k < day.length; k++) {
-    if (day[k] - day[k - 1] > pause) [pause, first, last] = [day[k] - day[k - 1], day[k], day[k - 1]];
+    if (day[k] - day[k - 1] > pause && endsDay(day[k - 1], day[k])) [pause, first, last] = [day[k] - day[k - 1], day[k], day[k - 1]];
   }
   return { first, last: last < first ? last + 86400 : last };
+}
+
+/**
+ * The day of a stop, or of several together, from all that leaves there: from
+ * its first departure to its last (spanOf), or around the clock (`allDay`),
+ * where no pause is longer than AROUND_THE_CLOCK_S. Such a day has no end at
+ * night to be read around: it goes from midnight to midnight.
+ * @returns { first, last, allDay }, or null
+ */
+export function stopSpan(times) {
+  if (!times.length) return null;
+  const day = byTheClock(times);
+  const allDay = day.every((time, k) => (k + 1 < day.length ? day[k + 1] : day[0] + 86400) - time <= AROUND_THE_CLOCK_S);
+  return allDay ? { first: day[0], last: day.at(-1), allDay } : { ...spanOf(times), allDay };
 }
 
 /**
@@ -263,6 +298,9 @@ export function townsOfWay(towns) {
   if (!end || end === known[0] || order.at(-1) === end) return order;
   return [...order.filter((town) => town !== end), end];
 }
+
+/** The day of a stop (stopSpan) as its facts have it: in epoch seconds from the start of its date, null where nothing leaves that day. */
+const dayFrom = (base, span) => ({ first: span ? base + span.first : null, last: span ? base + span.last : null, allDay: Boolean(span?.allDay) });
 
 /** Of several days' spans, the range all of them lie in: the earliest first and the latest last. */
 const rangeOf = (spans) => (spans.length ? { first: Math.min(...spans.map((s) => s.first)), last: Math.max(...spans.map((s) => s.last)) } : null);
@@ -566,14 +604,19 @@ export class Facts {
    * way hour by hour and its first and last; the towns its lines go to, the
    * nearest first.
    * @param station the number of the station
-   * @returns { date, first, last, lines: Map(line number → Map(destination →
-   *   { first, last, runs })), all, towns: [names], more }: `all` how many
+   * @returns { date, first, last, allDay, lines: Map(line number → Map(destination →
+   *   { first, last, runs })), all, towns: [names], more }: `allDay` whether
+   *   it is served around the clock (stopSpan); `all` how many
    *   lines leave it on any day of the timetable; times in epoch seconds,
    *   first and last null where nothing leaves that day; a line or a way that
    *   nothing leaves by that day is not in `lines`
    */
   stop(station, now) {
-    const date = this.dayOf(now, (day) => this.stopDay(station, day).span);
+    return this.stopOn(station, this.dayOf(now, (day) => this.stopDay(station, day).span));
+  }
+
+  /** The same on a service day: its own, or that of the stops it is counted with (stops). */
+  stopOn(station, date) {
     const { span, lines } = this.stopDay(station, date);
     const base = serviceDayStart(date);
     const shown = new Map();
@@ -589,29 +632,25 @@ export class Facts {
     const days = [...shown.values()].flatMap((said) => [...said.values()]);
     oneWord(days.map(({ runs }) => runs)).forEach((runs, k) => { days[k].runs = runs; });
     const { towns, more } = this.keep(`towns ${station}`, () => this.townsFrom(station));
-    return { date, first: span ? base + span.first : null, last: span ? base + span.last : null, lines: shown, all: this.stopDay(station, date).all, towns, more };
+    return { date, ...dayFrom(base, span), lines: shown, all: this.stopDay(station, date).all, towns, more };
   }
 
   /**
    * What leaves a station and the stops close by (#428) on the service day,
-   * together, as stop() says it of one: the lines of them all once each, the
-   * first and the last departure of any, the towns of the station. Of how
+   * together, as stop() says it of one: the lines of them all once each, their
+   * day read once from all that leaves any of them (the day of one ends where
+   * another goes on, #436), the towns of the station. Of how
    * many lines leave them on any day it cannot say (`all` is undefined).
    * @param stations the numbers of the station and of the stops close by
    */
-  stops([station, ...near], now) {
-    const own = this.stop(station, now);
+  stops(stations, now) {
+    const spanOn = (day) => this.keep(`stops ${stations} ${day}`, () => stopSpan(stations.flatMap((station) => [...this.stopDay(station, day).lines.values()].flatMap((ways) => [...ways.values()].flat()))));
+    const date = this.dayOf(now, spanOn);
+    const [own, ...near] = stations.map((station) => this.stopOn(station, date));
     const lines = new Map(own.lines);
-    let { first, last } = own;
-    for (const other of near) {
-      const known = this.stop(other, now);
-      if (known.date !== own.date) continue;
-      // (a line and a destination of more than one: as the station itself says it, else the nearest of them)
-      for (const [line, ways] of known.lines) lines.set(line, new Map([...ways, ...(lines.get(line) ?? [])]));
-      if (known.first !== null && (first === null || known.first < first)) first = known.first;
-      if (known.last !== null && (last === null || known.last > last)) last = known.last;
-    }
-    return { ...own, first, last, lines, all: undefined };
+    // (a line and a destination of more than one: as the station itself says it, else the nearest of them)
+    for (const known of near) for (const [line, ways] of known.lines) lines.set(line, new Map([...ways, ...(lines.get(line) ?? [])]));
+    return { ...own, ...dayFrom(serviceDayStart(date), spanOn(date)), lines, all: undefined };
   }
 
   /**
@@ -653,7 +692,7 @@ export class Facts {
         }
         if (named.size) lines.set(line, named);
       }
-      return { span: spanOf(all), lines, all: found.size };
+      return { span: stopSpan(all), lines, all: found.size };
     });
   }
 

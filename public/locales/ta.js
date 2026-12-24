@@ -256,6 +256,7 @@ export default {
   'facts.linesOfToday': { one: 'இன்று {all} வழித்தடங்களில் {count} இயங்குகிறது', other: 'இன்று {all} வழித்தடங்களில் {count} இயங்குகின்றன' },
   'facts.linesNearby': { one: 'இன்று இங்கும் அருகிலும் {count} வழித்தடம் இயங்குகிறது', other: 'இன்று இங்கும் அருகிலும் {count} வழித்தடங்கள் இயங்குகின்றன' },
   'facts.stopToday': '{lines}, {first} முதல் {last} வரை',
+  'facts.stopAllDay': '{lines}, இரவும் பகலும்',
   'facts.until': '{until} வரை {often}',
   'facts.first': 'முதல் பயணம் {time}',
   'facts.last': 'கடைசி பயணம் {time}',

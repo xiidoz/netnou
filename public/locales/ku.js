@@ -257,6 +257,7 @@ export default {
   'facts.linesOfToday': { one: '{count} ji {all} xetan îro dixebite', other: '{count} ji {all} xetan îro dixebitin' },
   'facts.linesNearby': { one: '{count} xet îro li vir û nêzîk dixebite', other: '{count} xet îro li vir û nêzîk dixebitin' },
   'facts.stopToday': '{lines}, ji {first} heta {last}',
+  'facts.stopAllDay': '{lines}, şev û roj',
   'facts.until': '{often} heta {until}',
   'facts.first': 'yekemîn sefer {time}',
   'facts.last': 'dawîn sefer {time}',

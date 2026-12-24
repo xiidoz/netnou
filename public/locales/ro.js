@@ -256,6 +256,7 @@ export default {
   'facts.linesOfToday': { one: 'Azi circulă {count} linie din {all}', few: 'Azi circulă {count} linii din {all}', other: 'Azi circulă {count} de linii din {all}' },
   'facts.linesNearby': { one: 'Azi circulă aici și în apropiere {count} linie', few: 'Azi circulă aici și în apropiere {count} linii', other: 'Azi circulă aici și în apropiere {count} de linii' },
   'facts.stopToday': '{lines}, de la {first} la {last}',
+  'facts.stopAllDay': '{lines}, zi și noapte',
   'facts.until': '{often} până la {until}',
   'facts.first': 'prima cursă {time}',
   'facts.last': 'ultima cursă {time}',

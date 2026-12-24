@@ -257,6 +257,7 @@ export default {
   'facts.linesOfToday': { one: 'आज {all} पैकी {count} मार्ग चालू आहे', other: 'आज {all} पैकी {count} मार्ग चालू आहेत' },
   'facts.linesNearby': { one: 'आज इथे आणि जवळपास {count} मार्ग चालू आहे', other: 'आज इथे आणि जवळपास {count} मार्ग चालू आहेत' },
   'facts.stopToday': '{lines}, {first} ते {last}',
+  'facts.stopAllDay': '{lines}, चोवीस तास',
   'facts.until': '{until} पर्यंत {often}',
   'facts.first': 'पहिली फेरी {time}',
   'facts.last': 'शेवटची फेरी {time}',

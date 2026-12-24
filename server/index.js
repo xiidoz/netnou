@@ -482,7 +482,7 @@ const stopFacts = (stationId, now) => facts(timetable).stop(timetable.stopIndex.
  * date of that service day: what the page holds of it says nothing of
  * another (#375).
  */
-const todayOf = (known) => ({ date: known.date, first: known.first, last: known.last, lines: known.lines.size, all: known.all, twoKinds: twoKinds(known.lines.keys()) });
+const todayOf = (known) => ({ date: known.date, first: known.first, last: known.last, ...(known.allDay ? { allDay: true } : {}), lines: known.lines.size, all: known.all, twoKinds: twoKinds(known.lines.keys()) });
 
 /**
  * What api/journeys answers (#430): the connections found and those beside

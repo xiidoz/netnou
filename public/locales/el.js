@@ -257,6 +257,7 @@ export default {
   'facts.linesOfToday': { one: '{count} από {all} γραμμές λειτουργεί σήμερα', other: '{count} από {all} γραμμές λειτουργούν σήμερα' },
   'facts.linesNearby': { one: '{count} γραμμή λειτουργεί σήμερα εδώ και κοντά', other: '{count} γραμμές λειτουργούν σήμερα εδώ και κοντά' },
   'facts.stopToday': '{lines}, από {first} έως {last}',
+  'facts.stopAllDay': '{lines}, όλο το 24ωρο',
   'facts.until': '{often} έως τις {until}',
   'facts.first': 'πρώτο δρομολόγιο {time}',
   'facts.last': 'τελευταίο δρομολόγιο {time}',
