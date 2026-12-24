@@ -6506,7 +6506,7 @@ document.addEventListener('click', (event) => {
 // and its step in the history knows that it is from where they are (`mine`).
 
 const CAN_LOCATE = window.isSecureContext && Boolean(navigator.geolocation); // as for the button on the map
-const WHENCE_MS = 300; // how long "to this stop" looks for where to start before the question shows meanwhile
+const WHENCE_MS = 600; // how long "to this stop" looks for where to start before the question shows meanwhile: longer than that usually takes, with the footpaths
 const AROUND = 3; // so many of the stops around them are listed to choose from
 const FOOT_WAIT_MS = 2000; // how long it waits for the script that finds walks
 const FOOT_AGAIN_MS = 120_000; // how long after that did not come it is asked for again, as the footpaths are (footpaths.js)
@@ -6679,13 +6679,17 @@ function askOwn(tapped) {
  */
 async function startNear(goal) {
   const { position, pace } = state;
+  startFootWalks();
   const near = await stopsNear(position, goal);
   if (!near) return null;
   let found = startFrom(position, goal, near, pace);
-  if (found.start || found.why === 'walk') {
-    await loadFootpaths(position, found.start ?? goal);
+  // (those further around as well where the nearest is further than they want to walk: only then is it sure to be that one)
+  for (const minutes of [state.walk, WALKS.at(-1)]) {
+    if (!found.start && found.why !== 'walk') break;
+    await loadFootpaths(position, found.start ?? goal, minutes);
     const walkTo = footWalks?.to(position, [...near, goal].map(({ lat, lon }) => ({ lat, lon, whole: true })), reachOf(WALKS.at(-1), pace));
     if (walkTo) found = startFrom(position, goal, near, pace, walkTo);
+    if (found.mine <= reachOf(minutes, pace)) break;
   }
   return { ...found, around: near.slice(0, AROUND) };
 }
@@ -6703,6 +6707,12 @@ let footScript = null; // the promise that it is there, or is not waited for any
  * @returns a promise that is kept once they are there, or are not waited for any longer; it never fails
  */
 async function loadFootpaths(place, stop, minutes = state.walk) {
+  await startFootWalks();
+  await footWalks?.load(place, stop, reachOf(minutes, state.pace));
+}
+
+/** Has the script that finds walks loaded. @returns a promise that is kept as that of loadFootpaths is */
+function startFootWalks() {
   footScript ??= Promise.race([import('./footpaths.js').then(({ WalksFrom }) => {
     footWalks = new WalksFrom({
       ask: async (query) => {
@@ -6716,8 +6726,7 @@ async function loadFootpaths(place, stop, minutes = state.walk) {
     console.warn('footpaths not started:', err);
     setTimeout(() => { footScript = null; }, FOOT_AGAIN_MS);
   }), new Promise((done) => { setTimeout(done, FOOT_WAIT_MS); })]);
-  await footScript;
-  await footWalks?.load(place, stop, reachOf(minutes, state.pace));
+  return footScript;
 }
 
 /** The footpaths around the visitor have come: the walks of what is open are along them now. */

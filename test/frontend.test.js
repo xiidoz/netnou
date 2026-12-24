@@ -3116,7 +3116,7 @@ function fromWhereOneIs({ later = null, connections = [] } = {}) {
   class WalksFrom {
     constructor({ changed }) { page.come = changed; }
 
-    async load(place, stop, metres) { page.loads.push([Math.round((stop.lat - 49.45) * 111_320), metres]); await page.waits; }
+    async load(place, stop, metres) { page.loads.push([Math.round((stop.lat - 49.45) * 111_320), metres]); if (metres === 2500 && page.wider) page.ways = page.wider; }
 
     to() { return page.ways && (({ lat }, whole = false) => page.ways[`${Math.round((lat - 49.45) * 111_320)}${whole ? ' whole' : ''}`]); }
   }
@@ -3168,6 +3168,13 @@ test('from where the visitor is one starts at the stop that is nearest on foot, 
   assert.deepEqual(page.loads[0], [-200, 833]);
   const { start, mine, around } = await page.startNear({ name: 'Ziel', ...page.north(20_000) });
   assert.deepEqual([start.name, mine, around.length], ['300 m', 330, 3]);
+  // (where even that is further than they want to walk, those further around as well: of a stop at their edge the first ones say
+  // only how far it is at the least)
+  page.loads.length = 0;
+  page.wider = { '-200 whole': { metres: 1400 }, '260 whole': { metres: 2900 }, '300 whole': { metres: 2100 }, '700 whole': { metres: 2600 } };
+  page.ways = { ...page.wider, '260 whole': { least: 1100 } };
+  const further = await page.startNear({ name: 'Ziel', ...page.north(20_000) });
+  assert.deepEqual([further.start.name, further.mine, page.loads], ['-200 m', 1400, [[-200, 833], [260, 2500]]]);
   // (none are needed to say that the place is a rough one, or no stop near)
   page.loads.length = 0;
   page.stops = [stop(3000)];
