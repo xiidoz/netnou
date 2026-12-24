@@ -256,6 +256,7 @@ export default {
   'facts.linesOfToday': { zero: 'Šodien kursē {count} no {all} maršrutiem', one: 'Šodien kursē {count} no {all} maršrutiem', other: 'Šodien kursē {count} no {all} maršrutiem' },
   'facts.linesNearby': { zero: 'Šodien šeit un tuvumā kursē {count} maršruti', one: 'Šodien šeit un tuvumā kursē {count} maršruts', other: 'Šodien šeit un tuvumā kursē {count} maršruti' },
   'facts.stopToday': '{lines}, no {first} līdz {last}',
+  'facts.stopAllDay': '{lines}, visu diennakti',
   'facts.until': '{often} līdz {until}',
   'facts.first': 'pirmais reiss {time}',
   'facts.last': 'pēdējais reiss {time}',

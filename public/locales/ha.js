@@ -256,6 +256,7 @@ export default {
   'facts.linesOfToday': { one: 'Layi {count} cikin {all} yana aiki yau', other: 'Layuka {count} cikin {all} suna aiki yau' },
   'facts.linesNearby': { one: 'Layi {count} yana aiki a nan da kusa yau', other: 'Layuka {count} suna aiki a nan da kusa yau' },
   'facts.stopToday': '{lines}, daga {first} zuwa {last}',
+  'facts.stopAllDay': '{lines}, dare da rana',
   'facts.until': '{often} har zuwa {until}',
   'facts.first': 'tafiya ta farko {time}',
   'facts.last': 'tafiya ta ƙarshe {time}',

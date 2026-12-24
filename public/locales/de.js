@@ -261,6 +261,7 @@ export default {
   'facts.linesOfToday': { one: '{count} von {all} Linien fährt heute', other: '{count} von {all} Linien fahren heute' },
   'facts.linesNearby': { one: '{count} Linie fährt heute hier und in der Nähe', other: '{count} Linien fahren heute hier und in der Nähe' },
   'facts.stopToday': '{lines}, von {first} bis {last}',
+  'facts.stopAllDay': '{lines}, rund um die Uhr',
   'facts.until': 'bis {until} {often}',
   'facts.first': 'erste Fahrt {time}',
   'facts.last': 'letzte Fahrt {time}',

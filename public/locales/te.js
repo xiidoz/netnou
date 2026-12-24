@@ -256,6 +256,7 @@ export default {
   'facts.linesOfToday': { one: 'ఈరోజు {all} లైన్లలో {count} నడుస్తుంది', other: 'ఈరోజు {all} లైన్లలో {count} నడుస్తాయి' },
   'facts.linesNearby': { one: 'ఈరోజు ఇక్కడ మరియు సమీపంలో {count} లైన్ నడుస్తుంది', other: 'ఈరోజు ఇక్కడ మరియు సమీపంలో {count} లైన్లు నడుస్తాయి' },
   'facts.stopToday': '{lines}, {first} నుంచి {last} వరకు',
+  'facts.stopAllDay': '{lines}, రాత్రింబవళ్లు',
   'facts.until': '{until} వరకు {often}',
   'facts.first': 'మొదటి ట్రిప్ {time}',
   'facts.last': 'చివరి ట్రిప్ {time}',

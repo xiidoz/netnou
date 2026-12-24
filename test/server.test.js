@@ -946,7 +946,7 @@ test('the address of a stop or a line is a page of its own, found again by its n
   assert.match(page, /<aside class="card panel" id="panel" tabindex/);
   // its details as the page shows them, its departures at this moment (#254): its name the main heading of the page, not the instance's
   // (below it what leaves it today, #289)
-  assert.match(page, /<div id="panel-head"><div class="panel-head"><h1>Alpha<\/h1><p class="facts">1 Linie fährt heute, von \d\d:00 bis \d\d:00<\/p><p class="sub with-choice">/);
+  assert.match(page, /<div id="panel-head"><div class="panel-head"><h1>Alpha<\/h1><p class="facts">1 Linie fährt heute, rund um die Uhr<\/p><p class="sub with-choice">/);
   assert.ok(page.includes('<p class="sub with-choice"><span class="view-switch" role="group" aria-label="Ansicht"><button type="button" aria-pressed="true" data-view="departures">Nächste Abfahrten</button><button type="button" aria-pressed="false" data-view="lines">Alle Linien</button></span><span class="choice"><button type="button" class="choice-open" aria-label="Filter"'));
   // and behind the switch all its lines, each a link to its page (#255)
   assert.ok(page.includes('<div class="view-lines" hidden><ul class="line-rows signed"><li><a class="to-line" href="line/testbetrieb/subway/u1" aria-label="Zur Linie U1" title="Zur Linie U1" data-line='));

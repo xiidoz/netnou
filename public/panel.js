@@ -1580,8 +1580,9 @@ export function todayText(day, context, stop = null) {
 
 /**
  * The line below the name of a stop that says what leaves it on the service
- * day: how many lines, of how many, and from when to when.
- * @param today { first, last, lines, all } as api/departures has it, or null
+ * day: how many lines, of how many, and from when to when, or that something
+ * leaves it at any hour (#436).
+ * @param today { first, last, allDay, lines, all } as api/departures has it, or null
  */
 export function stopToday(today, context) {
   const { t, time } = context;
@@ -1591,7 +1592,8 @@ export function stopToday(today, context) {
   // (with the stops close by, as a list from an arrival has them, #428: of those all together)
   const lines = today.nearby ? t('facts.linesNearby', { count: today.lines })
     : (today.all ?? today.lines) > today.lines ? t('facts.linesOfToday', { count: today.lines, all: today.all }) : t('facts.linesToday', { count: today.lines });
-  const said = today.first === null ? t('facts.stopNone') : t('facts.stopToday', { lines, first: time(today.first), last: time(today.last) });
+  const said = today.first === null ? t('facts.stopNone')
+    : today.allDay ? t('facts.stopAllDay', { lines }) : t('facts.stopToday', { lines, first: time(today.first), last: time(today.last) });
   return h('p', { class: 'facts' }, said);
 }
 

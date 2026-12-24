@@ -257,6 +257,7 @@ export default {
   'facts.linesOfToday': { one: 'Dnes jazdí {count} z {all} liniek', few: 'Dnes jazdia {count} z {all} liniek', many: 'Dnes jazdí {count} z {all} liniek', other: 'Dnes jazdí {count} z {all} liniek' },
   'facts.linesNearby': { one: 'Dnes tu a nablízku jazdí {count} linka', few: 'Dnes tu a nablízku jazdia {count} linky', many: 'Dnes tu a nablízku jazdí {count} linky', other: 'Dnes tu a nablízku jazdí {count} liniek' },
   'facts.stopToday': '{lines}, od {first} do {last}',
+  'facts.stopAllDay': '{lines}, nepretržite',
   'facts.until': '{often} do {until}',
   'facts.first': 'prvý spoj {time}',
   'facts.last': 'posledný spoj {time}',

@@ -256,6 +256,7 @@ export default {
   'facts.linesOfToday': { zero: 'الخطوط العاملة اليوم: {count} من {all}', one: 'الخطوط العاملة اليوم: {count} من {all}', two: 'الخطوط العاملة اليوم: {count} من {all}', few: 'الخطوط العاملة اليوم: {count} من {all}', many: 'الخطوط العاملة اليوم: {count} من {all}', other: 'الخطوط العاملة اليوم: {count} من {all}' },
   'facts.linesNearby': { zero: 'لا تعمل أي خطوط هنا وفي الجوار اليوم', one: 'يعمل اليوم خط واحد هنا وفي الجوار', two: 'يعمل اليوم خطان هنا وفي الجوار', few: 'يعمل اليوم {count} خطوط هنا وفي الجوار', many: 'يعمل اليوم {count} خطًا هنا وفي الجوار', other: 'يعمل اليوم {count} خط هنا وفي الجوار' },
   'facts.stopToday': '{lines}، من {first} إلى {last}',
+  'facts.stopAllDay': '{lines}، على مدار الساعة',
   'facts.until': '{often} حتى {until}',
   'facts.first': 'أول رحلة {time}',
   'facts.last': 'آخر رحلة {time}',

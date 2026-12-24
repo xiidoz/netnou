@@ -257,6 +257,7 @@ export default {
   'facts.linesOfToday': { one: 'آج {all} میں سے {count} لائن چل رہی ہے', other: 'آج {all} میں سے {count} لائنیں چل رہی ہیں' },
   'facts.linesNearby': { one: 'آج یہاں اور آس پاس {count} لائن چل رہی ہے', other: 'آج یہاں اور آس پاس {count} لائنیں چل رہی ہیں' },
   'facts.stopToday': '{lines}، {first} سے {last} تک',
+  'facts.stopAllDay': '{lines}، چوبیس گھنٹے',
   'facts.until': '{until} تک {often}',
   'facts.first': 'پہلا ٹرپ {time}',
   'facts.last': 'آخری ٹرپ {time}',

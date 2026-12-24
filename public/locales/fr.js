@@ -256,6 +256,7 @@ export default {
   'facts.linesOfToday': { one: '{count} ligne sur {all} circule aujourd’hui', many: '{count} lignes sur {all} circulent aujourd’hui', other: '{count} lignes sur {all} circulent aujourd’hui' },
   'facts.linesNearby': { one: '{count} ligne circule ici et à proximité aujourd’hui', many: '{count} lignes circulent ici et à proximité aujourd’hui', other: '{count} lignes circulent ici et à proximité aujourd’hui' },
   'facts.stopToday': '{lines}, de {first} à {last}',
+  'facts.stopAllDay': '{lines}, jour et nuit',
   'facts.until': '{often} jusqu’à {until}',
   'facts.first': 'première course à {time}',
   'facts.last': 'dernière course à {time}',

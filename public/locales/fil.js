@@ -257,6 +257,7 @@ export default {
   'facts.linesOfToday': { one: '{count} sa {all} linya ang bumibiyahe ngayon', other: '{count} sa {all} linya ang bumibiyahe ngayon' },
   'facts.linesNearby': { one: '{count} linya ang bumibiyahe ngayon dito at sa malapit', other: '{count} linya ang bumibiyahe ngayon dito at sa malapit' },
   'facts.stopToday': '{lines}, mula {first} hanggang {last}',
+  'facts.stopAllDay': '{lines}, araw at gabi',
   'facts.until': '{often} hanggang {until}',
   'facts.first': 'unang biyahe {time}',
   'facts.last': 'huling biyahe {time}',

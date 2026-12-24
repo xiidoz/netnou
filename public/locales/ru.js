@@ -257,6 +257,7 @@ export default {
   'facts.linesOfToday': { one: 'Сегодня ходит {count} из {all} маршрутов', few: 'Сегодня ходят {count} из {all} маршрутов', many: 'Сегодня ходят {count} из {all} маршрутов', other: 'Сегодня ходят {count} из {all} маршрутов' },
   'facts.linesNearby': { one: 'Сегодня здесь и рядом ходит {count} маршрут', few: 'Сегодня здесь и рядом ходят {count} маршрута', many: 'Сегодня здесь и рядом ходят {count} маршрутов', other: 'Сегодня здесь и рядом ходят {count} маршрутов' },
   'facts.stopToday': '{lines}, с {first} до {last}',
+  'facts.stopAllDay': '{lines}, круглосуточно',
   'facts.until': 'до {until} {often}',
   'facts.first': 'первый рейс {time}',
   'facts.last': 'последний рейс {time}',

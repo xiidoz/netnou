@@ -256,6 +256,7 @@ export default {
   'facts.linesOfToday': { one: '{count} מתוך {all} קווים פועל היום', two: '{count} מתוך {all} קווים פועלים היום', other: '{count} מתוך {all} קווים פועלים היום' },
   'facts.linesNearby': { one: 'קו אחד פועל היום כאן ובסביבה', two: 'שני קווים פועלים היום כאן ובסביבה', other: '{count} קווים פועלים היום כאן ובסביבה' },
   'facts.stopToday': '{lines}, מ-{first} עד {last}',
+  'facts.stopAllDay': '{lines}, מסביב לשעון',
   'facts.until': '{often} עד {until}',
   'facts.first': 'נסיעה ראשונה {time}',
   'facts.last': 'נסיעה אחרונה {time}',

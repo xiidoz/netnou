@@ -256,6 +256,7 @@ export default {
   'facts.linesOfToday': { one: 'Avui circula {count} de les {all} línies', many: 'Avui circulen {count} de les {all} línies', other: 'Avui circulen {count} de les {all} línies' },
   'facts.linesNearby': { one: 'Avui circula {count} línia aquí i a prop', many: 'Avui circulen {count} línies aquí i a prop', other: 'Avui circulen {count} línies aquí i a prop' },
   'facts.stopToday': '{lines}, entre {first} i {last}',
+  'facts.stopAllDay': '{lines}, les 24 hores',
   'facts.until': '{often} fins a les {until}',
   'facts.first': 'primer trajecte {time}',
   'facts.last': 'últim trajecte {time}',

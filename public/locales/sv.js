@@ -257,6 +257,7 @@ export default {
   'facts.linesOfToday': { one: '{count} av {all} linjer går i dag', other: '{count} av {all} linjer går i dag' },
   'facts.linesNearby': { one: '{count} linje går här och i närheten i dag', other: '{count} linjer går här och i närheten i dag' },
   'facts.stopToday': '{lines}, från kl. {first} till {last}',
+  'facts.stopAllDay': '{lines}, dygnet runt',
   'facts.until': '{often} fram till kl. {until}',
   'facts.first': 'första turen kl. {time}',
   'facts.last': 'sista turen kl. {time}',

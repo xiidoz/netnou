@@ -257,6 +257,7 @@ export default {
   'facts.linesOfToday': { other: '{count} trong số {all} tuyến chạy hôm nay' },
   'facts.linesNearby': { other: '{count} tuyến chạy hôm nay ở đây và gần đây' },
   'facts.stopToday': '{lines}, từ {first} đến {last}',
+  'facts.stopAllDay': '{lines}, suốt ngày đêm',
   'facts.until': '{often} cho đến {until}',
   'facts.first': 'chuyến đầu {time}',
   'facts.last': 'chuyến cuối {time}',

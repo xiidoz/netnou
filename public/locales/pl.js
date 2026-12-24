@@ -257,6 +257,7 @@ export default {
   'facts.linesOfToday': { one: 'Dziś kursuje {count} z {all} linii', few: 'Dziś kursują {count} z {all} linii', many: 'Dziś kursuje {count} z {all} linii', other: 'Dziś kursuje {count} z {all} linii' },
   'facts.linesNearby': { one: 'Dziś tu i w pobliżu kursuje {count} linia', few: 'Dziś tu i w pobliżu kursują {count} linie', many: 'Dziś tu i w pobliżu kursuje {count} linii', other: 'Dziś tu i w pobliżu kursuje {count} linii' },
   'facts.stopToday': '{lines}, od {first} do {last}',
+  'facts.stopAllDay': '{lines}, przez całą dobę',
   'facts.until': '{often} do {until}',
   'facts.first': 'pierwszy kurs {time}',
   'facts.last': 'ostatni kurs {time}',

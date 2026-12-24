@@ -256,6 +256,7 @@ export default {
   'facts.linesOfToday': { one: 'Bugün {all} hattın {count} tanesi çalışıyor', other: 'Bugün {all} hattın {count} tanesi çalışıyor' },
   'facts.linesNearby': { one: 'Bugün burada ve yakında {count} hat çalışıyor', other: 'Bugün burada ve yakında {count} hat çalışıyor' },
   'facts.stopToday': '{lines}, {first} ile {last} arasında',
+  'facts.stopAllDay': '{lines}, gece gündüz',
   'facts.until': '{until} saatine kadar {often}',
   'facts.first': 'günün ilk seferi {time}',
   'facts.last': 'son sefer {time}',

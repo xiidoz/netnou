@@ -257,6 +257,7 @@ export default {
   'facts.linesOfToday': { one: 'Ma {all} vonalból {count} közlekedik', other: 'Ma {all} vonalból {count} közlekedik' },
   'facts.linesNearby': { one: 'Ma {count} vonal közlekedik itt és a közelben', other: 'Ma {count} vonal közlekedik itt és a közelben' },
   'facts.stopToday': '{lines}, {first} és {last} között',
+  'facts.stopAllDay': '{lines}, éjjel-nappal',
   'facts.until': '{until}-ig {often}',
   'facts.first': 'első járat {time}',
   'facts.last': 'utolsó járat {time}',

@@ -256,6 +256,7 @@ export default {
   'facts.linesOfToday': { one: 'Šiandien kursuoja {count} iš {all} maršrutų', few: 'Šiandien kursuoja {count} iš {all} maršrutų', many: 'Šiandien kursuoja {count} iš {all} maršrutų', other: 'Šiandien kursuoja {count} iš {all} maršrutų' },
   'facts.linesNearby': { one: 'Šiandien čia ir netoliese kursuoja {count} maršrutas', few: 'Šiandien čia ir netoliese kursuoja {count} maršrutai', many: 'Šiandien čia ir netoliese kursuoja {count} maršruto', other: 'Šiandien čia ir netoliese kursuoja {count} maršrutų' },
   'facts.stopToday': '{lines}, nuo {first} iki {last}',
+  'facts.stopAllDay': '{lines}, visą parą',
   'facts.until': '{often} iki {until}',
   'facts.first': 'pirmas reisas {time}',
   'facts.last': 'paskutinis reisas {time}',

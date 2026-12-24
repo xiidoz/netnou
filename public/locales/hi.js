@@ -257,6 +257,7 @@ export default {
   'facts.linesOfToday': { one: 'आज {all} में से {count} लाइन चलती है', other: 'आज {all} में से {count} लाइनें चलती हैं' },
   'facts.linesNearby': { one: 'आज यहाँ और आसपास {count} लाइन चलती है', other: 'आज यहाँ और आसपास {count} लाइनें चलती हैं' },
   'facts.stopToday': '{lines}, {first} से {last} तक',
+  'facts.stopAllDay': '{lines}, चौबीसों घंटे',
   'facts.until': '{until} तक {often}',
   'facts.first': 'पहला फेरा {time}',
   'facts.last': 'आख़िरी फेरा {time}',

@@ -257,6 +257,7 @@ export default {
   'facts.linesOfToday': { other: '本日{all}路線中{count}路線が運行' },
   'facts.linesNearby': { other: '本日ここと近くで{count}路線が運行' },
   'facts.stopToday': '{lines}、{first}～{last}',
+  'facts.stopAllDay': '{lines}、24時間',
   'facts.until': '{until}まで{often}',
   'facts.first': '始発{time}',
   'facts.last': '最終{time}',

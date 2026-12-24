@@ -256,6 +256,7 @@ export default {
   'facts.linesOfToday': { one: '{count} van {all} lijnen rijdt vandaag', other: '{count} van {all} lijnen rijden vandaag' },
   'facts.linesNearby': { one: '{count} lijn rijdt vandaag hier en in de buurt', other: '{count} lijnen rijden vandaag hier en in de buurt' },
   'facts.stopToday': '{lines}, van {first} tot {last}',
+  'facts.stopAllDay': '{lines}, dag en nacht',
   'facts.until': '{often} tot {until}',
   'facts.first': 'eerste rit {time}',
   'facts.last': 'laatste rit {time}',
