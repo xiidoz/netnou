@@ -8,7 +8,7 @@
 // (see i18n.js). Of what the server sends only data is shown – the names of
 // lines, stops and operators, and the notes of the feed.
 
-import { parseAddress, stopPathAt, wordsOf } from './address.js';
+import { parseAddress, placeAsked, stopPathAt, wordsOf } from './address.js';
 import { APP_NAME, browserLanguage, chooseLanguage, commaOf, dayOf, dayStartOf, formatDayAhead, formatHour, formatList, formatNumber, formatTime, formatWeekday, formatWhen, formatKm, fromAddress, isolatedEach, keepLanguage, LANGUAGES, languageToOffer, loadLanguage, pageTexts, primaryCode, READMES, rightToLeft, sentInAnother, setTimeZone, storageWorks, storedLanguage, t, textDirection, textsOf, towards, translatePage, withoutIsolates, withPlainMarks } from './i18n.js';
 import { languageFound, languageOrder, nameAlone, nameIn, secondName } from './languages.js';
 import { FAVOURITE_NAME_ZOOM, HEART_MIDDLE, NAME_HEIGHT, PLACES_ZOOM, RAIL_MODES, heartMark, joiningLines, mergePlaces, namePrecedence, namedAt, placeNames, stopMark, townToShow, townsAlong, withoutStyleStops } from './stops.js';
@@ -7206,9 +7206,6 @@ function showBusy(selection) {
   focusRetry();
 }
 
-/** A stop as api/journeys is asked for it: by its place, as the search has it, which holds for as long as the timetable does. */
-const placeAsked = ({ lat, lon }) => `${lat.toFixed(5)},${lon.toFixed(5)}`;
-
 /**
  * Where the details of what is chosen come from.
  * @param open whether it is the first request for a stop or a line that is
@@ -7232,7 +7229,7 @@ function selectionUrl({ type, id, line, at, route, fromTrip, arrival, near, star
   // (from a trip's arrival, #428: the trip, its call there, the minutes to change and the start the list has; and the stops
   // close by, which stay for the visit from the trip, as after the cross; neither for a board, which is from now)
   const around = state.board !== null ? '' : `${arrival ? `&${new URLSearchParams({ trip: arrival.trip, call: arrival.call, change: state.change, ...(arrival.since ? { since: arrival.since } : {}) })}` : ''}${arrival || near ? `&near=1&pace=${state.pace}&walk=${state.walk}` : ''}`;
-  return `${at ? `api/departures?at=${at.lat.toFixed(5)},${at.lon.toFixed(5)}` : `api/departures?station=${encodeURIComponent(id)}`}${open ? '&open=1' : ''}${choice}${around}`;
+  return `${at ? `api/departures?at=${placeAsked(at)}` : `api/departures?station=${encodeURIComponent(id)}`}${open ? '&open=1' : ''}${choice}${around}`;
 }
 
 async function loadSelection(first = false) {
@@ -10372,7 +10369,7 @@ async function loadBoardStop(stop) {
   // (now and then with its departures after those listed, as the open stop's, not with the first: for while the
   // connection is lost, #364)
   const later = Boolean(known.departures) && !(Date.now() - known.laterAt < LATER_MS);
-  const res = await askServer(`api/departures?at=${known.lat.toFixed(5)},${known.lon.toFixed(5)}${later ? '&later=1' : ''}`);
+  const res = await askServer(`api/departures?at=${placeAsked(known)}${later ? '&later=1' : ''}`);
   // (not found at its place: a timetable since has it elsewhere, or not; asked again where it is)
   if (res.status === 404) {
     known.departures = null;

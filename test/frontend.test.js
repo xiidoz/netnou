@@ -11,6 +11,7 @@ import { ATTRIBUTES, commaOf, dayOf, dayStartOf, formatDayAhead, formatKm, forma
 import { serviceDayStart, setTimeZone as setServerZone } from '../server/lib/time.js';
 import en from '../public/locales/en.js';
 import { languageFound, languageOrder, nameAlone, nameIn, secondName } from '../public/languages.js';
+import { placeAsked } from '../public/address.js';
 import { metres as metresBetween } from '../public/favourites.js';
 import * as panel from '../public/panel.js';
 import { PAGE_INLINE, PAGE_MODULES, languageFor } from '../server/lib/page.js';
@@ -3384,7 +3385,7 @@ test('what is said of the nearest stop is part of what a list is drawn anew for 
 
 test('with another pace or longest walk the directions to choose from are asked for again, where a list has the stops close by (#449)', () => {
   const source = withoutComments(read('app.js'));
-  const { selectionUrl } = vm.runInNewContext(`${part('const placeAsked = ', ';')};${part('function selectionUrl(', '\nasync function loadSelection(')}({ selectionUrl })`, { state: { lines: [], view: 'departures', board: null, change: 3, pace: 5, walk: 10 }, FIXED: false, URLSearchParams, encodeURIComponent, choiceValue: () => '' });
+  const { selectionUrl } = vm.runInNewContext(`${part('function selectionUrl(', '\nasync function loadSelection(')}({ selectionUrl })`, { placeAsked, state: { lines: [], view: 'departures', board: null, change: 3, pace: 5, walk: 10 }, FIXED: false, URLSearchParams, encodeURIComponent, choiceValue: () => '' });
   const asks = (selection, first = false) => selectionUrl({ type: 'station', id: 'a', near: true, ...selection }, false, first).includes('&directions=1');
   assert.deepEqual([asks({}, true), asks({}), asks({ directionsAnew: true })], [true, false, true]);
   assert.match(source, /if \(selection\.arrival \|\| selection\.near\) selection\.directionsAnew = true;/);
