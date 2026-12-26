@@ -3,10 +3,10 @@
 // that is asked for again, and how its rows show and say a connection.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { t as translate } from '../public/i18n.js';
+import { LANGUAGES, t as translate } from '../public/i18n.js';
 import de from '../public/locales/de.js';
 import en from '../public/locales/en.js';
-import { appendConnections, caughtOnlyLate, connectionHead, connectionOver, connectionsShown, connectionTimeline, connectionTitle, connectionWay, estimated, fromPlace, journeyLists, journeysHead, mergeConnections, outOfReach, ridesAsked, startFrom, toHtml, tripsAsked, walksAsked, whereBand, wholeWay } from '../public/panel.js';
+import { appendConnections, caughtOnlyLate, connectionHead, connectionOver, connectionsShown, connectionTimeline, connectionTitle, connectionWay, estimated, fromHome, fromPlace, journeyLists, journeysBoard, journeysBoardHead, journeysHead, mergeConnections, outOfReach, ridesAsked, startFrom, toHtml, tripsAsked, walksAsked, whereBand, wholeWay } from '../public/panel.js';
 
 const T = (hhmm, day = 16) => Date.parse(`2026-11-${day}T${hhmm}:00Z`) / 1000;
 /** A ride: line, kind, from – to as planned, with the delays in minutes (null: none reported) where it is late. */
@@ -752,4 +752,131 @@ test('the list in place of a shared connection that has run says when that left'
   const head = (more) => html(journeysHead(answer([DIRECT]), drawing(more)));
   assert.match(head({ ran: T('13:47') }), /<p class="ran">The shared connection at 13:47 has already left\.<\/p>/);
   assert.doesNotMatch(head(), /class="ran"/);
+});
+
+// ---------- the list as a board (#438) ----------
+
+/** The parts of a tree with a class, and their text: of a sign a mark. */
+const partsOf = (node, name) => (typeof node === 'string' ? [] : [...(String(node.attrs.class ?? '').split(' ').includes(name) ? [node] : []), ...node.children.flatMap((child) => partsOf(child, name))]);
+const textOf = (node) => (typeof node !== 'object' ? String(node) : node.tag === 'svg' ? (/\bsign\b/.test(node.attrs.class) ? '⚠' : '') : node.children.filter((child) => child.attrs?.class !== 'spoken').map(textOf).join(''));
+const saidOf = (node) => (typeof node !== 'object' ? '' : node.attrs.class === 'spoken' ? node.children.map((child) => (typeof child === 'object' ? '' : child)).join('') : node.children.map(saidOf).join(''));
+/** The rows of a board: what each part of them shows, null where it has none; of the line of a day its name. */
+const boardOf = (nodes) => nodes.flatMap((node) => (node.tag === 'ul' ? node.children : [])).map((row) => {
+  if (row.attrs.class === 'day') return textOf(row);
+  const part = (name) => partsOf(row, name).map(textOf)[0] ?? null;
+  return { way: partsOf(row, 'step').map(textOf), between: partsOf(row, 'between').map(textOf), times: part('times'), long: part('long'), minutes: part('minutes'), small: part('small'), first: part('first'), plan: partsOf(row, 'small').flatMap((node) => partsOf(node, 'plan')).map(textOf)[0] ?? null, why: part('why') };
+});
+const boardRow = (one, more, drawn) => boardOf(journeysBoard(answer([one].flat(), more), drawing(drawn)))[0];
+
+test('a row of the board: the way, the times with how long it takes, in how many minutes it leaves, and below in small print the changes and what is to be known of it', () => {
+  assert.deepEqual(boardRow(BUS_THEN_S1), {
+    way: ['Bus 10', '1 min', 'S1+8⚠'], between: ['1 min'], times: '13:47 – 14:15', long: '28 min · 1 change', minutes: '⚠in 10 min',
+    small: '1 change · you only make it because of the delay', first: null, plan: null, why: 'you only make it because of the delay',
+  });
+  // (with a walk to another stop first: when the walk begins, from where and when the train leaves, and when to go)
+  assert.deepEqual(boardRow(WALK_THEN_S1), {
+    way: ['10 min', 'S1'], between: [], times: '13:52 – 14:26', long: '34 min · direct', minutes: 'leave in 15 min',
+    small: 'from Ab 14:02 · direct', first: 'from Ab 14:02', plan: null, why: null,
+  });
+  assert.deepEqual(boardRow(DIRECT), { way: ['RE 29?'], between: [], times: '14:10 – 14:25', long: '15 min · direct', minutes: 'in 33 min', small: 'direct', first: null, plan: null, why: null });
+});
+
+test('a row of the board is said as one sentence, and what is seen is not: it is read, not tapped', () => {
+  const nodes = journeysBoard(answer([BUS_THEN_S1]), drawing());
+  const out = html(nodes);
+  assert.ok(out.startsWith('<ul class="board-rows conns"><li class="conn"><span class="way" aria-hidden="true">'), out.slice(0, 120));
+  assert.ok(!out.includes('<button'), out);
+  assert.ok(out.endsWith('<span class="spoken">Bus 10, then 1 minute&#39;s walk, then S1 running 8 minutes late, you only make it because of the delay. Leaves 13:47, arrives 14:15, 28 minutes, 1 change. In 10 minutes.</span></li></ul>'), out.slice(-300));
+  for (const row of nodes[0].children) for (const part of row.children) assert.ok(part.attrs['aria-hidden'] === 'true' || part.attrs.class === 'spoken', toHtml(part));
+});
+
+test('a train five minutes late or more has its planned time: beside the stop it leaves from, or by itself', () => {
+  const late = (minutes, ...before) => boardRow(connection(...before, ride('S1', 'suburban', '14:02', '14:26', { late: minutes })));
+  assert.deepEqual([late(8).small, late(8).plan], ['direct · planned 14:02', 'planned 14:02']);
+  // (on a narrow board, whose times stand below the way, after how long it takes)
+  assert.deepEqual([late(8).long, late(8, walk(10)).long], ['24 min · direct · planned 14:02', '34 min · direct']);
+  assert.deepEqual([late(5).plan, late(4).plan, late(-2).plan, late(null).plan], ['planned 14:02', null, null, null]);
+  assert.deepEqual([late(8, walk(10)).small, late(8, walk(10)).first, late(8, walk(10)).plan], ['from Ab 14:10 (planned 14:02) · direct', 'from Ab 14:10 (planned 14:02)', ' (planned 14:02)']);
+});
+
+test('beyond an hour a board says in hours and minutes how long it still is, in every language', async () => {
+  const minutes = (now, one = DIRECT) => boardRow(one, {}, { now: T(now) }).minutes;
+  assert.deepEqual([minutes('11:22'), minutes('12:10'), minutes('13:09'), minutes('13:10'), minutes('14:10')], ['in 2 h 48 min', 'in 2 h', 'in 1 h 1 min', 'in 60 min', 'now']);
+  assert.equal(minutes('11:04', WALK_THEN_S1), 'leave in 2 h 48 min');
+  // (the list says nothing there, as of a departure)
+  assert.ok(html(journeyLists(answer([DIRECT]), drawing({ now: T('11:22') }))).includes('<span class="minutes" aria-hidden="true"></span>'));
+  for (const [code] of LANGUAGES) {
+    const texts = (await import(new URL(`../public/locales/${code}.js`, import.meta.url))).default;
+    const { t } = words(texts, code);
+    // (the minutes stand in the text as they stand alone, and are replaced there)
+    for (const key of ['journeys.in', 'journeys.go']) assert.ok(t(key, { count: 48 }).includes(t('departures.minutes', { count: 48 })), `${code}: ${key} does not have the minutes as they are elsewhere: ${t(key, { count: 48 })}`);
+  }
+});
+
+test('the head of the board: where to, from where, and the walk to the stop where the list starts at the rider', () => {
+  const head = (more, drawn) => journeysBoardHead(answer([], more), drawing(drawn));
+  assert.equal(html(head()), '<div class="panel-head board-head journeys"><h2>To Erlangen</h2><p class="sub">from Nürnberg Plärrer</p></div>');
+  assert.equal(html(head({ to: { name: 'Rathaus', town: 'Fürth' }, home: 0 })), '<div class="panel-head board-head journeys"><h2>To Rathaus, Fürth</h2><p class="sub">from Nürnberg Plärrer</p></div>');
+  assert.equal(textOf(head({ home: 9 })), 'To Erlangenfrom Nürnberg Plärrer · 9 min walk');
+  assert.equal(saidOf(head({ home: 9 })), 'from Nürnberg Plärrer, 9 minutes\' walk');
+  assert.ok(html(journeysBoardHead(answer([]), drawing(), { tag: 'p', attrs: { class: 'board-clock' }, children: ['13:37'] })).endsWith('<p class="board-clock">13:37</p></div>'));
+});
+
+test('from home a board counts the walk to the stop in when to leave, and where it decides whether a train can be caught; the times are those of the train', () => {
+  const at = (dep, more) => connection(ride('S1', 'suburban', dep, '14:30', more));
+  const home = (minutes, ...list) => fromHome(answer(list, { walk: { minutes: 9, metres: 700 } }), minutes);
+  const rows = (minutes, ...list) => boardOf(journeysBoard(home(minutes, ...list), drawing()));
+  const [first, ...others] = rows(9, at('13:45'), at('13:55'));
+  assert.deepEqual(others, []);
+  assert.deepEqual([first.way, first.times, first.long, first.minutes, first.first], [['S1'], '13:55 – 14:30', '35 min · direct', 'leave in 9 min', null]);
+  assert.equal(home(9).home, 9);
+  assert.equal(textOf(journeysBoardHead(home(9), drawing())), 'To Erlangenfrom Nürnberg Plärrer · 9 min walk');
+  // (planned for 13:43 and 8 minutes late: 9 minutes away it is only caught because of that, 5 minutes away it is not)
+  const late = at('13:43', { late: 8 });
+  assert.deepEqual(rows(9, late).map(({ way, minutes, why }) => [way, minutes, why]), [[['S1+8⚠'], '⚠leave in 5 min', 'you only make it because of the delay']]);
+  assert.deepEqual(rows(5, late).map(({ way, minutes, why }) => [way, minutes, why]), [[['S1+8'], 'leave in 9 min', null]]);
+  // (a walk from the stop to another one is in the row, that from home before it is not)
+  const [onFoot] = rows(9, WALK_THEN_S1);
+  assert.deepEqual([onFoot.way, onFoot.between, onFoot.times, onFoot.minutes, onFoot.first], [['10 min', 'S1'], [], '13:52 – 14:26', 'leave in 6 min', 'from Ab 14:02']);
+  // (nor said in it; the walk to the destination alone is one from the stop, which nobody goes to for that)
+  const out = html(journeysBoard(home(9, at('13:55')), drawing()));
+  assert.ok(out.includes('<span class="spoken">S1. Leaves 13:55, arrives 14:30, 35 minutes, direct. Leave in 9 minutes.</span>'), out);
+  assert.ok(!out.includes('walk-only'), out);
+  // (without a walk from home it is the answer as it came)
+  const plain = answer([DIRECT]);
+  assert.equal(fromHome(plain, null), plain);
+});
+
+test('from where the rider is a board says the walk to its stop in the head, and in the row only one to another stop', () => {
+  const start = { id: 's-S1', name: 'Nürnberg Plärrer', town: 'Nürnberg', ...NEAR };
+  const list = fromPlace({ ...answer([from(connection(ride('S1', 'suburban', '13:55', '14:30')), 0, NEAR), from(connection(ride('U1', 'subway', '13:58', '14:40')), 0, FAR)], { from: start }) }, HERE, SET);
+  assert.equal(list.home, 3);
+  assert.equal(textOf(journeysBoardHead(list, drawing())), 'To Erlangenfrom Nürnberg Plärrer · 3 min walk');
+  // (the U1 leaves another stop, a walk of 10 minutes from the rider: one sets off for it first)
+  assert.deepEqual(boardOf(journeysBoard(list, drawing())).map(({ way, times, minutes, first }) => [way, times, minutes, first]), [
+    [['10 min', 'U1'], '13:48 – 14:40', 'leave in 11 min', 'from Ab 13:58'],
+    [['S1'], '13:55 – 14:30', 'leave in 15 min', null],
+  ]);
+});
+
+test('a board has the walk alone first where the destination is that close, and each day to come under its name', () => {
+  const near = journeysBoard(answer([DIRECT], { walk: { metres: 510, minutes: 7 } }), drawing());
+  assert.match(html(near), /^<ul class="board-rows conns"><li class="conn walk-only"><svg[^>]*><path[^>]*><\/path><\/svg><span aria-hidden="true"><b>7 min walk<\/b> · 510 m<\/span><span class="spoken">7 minutes&#39; walk, 510 m<\/span><\/li><li class="conn">/);
+  const days = boardOf(journeysBoard(answer([DIRECT, connection(ride('R1', 'regional', '07:10', '08:00', { day: 17 })), connection(ride('R1', 'regional', '07:40', '08:00', { day: 17 }))]), drawing()));
+  assert.deepEqual(days.map((row) => row.times ?? row), ['14:10 – 14:25', 'tomorrow', '07:10 – 08:00', '07:40 – 08:00']);
+});
+
+test('a board without rows says why, alone in their place, and nothing on it is a button', () => {
+  const alone = (more, drawn, list = []) => html(journeysBoard(answer(list, more), drawing(drawn)));
+  assert.equal(alone({ later: null }), '<p class="panel-empty none alone">No connections to Erlangen found in the next 24 hours.</p>');
+  // (all have left, and the later ones are on their way)
+  assert.equal(alone({}), '<p class="panel-empty alone">Loading …</p>');
+  assert.equal(alone({}, { lost: true }), '<p class="panel-empty when-back alone">More connections once back online.</p>');
+  // (asked for with other minutes to change: never those for the old ones, as if they were its)
+  assert.equal(alone({}, { lost: true, waiting: true }, [DIRECT]), '<p class="panel-empty alone">Offline right now – loads once back online.</p>');
+  assert.equal(alone({}, { waiting: true, busy: 'again' }, [DIRECT]), '<p class="panel-empty busy alone">Lots of people are searching right now. Trying again shortly …</p>');
+  assert.ok(alone({}, { waiting: true }, [DIRECT]).startsWith('<ul class="board-rows conns waiting" aria-busy="true"><li class="conn">'));
+  // (rows held while the connection is lost: that more come after them)
+  assert.ok(alone({}, { lost: true }, [DIRECT]).endsWith('</ul><p class="panel-empty when-back">More connections once back online.</p>'));
+  assert.ok(![alone({ later: null }), alone({}, { lost: true }), alone({}, { waiting: true, lost: true }, [DIRECT]), alone({}, {}, [DIRECT, BUS_THEN_S1])].some((out) => out.includes('<button')));
 });

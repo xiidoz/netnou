@@ -340,7 +340,7 @@ export default {
   'journeys.hoursMinutes': '{hours} மணி {minutes} நிமி.',
   'journeys.hoursSaid': { one: '{count} மணி நேரம்', other: '{count} மணி நேரம்' },
   'journeys.changes': { 0: 'நேரடி', one: '{count} மாற்றம்', other: '{count} மாற்றங்கள்' },
-  'journeys.in': '{count} நிமிடத்தில்',
+  'journeys.in': '{count} நிமி.-ல்',
   'journeys.inSaid': { one: '{count} நிமிடத்தில்', other: '{count} நிமிடங்களில்' },
   'journeys.go': '{count} நிமி.-ல் புறப்படவும்',
   'journeys.goNow': 'இப்போது புறப்படவும்',
