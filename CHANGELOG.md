@@ -8,7 +8,7 @@ This file is written by
 messages when a release is made. Do not edit it by hand; see
 [Releases](CONTRIBUTING.md#releases).
 
-## [0.35.2](https://github.com/xiidoz/netnou/compare/v0.35.1...v0.35.2) (2026-12-27)
+## [0.35.2](https://github.com/xiidoz/netnou/compare/v0.35.1...v0.35.2)
 
 
 ### Bug Fixes
