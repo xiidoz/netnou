@@ -878,18 +878,17 @@ test('the lines of a list are named on their ways as in its rows, clear of the c
   // (not while the map is on its way there, but the two ends)
   context.map.isMoving = () => true;
   assert.deepEqual([...changing({ fitting: true })].map(([mark]) => mark.id), ['s']);
-  // (the names of stops give way to them, the faded vehicles lie under them, the others and the one a pointer rests on over them)
+  // (the names of stops give way to them, and the vehicles lie over them)
   const code = withoutComments(read('app.js'));
-  assert.match(code, /const \{ lines: wayNames, stops: beside \} = selection\?\.type === 'journeys' && selection\.onMap \? namesOnWays\(selection\.onMap, zoom, project, \{ open, marks, dots, riding \}, covered\) : \{ lines: \[\], stops: new Map\(\) \};[\s\S]*?placeNames\(around, \[\.\.\.obstacles, \.\.\.wayNames\.map\([\s\S]*?for \(const v of state\.drawList\)[\s\S]*?if \(!labeled\) overFaded\(\);\s*for \(const \{ x, y, dot \} of chosenDots\)[\s\S]*?const standOut = \(\) => \{[^}]*?overFaded\(\);\s*faded = false;/);
+  assert.match(code, /const \{ lines: wayNames, stops: beside \} = selection\?\.type === 'journeys' && selection\.onMap \? namesOnWays\(selection\.onMap, zoom, project, \{ open, marks, dots, riding \}, covered\) : \{ lines: \[\], stops: new Map\(\) \};[\s\S]*?placeNames\(around, \[\.\.\.obstacles, \.\.\.wayNames\.map\([\s\S]*?for \(const one of raised\) one\(\);[\s\S]*?for \(const v of state\.drawList\)/);
 });
 
-test('where one gets on, changes and gets off lies over the faded vehicles, with its name, as the names of the lines do, and under those that stand out (#438)', () => {
+test('where one gets on, changes and gets off lies over the other stops and the visitor\'s position, with its name, as the names of the lines do, and under the vehicles (#438)', () => {
   const code = withoutComments(read('app.js'));
   const drawing = code.slice(code.indexOf('function draw() {'));
-  // (with a connection or a list of them open; with anything else, and while none is faded, under all vehicles as ever)
+  // (with a connection or a list of them open; with anything else in the order it comes)
   assert.match(drawing, /const raised = \[\];\s*const paint = \(one\) => \(ofJourney\(selection\) \? raised\.push\(one\) : one\(\)\);/);
-  assert.match(drawing, /const overFaded = \(\) => \{\s*ctx\.save\(\);\s*ctx\.globalAlpha = 1;\s*for \(const one of raised\.splice\(0\)\) one\(\);\s*ctx\.restore\(\);\s*\};/);
-  assert.match(drawing, /const own = standingOut\(selection, time\);[\s\S]*?if \(!own\) overFaded\(\);[\s\S]*?for \(const v of state\.drawList\)/);
+  assert.match(drawing, /if \(state\.position\) \{[\s\S]*?\n {2}\}\s*for \(const one of raised\) one\(\);[\s\S]*?for \(const v of state\.drawList\)/);
   // (the dots, the marks with a ring, the two ends, and the names)
   assert.match(drawing, /paint\(\(\) => stopDot\(x, y, ride\.mode, larger\)\);/);
   assert.match(drawing, /if \(mark\.ringed\) paint\(drawMark\);\s*else drawMark\(\);/);
@@ -898,11 +897,10 @@ test('where one gets on, changes and gets off lies over the faded vehicles, with
   // (each end of a list has its name once, also where the map has several marks of it, and a halo as large as the name)
   assert.match(drawing, /const stopNames = \[\.\.\.open\.filter\(\(mark\) => mark\.open \|\| selection\?\.type !== 'journeys'\), /);
   assert.match(drawing, /ctx\.lineWidth = 3\.5 \* \(mark\.size \?\? 1\);/);
-  // (a tap there takes what is seen: the stop before a faded vehicle under it, and a vehicle that stands out before both)
+  // (a tap there takes what is seen: a vehicle, then the name of a line, and one of these stops before another at the same place)
   const { layerOf } = vm.runInNewContext(`${part('const layerOf = ', '\n\n/**')}\n({ layerOf });`);
-  const [over, line, raised, faded, stop] = [{ over: true, vehicle: {} }, { line: 'S1' }, { raised: true, station: {} }, { vehicle: {} }, { station: {} }].map(layerOf);
-  assert.ok(over < line && line < raised && raised < faded && faded < stop);
-  assert.match(code, /!\(under && \(hit\.over \|\| hit\.above \|\| hit\.line \|\| hit\.raised\)\)/);
+  const [vehicle, line, raised, stop] = [{ vehicle: {} }, { line: 'S1' }, { raised: true, station: {} }, { station: {} }].map(layerOf);
+  assert.ok(vehicle < line && line < raised && raised < stop);
 });
 
 test('beside a board the walks, the stops and the two ends are larger with the ways (#438)', () => {
@@ -981,27 +979,18 @@ test('a tap on a way of a list opens the next connection that takes it, as the n
   assert.deepEqual([x, y, line, connection], [60, 10, 'Tram 4', 'second']);
   // (as far as a mouse, or a finger, needs)
   assert.deepEqual([found(60, 19), found(60, 32, { finger: true })?.connection, found(60, 33, { finger: true })], [null, 'second', null]);
-  // (after what is drawn there: a faded vehicle, a stop and its name; before one only near it, as a finger reaches; but not before one that stands out)
+  // (after what is drawn there: a vehicle, a stop and its name; before a stop a finger is only near, but not before a vehicle that is within its reach)
   const near = { x: 60, y: 34, r: 12, ring: 22, vehicle: {} }, stop = { x: 60, y: 12, r: 14, station: {} }, name = { x: 60, y: 12, r: 0, box: [50, 5, 40, 16], station: {}, named: true };
   assert.deepEqual([found(60, 24, { hits: [near] }), found(60, 12, { hits: [stop] }), found(60, 12, { nameHits: [name] })], [near, stop, name]);
-  assert.equal(found(60, 18, { hits: [near], finger: true }).connection, 'second');
-  assert.equal(found(60, 18, { hits: [{ ...near, over: true }], finger: true }).over, true);
+  assert.equal(found(60, 18, { hits: [near], finger: true }), near);
+  assert.equal(found(60, 18, { nameHits: [{ ...name, box: [50, 30, 40, 16] }], finger: true }).connection, 'second');
   // (a finger that covers two of them side by side takes the first, a mouse the one it is on)
   const { pointsAt } = context;
   context.pointsAt = (map, way) => (way === tram ? [0, 0, 100, 0] : [0, 8, 100, 8]);
   assert.deepEqual([found(60, 19), found(60, 19, { finger: true })].map((hit) => hit.connection), ['first', 'second']);
   context.pointsAt = pointsAt;
-  // (before a faded vehicle that is a dot, which most lie on the ways: a finger means one only where that is nearer, and
-  // not right beside the way; a mouse, which is told what it opens, and one drawn with its line take it as it is)
-  const dotAt = (y) => ({ x: 60, y, r: 10, ring: 22, dot: true, vehicle: {} });
-  const tapped = (y, at, finger = true) => (found(60, y, { hits: [dotAt(at)], finger }).line ? 'way' : 'dot');
-  assert.deepEqual([tapped(12, 11), tapped(17, 18), tapped(19, 28.6), tapped(20, 22), tapped(20, 29), tapped(12, 11, false)], ['way', 'way', 'way', 'dot', 'dot', 'dot']);
-  // (so also beyond the dot, as far as a finger reaches)
-  assert.deepEqual([tapped(27, 39), tapped(22, 36), tapped(17, 36)], ['dot', 'way', 'way']);
-  assert.equal(found(60, 12, { hits: [{ ...dotAt(11), dot: false }], finger: true }).r, 10);
-  assert.equal(found(60, 12, { hits: [{ ...dotAt(11), over: true }], finger: true }).over, true);
-  // (nor under a bubble, also one of faded vehicles, which lies over the ways)
-  assert.equal(found(60, 12, { covers: [[0, 0, 200, 40, true]] }), null);
+  // (nor under a bubble, which lies over the ways)
+  assert.equal(found(60, 12, { covers: [[0, 0, 200, 40]] }), null);
   context.state.waysDrawn = null;
   assert.equal(hitTest({ x: 60, y: 12 }), null);
   const code = withoutComments(read('app.js'));
@@ -1147,17 +1136,14 @@ test('a vehicle one has got off stands out no longer, nor has it the ring (#438)
   assert.deepEqual(Array.from(chosenTrips({ type: 'connection', id: selection.id })), [a, b]);
 });
 
-test('the name of a line on the map opens the next connection with it, over the faded vehicles and under the others; on a board, where the rows are not tapped, nothing (#438)', () => {
+test('the name of a line on the map opens the next connection with it, before a stop there and after a vehicle; on a board, where the rows are not tapped, nothing (#438)', () => {
   const opened = [];
   const context = { state: { covers: [], nameHits: [], hits: [], board: null }, onFreeMap: () => true, STOP_HIT_PX: 14, NAME_REACH_PX: 6, openConnection: (key) => { opened.push(key); }, connectionKey: ({ key }) => key, select: () => assert.fail(), onBoard: () => assert.fail() };
   const { hitTest, openHit, hitKey } = vm.runInNewContext(`${part('function hiddenByBubble(', '\n/** Whether what is drawn')}\n${part('/** The way of a list', '\nconst tooltip')}\n${part('function openHit(', '\n// ---------- the crosshair')}\n${part('const hitKey = ', '\n\n/**')}\n({ hitTest, openHit, hitKey });`, context);
   const name = { x: 0, y: 0, r: 0, box: [-20, -12, 40, 24], line: 'S1', named: true, connection: { key: 'a' } };
-  const faded = { x: 0, y: 0, r: 12, vehicle: { id: 1 } }, own = { ...faded, over: true }, stop = { x: 0, y: 0, r: 14, station: { id: 's' } };
+  const vehicle = { x: 0, y: 0, r: 12, vehicle: { id: 1 } }, stop = { x: 0, y: 0, r: 14, station: { id: 's' } };
   const found = (hits, point = { x: 0, y: 0 }, more) => { Object.assign(context.state, { hits, nameHits: [name] }); return hitTest(point, more); };
-  assert.deepEqual([found([faded, stop]), found([own]), found([], { x: 0, y: 20 }, { finger: true }), found([], { x: 0, y: 20 })], [name, own, name, null]);
-  // (over the bubble of faded ones as well)
-  context.state.covers = [[-50, -20, 100, 40, true]];
-  assert.equal(found([faded]), name);
+  assert.deepEqual([found([stop]), found([vehicle]), found([], { x: 0, y: 20 }, { finger: true }), found([], { x: 0, y: 20 })], [name, vehicle, name, null]);
   assert.deepEqual([openHit(name), opened, hitKey(name)], [true, ['a'], 'line S1']);
   context.state.board = 50;
   assert.deepEqual([openHit(name), opened.length], [false, 1]);
@@ -1340,65 +1326,66 @@ test('the map shows the ways of the connections the list shows, or of those a bo
   assert.equal(app.match(/ fitJourneysBoard\(\);/g).length, 2);
 });
 
-test('beside an open connection the map fades all vehicles but those it rides with and those on the stretches it takes, which lie over the others and win a tap (#430)', () => {
+test('beside an open connection the map has the vehicles it rides with and those of its lines on the stretches it takes, and no others (#430)', () => {
   const app = read('app.js');
   const part = (from, to) => {
     const at = app.indexOf(from), end = app.indexOf(to, at);
     assert.ok(at > 0 && end > at, from);
     return app.slice(at, end);
   };
-  // (a tap finds one that stands out though a faded one under it is nearer)
+  // (a tap finds a vehicle before a stop under it, and a lifted favourite before both)
   const context = { state: { covers: [], nameHits: [], hits: [] }, onFreeMap: () => true, STOP_HIT_PX: 14, NAME_REACH_PX: 6 };
   const hitTest = vm.runInNewContext(`${part('function hiddenByBubble(', '\n/** Whether what is drawn')}\n${part('/** The way of a list', '\nconst tooltip')}\nhitTest;`, context);
   const found = (...hits) => {
     context.state.hits = hits.map((hit) => ({ y: 0, r: 12, ...hit }));
     return hitTest({ x: 0, y: 0 })?.is;
   };
-  const faded = { is: 'faded', x: 0, vehicle: {} }, stop = { is: 'stop', x: 1, station: {} };
-  const own = { is: 'own', x: 6, vehicle: {}, over: true }, loved = { is: 'loved', x: 7, station: {}, above: true };
-  assert.deepEqual([found(faded, own), found(stop, own), found(loved, own), found(faded, stop), found(stop), found(loved, faded)], ['own', 'own', 'loved', 'faded', 'stop', 'loved']);
-  // (the bubble of faded ones lies under it as well and does not hide it; any other bubble hides all but what is in it)
+  const vehicle = { is: 'vehicle', x: 6, vehicle: {} }, stop = { is: 'stop', x: 1, station: {} }, loved = { is: 'loved', x: 7, station: {}, above: true };
+  assert.deepEqual([found(stop, vehicle), found(loved, vehicle), found(stop)], ['vehicle', 'loved', 'stop']);
+  // (a bubble hides all but what is in it)
   const inBubble = { is: 'in bubble', x: 2, vehicle: {}, top: true };
-  context.state.covers = [[-50, -20, 100, 40, true]];
-  assert.deepEqual([found(faded), found(stop), found(inBubble, faded), found(inBubble, own), found(inBubble, loved)], [undefined, undefined, 'in bubble', 'own', 'loved']);
-  context.state.covers = [[-50, -20, 100, 40, false]];
-  assert.deepEqual([found(own), found(loved), found(inBubble, own, loved)], [undefined, undefined, 'in bubble']);
+  context.state.covers = [[-50, -20, 100, 40]];
+  assert.deepEqual([found(vehicle), found(loved), found(inBubble, vehicle, loved)], [undefined, undefined, 'in bubble']);
 
   const code = withoutComments(app);
-  // (which they are the server says, with each answer for the connection; until the first one nothing is faded)
+  // (which they are the server says, with each answer for the connection; until the first one only those it rides with are there)
   assert.match(code, /if \(shown\.vehicles\) state\.selection\.along = shown\.vehicles;/);
-  assert.match(code, /const own = standingOut\(selection, time\);/);
   // (at each moment those it rides with, wherever they are, and of the others of its lines those that are on a stretch it takes then)
-  const standingOut = vm.runInNewContext(`const chosenTrips = () => ['ridden', 'later'];\n${part('function standingOut(', '\n/**')}\nstandingOut;`);
+  const standingOut = vm.runInNewContext(`const ofJourney = (one) => /^(journeys|connection)$/.test(one?.type), chosenTrips = () => ['ridden', 'later'];\n${part('function standingOut(', '\n/**')}\nstandingOut;`);
   const along = [{ id: 'ridden', from: 10, until: 20 }, { id: 'behind', from: 15, until: 30 }, { id: 'twice', from: 0, until: 12 }, { id: 'twice', from: 25, until: 40 }];
-  const out = (time) => [...standingOut({ type: 'connection', along }, time)].toSorted();
+  const out = (time) => [...standingOut({ type: 'connection', data: {}, along }, time)].toSorted();
   assert.deepEqual([10, 14, 15, 22, 30, 31].map(out), [['later', 'ridden', 'twice'], ['later', 'ridden'], ['behind', 'later', 'ridden'], ['behind', 'later', 'ridden'], ['behind', 'later', 'ridden', 'twice'], ['later', 'ridden', 'twice']]);
   const ids = new Set(['a']);
   assert.equal(standingOut({ type: 'line', ids }, 0), ids);
   assert.deepEqual([standingOut(null, 0), standingOut({ type: 'trip' }, 0), standingOut({ type: 'connection' }, 0)], [null, null, null]);
+  // (opened from its list those it rides with at once: the others do not come back until the server has answered)
+  assert.deepEqual([...standingOut({ type: 'connection', data: {} }, 0)], ['ridden', 'later']);
+  // (from one of these to the next the others do not come back until there is an answer: none are on the map; opened from
+  // the whole map all stay until then, and so they do where no answer comes, and beside a stop or a trip)
+  for (const type of ['line', 'connection', 'journeys']) assert.deepEqual([standingOut({ type, opening: true }, 0, true).size, standingOut({ type, opening: true }, 0, false), standingOut({ type, opening: false }, 0, true)], [0, null, null], type);
+  for (const type of ['station', 'trip']) assert.equal(standingOut({ type, opening: true }, 0, true), null, type);
+  assert.equal(standingOut({ type: 'line', opening: true, data: {}, ids }, 0, true), ids);
+  assert.match(code, /state\.selection = \{ type, id, data: null, opening: true, /);
+  assert.match(code, /\}\s*selection\.opening = false;\s*const pause = /);
+  assert.match(code, /const own = standingOut\(selection, time, state\.alone\);\s*state\.alone = Boolean\(own\);/);
   // (of a list the vehicles of all its connections, #438, once it has some; the ring is for those of the next one alone)
   const { list, chosen } = vm.runInNewContext(`${part('const gotOff = ', '\n\n/**')}\n${part('const chosenTrips = ', '\n\n/**')}\n${part('function standingOut(', '\n/**')}\n({ list: standingOut, chosen: chosenTrips });`, { tripsAsked: panel.tripsAsked });
   const trips = [['a', 'b'], ['a', 'c']];
   assert.deepEqual([[...list({ type: 'journeys', onMap: { trips } }, 0)], [...chosen({ type: 'journeys', onMap: { trips } })]], [['a', 'b', 'c'], ['a', 'b']]);
   assert.deepEqual([list({ type: 'journeys', onMap: { trips: [] } }, 0), list({ type: 'journeys' }, 0), [...chosen({ type: 'journeys' })]], [null, null, []]);
   // (whatever kinds the map shows, and with their line at any zoom)
-  assert.match(code, /if \(!own\?\.has\(v\.id\) && !state\.enabled\.has\(v\.mode\)\) continue;/);
-  assert.match(code, /if \(!labeled && !own\?\.has\(v\.id\)\) \{/);
-  // (the faded ones first, with their bubbles, then those that stand out, those of its rides last)
-  assert.match(code, /const FADED = 0\.35;/);
-  assert.match(code, /const rank = \(group\) => holdsOwn\(group\) \+ holdsChosen\(group\);/);
-  const order = ['ctx.globalAlpha = own ? FADED : 1;', 'for (const v of state.drawList) {', 'ctx.globalAlpha = 1;', 'for (const { x, y, dot } of chosenDots) {', 'const standOut = () => {', 'for (const group of bubbles.splice(0)) drawBubble(group);', 'if (faded && holdsOwn(group)) standOut();', 'if (faded) standOut();', 'for (const group of bubbles) drawBubble(group);'];
-  let at = code.indexOf('function draw() {');
-  for (const step of order) {
-    const next = code.indexOf(step, at + 1);
-    assert.ok(next > at, step);
-    at = next;
-  }
+  // (and no others: what is open is all there is to see)
+  // (each comes back where it is by then, not gliding there from where it was last seen)
+  assert.match(code, /if \(own \? !own\.has\(v\.id\) : !state\.enabled\.has\(v\.mode\)\) \{\s*v\.lat = null;\s*continue;\s*\}/);
+  assert.match(code, /if \(!labeled && !own\) \{/);
+  // (at full strength, those of its rides last)
+  assert.doesNotMatch(code, /FADED|\bfaded\b|holdsOwn/);
+  assert.match(code, /for \(const group of \[\.\.\.groups\]\.sort\(\(one, other\) => holdsChosen\(one\) - holdsChosen\(other\)\)\) \{/);
   // (and all of them where the answer is thinned out)
   assert.match(code, /if \(selection\?\.type === 'connection'\) return `\$\{picked\}&lines=1`;/);
 });
 
-test('beside an open line the others are faded as well, not gone, and only its own count for the note that vehicles load once the connection is back (#442)', () => {
+test('beside an open line, a connection or a list of them no other vehicle is on the map, and the note that vehicles load once the connection is back comes once theirs have gone', () => {
   const app = read('app.js');
   const code = withoutComments(app);
   // (what stands out are the vehicles of the open line, or those on the way of the open connection: nothing else has any)
@@ -1406,9 +1393,7 @@ test('beside an open line the others are faded as well, not gone, and only its o
   assert.equal(code.match(/selection\.(ids|along) = /g).length, 2);
   assert.doesNotMatch(code, /\bonly\.has\(|const only = selection/);
   assert.match(code, /const labeled = zoom >= LABEL_ZOOM;/);
-  // (the others beside a line are not counted: with them the note would wait until those have left the map too)
-  assert.match(code, /const counted = selection\?\.type === 'line' \? own : null;/);
-  assert.match(code, /if \(!counted \|\| counted\.has\(v\.id\)\) left\.all\+\+;/);
+  assert.match(code, /left\.all\+\+;\s*if \(beyondKnown\(v, time\) \|\| isChosen\(v\)\) left\.open\+\+;/);
 
   const from = app.indexOf('function mapNote('), to = app.indexOf('\nfunction hideTip', from);
   assert.ok(from > 0 && to > from);
@@ -1424,8 +1409,10 @@ test('beside an open line the others are faded as well, not gone, and only its o
   assert.deepEqual([said({ all: 0, open: 0 }, null), said({ all: 2, open: 0 }, null), said({ all: 0, open: 0 }, null, { enabled: [] })], [true, false, false]);
   // a line: once none of its own is left, which go on by its stops as long as they can, whatever kinds are shown
   assert.deepEqual([said({ all: 2, open: 2 }, { type: 'line' }), said({ all: 0, open: 0 }, { type: 'line' }, { enabled: [] })], [false, true]);
-  // a trip, and a connection: once none is left but what one rides with, which goes on by its stops
-  for (const type of ['trip', 'connection']) assert.deepEqual([said({ all: 3, open: 2 }, { type }), said({ all: 2, open: 2 }, { type })], [false, true], type);
+  // connections: as a line
+  for (const type of ['connection', 'journeys']) assert.deepEqual([said({ all: 2, open: 2 }, { type }), said({ all: 0, open: 0 }, { type }, { enabled: [] })], [false, true], type);
+  // a trip, beside which the others are on the map: once none is left but its own, which goes on by its stops
+  assert.deepEqual([said({ all: 3, open: 1 }, { type: 'trip' }), said({ all: 1, open: 1 }, { type: 'trip' })], [false, true]);
   assert.equal(said({ all: 0, open: 0 }, { type: 'line' }, { lost: false }), false);
 });
 
@@ -4585,7 +4572,7 @@ test('once the rider has moved the map it stays where they put it, until the lis
   assert.match(app, /state\.follow = true;\s*keepMap\(\);/);
   assert.match(app, /function showWalk\(\) \{[^;]*;[^;]*;\s*roomForCross\(\);\s*keepMap\(\);\s*fitPoints\(/);
   // opened from the page, by Back, or as a board: to the ways, also where the map was moved before
-  assert.match(app, /state\.selection = \{ type, id, data: null, \.\.\.\(type === 'journeys' && \{ fit: true \}\), \.\.\.more, back \};/);
+  assert.match(app, /state\.selection = \{ type, id, data: null, opening: true, \.\.\.\(type === 'journeys' && \{ fit: true \}\), \.\.\.more, back \};/);
   assert.match(app, /if \(type === 'journeys'\) Object\.assign\(back\.selection, \{ fit: true, kept: false \}\);[\s\S]*?showSelection\(onItsWay\);\s*if \(type === 'journeys' && back\.selection\.fit\) showBoardPlaces\(\[data\.from, data\.to\]\);/);
   assert.match(app, /if \(state\.selection\?\.type === 'journeys' && share !== null\) Object\.assign\(state\.selection, \{ fit: true, kept: false \}\);\s*else if \(state\.selection\?\.type === 'journeys' && written\) state\.selection\.fit = true;\s*showSelection\(\);/);
 });

@@ -851,10 +851,11 @@ otherwise a server would load a file written by older code:
   those that stand near each other part when the map is zoomed in.
 - **Detail panel.** A click on a vehicle shows its trip, a click on a station
   its departures, a line chosen in the search its vehicles under way; all
-  refresh every 15 seconds. While a line is shown, its vehicles stand out on
-  the map, with their names at any zoom and whatever the filters say; all
-  others are faded and lie under them (`own` in `draw`), and a tap takes them
-  last.
+  refresh every 15 seconds. While a line is shown, the map draws its vehicles
+  alone, with their names at any zoom and whatever the filters say (`own` in
+  `draw`), so that nothing takes the eye off the line. From one line or list
+  of connections to the next the others stay away until its first answer is
+  there (`standingOut`), and as they come back each is where it belongs by then.
   The badge at the top of a trip leads to its line, however the trip was
   opened. What the details are of, their head, stays at the top while what
   is listed scrolls below it.
@@ -1185,21 +1186,21 @@ otherwise a server would load a file written by older code:
   The names appear once the page has put the map on the ways, well apart from
   each other where the ways are long enough. A tap on one, or on the way itself
   (`wayHit`), opens the next connection that takes this line there, and a
-  finger that covers several side by side the first of them, also where faded
-  vehicles are drawn as dots along it; a mouse and the crosshair are told which
-  one (`connectionInShort`). Beside a board, whose rows open nothing either, it
-  does nothing. The names of the two ends go beside the ways, not across them:
+  finger that covers several side by side the first of them; a mouse and the
+  crosshair are told which one (`connectionInShort`). Beside a board, whose
+  rows open nothing either, it does nothing. The names of the two ends go
+  beside the ways, not across them:
   to whichever side of their sign is in sight, clear of where one changes and
   of the vehicles of the next connection, and covers the least of the ways, and
   of those of the next connection least of all (`placeStopNames`). Where one
   gets on, changes and gets off with the connections has its ring at any zoom,
   and with the next of them its name as well where there is room. It lies over
-  the faded vehicles, here and with one open connection, as the names of the
-  lines do, and under those that stand out (`overFaded` in `draw`). Beside a
+  the other stops, here and with one open connection, as the names of the
+  lines do, and under the vehicles (`raised` in `draw`). Beside a
   board the ways, the walks and the names are larger, as far as its rows are
-  (`boardSize`), as it is read from as far away. The vehicles of the next
-  connection have the ring, those of the others are at full strength, all else
-  is faded, as beside one open connection. A vehicle that is still to come to
+  (`boardSize`), as it is read from as far away. The vehicles of the
+  connections are the only ones on the map, as beside one open connection, and
+  those of the next one have the ring. A vehicle that is still to come to
   where one gets on with it has a thin line from it to that stop, here and with
   one open connection, so that it does not stand out beside no line: how it
   gets there comes with the ways (`before`), and which part of that it has
@@ -1228,14 +1229,13 @@ otherwise a server would load a file written by older code:
   said in its place. The map draws all its rides, and its walks along the
   footpaths, rings each of its
   vehicles, and is put once on all of it (`wholeWay`), as on a line. There the
-  vehicles it rides with stand out, each until one has got off it (`gotOff`),
-  and of the others of its lines each for as
+  vehicles it rides with are the only ones on the map, each until one has got
+  off it (`gotOff`), and of the others of its lines each for as
   long as it is on a stretch one rides, in either direction (`standingOut`):
   the server says from when until when that is, by the stops of its trip
   (`alongRides`, `vehicles` in `/api/connection`), and keeps them where it
   thins out (`lines` in `/api/vehicles`). They carry their line at any zoom,
-  whatever kinds are shown; all other vehicles are faded and lie under them,
-  with their bubbles, and a tap takes them last (`layerOf`). Opened after its
+  whatever kinds are shown. Opened after its
   last arrival it says that it has run and leads to the connections from now.
   Once the live data of its trips is gone its address opens the list, which
   says so: the server keeps no history of delays, and by the planned times

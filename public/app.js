@@ -158,8 +158,6 @@ const LABEL_ZOOM = 12;
 // The radius of a vehicle that carries its line, at LABEL_ZOOM, and of one that is a dot, below it.
 const LABEL_R = 10;
 const DOT_R = 4.5;
-// How strong the other vehicles are while a line or a connection is open (draw).
-const FADED = 0.35;
 // Stations appear from STATION_ZOOM (rail only) and from ALL_STATIONS_ZOOM (all).
 const STATION_ZOOM = 12;
 const ALL_STATIONS_ZOOM = 14;
@@ -451,7 +449,8 @@ const state = {
   hits: [], // what can be pointed at on the map: { x, y, r, vehicle or station; named: a stop with its name on the map }, see draw()
   nameHits: [], // (and the names of stops: { box, station }, which a tap takes as their marks, hitTest; the crosshair steps from mark to mark)
   waysDrawn: null, // the ways of a list on the map, as they were drawn last: { onMap, zoom, at }, or null (wayHit)
-  covers: [], // the boxes of the bubbles, which hide what is under them: [x, y, width, height, whether it is of faded vehicles, under those that stand out (draw)]
+  covers: [], // the boxes of the bubbles, which hide what is under them: [x, y, width, height]
+  alone: false, // whether the map has only the vehicles of what is open, all others being hidden (standingOut)
   peek: null, // the id of the vehicle a pointer rests on while vehicles are dots: drawn as zoomed in, see "the peek"
   chosenAt: null, // where on the screen the chosen vehicle is drawn, if it is in view: { x, y, … }
   position: null, // the visitor's own while they have it shown: { lat, lon, accuracy in metres, stale }
@@ -634,17 +633,20 @@ const gotOff = ({ data }, k) => {
 const chosenTrips = (selection) => (selection?.type === 'trip' ? [selection.id] : selection?.type === 'connection' ? tripsAsked(selection.id).filter((_, k) => !gotOff(selection, k)) : selection?.type === 'journeys' ? selection.onMap?.trips[0] ?? [] : []);
 
 /**
- * The vehicles that stand out on the map at a time, all others being faded:
+ * The vehicles that are on the map alone at a time, all others being hidden:
  * with a line open its own (#442), with a connection those it rides with,
  * from wherever they come until one has got off, and of the others of its
  * lines those that are on a stretch one rides, either way (#430); with a list of connections those they
- * all ride with (#438). Null where none is faded.
+ * all ride with (#438). Null where none is hidden.
+ * @param alone whether others were hidden until now: they do not come back between one line or list and the next
  */
-function standingOut(selection, time) {
+function standingOut(selection, time, alone) {
+  // (until the first answer: opened from the whole map all stay until then)
+  if (selection?.opening && !selection.data && (selection.type === 'line' || ofJourney(selection))) return alone ? new Set() : null;
   if (selection?.type === 'journeys') return selection.onMap?.trips.length ? new Set(selection.onMap.trips.flat()) : null;
   if (selection?.type !== 'connection') return selection?.ids ?? null;
-  if (!selection.along) return null;
-  return new Set([...chosenTrips(selection), ...selection.along.filter(({ from, until }) => from <= time && time <= until).map(({ id }) => id)]);
+  if (!selection.data) return null;
+  return new Set([...chosenTrips(selection), ...(selection.along ?? []).filter(({ from, until }) => from <= time && time <= until).map(({ id }) => id)]);
 }
 
 /**
@@ -1762,16 +1764,10 @@ function draw() {
   const larger = (selection?.type === 'journeys' && selection.onMap?.size) || 1;
   drawJoins((route?.walks ?? []).map((walk) => walkLine(walk, zoom, big, project)), larger);
   // With a connection or a list of them open, where one gets on, changes and
-  // gets off lies with its name over the vehicles that are faded, as the names
-  // of the lines do, and under those that stand out: painted once those are drawn.
+  // gets off lies with its name over the other stops and the visitor's
+  // position, as the names of the lines do: painted right before the vehicles.
   const raised = [];
   const paint = (one) => (ofJourney(selection) ? raised.push(one) : one());
-  const overFaded = () => {
-    ctx.save();
-    ctx.globalAlpha = 1;
-    for (const one of raised.splice(0)) one();
-    ctx.restore();
-  };
   const routeParts = stopsSeen(route, selection, zoom);
   // (the stops with the ring of an open one, below: the one a trip or line was opened from, the two ends of a connection)
   const ends = ofJourney(selection) && selection.data ? [...(placeOf(selection) ? [] : [selection.data.from.id]), selection.data.to.id] : [];
@@ -1957,11 +1953,11 @@ function draw() {
     }
   }
 
-  // With a line or a connection open the vehicles on it stand out, whatever
-  // the filters say (standingOut): all others are faded, and lie under them.
-  // The ones a connection rides with have the ring as well.
-  const own = standingOut(selection, time);
-  if (!own) overFaded();
+  // With a line or a connection open the vehicles on it are the only ones,
+  // whatever the filters say (standingOut). Those a connection rides with
+  // have the ring as well.
+  const own = standingOut(selection, time, state.alone);
+  state.alone = Boolean(own);
   // How large the vehicles are, with their name (r) and as dots. Those that
   // stand out are few and what the map is about: they carry their name at any
   // zoom.
@@ -2024,6 +2020,8 @@ function draw() {
     ctx.stroke();
   }
 
+  for (const one of raised) one();
+
   // vehicles
   // Ease towards the computed position so that a changed delay does not make
   // the marker jump. That also smooths its speed, which the server lets change
@@ -2054,15 +2052,17 @@ function draw() {
   };
 
   const left = { all: 0, open: 0 };
-  const counted = selection?.type === 'line' ? own : null;
-  ctx.globalAlpha = own ? FADED : 1;
   for (const v of state.drawList) {
-    if (!own?.has(v.id) && !state.enabled.has(v.mode)) continue;
+    if (own ? !own.has(v.id) : !state.enabled.has(v.mode)) {
+      // (back on the map it is where it belongs by then: it does not glide there from where it was last drawn)
+      v.lat = null;
+      continue;
+    }
     const target = placeNow(v, time);
     if (!target) continue;
-    // (how many are still on it, of an open line only its own, and how many of them are the open trip's or connections', mapNote)
-    if (!counted || counted.has(v.id)) left.all++;
-    if (beyondKnown(v, time) || isChosen(v) || (selection?.type === 'journeys' && own?.has(v.id))) left.open++;
+    // (how many are still on it, and how many of them are the open trip's, mapNote)
+    left.all++;
+    if (beyondKnown(v, time) || isChosen(v)) left.open++;
     if (v.lat === null || Math.abs(target.lat - v.lat) + Math.abs(target.lon - v.lon) > JUMP_DEG) {
       v.lat = target.lat;
       v.lon = target.lon;
@@ -2083,13 +2083,13 @@ function draw() {
     // (still on its way to where it belongs, further than it follows its vehicle at this speed: the next frame follows at once)
     if (!settling && Math.hypot((target.lat - v.lat) * pxPerLat, (target.lon - v.lon) * pxPerLon) > still + 1.5 * behind(speed)) settling = true;
 
-    if (!labeled && !own?.has(v.id)) {
+    if (!labeled && !own) {
       // (the one a pointer rests on after the loop, over the others: see "the peek")
       if (v.id === state.peek) {
         peeked = { v, x, y, a: headingAt(v, target) };
         continue;
       }
-      hits.push({ x, y, r: 10, ring: VEHICLE_RING_PX, vehicle: v, dot: true });
+      hits.push({ x, y, r: 10, ring: VEHICLE_RING_PX, vehicle: v });
       // (the chosen one after the loop)
       if (isChosen(v)) chosenDots.push(chosen = { x, y, dot: v });
       else drawDisc(x, y, DOT_R, v, false);
@@ -2099,8 +2099,6 @@ function draw() {
   }
   mapNote(left, selection);
   quietMs = Math.max(soonest, Math.min(Math.max(soonest, QUIET_MAX_MS), fastest > 0 ? (1000 * still) / fastest : Infinity));
-  ctx.globalAlpha = 1;
-  if (!labeled) overFaded();
   for (const { x, y, dot } of chosenDots) {
     drawRing(x, y, DOT_R, 0, vehicleColor(dot));
     drawDisc(x, y, DOT_R, dot, false);
@@ -2146,10 +2144,9 @@ function draw() {
   // server says which, see `unit` in docs/api.md) are one marker with the name
   // of each. Whatever else is at one place – buses at a stop, trains that
   // stand at the same platform – is in a bubble above it, drawn last and so
-  // on top of all else; a bubble of faded ones before those that stand out.
+  // on top of all else.
   const bubbles = [];
   const holdsChosen = (group) => group.some((member) => isChosen(member.v));
-  const holdsOwn = (group) => Boolean(own) && group.some((member) => own.has(member.v.id));
   // What a bubble covers cannot be pointed at through it (hiddenByBubble).
   const covers = [];
   const drawBubble = (group) => {
@@ -2219,10 +2216,10 @@ function draw() {
       const [cx, cy] = cellAt(i);
       drawDisc(cx, cy, r, member, true);
       if (flagged && flags[i]) drawFlag(cx + r * 0.55, cy - r - 5, flags[i]);
-      hits.push({ x: cx, y: cy, r: cell / 2, vehicle: member, top: true, over: holdsOwn(group) });
+      hits.push({ x: cx, y: cy, r: cell / 2, vehicle: member, top: true });
     });
     if (shared) drawFlag(bx + w - 8, by - 6, shared);
-    covers.push([bx, Math.min(by, edge + out), w, h + 7, faded]);
+    covers.push([bx, Math.min(by, edge + out), w, h + 7]);
 
     // The place itself: the small dot a vehicle is on a map zoomed out, with a
     // slice in each of the colours of those in the bubble – and with the
@@ -2247,18 +2244,8 @@ function draw() {
     ctx.arc(x, y, PLACE_R, 0, 2 * Math.PI);
     ctx.stroke();
   };
-  let faded = Boolean(own);
-  const standOut = () => {
-    for (const group of bubbles.splice(0)) drawBubble(group);
-    ctx.globalAlpha = 1;
-    overFaded();
-    faded = false;
-  };
-  if (faded) ctx.globalAlpha = FADED;
-  // (the one with the chosen vehicle last, after those that stand out beside it)
-  const rank = (group) => holdsOwn(group) + holdsChosen(group);
-  for (const group of [...groups].sort((one, other) => rank(one) - rank(other))) {
-    if (faded && holdsOwn(group)) standOut();
+  // (the one with the chosen vehicle last)
+  for (const group of [...groups].sort((one, other) => holdsChosen(one) - holdsChosen(other))) {
     const [{ v, x, y, a }] = group;
     if (group.length > 1 && !group.every((other) => other.v.unit && other.v.unit === v.unit)) {
       bubbles.push(group);
@@ -2277,7 +2264,7 @@ function draw() {
       drawDisc(x, y, r, v, true);
       const flag = flagOf(v, live);
       if (flag) drawFlag(x + r * 0.55, y - r - 5, flag);
-      hits.push({ x, y, r: r + 3, ring: VEHICLE_RING_PX, vehicle: v, over: holdsOwn(group) });
+      hits.push({ x, y, r: r + 3, ring: VEHICLE_RING_PX, vehicle: v });
       continue;
     }
 
@@ -2307,7 +2294,7 @@ function draw() {
       setLabelFont(member.label);
       ctx.fillText(member.label, middle, y + 0.5);
       // each name is its own to point at
-      hits.push({ x: middle, y, r: Math.max(widths[i] / 2 + 2, 10), ring: VEHICLE_RING_PX, vehicle: member, over: holdsOwn(group) });
+      hits.push({ x: middle, y, r: Math.max(widths[i] / 2 + 2, 10), ring: VEHICLE_RING_PX, vehicle: member });
       left += widths[i];
       if (i === members.length - 1) return;
       ctx.beginPath();
@@ -2321,7 +2308,6 @@ function draw() {
     const flag = flagOf(members[0], live);
     if (flag) drawFlag(x + w / 2 - r * 0.45, y - r - 5, flag);
   }
-  if (faded) standOut();
 
   // The favourites lifted above the vehicles (see "Stops" above), with their
   // names. A tap finds them before the vehicles under them.
@@ -2476,17 +2462,17 @@ function askDraw() {
 
 // ---------- interaction ----------
 
-/** Whether a bubble lies over something drawn on the map, at a point of it; one of faded vehicles does not over what lies above those (draw), as the names of the lines of a list and the stops of a connection do. */
+/** Whether a bubble lies over something drawn on the map, at a point of it. */
 function hiddenByBubble(hit, { x, y } = hit) {
-  return !hit.top && state.covers.some(([left, top, w, h, under]) => x >= left && x <= left + w && y >= top && y <= top + h && !(under && (hit.over || hit.above || hit.line || hit.raised)));
+  return !hit.top && state.covers.some(([left, top, w, h]) => x >= left && x <= left + w && y >= top && y <= top + h);
 }
 
 /**
- * Which of what is drawn at one spot a tap there takes, the lowest first: vehicles before the station they are standing
- * at, before them the stops of an open connection or a list of them, which lie over the faded ones, and the names of the
- * lines of a list, then those that stand out while the others are faded, and before all a favourite drawn above the vehicles.
+ * Which of what is drawn at one spot a tap there takes, the lowest first, as it lies there from the top: a favourite drawn
+ * above the vehicles, the vehicles, the names of the lines of a list, the stops of an open connection or a list of them,
+ * and the other stops.
  */
-const layerOf = (hit) => (hit.above ? -2000 : hit.over ? -1000 : hit.line ? -500 : hit.raised ? -400 : hit.station ? 1000 : 0);
+const layerOf = (hit) => (hit.above ? -2000 : hit.line ? 500 : hit.raised ? 600 : hit.station ? 1000 : 0);
 
 /** Whether what is drawn on the map is in sight: not under the card, the details, the map's buttons or a bubble. */
 function onFreeMap(hit) {
@@ -2500,14 +2486,14 @@ function onFreeMap(hit) {
 /** The way of a list a tap takes that is on none of its names: as the name of its line there, or null (state.waysDrawn). */
 function wayHit(point, finger) {
   const { onMap, zoom, at } = state.waysDrawn ?? {};
-  // (a bubble lies over the ways, also one of faded vehicles)
+  // (a bubble lies over the ways)
   if (!onMap?.laid || hiddenByBubble({}, point)) return null;
   const found = nearestOnWays(onMap.laidWays.map((way) => pointsAt(onMap, way, zoom)), at, point, ...(finger ? [VEHICLE_RING_PX, FINGER_PX] : [WAY_REACH_PX]));
   const takes = found && onMap.lines.flatMap((line) => line.ways.flatMap((way, k) => (way === onMap.laidWays[found.k] ? [{ line, connection: line.connections[k] }] : [])))
     .sort((a, b) => onMap.connections.indexOf(a.connection) - onMap.connections.indexOf(b.connection))[0];
   if (!takes) return null;
   const { line, mode, both } = takes.line;
-  return { x: found.x, y: found.y, r: 0, line: badgeText(line, mode, drawing(), both), connection: takes.connection, far: found.far };
+  return { x: found.x, y: found.y, r: 0, line: badgeText(line, mode, drawing(), both), connection: takes.connection };
 }
 
 function hitTest(point, { finger = false } = {}) {
@@ -2541,11 +2527,8 @@ function hitTest(point, { finger = false } = {}) {
       bestScore = score;
     }
   }
-  // (a way of a list after what is drawn on it, and before what a finger is only near, but for a vehicle that stands out)
-  if (best?.over || (bestScore < 2000 && !(finger && best.dot))) return best;
-  const way = wayHit(point, finger);
-  // (faded vehicles that are dots are all along the ways: a finger means one only where it is the nearer, and not right beside the way)
-  return !way || (best?.dot && way.far > Math.max(WAY_REACH_PX, Math.hypot(best.x - point.x, best.y - point.y))) ? best : way;
+  // (a way of a list after what is drawn on it, and before what a finger is only near, but for a vehicle)
+  return bestScore < 2000 || best?.vehicle ? best : wayHit(point, finger) ?? best;
 }
 
 const tooltip = $('tooltip');
@@ -5452,7 +5435,7 @@ function mapNote(left, selection) {
   // of none are not on the map; an open line's vehicles and a connection's show whatever is chosen)
   const kinds = () => selection?.type === 'line' || ofJourney(selection) || [...chipCounts].some(([mode, node]) => state.enabled.has(mode) && !node.parentElement.hidden);
   const lost = state.lost && (panel.hidden || Boolean(selection?.failing)) && state.board === null && !state.display && tip.hidden && (offer.hidden || offerWaits()) && kinds();
-  const text = lost && (left.all === 0 || ((selection?.type === 'trip' || ofJourney(selection)) && left.all === left.open)) ? t('map.vehiclesLoad') : null;
+  const text = lost && (left.all === 0 || (selection?.type === 'trip' && left.all === left.open)) ? t('map.vehiclesLoad') : null;
   if (text === mapNoteText) return;
   mapNoteText = text;
   mapNoteNode.hidden = text === null;
@@ -7757,7 +7740,7 @@ function select(type, id, more = {}) {
   // (what they are opened from, to have the focus back when they close)
   if (panel.hidden) panelOpener = document.activeElement === document.body ? null : document.activeElement;
   const picked = pickedQuery();
-  state.selection = { type, id, data: null, ...(type === 'journeys' && { fit: true }), ...more, back };
+  state.selection = { type, id, data: null, opening: true, ...(type === 'journeys' && { fit: true }), ...more, back };
   keepInSight(state.selection);
   delete state.selection.stops;
   delete state.selection.answer;
@@ -7949,6 +7932,8 @@ async function loadSelection(first = false) {
       disconnected(selection);
     }
   }
+  // (it has its first answer, or there is none: standingOut)
+  selection.opening = false;
   // (a stop's departures for while the connection is lost soon after its first answer, which came without them; while
   // no answer comes at all, sooner, #365; one without the realtime data that the map's answers have meanwhile, as where it was
   // asked for just before those came, sooner too, #462)
