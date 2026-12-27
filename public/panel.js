@@ -91,6 +91,12 @@ export const badge = (line, mode, ...more) => h('span', { class: 'badge', 'data-
  */
 export const lineSaid = (name, mode, { t }, both = false) => (both || /^\d/.test(name) ? `${t(`address.kind.${kindOf(mode)}`)} ${name}` : name);
 
+/** What the badge of a line says: its name, and where its stop has that in two kinds (`both`), or the list, with the short name of its kind before it (lineBadge). */
+export function badgeText(name, mode, { t }, both = false) {
+  const short = both ? t(`badge.kind.${kindOf(mode)}`) : '';
+  return short && !name.startsWith(short) ? `${short} ${name}` : name;
+}
+
 /**
  * The badge of a line in a list of departures: where its stop has the name
  * in two kinds (`both`), such as tram 4 and a bus 4 that stands in for it,
@@ -99,8 +105,7 @@ export const lineSaid = (name, mode, { t }, both = false) => (both || /^\d/.test
  * already ("U1"). A screen reader hears the line as a rider says it (lineSaid).
  */
 export function lineBadge(name, mode, context, both = false) {
-  const short = both ? context.t(`badge.kind.${kindOf(mode)}`) : '';
-  const shown = short && !name.startsWith(short) ? `${short} ${name}` : name;
+  const shown = badgeText(name, mode, context, both);
   const said = lineSaid(name, mode, context, both);
   return said === shown ? badge(shown, mode) : badge([], mode, h('span', { 'aria-hidden': 'true' }, shown), h('span', { class: 'spoken' }, said));
 }
@@ -1034,8 +1039,9 @@ function byDay(shown, rows, context, leavesOf = connectionLeaves) {
   return days;
 }
 
-/** The badges of a name that a list of connections has in two kinds say their kind, as those of a stop that has it in two. */
-const withKinds = (shown, context) => ({ ...context, twoKinds: twoKinds([], shown.flatMap(({ legs }) => legs.filter((leg) => leg.kind === 'ride'))) });
+/** The names that these connections have in two kinds: their badges say their kind, as those of a stop that has a name in two. */
+const namesInTwo = (shown) => twoKinds([], shown.flatMap(({ legs }) => legs.filter((leg) => leg.kind === 'ride')));
+const withKinds = (shown, context) => ({ ...context, twoKinds: namesInTwo(shown) });
 
 /** That the server has too many questions for connections just now, and that the page asks again by itself, where it does. */
 export const busyText = (again, { t }) => (again ? `${t('journeys.busy')} ${t('journeys.again')}` : t('journeys.busy'));
@@ -1309,12 +1315,16 @@ export function wholeWay({ from, to, place, connection, rides }) {
  * @param connections those of it that are on the map
  * @param known (rides) => { rides: [{ mode, path, stops }], walks }, the ways of a connection by its rides (ridesAsked), as api/ways
  *   has them; null where the server knows none, undefined where it has not been asked
- * @returns { ways, walks: [{ points, from, to }], missing } – the ways of
- *   the rides, in the order of the list; the walks, with the stop of the list
- *   one begins or ends at; and the rides of the connections to be asked for
+ * @returns { ways, lines, walks: [{ points, from, to }], missing } – the ways
+ *   of the rides, in the order of the list; its lines, each with its kind, its
+ *   ways and what its badge says of its kind, { line, mode, both, ways }; the
+ *   walks, with the stop of the list one begins or ends at; and the rides of
+ *   the connections to be asked for
  */
 export function waysShown({ from, to, place }, connections, known) {
   const ways = new Set();
+  const lines = new Map(); // (by kind and name)
+  const inTwo = namesInTwo(connections);
   const walks = new Map(); // (by their points)
   const missing = [];
   for (const { legs } of connections) {
@@ -1323,9 +1333,12 @@ export function waysShown({ from, to, place }, connections, known) {
     if (way === undefined) missing.push(asked);
     if (!way) continue;
     let ridden = 0;
-    legs.forEach(({ kind, own, path }) => {
+    legs.forEach(({ kind, own, path, line, mode, twoKinds: two }) => {
       if (kind === 'ride') {
         ways.add(way.rides[ridden]);
+        const name = `${mode} ${line}`;
+        if (!lines.has(name)) lines.set(name, { line, mode, both: Boolean(two) || inTwo.has(line), ways: new Set() });
+        lines.get(name).ways.add(way.rides[ridden]);
         ridden += 1;
         return;
       }
@@ -1336,7 +1349,7 @@ export function waysShown({ from, to, place }, connections, known) {
       walks.set(JSON.stringify(points), { points, ...(begins && !own ? { from } : {}), ...(ends ? { to } : {}) });
     });
   }
-  return { ways: [...ways], walks: [...walks.values()], missing };
+  return { ways: [...ways], lines: [...lines.values()].map((line) => ({ ...line, ways: [...line.ways] })), walks: [...walks.values()], missing };
 }
 
 /**

@@ -2,7 +2,7 @@
 // kinds of transport share their tracks or their street, side by side.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { layOut } from '../public/strands.js';
+import { layOut, placeLabels } from '../public/strands.js';
 
 const ORDER = ['tram', 'subway', 'suburban', 'regional', 'bus'];
 const [LAT, LON] = [49.45, 11.05];
@@ -142,4 +142,55 @@ test('ways of nothing, of one point, or of the same point twice do not matter', 
   const laid = layOut(ways, ORDER);
   for (let k = 0; k < ways.length; k++) assert.ok([...laid.strand(k, 1)].every(Number.isFinite), String(k));
   assert.deepEqual([...layOut([], ORDER).anchor], [0, 0]);
+});
+
+const VIEW = { width: 1000, height: 600, covered: [], taken: [] };
+const HERE = { x: 0, y: 0, turn: 0 };
+const label = (key, ...lines) => ({ key, w: 40, h: 20, lines: lines.map((points, k) => ({ way: `${key}${k}`, points })) });
+const placed = (labels, view = {}, at = HERE, before = undefined) => placeLabels(labels, at, { ...VIEW, ...view }, before);
+const middles = (places) => Object.fromEntries([...places].map(([key, { x, y }]) => [key, [Math.round(x), Math.round(y)]]));
+/** Whether two boxes [left, top, width, height] have a place in common. */
+const meet = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+const boxOf = ({ x, y }) => [x - 20, y - 10, 40, 20];
+
+test('the name of a line is on its way, in the middle of what is in sight of it', () => {
+  const line = [100, 300, 900, 300];
+  near(middles(placed([label('a', line)])).a.map((v, k) => v - [500, 300][k]), 0, 5);
+  // (of a way that goes on out of sight, and under a card, of the part that is not)
+  near(middles(placed([label('a', [-5000, 300, 900, 300])])).a.map((v, k) => v - [460, 300][k]), 0, 10);
+  near(middles(placed([label('a', line)], { covered: [[0, 0, 400, 600]] })).a.map((v, k) => v - [660, 300][k]), 0, 12);
+  // (where the line has two ways, of the longer one in sight; on the map as it is moved and turned)
+  near(middles(placed([label('a', [0, 100, 80, 100], line)])).a.map((v, k) => v - [500, 300][k]), 0, 5);
+  near(middles(placed([label('a', [0, 0, 0, 400])], {}, { x: 100, y: 200, turn: -Math.PI / 2 })).a.map((v, k) => v - [300, 200][k]), 0, 5);
+});
+
+test('names are clear of each other, of what they must not cover, and of the edges; the first has the choice', () => {
+  const line = [100, 300, 900, 300];
+  const taken = [[480, 290, 40, 20]];
+  const places = placed([label('a', line), label('b', line), label('c', line)], { taken });
+  const boxes = [...[...places.values()].map(boxOf), ...taken];
+  assert.equal(boxes.length, 4);
+  boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => assert.ok(!meet(a, b), `${a} ${b}`)));
+  assert.ok(Math.abs(places.get('a').x - 500) < Math.abs(places.get('c').x - 500));
+  for (const { x, y } of placed([label('a', [-100, 4, 2000, 4]), label('b', [3, -50, 3, 700])]).values()) assert.ok(x >= 20 && y >= 10, `${x} ${y}`);
+});
+
+test('there is no name where there is no room for it, or where the way is shorter than it is', () => {
+  assert.deepEqual([...placed([label('a', [100, 100, 130, 100]), label('b', [2000, 0, 3000, 0]), label('c', []), label('d', [5, 5])])], []);
+  assert.deepEqual([...placed([label('a', [100, 100, 300, 100])], { taken: [[90, 90, 220, 20]] })], []);
+});
+
+test('a name stays at its place on the way while that is free, and goes to another only once it is not', () => {
+  const line = [0, 300, 4000, 300];
+  const first = placed([label('a', line)]);
+  // (the map moves by 200 px: the middle of what is in sight is elsewhere now)
+  const moved = placed([label('a', line)], {}, { x: -200, y: 0, turn: 0 }, first);
+  assert.equal(Math.round(moved.get('a').x), Math.round(first.get('a').x - 200));
+  // (zoomed in twice as far around it, too)
+  const zoomed = placed([label('a', line.map((v) => 2 * v))], {}, { x: -first.get('a').x, y: -300, turn: 0 }, first);
+  near([zoomed.get('a').x - first.get('a').x], 0, 1);
+  // (out of sight: in the middle again; and where another list has another way for the line)
+  near([placed([label('a', line)], {}, { x: -1200, y: 0, turn: 0 }, first).get('a').x], 500, 10);
+  const other = placed([{ ...label('a', line), lines: [{ way: 'other', points: [0, 100, 1000, 100] }] }], {}, HERE, first);
+  near([other.get('a').x - 500, other.get('a').y - 100], 0, 10);
 });

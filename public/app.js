@@ -15,7 +15,7 @@ import { FAVOURITE_NAME_ZOOM, HEART_MIDDLE, NAME_HEIGHT, PLACES_ZOOM, RAIL_MODES
 import { favouritesFrom, isFavourite, lineFavourite, metres, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from './favourites.js';
 import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choice.js';
 import { HELD, heldArea, heldDetails, heldLast, heldPaths, holdArea, holdDetails, holdLast } from './held.js';
-import { appendConnections, busyText, estimated, connectionArrives, connectionHead, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, connectionTitle as connectionTitleOf, connectionWay, fromHome, fromPlace, givenLive, homeStart, outOfReach, ridesAsked, startFrom, tripsAsked, underWay, VAGUE_M, walksAsked, waysShown, wholeWay, journeyLists, journeysBoard, journeysBoardHead, journeysHead, mergeConnections, renewConnections, whereBand, whereKeys, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, reachOf, WALK, walkOf, WALKS, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, LIVE_MAX_AGE_S, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, leftFrom, lineLeftFrom, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, pointsOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
+import { appendConnections, busyText, estimated, connectionArrives, connectionHead, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, connectionTitle as connectionTitleOf, connectionWay, fromHome, fromPlace, givenLive, homeStart, outOfReach, ridesAsked, startFrom, tripsAsked, underWay, VAGUE_M, walksAsked, waysShown, wholeWay, journeyLists, journeysBoard, journeysBoardHead, journeysHead, mergeConnections, renewConnections, whereBand, whereKeys, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, reachOf, WALK, walkOf, WALKS, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, LIVE_MAX_AGE_S, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, badgeText, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, leftFrom, lineLeftFrom, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, pointsOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
 import { BOARD_MAX, BOARD_SHARE, BOARD_STOPS, boardBlocks, boardQuery, boardShare, canBeBoard, displayQuery, ledBy, queryOf, readBoard, readDisplay, readStops } from './display.js';
 import { mdiAppleKeyboardShift, mdiArrowCollapse, mdiArrowExpand, mdiArrowRight, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiCityVariantOutline, mdiCrosshairs, mdiFullscreen, mdiFullscreenExit, mdiHeart, mdiHeartOutline, mdiMagnify, mdiMinusCircleOutline, mdiNavigation, mdiPlus } from './vendor/material-design-icons/icons.js';
 import { AttributionControl, MapLibreMap, NavigationControl } from './vendor/maplibre-gl/maplibre-gl.mjs';
@@ -1165,19 +1165,30 @@ function walkLine({ points, from, to }, zoom, big, project) {
   return [...(from ? [markOf(from, line[0])] : []), ...line, ...(to ? [markOf(to, line.at(-1))] : [])];
 }
 
+/** What has been drawn of the ways of a list at a zoom, kept until there is another: the points of each, and a path for each kind of transport. */
+function strandsAt(onMap, zoom) {
+  if (onMap.strands?.zoom !== zoom || onMap.strands.laid !== onMap.laid) onMap.strands = { zoom, laid: onMap.laid, points: new Map(), paths: new Map() };
+  return onMap.strands;
+}
+
+/** The points of way number k of a list at a zoom, in pixels from the anchor (strands.js). */
+function pointsAt(onMap, k, zoom) {
+  const { points } = strandsAt(onMap, zoom);
+  if (!points.has(k)) points.set(k, onMap.laid.strand(k, 1 / metresPerPixel(onMap.laid.anchor[0], zoom)));
+  return points.get(k);
+}
+
 /**
  * The ways of one kind of transport among those of a list (onMap), as they lie
  * beside the others at a zoom (strands.js): a path in pixels from the anchor
  * they are laid out from, with north up. Kept while the map only moves.
  */
 function strandsOf(onMap, mode, ways, zoom) {
-  if (onMap.strands?.zoom !== zoom || onMap.strands.laid !== onMap.laid) onMap.strands = { zoom, laid: onMap.laid, paths: new Map() };
-  const { paths } = onMap.strands;
+  const { paths } = strandsAt(onMap, zoom);
   if (!paths.has(mode)) {
     const path = new Path2D();
-    const scale = 1 / metresPerPixel(onMap.laid.anchor[0], zoom);
     for (const k of ways) {
-      const points = onMap.laid.strand(k, scale);
+      const points = pointsAt(onMap, k, zoom);
       for (let i = 0; i < points.length; i += 2) {
         if (i) path.lineTo(points[i], points[i + 1]);
         else path.moveTo(points[i], points[i + 1]);
@@ -1186,6 +1197,70 @@ function strandsOf(onMap, mode, ways, zoom) {
     paths.set(mode, path);
   }
   return paths.get(mode);
+}
+
+// The names of the lines on the ways of a list (#438), as the badges of its
+// rows have them (style.css): their least width, the space beside the name,
+// their height, their corner, and the white edge around them, which parts them
+// from their way as it does a vehicle. That they are not round tells them from
+// those.
+const WAY_NAME = { least: 30, beside: 7, height: 20, corner: 6, edge: 2 };
+
+/**
+ * Where the names of the lines of a list go on its ways at this frame, clear
+ * of the cards, of the open stops with their names, and of those one changes
+ * at (placeLabels in strands.js).
+ * @param open, marks the marks of the open stops and of the others, as draw() has them
+ * @returns [{ x, y, w, h, text, mode }], with their middle and their size
+ */
+function namesOnWays(onMap, zoom, project, open, marks) {
+  if (!onMap.laid || !onMap.lines.length) return [];
+  const { least, beside, height, edge } = WAY_NAME;
+  const context = drawing();
+  const boxes = open.filter((mark) => mark.open).map((mark) => [mark.x + mark.w / 2 + mark.space - 2, mark.y - NAME_HEIGHT / 2, nameWidth(mark.name) + 4, NAME_HEIGHT]);
+  ctx.font = '700 13px system-ui, sans-serif'; // (as drawWayNames)
+  const names = onMap.lines.map(({ line, mode, both, ways }) => {
+    const text = badgeText(line, mode, context, both);
+    return { key: `${mode} ${line}`, text, mode, w: Math.max(least, ctx.measureText(text).width + 2 * beside) + 2 * edge, h: height + 2 * edge, lines: ways.map((way) => ({ way, points: pointsAt(onMap, onMap.ways.indexOf(way), zoom) })) };
+  });
+  const edges = map.getContainer().getBoundingClientRect();
+  const credits = map.getContainer().querySelector('.maplibregl-ctrl-attrib');
+  const covered = [$('controls'), panel, credits].filter((card) => card && !card.hidden).map((card) => card.getBoundingClientRect());
+  covered.splice(-1, 0, ...mapButtonBoxes());
+  const reach = (mark) => {
+    const out = mark.ringed ? RING_GAP + RING_WIDTH : 0;
+    return [mark.x - mark.w / 2 - out, mark.y - mark.h / 2 - out, mark.w + 2 * out, mark.h + 2 * out];
+  };
+  const [x, y] = project(...onMap.laid.anchor);
+  onMap.names = placeNamesOnWays(names, { x, y, turn: (-map.getBearing() * Math.PI) / 180 }, {
+    width: viewSize.x, height: viewSize.y,
+    covered: covered.map(({ left, top, width, height: down }) => [left - edges.left, top - edges.top, width, down]),
+    taken: [...open.map(reach), ...boxes, ...marks.filter((mark) => mark.ringed).map(reach)],
+  }, onMap.names);
+  return names.flatMap(({ key, text, mode, w, h }) => {
+    const place = onMap.names.get(key);
+    return place ? [{ x: place.x, y: place.y, w, h, text, mode }] : [];
+  });
+}
+
+/** Draws the names of lines where namesOnWays has them. */
+function drawWayNames(names) {
+  const { corner, edge } = WAY_NAME;
+  ctx.save();
+  ctx.font = '700 13px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const { x, y, w, h, text, mode } of names) {
+    ctx.fillStyle = '#fff';
+    roundedBox(x - w / 2, y - h / 2, w, h, corner + edge);
+    ctx.fill();
+    ctx.fillStyle = colors.mode[mode] ?? colors.mode.other;
+    roundedBox(x - w / 2 + edge, y - h / 2 + edge, w - 2 * edge, h - 2 * edge, corner);
+    ctx.fill();
+    ctx.fillStyle = colors.letters;
+    ctx.fillText(text, x, y + 0.5);
+  }
+  ctx.restore();
 }
 
 /** The dashed lines that join the marks of a station (#234), and those of the walks of a connection: dark on the light map, light on the dark one. */
@@ -1530,6 +1605,9 @@ function draw() {
   }
   const hasName = (mark) => namedAt(mark.modes, zoom) || (mark.favourite && zoom >= FAVOURITE_NAME_ZOOM);
   const stopNames = [...open, ...marks.filter((mark) => !openIds.has(mark.id) && hasName(mark)), ...lifted.filter(hasName)].sort(namePrecedence);
+  // (the names of the lines on the ways of a list come first, and those of the stops go round them)
+  ctx.font = '600 12px system-ui, sans-serif';
+  const wayNames = selection?.type === 'journeys' && selection.onMap ? namesOnWays(selection.onMap, zoom, project, open, marks) : [];
   // (the lifted ones get theirs after the vehicles, with them)
   const liftedNames = [];
   // (in a state of its own: the names of the lifted ones come after the
@@ -1556,7 +1634,7 @@ function draw() {
       const out = ringed ? RING_GAP + RING_WIDTH : 0;
       return [x - w / 2 - out, y - h / 2 - out, w + 2 * out, h + 2 * out];
     });
-    const lefts = placeNames(stopNames, obstacles);
+    const lefts = placeNames(stopNames, [...obstacles, ...wayNames.map(({ x, y, w, h }) => [x - w / 2, y - h / 2, w, h])]);
     const withNames = [];
     stopNames.forEach((mark, i) => {
       if (lefts[i] === null) return;
@@ -1722,6 +1800,8 @@ function draw() {
   mapNote(left, selection);
   quietMs = Math.max(soonest, Math.min(Math.max(soonest, QUIET_MAX_MS), fastest > 0 ? (1000 * still) / fastest : Infinity));
   ctx.globalAlpha = 1;
+  // (the names of the lines on the ways of a list: over the faded vehicles, under those that stand out)
+  if (!labeled) drawWayNames(wayNames);
   for (const { x, y, dot } of chosenDots) {
     drawRing(x, y, DOT_R, 0, vehicleColor(dot));
     drawDisc(x, y, DOT_R, dot, false);
@@ -1872,6 +1952,7 @@ function draw() {
   const standOut = () => {
     for (const group of bubbles.splice(0)) drawBubble(group);
     ctx.globalAlpha = 1;
+    if (labeled && faded) drawWayNames(wayNames);
     faded = false;
   };
   if (faded) ctx.globalAlpha = FADED;
@@ -6855,6 +6936,7 @@ const WAYS_KEEP_MS = 60 * 60_000;
 const WAYS_AGAIN_MS = 30_000; // where there was no answer
 const waysKept = new Map(); // by the two stops and the rides: { way, at }, as waysShown takes them
 let layOutWays = null; // layOut of strands.js, once it is there
+let placeNamesOnWays = null; // and its placeLabels
 let strandsScript = null;
 
 const wayKey = ({ start, goal }, rides) => `${placeAsked(start)} ${placeAsked(goal)} ${rides}`;
@@ -6871,8 +6953,8 @@ function showWays(selection, connections) {
 /** The ways of the connections on the map as far as they are there; laid out where they are others than before. */
 function takeWays(selection) {
   const { onMap } = selection;
-  const { ways, walks } = waysShown(fromHere(selection), onMap.connections, (rides) => waysKept.get(wayKey(selection, rides))?.way);
-  onMap.walks = walks;
+  const { ways, lines, walks } = waysShown(fromHere(selection), onMap.connections, (rides) => waysKept.get(wayKey(selection, rides))?.way);
+  Object.assign(onMap, { walks, lines });
   if (ways.length !== onMap.ways?.length || ways.some((way, k) => way !== onMap.ways[k]) || (!onMap.laid && layOutWays)) {
     onMap.ways = ways;
     onMap.laid = layOutWays?.(ways, MODES) ?? null;
@@ -6913,8 +6995,9 @@ function keepWays(selection, asked, { ways, connections }) {
 
 /** Has the script that lays ways out side by side loaded; without it they are drawn on each other. @returns a promise that never fails */
 function startStrands() {
-  strandsScript ??= import('./strands.js').then(({ layOut }) => {
+  strandsScript ??= import('./strands.js').then(({ layOut, placeLabels }) => {
     layOutWays = layOut;
+    placeNamesOnWays = placeLabels;
   }, (err) => {
     console.warn('strands not started:', err);
     strandsScript = null;

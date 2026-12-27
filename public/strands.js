@@ -297,3 +297,109 @@ export function layOut(ways, order) {
   }
   return { anchor, strand };
 }
+
+// The names of the lines on their ways. How far apart the places are that are
+// tried for one, and how much it keeps from what it must not cover, in pixels.
+const PLACE_STEP_PX = 10;
+const CLEAR_PX = 3;
+
+const lengths = new WeakMap(); // the points of a way → how long it is up to each of them
+function lengthsOf(points) {
+  let sums = lengths.get(points);
+  if (!sums) {
+    sums = new Float64Array(points.length / 2);
+    for (let i = 1; i < sums.length; i++) sums[i] = sums[i - 1] + Math.hypot(points[2 * i] - points[2 * i - 2], points[2 * i + 1] - points[2 * i - 1]);
+    lengths.set(points, sums);
+  }
+  return sums;
+}
+
+/**
+ * Where the names of lines go on the map, each on its way: in the middle of
+ * the longest part of it in sight, or as near to that as there is room, clear
+ * of the other names and of what must not be covered. The first of them has
+ * the choice. One that has a place keeps it, as the map moves and as others
+ * come, for as long as it is in sight and free.
+ * @param labels [{ key, w, h, lines: [{ way, points }] }]: how large the name
+ *   is, and the ways of the line – what tells one from another, and its points
+ *   [x, y, …] as strand() has them
+ * @param at { x, y, turn }: where the anchor of those points is on the screen, and by which angle they are turned around it
+ * @param view { width, height, covered, taken }: the size of the map, the
+ *   boxes [left, top, width, height] of the cards that lie on it, and of what no name is to cover
+ * @param before what this has returned for the frame before
+ * @returns Map key → { x, y, way, share }: the middle of the name, and which share of which way that is at; without those there is no room for
+ */
+export function placeLabels(labels, { x: x0, y: y0, turn }, { width, height, covered, taken }, before = new Map()) {
+  const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+  const placed = new Map();
+  const names = [];
+  const free = (x, y, w, h, boxes) => boxes.every(([left, top, across, down]) => x + w / 2 + CLEAR_PX <= left || x - w / 2 - CLEAR_PX >= left + across || y + h / 2 + CLEAR_PX <= top || y - h / 2 - CLEAR_PX >= top + down);
+  const inView = (x, y, w, h) => x >= w / 2 + CLEAR_PX && x <= width - w / 2 - CLEAR_PX && y >= h / 2 + CLEAR_PX && y <= height - h / 2 - CLEAR_PX;
+  /** The place on the screen so far along a way, between the points i - 1 and i. */
+  const placeAt = (points, sums, far, i) => {
+    const t = (far - sums[i - 1]) / (sums[i] - sums[i - 1] || 1);
+    const px = points[2 * i - 2] + t * (points[2 * i] - points[2 * i - 2]);
+    const py = points[2 * i - 1] + t * (points[2 * i + 1] - points[2 * i - 1]);
+    return { x: x0 + px * cos - py * sin, y: y0 + px * sin + py * cos };
+  };
+  for (const { key, w, h, lines } of labels) {
+    const ways = lines.map(({ way, points }) => ({ way, points, sums: lengthsOf(points) })).filter(({ sums }) => sums.at(-1) >= w);
+    const clear = ({ x, y }) => free(x, y, w, h, taken) && free(x, y, w, h, names);
+    const put = ({ x, y }, way, share) => {
+      placed.set(key, { x, y, way, share });
+      names.push([x - w / 2, y - h / 2, w, h]);
+    };
+    const kept = before.get(key);
+    const same = kept && ways.find(({ way }) => way === kept.way);
+    if (same) {
+      const { points, sums } = same;
+      const far = kept.share * sums.at(-1);
+      let [low, high] = [1, sums.length - 1];
+      while (low < high) {
+        const middle = (low + high) >> 1;
+        if (sums[middle] < far) low = middle + 1;
+        else high = middle;
+      }
+      const place = placeAt(points, sums, far, low);
+      if (inView(place.x, place.y, w, h) && free(place.x, place.y, w, h, covered) && clear(place)) {
+        put(place, kept.way, kept.share);
+        continue;
+      }
+    }
+    // (the parts of its ways where a name would be in sight, as places PLACE_STEP_PX apart)
+    const runs = [];
+    for (const { way, points, sums } of ways) {
+      let run = null;
+      for (let i = 1; i < sums.length; i++) {
+        const [a, b] = [placeAt(points, sums, sums[i - 1], i), placeAt(points, sums, sums[i], i)];
+        if (Math.max(a.x, b.x) < 0 || Math.min(a.x, b.x) > width || Math.max(a.y, b.y) < 0 || Math.min(a.y, b.y) > height) {
+          run = null;
+          continue;
+        }
+        // (only what of a long stretch can be in view)
+        const length = sums[i] - sums[i - 1];
+        const reach = width + height;
+        const nearest = Math.max(0, Math.min(1, ((width / 2 - a.x) * (b.x - a.x) + (height / 2 - a.y) * (b.y - a.y)) / (length * length || 1))) * length;
+        const until = Math.min(length, nearest + reach);
+        for (let far = Math.ceil((sums[i - 1] + Math.max(0, nearest - reach)) / PLACE_STEP_PX) * PLACE_STEP_PX; far <= sums[i - 1] + until; far += PLACE_STEP_PX) {
+          const place = placeAt(points, sums, far, i);
+          if (!inView(place.x, place.y, w, h) || !free(place.x, place.y, w, h, covered)) {
+            run = null;
+            continue;
+          }
+          if (!run) runs.push(run = []);
+          run.push({ ...place, way, share: far / sums.at(-1) });
+        }
+      }
+    }
+    runs.sort((a, b) => b.length - a.length);
+    for (const run of runs) {
+      const middle = (run.length - 1) / 2;
+      const found = run.map((place, k) => ({ place, off: Math.abs(k - middle) })).sort((a, b) => a.off - b.off).find(({ place }) => clear(place));
+      if (!found) continue;
+      put(found.place, found.place.way, found.place.share);
+      break;
+    }
+  }
+  return placed;
+}

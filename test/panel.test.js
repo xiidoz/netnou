@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { t as translate } from '../public/i18n.js';
 import en from '../public/locales/en.js';
-import { badge, hoursText, stopRing, stopSaid, stopSign, tallMark, placeByStops, vehicleSpot, choiceChip, clockOf, delayClass, delayFlag, delayText, departureLists, departuresSub, h, lineHead, lineLists, lineStops, panelHead, stopHeading, toHtml, trackAt, vehicleLabel, waysShown, departuresShown, heldDepartures, nextOfWay } from '../public/panel.js';
+import { badge, badgeText, hoursText, stopRing, stopSaid, stopSign, tallMark, placeByStops, vehicleSpot, choiceChip, clockOf, delayClass, delayFlag, delayText, departureLists, departuresSub, h, lineHead, lineLists, lineStops, panelHead, stopHeading, toHtml, trackAt, vehicleLabel, waysShown, departuresShown, heldDepartures, nextOfWay } from '../public/panel.js';
 
 const NOW = Date.parse('2026-10-23T10:00:00Z') / 1000;
 // (times of day and dates in UTC, so that the test reads the same anywhere)
@@ -26,6 +26,8 @@ test('a tree is written as HTML with what it says escaped, and without the attri
   // the name of a line on the colour of its kind, any other kind as "other"
   assert.equal(toHtml(badge('U1', 'subway')), '<span class="badge" data-mode="subway">U1</span>');
   assert.equal(toHtml(badge('X', 'airship')), '<span class="badge" data-mode="other">X</span>');
+  // (what it says, for the map as well)
+  assert.deepEqual([badgeText('4', 'tram', drawing()), badgeText('4', 'tram', drawing(), true), badgeText('U1', 'subway', drawing(), true)], ['4', `${en['badge.kind.tram']} 4`, 'U1']);
 });
 
 test('a clock time without what a language writes around its digits', () => {
@@ -464,6 +466,11 @@ test('the ways of all connections of a list are each there once, with their walk
     { points: [tram.stops[1], train.stops[0]].map(place) },
     { points: [train.stops[1], goal].map(place), to: goal },
   ]);
+  // (its lines, each once with the ways it takes here, in the order of the rows: with their kind where the list has a name in two, as its badges)
+  const named = (line, mode, trip, more = {}) => ({ ...ride(trip), line, mode, ...more });
+  const lines = (...rides) => waysShown({ from: start, to: goal }, rides.map((legs) => ({ legs })), (asked) => ({ rides: asked.split(',').map((one) => (one.startsWith('x') ? tram : train)), walks: Array(3).fill(null) })).lines.map(({ line, mode, both, ways }) => [line, mode, both, ways.map((way) => (way === tram ? 'tram' : 'train')).join()]);
+  assert.deepEqual(lines([named('4', 'tram', 'x_20261116'), named('RE1', 'regional', 'y_20261116')], [named('4', 'tram', 'y_20261117')], [named('4', 'tram', 'x_20261118')]), [['4', 'tram', false, 'tram,train'], ['RE1', 'regional', false, 'train']]);
+  assert.deepEqual(lines([named('4', 'tram', 'x_20261116')], [named('4', 'bus', 'y_20261116')], [named('8', 'bus', 'x_20261116', { twoKinds: true })]), [['4', 'tram', true, 'tram'], ['4', 'bus', true, 'train'], ['8', 'bus', true, 'tram']]);
   // (from where the rider is their own walk to the first ride; from home, whose place the page does not know, none, and the walk after it from the stop)
   const own = (more) => waysShown({ from: start, to: goal, ...more }, [{ legs: [walk({ own: true, ...(more.place ? { path: [49, 9.9, 49, 10.1] } : {}) }), ...both('20261116').slice(more.place ? 1 : 0)] }], (rides) => known.get(rides)).walks;
   assert.deepEqual(own({ place: here })[0], { points: [{ lat: 49, lon: 9.9 }, { lat: 49, lon: 10.1 }] });

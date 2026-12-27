@@ -780,6 +780,42 @@ test('the ways of all connections of a list are on the map, those of a kind of t
   assert.equal(route({ ...selection, onMap: undefined }), null);
 });
 
+test('the lines of a list are named on their ways as in its rows, clear of the cards, the open stops and the stops one changes at (#438)', () => {
+  const asked = [];
+  const rect = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
+  const node = (box, hidden = false) => ({ hidden, getBoundingClientRect: () => box });
+  const context = {
+    // (as wide as 7 px a letter)
+    ctx: { measureText: (text) => ({ width: 7 * text.length }) }, map: { getContainer: () => ({ ...node(rect(500, 0, 900, 800)), querySelector: () => node(rect(500, 780, 300, 20)) }), getBearing: () => 90 }, viewSize: { x: 900, y: 800 },
+    badgeText: panel.badgeText, drawing: () => ({ t: (key) => ({ 'badge.kind.tram': 'Tram', 'badge.kind.bus': 'Bus' })[key] }), $: () => node(rect(512, 12, 420, 200)), panel: node(rect(0, 0, 0, 0), true), mapButtonBoxes: () => [rect(1350, 600, 40, 80)],
+    RING_GAP: 5, RING_WIDTH: 2.5, NAME_HEIGHT: 16, nameWidth: (name) => 6 * name.length, pointsAt: (onMap, k) => [k, 0, k, 9], Math, Map,
+    placeNamesOnWays: (labels, at, view, before) => { asked.push({ labels, at, view, before }); return new Map([['tram 4', { x: 100, y: 300 }]]); },
+  };
+  const namesOnWays = vm.runInNewContext(`${part('const WAY_NAME = ', '\n/** Draws the names of lines')}\nnamesOnWays;`, context);
+  const ways = [{ id: 0 }, { id: 1 }, { id: 2 }];
+  const onMap = { ways, laid: { anchor: [49, 11] }, lines: [{ line: '4', mode: 'tram', both: true, ways: [ways[2], ways[0]] }, { line: 'RE1', mode: 'regional', both: false, ways: [ways[1]] }] };
+  const open = [{ x: 200, y: 300, w: 30, h: 16, name: 'Start', open: true, space: 9 }], marks = [{ x: 400, y: 300, w: 20, h: 16, ringed: true }, { x: 500, y: 300, w: 20, h: 16 }];
+  const drawn = namesOnWays(onMap, 12, () => [40, 50], open, marks);
+  const plain = (value) => JSON.parse(JSON.stringify(value));
+  const [{ labels, at, view, before }] = asked;
+  assert.deepEqual(plain(labels.map(({ key, w, lines }) => [key, w, lines.map(({ way, points }) => [way.id, points[0]])])), [['tram 4', 6 * 7 + 14 + 4, [[2, 2], [0, 0]]], ['regional RE1', 21 + 14 + 4, [[1, 1]]]]);
+  assert.deepEqual([at.x, at.y, at.turn], [40, 50, -Math.PI / 2]);
+  // (the header card, the buttons and the credits, from where the map begins; details that are not there do not count)
+  assert.deepEqual(plain([view.width, view.height, view.covered]), [900, 800, [[12, 12, 420, 200], [850, 600, 40, 80], [0, 780, 300, 20]]]);
+  // (the mark of an open stop with its ring and its name, and that of a stop one changes at; not that of any other)
+  assert.equal(view.taken.length, 3);
+  assert.deepEqual(plain(view.taken[1]), [200 + 15 + 9 - 2, 292, 5 * 6 + 4, 16]);
+  assert.equal(before, undefined);
+  assert.deepEqual(plain(drawn), [{ x: 100, y: 300, w: 60, h: 24, text: 'Tram 4', mode: 'tram' }]);
+  // (each frame from where they were in the one before; none before the ways are laid out)
+  namesOnWays(onMap, 12, () => [40, 50], open, marks);
+  assert.equal(asked[1].before.get('tram 4').x, 100);
+  assert.deepEqual(plain(namesOnWays({ ...onMap, laid: null }, 12, () => [0, 0], [], [])), []);
+  // (the names of stops give way to them, the faded vehicles lie under them, the others and the one a pointer rests on over them)
+  const code = withoutComments(read('app.js'));
+  assert.match(code, /const wayNames = selection\?\.type === 'journeys' && selection\.onMap \? namesOnWays\(selection\.onMap, zoom, project, open, marks\) : \[\];[\s\S]*?placeNames\(stopNames, \[\.\.\.obstacles, \.\.\.wayNames\.map\([\s\S]*?for \(const v of state\.drawList\)[\s\S]*?if \(!labeled\) drawWayNames\(wayNames\);\s*for \(const \{ x, y, dot \} of chosenDots\)[\s\S]*?const standOut = \(\) => \{[^}]*?if \(labeled && faded\) drawWayNames\(wayNames\);\s*faded = false;/);
+});
+
 /** Runs what asks for the ways of the connections of a list (#438). */
 function listWithWays(connections, more = {}) {
   const page = { asked: [], answers: [], drawn: 0, polls: 0, time: 1e12, laid: 0, fits: 0 };
