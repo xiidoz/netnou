@@ -815,9 +815,10 @@ test('the lines of a list are named on their ways as in its rows, clear of the c
   assert.deepEqual(plain([...beside].map(([mark, { left, y: middle }]) => [mark.id, left, middle])), [['s', 224, 300]]);
   // (with the connection that takes the way it is on, not another of the line)
   assert.deepEqual(plain(drawn), [{ x: 100, y: 300, w: 60, h: 24, text: 'Tram 4', mode: 'tram', connection: 'third', size: 1 }]);
-  // (the names of the two ends keep clear of the vehicles of the next connection, which lie over them; not those of the lines, which would move with them)
+  // (the names of the two ends and of where one changes keep clear of the vehicles of the next connection, which lie over them; not those of the lines, which would move with them)
   const riding = [[205, 280, 34, 34]];
   assert.equal([...namesOnWays({ ...onMap, sides: undefined }, 12, () => [40, 50], { open, marks, dots: [], riding }, covered).stops.values()][0].side, 'left');
+  assert.ok(stops.at(-1).view.taken.some(([x]) => x === 205));
   assert.deepEqual([stops.at(-2).view.taken.some(([x]) => x === 205), asked.at(-1).view.taken.some(([x]) => x === 205)], [true, false]);
   asked.splice(1);
   // (nor of where the visitor is; and where the name of an open stop goes to the left, of that)
@@ -982,6 +983,8 @@ test('a tap on a way of a list opens the next connection that takes it, as the n
   const dotAt = (y) => ({ x: 60, y, r: 10, ring: 22, dot: true, vehicle: {} });
   const tapped = (y, at, finger = true) => (found(60, y, { hits: [dotAt(at)], finger }).line ? 'way' : 'dot');
   assert.deepEqual([tapped(12, 11), tapped(17, 18), tapped(19, 28.6), tapped(20, 22), tapped(20, 29), tapped(12, 11, false)], ['way', 'way', 'way', 'dot', 'dot', 'dot']);
+  // (so also beyond the dot, as far as a finger reaches)
+  assert.deepEqual([tapped(27, 39), tapped(22, 36), tapped(17, 36)], ['dot', 'way', 'way']);
   assert.equal(found(60, 12, { hits: [{ ...dotAt(11), dot: false }], finger: true }).r, 10);
   assert.equal(found(60, 12, { hits: [{ ...dotAt(11), over: true }], finger: true }).over, true);
   // (nor under a bubble, also one of faded vehicles, which lies over the ways)
@@ -1144,12 +1147,12 @@ test('the ways are asked for as soon as the list has its answer after a connecti
   page.answers = ['lost'];
   page.show();
   await page.settled();
-  const connected = vm.runInNewContext(`${part('function connected(', '\n/** An answer for the open details did not')}\nconnected;`, { now: () => 0, realtimeState: () => 'live', say() {}, markLost() {}, $: () => ({}) });
+  const connected = vm.runInNewContext(`${part('function connected(', '\n/** An answer for the open details did not')}\nconnected;`, { givenLive: panel.givenLive, now: () => 0, realtimeState: () => 'live', say() {}, markLost() {}, $: () => ({}) });
   page.selection.failing = true;
   page.show();
   await page.settled();
   assert.equal(page.asked.length, 1);
-  connected(page.selection);
+  connected(page.selection, page.selection.data);
   page.show();
   await page.settled();
   assert.deepEqual([page.asked.length, page.selection.onMap.ways.length], [2, 1]);

@@ -1282,7 +1282,7 @@ function anchorOn(onMap, project) {
  * where there is room then those of the stops where one gets on, changes and
  * gets off with the next connection, at any zoom.
  * @param open, marks, dots the marks of the open stops and of the others, and the dots where the map has none, as draw() has them
- * @param riding the boxes of the vehicles of the next connection with their rings, which lie over the names of the two ends
+ * @param riding the boxes of the vehicles of the next connection with their rings, which lie over the names of the stops
  * @param covered what lies on the map (coveredBoxes)
  * @returns { lines: [{ x, y, w, h, text, mode, connection, size }], stops }: of the lines their middle, how large they are, and the first
  *   connection that takes the line there; of the stops a Map from the mark to { left, y, box }
@@ -1350,7 +1350,7 @@ function namesOnWays(onMap, zoom, project, { open, marks, dots, riding = [] }, c
     const place = onMap.names.get(key);
     return place ? [{ x: place.x, y: place.y, w, h, text, mode, connection: takes.get(place.way), size }] : [];
   });
-  onMap.sides = new Map([...ends, ...placeStops(changes, false, [...taken, ...written, ...marks.map(reach), ...dots.filter((dot) => !joined.has(dot)).map(reach), ...changes.filter(({ mark }) => !mark.hit).map(reach), ...lines.map(({ x, y, w, h }) => [x - w / 2, y - h / 2, w, h])])]);
+  onMap.sides = new Map([...ends, ...placeStops(changes, false, [...taken, ...written, ...riding, ...marks.map(reach), ...dots.filter((dot) => !joined.has(dot)).map(reach), ...changes.filter(({ mark }) => !mark.hit).map(reach), ...lines.map(({ x, y, w, h }) => [x - w / 2, y - h / 2, w, h])])]);
   return { lines, stops };
 }
 
@@ -2410,7 +2410,7 @@ function hitTest(point, { finger = false } = {}) {
   if (best?.over || (bestScore < 2000 && !(finger && best.dot))) return best;
   const way = wayHit(point, finger);
   // (faded vehicles that are dots are all along the ways: a finger means one only where it is the nearer, and not right beside the way)
-  return !way || (bestScore < 2000 && way.far > Math.max(WAY_REACH_PX, bestScore)) ? best : way;
+  return !way || (best?.dot && way.far > Math.max(WAY_REACH_PX, Math.hypot(best.x - point.x, best.y - point.y))) ? best : way;
 }
 
 const tooltip = $('tooltip');
