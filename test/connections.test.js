@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { LANGUAGES, t as translate } from '../public/i18n.js';
 import de from '../public/locales/de.js';
 import en from '../public/locales/en.js';
-import { appendConnections, caughtOnlyLate, connectionHead, connectionOver, connectionsShown, connectionTimeline, connectionTitle, connectionWay, estimated, fromHome, fromPlace, homeStart, journeyLists, journeysBoard, journeysBoardHead, journeysHead, mergeConnections, outOfReach, renewConnections, ridesAsked, startFrom, toHtml, tripsAsked, walksAsked, whereBand, wholeWay } from '../public/panel.js';
+import { appendConnections, caughtOnlyLate, connectionHead, connectionInShort, connectionOver, connectionsShown, connectionTimeline, connectionTitle, connectionWay, estimated, fromHome, fromPlace, homeStart, journeyLists, journeysBoard, journeysBoardHead, journeysHead, mergeConnections, outOfReach, renewConnections, ridesAsked, startFrom, toHtml, tripsAsked, walksAsked, whereBand, wholeWay } from '../public/panel.js';
 
 const T = (hhmm, day = 16) => Date.parse(`2026-11-${day}T${hhmm}:00Z`) / 1000;
 /** A ride: line, kind, from – to as planned, with the delays in minutes (null: none reported) where it is late. */
@@ -722,6 +722,14 @@ test('the title of an open connection: when it leaves and arrives, from where to
   // (with the town where the name does not say it, as the page the server sends has it)
   const data = opened(OPEN);
   assert.equal(connectionTitle({ ...data, to: { ...data.to, name: 'Bahnhof' } }, drawing(words(de, 'de'))), '13:47 – 14:15 von Nürnberg Plärrer nach Bahnhof, Erlangen');
+});
+
+test('a connection in short: its lines, as a rider says them, and when it leaves and arrives (#438)', () => {
+  const said = (lang, all = [OPEN]) => connectionInShort(OPEN, all, drawing(words(...lang)));
+  assert.equal(said([de, 'de']), 'Bus 10, dann S1 · 13:47 – 14:15');
+  assert.equal(said([en, 'en']), 'Bus 10, then S1 · 13:47 – 14:15');
+  // (with its kind where the list has the name in two, as its badge there)
+  assert.equal(said([de, 'de'], [OPEN, connection(legOf('S1', 'bus', 'A', '14:02', 'B', '14:26'))]), 'Bus 10, dann S-Bahn S1 · 13:47 – 14:15');
 });
 
 test('the way of a connection on the map: each ride from where one gets on to where one gets off, and each walk between them', () => {

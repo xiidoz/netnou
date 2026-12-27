@@ -531,11 +531,11 @@ function partsNear(points, { x: x0, y: y0, turn }, { x, y }, reach) {
  * from it than `reach`; of those on the same tracks the first.
  * @param ways the points of each as strand() has them
  * @param at where they are on the screen, as for placeLabels
+ * @param same how much further than the nearest one is that counts as near as it: more for a finger, which covers several
  * @returns { k, x, y, far }: its number, the place on it and how far that is; or null
  */
-export function nearestWay(ways, at, { x, y }, reach) {
-  let best = null;
-  ways.forEach((points, k) => {
+export function nearestWay(ways, at, { x, y }, reach, same = SAME_PX) {
+  const found = ways.flatMap((points, k) => {
     let nearest = null;
     for (const [ax, ay, bx, by] of partsNear(points, at, { x, y }, reach)) {
       const [dx, dy] = [bx - ax, by - ay];
@@ -544,9 +544,10 @@ export function nearestWay(ways, at, { x, y }, reach) {
       const far = Math.hypot(place.x - x, place.y - y);
       if (far <= reach && (!nearest || far < nearest.far)) nearest = { k, ...place, far };
     }
-    if (nearest && (!best || nearest.far < best.far - SAME_PX)) best = nearest;
+    return nearest ? [nearest] : [];
   });
-  return best;
+  const least = Math.min(...found.map(({ far }) => far));
+  return found.find(({ far }) => far <= least + same) ?? null;
 }
 
 /** How much of a part of a way, [ax, ay, bx, by], is in a box [left, top, width, height]. */
@@ -571,6 +572,7 @@ function lengthIn(part, box) {
 // What a side of a stop costs a name there, in pixels of ways it covers: to be
 // cut off, and more the more of it is, and to be on something it must not
 // cover, or as close to that as CLEAR_PX.
+const FIRST_COST = 3; // for each pixel of the ways that count the most
 const CUT_COST = 200;
 const HIDDEN_COST = 2000;
 const TAKEN_COST = 300;
@@ -583,24 +585,24 @@ const EDGE_PX = 4; // how far from the edge of the map, or of what lies on it, a
  * stop, clear of what must not be covered, and of these
  * where a name covers the least of the ways – it is read as that of the stop
  * it is beside, not as that of a way it lies across. One that has a side
- * keeps it as long as no other is better by more than a name is high.
+ * keeps it as long as no other is better by more than twice a name's height.
  * @param names [{ key, x, y, w, h, width, tall, space, must }]: the middle
  *   and the size of the mark, those of the name, how far it is from the mark,
  *   and whether it is there in any case, as those of the open stops
  * @param ways, at the points of the ways and where they are on the screen, as for nearestWay
- * @param view as for placeLabels
+ * @param view as for placeLabels, and those of the ways that are the last to be covered (`first`, a Set of their points)
  * @param before what this has returned for the frame before
  * @returns Map key → { side, left, y, box }: the left edge of the text and its middle down the screen, and the box it takes; without those
  *   there is no room for
  */
-export function placeStopNames(names, ways, at, { width: across, height: down, covered, taken }, before = new Map()) {
+export function placeStopNames(names, ways, at, { width: across, height: down, covered, taken, first = new Set() }, before = new Map()) {
   const placed = new Map();
   const all = [...taken];
   const shared = (a, b) => Math.max(0, Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]));
   for (const { key, x, y, w, h, width, tall, space, must = false } of names) {
     // (above and below the letters keep more from the edge of their box than at its ends)
     const [beside, over] = [w / 2 + space, h / 2 + space - 2 + tall / 2];
-    const near = ways.flatMap((points) => partsNear(points, at, { x, y }, Math.max(beside + width, over + tall) + 2));
+    const near = ways.flatMap((points) => partsNear(points, at, { x, y }, Math.max(beside + width, over + tall) + 2).map((part) => ({ part, cost: first.has(points) ? FIRST_COST : 1 })));
     const along = (middle) => {
       const row = covered.filter(([, top, , high]) => top < middle + tall / 2 && top + high > middle - tall / 2);
       const from = Math.max(0, ...row.map(([left, , wide]) => left + wide).filter((right) => right <= x)) + EDGE_PX;
@@ -617,7 +619,7 @@ export function placeStopNames(names, ways, at, { width: across, height: down, c
       const wide = [box[0] - CLEAR_PX, box[1] - CLEAR_PX, box[2] + 2 * CLEAR_PX, box[3] + 2 * CLEAR_PX];
       const close = others.filter((one) => shared(wide, one) > 0);
       if (!must && (close.length || seen < 0.999)) return;
-      const cost = rank + (seen < 0.999 ? CUT_COST + (1 - seen) * HIDDEN_COST : 0) + close.reduce((sum, one) => sum + (shared(box, one) > 0 ? TAKEN_COST : CLOSE_COST), 0) + near.reduce((sum, part) => sum + lengthIn(part, box), 0) - (before.get(key)?.side === side ? tall : 0);
+      const cost = rank + (seen < 0.999 ? CUT_COST + (1 - seen) * HIDDEN_COST : 0) + close.reduce((sum, one) => sum + (shared(box, one) > 0 ? TAKEN_COST : CLOSE_COST), 0) + near.reduce((sum, { part, cost: each }) => sum + each * lengthIn(part, box), 0) - (before.get(key)?.side === side ? 2 * tall : 0);
       if (!best || cost < best.cost) best = { cost, side, left, y: middle, box };
     });
     if (!best) continue;

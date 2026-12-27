@@ -15,7 +15,7 @@ import { FAVOURITE_NAME_ZOOM, HEART_MIDDLE, NAME_HEIGHT, PLACES_ZOOM, RAIL_MODES
 import { favouritesFrom, isFavourite, lineFavourite, metres, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from './favourites.js';
 import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choice.js';
 import { HELD, heldArea, heldDetails, heldLast, heldPaths, holdArea, holdDetails, holdLast } from './held.js';
-import { appendConnections, busyText, estimated, connectionArrives, connectionHead, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, connectionTitle as connectionTitleOf, connectionWay, fromHome, fromPlace, givenLive, homeStart, outOfReach, ridesAsked, startFrom, tripsAsked, underWay, VAGUE_M, walksAsked, waysShown, wholeList, wholeWay, journeyLists, journeysBoard, journeysBoardHead, journeysHead, mergeConnections, renewConnections, whereBand, whereKeys, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, reachOf, WALK, walkOf, WALKS, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, LIVE_MAX_AGE_S, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, badgeText, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, leftFrom, lineLeftFrom, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, pointsOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
+import { appendConnections, busyText, estimated, connectionArrives, connectionHead, connectionInShort, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, connectionTitle as connectionTitleOf, connectionWay, fromHome, fromPlace, givenLive, homeStart, outOfReach, ridesAsked, startFrom, tripsAsked, underWay, VAGUE_M, walksAsked, waysShown, wholeList, wholeWay, journeyLists, journeysBoard, journeysBoardHead, journeysHead, mergeConnections, renewConnections, whereBand, whereKeys, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, reachOf, WALK, walkOf, WALKS, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, LIVE_MAX_AGE_S, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, badgeText, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, leftFrom, lineLeftFrom, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, pointsOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
 import { BOARD_MAX, BOARD_SHARE, BOARD_STOPS, boardBlocks, boardQuery, boardShare, canBeBoard, displayQuery, ledBy, queryOf, readBoard, readDisplay, readStops } from './display.js';
 import { mdiAppleKeyboardShift, mdiArrowCollapse, mdiArrowExpand, mdiArrowRight, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiCityVariantOutline, mdiCrosshairs, mdiFullscreen, mdiFullscreenExit, mdiHeart, mdiHeartOutline, mdiMagnify, mdiMinusCircleOutline, mdiNavigation, mdiPlus } from './vendor/material-design-icons/icons.js';
 import { AttributionControl, MapLibreMap, NavigationControl } from './vendor/maplibre-gl/maplibre-gl.mjs';
@@ -171,8 +171,10 @@ const STOP_HIT_PX = 14;
 const VEHICLE_RING_PX = 22;
 // (and a finger's tap this far past either end of a stop's name, which is taken as 44 px high: hitTest)
 const NAME_REACH_PX = 6;
-// how far from a way of a list a mouse still points at it (wayHit); a finger as far as VEHICLE_RING_PX
+// how far from a way of a list a mouse still points at it (wayHit); a finger as far as VEHICLE_RING_PX, and of those side
+// by side, which it covers this much of at once, it takes the first
 const WAY_REACH_PX = 8;
+const FINGER_PX = 10;
 // A press this soon after a tap on the map, from the tap's end, and this near it makes the two a double tap (or a tap
 // and a drag) that zooms the map and leaves what is open as it is (#414): the time as phones give a second tap, and
 // as computers give the second click of a double click; the reach as MapLibre's own for the two taps of one double tap.
@@ -1292,6 +1294,7 @@ function namesOnWays(onMap, zoom, project, { open, marks, dots }, covered) {
   const view = { width: viewSize.x, height: viewSize.y, covered };
   const at = anchorOn(onMap, project);
   const ways = onMap.laidWays.map((way) => pointsAt(onMap, way, zoom));
+  const next = new Set(ways.filter((_, k) => onMap.next.includes(onMap.laidWays[k])));
   const reach = (mark) => {
     const out = mark.ringed ? mark.out ?? RING_GAP + RING_WIDTH : 0;
     return [mark.x - mark.w / 2 - out, mark.y - mark.h / 2 - out, mark.w + 2 * out, mark.h + 2 * out];
@@ -1309,12 +1312,12 @@ function namesOnWays(onMap, zoom, project, { open, marks, dots }, covered) {
   const stops = new Map();
   const placeStops = (named, must, boxes) => {
     const names = named.map(([key, { x, y, w, h, space, name }]) => ({ key, x, y, w, h, space, width: nameWidth(name) * grown, tall: NAME_HEIGHT * grown, must }));
-    const placed = placeStopsOnWays(names, ways, at, { ...view, taken: boxes }, onMap.sides);
+    const placed = placeStopsOnWays(names, ways, at, { ...view, taken: boxes, first: next }, onMap.sides);
     for (const [key, mark] of named) if (placed.has(key)) stops.set(mark, placed.get(key));
     return placed;
   };
   const ends = placeStops(open.filter((mark) => mark.open).map((mark) => [mark.id, mark]), true, [...taken, ...changing]);
-  taken.push(...[...ends.values()].map(({ box }) => box));
+  const written = [...ends.values()].map(({ box }) => box);
   if (!settled) {
     onMap.sides = ends;
     return { lines: [], stops };
@@ -1333,12 +1336,14 @@ function namesOnWays(onMap, zoom, project, { open, marks, dots }, covered) {
       lines: ways.map((way, k) => ({ way, points: pointsAt(onMap, way, zoom), first: connections[k] === first })), takes: new Map(ways.map((way, k) => [way, connections[k]])),
     };
   });
-  onMap.names = placeNamesOnWays(names, at, { ...view, taken: [...taken, ...changing] }, onMap.names);
+  // (up to the letters of the two ends: the box of a name is empty above and below them, and a short way has no room to spare)
+  const letteredBoxes = written.map(([left, top, width, tall]) => [left, top + 3, width, tall - 6]);
+  onMap.names = placeNamesOnWays(names, at, { ...view, taken: [...taken, ...letteredBoxes, ...changing] }, onMap.names);
   const lines = names.flatMap(({ key, text, mode, w, h, takes, size }) => {
     const place = onMap.names.get(key);
     return place ? [{ x: place.x, y: place.y, w, h, text, mode, connection: takes.get(place.way), size }] : [];
   });
-  onMap.sides = new Map([...ends, ...placeStops(changes, false, [...taken, ...marks.map(reach), ...dots.map(reach), ...lines.map(({ x, y, w, h }) => [x - w / 2, y - h / 2, w, h])])]);
+  onMap.sides = new Map([...ends, ...placeStops(changes, false, [...taken, ...written, ...marks.map(reach), ...dots.map(reach), ...lines.map(({ x, y, w, h }) => [x - w / 2, y - h / 2, w, h])])]);
   return { lines, stops };
 }
 
@@ -1741,7 +1746,8 @@ function draw() {
   ctx.font = '600 12px system-ui, sans-serif';
   const covered = open.length || selection?.type === 'journeys' ? coveredBoxes() : [];
   const { lines: wayNames, stops: beside } = selection?.type === 'journeys' && selection.onMap ? namesOnWays(selection.onMap, zoom, project, { open, marks, dots }, covered) : { lines: [], stops: new Map() };
-  const stopNames = [...open, ...marks.filter((mark) => !openIds.has(mark.id) && (hasName(mark) || beside.has(mark))), ...dots.filter((dot) => beside.has(dot)), ...lifted.filter(hasName)].sort(namePrecedence);
+  // (each end of a list has its name once, also where the map has several marks of it)
+  const stopNames = [...open.filter((mark) => mark.open || selection?.type !== 'journeys'), ...marks.filter((mark) => !openIds.has(mark.id) && (hasName(mark) || beside.has(mark))), ...dots.filter((dot) => beside.has(dot)), ...lifted.filter(hasName)].sort(namePrecedence);
   state.waysDrawn = strands ? { onMap: selection.onMap, zoom, at: anchorOn(selection.onMap, project) } : null;
   nameHits.push(...wayNames.map(({ x, y, w, h, text, connection }) => ({ x, y, r: 0, box: [x - w / 2, y - h / 2, w, h], line: text, connection, named: true })));
   paint(() => drawWayNames(wayNames));
@@ -1755,7 +1761,7 @@ function draw() {
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
-    ctx.lineWidth = 3.5;
+    ctx.lineWidth = 3.5 * (mark.size ?? 1);
     ctx.strokeStyle = colors.bg;
     ctx.fillStyle = colors.text;
     // (a halo in the colour of the ground, so that the name reads on any map)
@@ -2348,7 +2354,7 @@ function wayHit(point, finger) {
   const { onMap, zoom, at } = state.waysDrawn ?? {};
   // (a bubble lies over the ways, also one of faded vehicles)
   if (!onMap?.laid || hiddenByBubble({}, point)) return null;
-  const found = nearestOnWays(onMap.laidWays.map((way) => pointsAt(onMap, way, zoom)), at, point, finger ? VEHICLE_RING_PX : WAY_REACH_PX);
+  const found = nearestOnWays(onMap.laidWays.map((way) => pointsAt(onMap, way, zoom)), at, point, ...(finger ? [VEHICLE_RING_PX, FINGER_PX] : [WAY_REACH_PX]));
   const takes = found && onMap.lines.flatMap((line) => line.ways.flatMap((way, k) => (way === onMap.laidWays[found.k] ? [{ line, connection: line.connections[k] }] : [])))
     .sort((a, b) => onMap.connections.indexOf(a.connection) - onMap.connections.indexOf(b.connection))[0];
   if (!takes) return null;
@@ -2424,6 +2430,7 @@ map.on('mousemove', (event) => {
   tooltip.textContent = hit.line ? aimName(hit) : hit.vehicle ? vehicleSummary(hit.vehicle) : hit.station.name;
   // (as wide as style.css has it: the crosshair's may have been narrower)
   tooltip.style.maxWidth = '';
+  tooltip.style.whiteSpace = hit.line ? 'normal' : ''; // (several lines, and then when one arrives)
   tooltip.style.transform = `translate(${event.point.x + 14}px, ${event.point.y + 14}px)`;
 });
 // It goes when the pointer leaves the map, when the map moves away under it,
@@ -2858,6 +2865,7 @@ function showAim() {
   // it where neither side has the room, as on a phone; inside the free map's own edges)
   const at = cross.point;
   const { top, bottom, left, right } = cross.edges;
+  tooltip.style.whiteSpace = '';
   tooltip.style.maxWidth = `${Math.max(0, Math.min(320, right - left))}px`;
   const width = tooltip.offsetWidth;
   const height = tooltip.offsetHeight;
@@ -2910,7 +2918,7 @@ function sayOnMap(text, key) {
 
 /** What the crosshair aims at, in words: a stop, a vehicle as a line's vehicles are named (panel.js), or the connection that the name of a line opens. */
 function aimName(hit) {
-  if (hit.line) return state.board === null ? connectionTitleOf({ ...state.selection.data, connection: hit.connection }, drawing()) : hit.line;
+  if (hit.line) return state.board === null ? connectionInShort(hit.connection, connectionsShown(state.selection.data, now()), drawing()) : hit.line;
   if (hit.station) return t('map.aimStop', { name: hit.station.name });
   const v = hit.vehicle;
   // (its delay only while the page has it as it is: not once the connection has been lost for a while, see "a connection lost")

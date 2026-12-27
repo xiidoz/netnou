@@ -272,8 +272,11 @@ test('the name of a stop is in sight and clear of others first, and stays where 
   assert.equal(sideOf([[60, 200, 400, 200]], { name: { x: 60 } }), 'above');
   assert.equal(sideOf(east, { covered: [[0, 150, 150, 100]] }), 'above');
   assert.equal(sideOf(east, { taken: [[120, 190, 20, 20]] }), 'above');
-  // (12 px of a way covered are no reason to move, all of it is)
-  assert.deepEqual([sideOf([[200, 200, 230, 200]], { before: new Map([['a', { side: 'right' }]]) }), sideOf(east, { before: new Map([['a', { side: 'right' }]]) })], ['right', 'left']);
+  // (30 px of a way covered are no reason to move, all of it is)
+  assert.deepEqual([sideOf([[200, 200, 245, 200]], { before: new Map([['a', { side: 'right' }]]) }), sideOf(east, { before: new Map([['a', { side: 'right' }]]) })], ['right', 'left']);
+  // (the ways of the next connection are the last to be covered)
+  const some = [[200, 200, 280, 200], [0, 200, 180, 200], [100, 178, 300, 178], [100, 222, 300, 222]];
+  assert.deepEqual([sideOf(some), sideOf(some, { first: new Set([some[0]]) })], ['right', 'left']);
   // (one that need not be there has no place where it would be cut off, or on something)
   const boxed = [[120, 190, 20, 20], [250, 190, 20, 20], [190, 170, 20, 10], [190, 215, 20, 10]];
   assert.deepEqual([sideOf([], { taken: boxed, name: { must: false } }), sideOf([], { taken: boxed }), sideOf([], { taken: boxed.slice(0, 3), name: { must: false } })], [null, 'right', 'below']);
@@ -309,6 +312,9 @@ test('the way nearest to a place is found as far as a tap reaches, on a turned m
   assert.ok(Array.from({ length: 798 }, (_, i) => 5 * i + 2).every((x) => { const found = nearestWay([long], CORNER, { x, y: 3 }, 8); return found.x === x && found.far === 3; }));
   // (of two on the same tracks the first, not the one that happens to be a hair nearer)
   assert.equal(nearestWay([[0, 0, 100, 0], [0, 0.4, 100, 0.4]], CORNER, { x: 50, y: 3 }, 8).k, 0);
+  // (nor for a finger, which covers several: the first of those it is on, not of all within reach)
+  const three = [[0, 0, 100, 0], [0, 10, 100, 10], [0, 20, 100, 20]];
+  assert.deepEqual([nearestWay(three, CORNER, { x: 50, y: 14 }, 22).k, nearestWay(three, CORNER, { x: 50, y: 8 }, 22, 10).k, nearestWay(three, CORNER, { x: 50, y: 19 }, 22, 10)], [1, 0, { k: 1, x: 50, y: 10, far: 9 }]);
   const turned = nearestWay(ways, { x: 200, y: 200, turn: Math.PI / 2 }, { x: 203, y: 250 }, 8);
   assert.deepEqual([turned.k, Math.round(turned.x), Math.round(turned.y), Math.round(turned.far)], [0, 200, 250, 3]);
 });

@@ -1265,6 +1265,19 @@ export function connectionTitle({ from, to, connection }, { t, time }) {
   return t('address.connectionTitle', { times: `${time(connectionLeaves(connection))} – ${time(connectionArrives(connection))}`, from: said(from), to: said(to) });
 }
 
+/**
+ * What a line on the map says of the connection a tap on it opens (#438), as
+ * the list has both ends in its head already: "Bus 10, dann S1 · 13:47 –
+ * 14:15", for the eye and for a screen reader.
+ * @param all the connections of the list: a name they have in two kinds is said with its kind, as their badges say it
+ */
+export function connectionInShort(connection, all, context) {
+  const { t, time, lang } = context;
+  const inTwo = namesInTwo(all);
+  const lines = connection.legs.filter((leg) => leg.kind === 'ride').map((leg) => lineSaid(leg.line, leg.mode, context, leg.twoKinds || inTwo.has(leg.line)));
+  return `${firstUp(lines.join(`${commaOf(lang)}${t('journeys.then')} `), lang)} · ${timeRange(time(connectionLeaves(connection)), time(connectionArrives(connection)), lang, '', ' – ')}`;
+}
+
 /** The points of a way [lat, lon, …] as { lat, lon } each. */
 export const pointsOf = (path) => Array.from({ length: path.length / 2 }, (_, i) => ({ lat: path[2 * i], lon: path[2 * i + 1] }));
 
