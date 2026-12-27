@@ -738,7 +738,8 @@ function saidLive(answer) {
  * ends (`later`), as a board has more of them than the next ones, and their
  * delays change too.
  */
-export function renewConnections(data, more, since) {
+export function renewConnections(data, answer, since) {
+  const more = saidLive(answer);
   const { later } = more;
   const parts = (list = []) => [list.filter((one) => one.departure < since), later === null ? [] : list.filter((one) => one.departure >= later)];
   const [before, after] = parts(data.connections);

@@ -10241,7 +10241,8 @@ function roomForRow() {
 /**
  * From when on a board of connections is to ask for more, or null. The list's
  * own question brings the next ones anew each minute; of the rows after them
- * it is the first whose delays are as they were LATER_MS ago. Where all are
+ * it is the first whose delays are as they were LATER_MS ago, or that was
+ * given without realtime data where the list has some (#462). Where all are
  * current, but there is room for another row: from after the last one. From
  * right after the one before it, as a late train may have made up time since
  * and leave earlier than it is held with.
@@ -10251,7 +10252,7 @@ function boardNeeds(selection) {
   const seen = panelBody.querySelectorAll('.conn:not([hidden], .walk-only)').length;
   // (as the server has them: from where the visitor is, a list shows them with their walk from there, fromPlace)
   const held = new Map([...data.connections, ...(data.also ?? [])].map((one) => [connectionKey(one), one]));
-  const old = connectionsShown(fromHere(selection), now()).slice(0, seen).map((one) => held.get(connectionKey(one))).find((one) => Date.now() - one?.got >= LATER_MS);
+  const old = connectionsShown(fromHere(selection), now()).slice(0, seen).map((one) => held.get(connectionKey(one))).find((one) => Date.now() - one?.got >= LATER_MS || (one?.noRealtime && givenLive(data)));
   if (!old) return roomForRow() ? data.later : null;
   const before = data.connections.map(({ departure }) => departure).filter((departure) => departure < old.departure);
   return before.length ? Math.max(...before) + 1 : old.departure;

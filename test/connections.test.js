@@ -130,6 +130,18 @@ test('later connections given without realtime data have no question mark in a l
   assert.deepEqual(marks(appendConnections(answer([a, b], live), answer([c], live))), [true, true, true]);
 });
 
+// A board asks for those after the next ones by itself (#438).
+test('a board has no question mark on the connections it was given without realtime data either, until it is given them anew with some', () => {
+  const [a, b, c, d] = ['13:40', '13:50', '14:00', '14:10'].map((hhmm) => connection(ride('U1', 'subway', hhmm, '15:00', { late: null })));
+  const [without, live] = [{ realtimeAt: null }, { realtimeAt: T('13:36') }];
+  const marks = (data) => html(journeysBoard(data, drawing())).split('class="conn"').slice(1).map((row) => row.includes('>?<'));
+  const board = renewConnections(answer([a, b], { ...live, later: T('13:51') }), answer([c, d], { ...without, later: T('14:11') }), T('13:51'));
+  assert.deepEqual(marks(board), [true, true, false, false]);
+  // (with the walk from home before each)
+  assert.deepEqual(marks(fromHome(board, 2)), [true, true, false, false]);
+  assert.deepEqual(marks(renewConnections(board, answer([c, d], { ...live, later: T('14:11') }), T('13:51'))), [true, true, true, true]);
+});
+
 test('what an answer has beside its connections goes along with them, and is not listed as one of them (#449)', () => {
   const at = (hhmm, line = 'U1') => connection(ride(line, 'subway', hhmm, '15:00'));
   const [a, b, c, d] = ['13:40', '13:50', '14:00', '14:10'].map((hhmm) => at(hhmm));

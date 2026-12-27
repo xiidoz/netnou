@@ -3695,7 +3695,7 @@ function filledBoard({ room, selection = {}, waiting = false, answers = () => ({
   const answer = (since) => ({ connections: from(since), later: from(since)[4].departure + 60 });
   const rows = () => page.selection.data.connections.filter(({ departure }) => departure >= page.now).map((_, k) => ({ hidden: k >= page.room, offsetHeight: 10, classList: { contains: () => false }, getBoundingClientRect: () => ({ bottom: 10 * (k + 1) }) }));
   const context = {
-    state: { board: 50 }, FILLED: 4, now: () => page.now, Date: { now: () => page.clock }, journeysContext: () => ({ waiting }), connectionKey: ({ departure }) => departure,
+    givenLive: panel.givenLive, state: { board: 50 }, FILLED: 4, now: () => page.now, Date: { now: () => page.clock }, journeysContext: () => ({ waiting }), connectionKey: ({ departure }) => departure,
     connectionsShown: ({ connections }, at) => connections.filter(({ departure }) => departure >= at), fromHere: ({ data }) => data,
     panelBody: { querySelectorAll: () => rows().filter(({ hidden }) => !hidden), querySelector: () => (rows().length ? { children: rows(), getBoundingClientRect: () => ({ bottom: 10 * page.room + 5 }) } : null) },
     renewConnections: (data, more, since) => ({ connections: [...data.connections.filter(({ departure }) => departure < since), ...more.connections, ...data.connections.filter(({ departure }) => departure >= more.later)], later: Math.max(data.later, more.later) }),
@@ -3745,12 +3745,12 @@ test('what a board of connections shows after the next ones is asked for again e
 });
 
 test('a train that makes up time stays on the board: what is asked for again begins right after the row before it (#438)', () => {
-  const since = (connections, also = []) => {
+  const since = (connections, also = [], realtimeAt = 390) => {
     const context = {
-      LATER_MS: 300_000, now: () => 0, Date: { now: () => 400_000 }, connectionKey: ({ departure }) => departure, connectionsShown: ({ connections: rows }) => rows, fromHere: ({ data }) => ({ connections: [...data.connections, ...data.also].sort((a, b) => a.departure - b.departure) }),
+      givenLive: panel.givenLive, LATER_MS: 300_000, now: () => 0, Date: { now: () => 400_000 }, connectionKey: ({ departure }) => departure, connectionsShown: ({ connections: rows }) => rows, fromHere: ({ data }) => ({ connections: [...data.connections, ...data.also].sort((a, b) => a.departure - b.departure) }),
       panelBody: { querySelectorAll: () => ({ length: 9 }) }, roomForRow: () => false,
     };
-    return vm.runInNewContext(`${part('function boardNeeds(', '\n/**')}\nboardNeeds`, context)({ data: { connections, also, later: 9000 } });
+    return vm.runInNewContext(`${part('function boardNeeds(', '\n/**')}\nboardNeeds`, context)({ data: { now: 400, realtimeAt, connections, also, later: 9000 } });
   };
   const fresh = (departure) => ({ departure, got: 390_000 });
   const old = (departure) => ({ departure, got: 0 });
@@ -3761,6 +3761,10 @@ test('a train that makes up time stays on the board: what is asked for again beg
   assert.equal(since([old(1000), old(1600)]), 1000);
   assert.equal(since([fresh(1000), old(2200)], [fresh(1600)]), 1001);
   assert.equal(since([fresh(1000), fresh(1600)]), null);
+  // (one given without realtime data at once, where the list has them: not only after five minutes, #462)
+  const early = (departure) => ({ ...fresh(departure), noRealtime: true });
+  assert.equal(since([fresh(1000), fresh(1600), early(2200), early(2800)]), 1601);
+  assert.equal(since([fresh(1000), early(1600)], [], null), null);
 });
 
 test('while the server has no time to search, old delays are said to be old, not that the page is offline (#438)', async () => {
