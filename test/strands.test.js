@@ -2,7 +2,7 @@
 // kinds of transport share their tracks or their street, side by side.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { layOut, placeLabels } from '../public/strands.js';
+import { layOut, nearestWay, placeLabels, placeStopNames } from '../public/strands.js';
 
 const ORDER = ['tram', 'subway', 'suburban', 'regional', 'bus'];
 const [LAT, LON] = [49.45, 11.05];
@@ -245,4 +245,70 @@ test('a name stays at its place on the way while that is free, and goes to anoth
   near([placed([label('a', line)], {}, { x: -1200, y: 0, turn: 0 }, first).get('a').x], 500, 10);
   const other = placed([{ ...label('a', line), lines: [{ way: 'other', points: [0, 100, 1000, 100] }] }], {}, HERE, first);
   near([other.get('a').x - 500, other.get('a').y - 100], 0, 10);
+});
+
+/** On which side of its stop a name goes, its stop in the middle of the map unless said otherwise. */
+const CORNER = { x: 0, y: 0, turn: 0 };
+const sideOf = (ways, { name = {}, before, ...view } = {}) => placeStopNames([{ key: 'a', x: 200, y: 200, w: 20, h: 16, width: 100, tall: 16, space: 8, must: true, ...name }], ways, view.at ?? CORNER, { width: 400, height: 400, covered: [], taken: [], ...view }, before).get('a')?.side ?? null;
+
+test('the name of a stop goes to the side of it where the ways are not, on the right where they are nowhere', () => {
+  assert.equal(sideOf([]), 'right');
+  assert.equal(sideOf([[200, 200, 200, 400]]), 'right');
+  // (a way to the east, one through it from west to east, and one from the south to the east)
+  assert.equal(sideOf([[200, 200, 400, 200]]), 'left');
+  assert.equal(sideOf([[0, 200, 400, 200]]), 'above');
+  assert.equal(sideOf([[0, 200, 400, 200], [200, 200, 200, 0]]), 'below');
+  // (where each side has some, the one it covers the least of)
+  assert.equal(sideOf([[0, 200, 400, 200], [200, 0, 200, 400], [195, 0, 195, 200]]), 'below');
+  // (on a map that is turned, where they are on the screen: a way north goes to the east)
+  assert.equal(sideOf([[0, 0, 0, -200]], { at: { x: 200, y: 200, turn: Math.PI / 2 } }), 'left');
+  const { left, y, box } = placeStopNames([{ key: 'a', x: 200, y: 200, w: 20, h: 16, width: 100, tall: 16, space: 8, must: true }], [[0, 200, 400, 200]], CORNER, { width: 400, height: 400, covered: [], taken: [] }).get('a');
+  assert.deepEqual([left, y, box], [150, 200 - 8 - 6 - 8, [148, 170, 104, 16]]);
+});
+
+test('the name of a stop is in sight and clear of others first, and stays where it is unless another side is much better', () => {
+  const east = [[200, 200, 400, 200]];
+  assert.equal(sideOf(east, { name: { x: 60 }, taken: [] }), 'right');
+  assert.equal(sideOf([[60, 200, 400, 200]], { name: { x: 60 } }), 'above');
+  assert.equal(sideOf(east, { covered: [[0, 150, 150, 100]] }), 'above');
+  assert.equal(sideOf(east, { taken: [[120, 190, 20, 20]] }), 'above');
+  // (12 px of a way covered are no reason to move, all of it is)
+  assert.deepEqual([sideOf([[200, 200, 230, 200]], { before: new Map([['a', { side: 'right' }]]) }), sideOf(east, { before: new Map([['a', { side: 'right' }]]) })], ['right', 'left']);
+  // (one that need not be there has no place where it would be cut off, or on something)
+  const boxed = [[120, 190, 20, 20], [250, 190, 20, 20], [190, 170, 20, 10], [190, 215, 20, 10]];
+  assert.deepEqual([sideOf([], { taken: boxed, name: { must: false } }), sideOf([], { taken: boxed }), sideOf([], { taken: boxed.slice(0, 3), name: { must: false } })], [null, 'right', 'below']);
+  // (above and below it moves along to stay in sight and beside the buttons there, but not off its stop)
+  const lefts = (x, more = {}) => placeStopNames([{ key: 'a', x, y: 200, w: 20, h: 16, width: 100, tall: 16, space: 8, must: true }], [[0, 200, 400, 200]], CORNER, { width: 400, height: 400, covered: [], taken: [], ...more }).get('a');
+  assert.deepEqual([lefts(30), lefts(380), lefts(200)].map(({ side, left }) => [side, left]), [['above', 4], ['above', 296], ['above', 150]]);
+  assert.deepEqual([lefts(300, { covered: [[330, 150, 40, 100]] }).left, lefts(300, { covered: [[330, 210, 40, 100]] }).left, lefts(30, { covered: [[0, 150, 20, 100]] }).left], [226, 250, 24]);
+  assert.deepEqual([lefts(3).left, lefts(397).left], [3, 297]);
+  // (one that is cut off is worse than one that lies across a way)
+  assert.equal(sideOf([[60, 200, 400, 200]], { name: { x: 20 }, taken: [[10, 160, 60, 20], [10, 220, 60, 20]] }), 'right');
+  assert.equal(sideOf([[293, 200, 293, 400]], { name: { x: 285 } }), 'left');
+  assert.equal(sideOf([[0, 178, 400, 178], [0, 222, 400, 222], [100, 0, 100, 400], [110, 0, 110, 400]], { name: { x: 295 }, covered: [] }), 'left');
+  // (its own mark is not in its way)
+  assert.equal(sideOf([], { taken: [[185, 187, 30, 26]], name: { must: false } }), 'right');
+  // (but a name that lies over it is: each side of it is on that)
+  assert.equal(sideOf([], { taken: [[100, 170, 250, 60]], name: { must: false } }), null);
+  // (close beside a mark is no reason to lie across a way, on it is)
+  const past = [[200, 200, 400, 200], [100, 178, 300, 178], [100, 222, 300, 222]];
+  assert.deepEqual([sideOf(past, { taken: [[120, 180, 10, 10]] }), sideOf(past, { taken: [[120, 185, 10, 10]] })], ['left', 'right']);
+  // (and the second keeps clear of the first)
+  const two = placeStopNames([{ key: 'a', x: 200, y: 200, w: 20, h: 16, width: 100, tall: 16, space: 8, must: true }, { key: 'b', x: 200, y: 214, w: 20, h: 16, width: 100, tall: 16, space: 8, must: true }], [], CORNER, { width: 400, height: 400, covered: [], taken: [] });
+  assert.deepEqual([two.get('a').side, two.get('b').side], ['right', 'left']);
+});
+
+test('the way nearest to a place is found as far as a tap reaches, on a turned map too', () => {
+  const ways = [[0, 0, 100, 0], [0, 10, 100, 10], [0, 0]];
+  assert.deepEqual(nearestWay(ways, CORNER, { x: 50, y: 7 }, 8), { k: 1, x: 50, y: 10, far: 3 });
+  assert.deepEqual(nearestWay(ways, CORNER, { x: 50, y: -8 }, 8), { k: 0, x: 50, y: 0, far: 8 });
+  assert.equal(nearestWay(ways, CORNER, { x: 50, y: -9 }, 8), null);
+  assert.equal(nearestWay(ways, CORNER, { x: 109, y: 5 }, 8), null);
+  // (on a way of many points each of its parts counts, also between two of the stretches it is looked at in)
+  const long = Array.from({ length: 400 }, (_, i) => [10 * i, 0]).flat();
+  assert.ok(Array.from({ length: 798 }, (_, i) => 5 * i + 2).every((x) => { const found = nearestWay([long], CORNER, { x, y: 3 }, 8); return found.x === x && found.far === 3; }));
+  // (of two on the same tracks the first, not the one that happens to be a hair nearer)
+  assert.equal(nearestWay([[0, 0, 100, 0], [0, 0.4, 100, 0.4]], CORNER, { x: 50, y: 3 }, 8).k, 0);
+  const turned = nearestWay(ways, { x: 200, y: 200, turn: Math.PI / 2 }, { x: 203, y: 250 }, 8);
+  assert.deepEqual([turned.k, Math.round(turned.x), Math.round(turned.y), Math.round(turned.far)], [0, 200, 250, 3]);
 });

@@ -480,3 +480,150 @@ export function placeLabels(labels, { x: x0, y: y0, turn }, { width, height, cov
   }
   return placed;
 }
+
+const SAME_PX = 1; // two ways as near as that to a place are on the same tracks there
+
+const STRETCH = 64; // so many parts of a way are looked at together
+const stretches = new WeakMap(); // the points of a way → [west, north, east, south] of each stretch of it, one after the other
+function stretchesOf(points) {
+  let boxes = stretches.get(points);
+  if (!boxes) {
+    const last = points.length / 2 - 1;
+    boxes = new Float64Array(4 * Math.ceil(Math.max(0, last) / STRETCH));
+    for (let k = 0; k < boxes.length; k += 4) {
+      let [west, north, east, south] = [Infinity, Infinity, -Infinity, -Infinity];
+      for (let i = (k / 4) * STRETCH; i <= Math.min(last, (k / 4 + 1) * STRETCH); i++) {
+        west = Math.min(west, points[2 * i]);
+        east = Math.max(east, points[2 * i]);
+        north = Math.min(north, points[2 * i + 1]);
+        south = Math.max(south, points[2 * i + 1]);
+      }
+      boxes.set([west, north, east, south], k);
+    }
+    stretches.set(points, boxes);
+  }
+  return boxes;
+}
+
+/** The parts of a way near a place on the screen, up to `reach` across and down from it: [ax, ay, bx, by] each, on the screen. */
+function partsNear(points, { x: x0, y: y0, turn }, { x, y }, reach) {
+  const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+  // (looked for where the points are, before they are turned: in the square there that has all of the other)
+  const [px, py] = [(x - x0) * cos + (y - y0) * sin, (y - y0) * cos - (x - x0) * sin];
+  const wide = reach * (Math.abs(cos) + Math.abs(sin));
+  const [west, east, north, south] = [px - wide, px + wide, py - wide, py + wide];
+  const parts = [];
+  const boxes = stretchesOf(points);
+  for (let k = 0; k < boxes.length; k += 4) {
+    if (boxes[k] > east || boxes[k + 1] > south || boxes[k + 2] < west || boxes[k + 3] < north) continue;
+    const from = (k / 4) * STRETCH;
+    for (let i = 2 * from + 2; i <= Math.min(points.length - 2, 2 * (from + STRETCH)); i += 2) {
+      const [ax, ay, bx, by] = [points[i - 2], points[i - 1], points[i], points[i + 1]];
+      if ((ax < west && bx < west) || (ax > east && bx > east) || (ay < north && by < north) || (ay > south && by > south)) continue;
+      parts.push([x0 + ax * cos - ay * sin, y0 + ax * sin + ay * cos, x0 + bx * cos - by * sin, y0 + bx * sin + by * cos]);
+    }
+  }
+  return parts;
+}
+
+/**
+ * Which of these ways is the nearest to a place on the screen, no further
+ * from it than `reach`; of those on the same tracks the first.
+ * @param ways the points of each as strand() has them
+ * @param at where they are on the screen, as for placeLabels
+ * @returns { k, x, y, far }: its number, the place on it and how far that is; or null
+ */
+export function nearestWay(ways, at, { x, y }, reach) {
+  let best = null;
+  ways.forEach((points, k) => {
+    let nearest = null;
+    for (const [ax, ay, bx, by] of partsNear(points, at, { x, y }, reach)) {
+      const [dx, dy] = [bx - ax, by - ay];
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+      const place = { x: ax + t * dx, y: ay + t * dy };
+      const far = Math.hypot(place.x - x, place.y - y);
+      if (far <= reach && (!nearest || far < nearest.far)) nearest = { k, ...place, far };
+    }
+    if (nearest && (!best || nearest.far < best.far - SAME_PX)) best = nearest;
+  });
+  return best;
+}
+
+/** How much of a part of a way, [ax, ay, bx, by], is in a box [left, top, width, height]. */
+function lengthIn(part, box) {
+  // (most of them are beside it)
+  if (Math.max(part[0], part[2]) < box[0] || Math.min(part[0], part[2]) > box[0] + box[2] || Math.max(part[1], part[3]) < box[1] || Math.min(part[1], part[3]) > box[1] + box[3]) return 0;
+  const [ax, ay, bx, by] = part;
+  const [left, top, across, down] = box;
+  let [from, until] = [0, 1];
+  for (const [a, d, low, high] of [[ax, bx - ax, left, left + across], [ay, by - ay, top, top + down]]) {
+    if (d === 0) {
+      if (a < low || a > high) return 0;
+      continue;
+    }
+    const [s, t] = [(low - a) / d, (high - a) / d];
+    from = Math.max(from, Math.min(s, t));
+    until = Math.min(until, Math.max(s, t));
+  }
+  return Math.max(0, until - from) * Math.hypot(bx - ax, by - ay);
+}
+
+// What a side of a stop costs a name there, in pixels of ways it covers: to be
+// cut off, and more the more of it is, and to be on something it must not
+// cover, or as close to that as CLEAR_PX.
+const CUT_COST = 200;
+const HIDDEN_COST = 2000;
+const TAKEN_COST = 300;
+const CLOSE_COST = 40;
+const EDGE_PX = 4; // how far from the edge of the map, or of what lies on it, a name stays that moves along for that
+
+/**
+ * Where the names of stops on the ways go: on the right, on the left, above
+ * or below, where it moves along to be in sight as far as it stays at its
+ * stop, clear of what must not be covered, and of these
+ * where a name covers the least of the ways – it is read as that of the stop
+ * it is beside, not as that of a way it lies across. One that has a side
+ * keeps it as long as no other is better by more than a name is high.
+ * @param names [{ key, x, y, w, h, width, tall, space, must }]: the middle
+ *   and the size of the mark, those of the name, how far it is from the mark,
+ *   and whether it is there in any case, as those of the open stops
+ * @param ways, at the points of the ways and where they are on the screen, as for nearestWay
+ * @param view as for placeLabels
+ * @param before what this has returned for the frame before
+ * @returns Map key → { side, left, y, box }: the left edge of the text and its middle down the screen, and the box it takes; without those
+ *   there is no room for
+ */
+export function placeStopNames(names, ways, at, { width: across, height: down, covered, taken }, before = new Map()) {
+  const placed = new Map();
+  const all = [...taken];
+  const shared = (a, b) => Math.max(0, Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]));
+  for (const { key, x, y, w, h, width, tall, space, must = false } of names) {
+    // (above and below the letters keep more from the edge of their box than at its ends)
+    const [beside, over] = [w / 2 + space, h / 2 + space - 2 + tall / 2];
+    const near = ways.flatMap((points) => partsNear(points, at, { x, y }, Math.max(beside + width, over + tall) + 2));
+    const along = (middle) => {
+      const row = covered.filter(([, top, , high]) => top < middle + tall / 2 && top + high > middle - tall / 2);
+      const from = Math.max(0, ...row.map(([left, , wide]) => left + wide).filter((right) => right <= x)) + EDGE_PX;
+      const until = Math.min(across, ...row.map(([left]) => left).filter((left) => left >= x)) - EDGE_PX;
+      return Math.min(x, Math.max(x - width, Math.max(from, Math.min(until - width, x - width / 2))));
+    };
+    const sides = { right: [x + beside, y], left: [x - beside - width, y], above: [along(y - over), y - over], below: [along(y + over), y + over] };
+    // (its own mark is in the middle of them)
+    const others = all.filter(([left, top, wide, high]) => Math.abs(left + wide / 2 - x) > 1 || Math.abs(top + high / 2 - y) > 1);
+    let best = null;
+    Object.entries(sides).forEach(([side, [left, middle]], rank) => {
+      const box = [left - 2, middle - tall / 2, width + 4, tall];
+      const seen = (shared(box, [0, 0, across, down]) - Math.max(0, ...covered.map((one) => shared(box, one)))) / (box[2] * box[3]);
+      const wide = [box[0] - CLEAR_PX, box[1] - CLEAR_PX, box[2] + 2 * CLEAR_PX, box[3] + 2 * CLEAR_PX];
+      const close = others.filter((one) => shared(wide, one) > 0);
+      if (!must && (close.length || seen < 0.999)) return;
+      const cost = rank + (seen < 0.999 ? CUT_COST + (1 - seen) * HIDDEN_COST : 0) + close.reduce((sum, one) => sum + (shared(box, one) > 0 ? TAKEN_COST : CLOSE_COST), 0) + near.reduce((sum, part) => sum + lengthIn(part, box), 0) - (before.get(key)?.side === side ? tall : 0);
+      if (!best || cost < best.cost) best = { cost, side, left, y: middle, box };
+    });
+    if (!best) continue;
+    const { side, left, y: middle, box } = best;
+    placed.set(key, { side, left, y: middle, box });
+    all.push(box);
+  }
+  return placed;
+}

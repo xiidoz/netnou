@@ -487,6 +487,16 @@ test('the ways of all connections of a list are each there once, with their walk
   const u3 = waysShown({ from: start, to: goal }, [there, elsewhere, again], (asked) => ({ rides: [asked.startsWith('x') ? tram : train], walks: [null, null] })).lines[0];
   assert.deepEqual([u3.ways, u3.connections], [[tram, train], [there, elsewhere]]);
   assert.deepEqual([shown.next, waysShown({ from: start, to: goal }, list.slice(2), (rides) => known.get(rides)).next, waysShown({ from: start, to: goal }, [], one).next], [[tram, train], [], []]);
+  // (and where one gets on, changes and gets off with that, with their names, each stop once; but not the two the list is between, nor one a vehicle goes on from as another line)
+  const stopping = (trip, from, until, more = {}) => ({ ...ride(trip), mode: 'tram', from: { call: 0, station: from, name: from.toUpperCase() }, until: { call: 3, station: until, name: until.toUpperCase() }, ...more });
+  const changes = (legs, more = {}) => waysShown({ from: start, to: goal, ...more }, [{ legs }, { legs: [stopping('x_20261117', 'a', 'b')] }], (asked) => ({ rides: asked.split(',').map((one) => (one.startsWith('x') ? tram : train)), walks: Array(3).fill(null) })).changes;
+  assert.deepEqual(changes([walk(), stopping('x_20261116', 'a', 'b'), walk(), stopping('y_20261116', 'c', 'd'), walk()]), [
+    { station: 'a', name: 'A', mode: 'tram', lat: 49, lon: 10.1 }, { station: 'b', name: 'B', mode: 'tram', lat: 49, lon: 11 }, { station: 'c', name: 'C', mode: 'regional', lat: 49, lon: 11.2 }, { station: 'd', name: 'D', mode: 'regional', lat: 49, lon: 12.8 },
+  ]);
+  assert.deepEqual(changes([stopping('x_20261116', 's', 'b'), stopping('y_20261116', 'b', 'g')]).map(({ station }) => station), ['b']);
+  assert.deepEqual(changes([stopping('x_20261116', 's', 'b'), stopping('y_20261116', 'b', 'g', { rideOn: true })]), []);
+  assert.deepEqual(changes([walk({ own: true }), stopping('x_20261116', 's', 'b'), stopping('y_20261116', 'b', 'g')], { place: here }).map(({ station }) => station), ['s', 'b']);
+  assert.deepEqual(waysShown({ from: start, to: goal }, [], one).changes, []);
   assert.deepEqual(lines([named('4', 'tram', 'x_20261116'), named('RE1', 'regional', 'y_20261116')], [named('4', 'tram', 'y_20261117')], [named('4', 'tram', 'x_20261118')]), [['4', 'tram', false, 'tram,train'], ['RE1', 'regional', false, 'train']]);
   assert.deepEqual(lines([named('4', 'tram', 'x_20261116')], [named('4', 'bus', 'y_20261116')], [named('8', 'bus', 'x_20261116', { twoKinds: true })]), [['4', 'tram', true, 'tram'], ['4', 'bus', true, 'train'], ['8', 'bus', true, 'tram']]);
   // (from where the rider is their own walk to the first ride; from home, whose place the page does not know, none, and the walk after it from the stop)

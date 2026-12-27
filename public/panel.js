@@ -1316,9 +1316,9 @@ export function wholeWay({ from, to, place, connection, rides }) {
  * @param known (rides) => { rides: [{ mode, path, stops }], walks }, the ways of a connection by its rides (ridesAsked), as api/ways
  *   has them; null where the server knows none, undefined where it has not been asked
  * @param all the whole list, whose names in two kinds are those the badges of its rows say the kind of
- * @returns { ways, next, lines, walks: [{ points, from, to }], missing } – the ways
- *   of the rides, in the order of the list, and those of the first connection;
- *   its lines, each with its kind, what its badge says of that, its ways, and
+ * @returns { ways, next, changes: [{ station, name, mode, lat, lon }], lines, walks: [{ points, from, to }], missing } – the
+ *   ways of the rides, in the order of the list, and those of the first
+ *   connection; the stops where one gets on, changes and gets off with that, but for the two ends of the list; its lines, each with its kind, what its badge says of that, its ways, and
  *   of each of these the first connection that takes it there, { line, mode, both, ways, connections }; the
  *   walks, with the stop of the list one begins or ends at; and the rides of
  *   the connections to be asked for
@@ -1330,6 +1330,7 @@ export function waysShown({ from, to, place }, connections, known, all = connect
   const walks = new Map(); // (by their points)
   const missing = [];
   let next = [];
+  const changes = new Map(); // (by their stations)
   for (const connection of connections) {
     const { legs } = connection;
     const asked = ridesAsked(connection);
@@ -1338,8 +1339,17 @@ export function waysShown({ from, to, place }, connections, known, all = connect
     if (!way) continue;
     if (connection === connections[0]) next = way.rides;
     let ridden = 0;
-    legs.forEach(({ kind, own, path, line, mode, twoKinds: two }) => {
+    legs.forEach(({ kind, own, path, line, mode, twoKinds: two, from: on, until: off, rideOn }, k) => {
       if (kind === 'ride') {
+        if (connection === connections[0]) {
+          // (one stays in a vehicle that goes on as another line)
+          const stops = [...(rideOn && k ? [] : [[on, 0]]), ...(legs[k + 1]?.rideOn ? [] : [[off, 1]])];
+          for (const [{ station, name }, end] of stops) {
+            if (station === to.id || (station === from.id && !place) || changes.has(station)) continue;
+            const { lat, lon } = way.rides[ridden].stops[end];
+            changes.set(station, { station, name, mode: way.rides[ridden].mode, lat, lon });
+          }
+        }
         ways.add(way.rides[ridden]);
         const name = `${mode} ${line}`;
         if (!lines.has(name)) lines.set(name, { line, mode, both: Boolean(two) || inTwo.has(line), takers: new Map() });
@@ -1355,7 +1365,7 @@ export function waysShown({ from, to, place }, connections, known, all = connect
       walks.set(JSON.stringify(points), { points, ...(begins && !own ? { from } : {}), ...(ends ? { to } : {}) });
     });
   }
-  return { ways: [...ways], next, lines: [...lines.values()].map(({ takers, ...line }) => ({ ...line, ways: [...takers.keys()], connections: [...takers.values()] })), walks: [...walks.values()], missing };
+  return { ways: [...ways], next, changes: [...changes.values()], lines: [...lines.values()].map(({ takers, ...line }) => ({ ...line, ways: [...takers.keys()], connections: [...takers.values()] })), walks: [...walks.values()], missing };
 }
 
 /**

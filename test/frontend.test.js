@@ -13,7 +13,7 @@ import en from '../public/locales/en.js';
 import { languageFound, languageOrder, nameAlone, nameIn, secondName } from '../public/languages.js';
 import { parseAddress, placeAsked } from '../public/address.js';
 import { metres as metresBetween } from '../public/favourites.js';
-import { placeNames } from '../public/stops.js';
+import { nearestWay, placeStopNames } from '../public/strands.js';
 import * as panel from '../public/panel.js';
 import { PAGE_INLINE, PAGE_MODULES, languageFor } from '../server/lib/page.js';
 import { MODES } from '../server/lib/timetable.js';
@@ -782,22 +782,23 @@ test('the ways of all connections of a list are on the map, those of a kind of t
 });
 
 test('the lines of a list are named on their ways as in its rows, clear of the cards, the open stops and the stops one changes at (#438)', () => {
-  const asked = [];
+  const asked = [], stops = [];
   const rect = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
   const node = (box, hidden = false) => ({ hidden, getBoundingClientRect: () => box });
   const context = {
     // (as wide as 7 px a letter)
     ctx: { measureText: (text) => ({ width: 7 * text.length }) }, map: { getContainer: () => ({ ...node(rect(500, 0, 900, 800)), querySelector: () => node(rect(500, 780, 300, 20)) }), getBearing: () => 90, on() {} }, viewSize: { x: 900, y: 800 },
     badgeText: panel.badgeText, drawing: () => ({ t: (key) => ({ 'badge.kind.tram': 'Tram', 'badge.kind.bus': 'Bus' })[key] }), $: () => node(rect(512, 12, 420, 200)), panel: node(rect(0, 0, 0, 0), true), mapButtonBoxes: () => [rect(1350, 600, 40, 80)],
-    RING_GAP: 5, RING_WIDTH: 2.5, NAME_HEIGHT: 16, nameWidth: (name) => 6 * name.length, pointsAt: (onMap, { id }) => [id, 0, id, 9], Math, Map, state: { position: null }, placeNames,
+    RING_GAP: 5, RING_WIDTH: 2.5, NAME_HEIGHT: 16, nameWidth: (name) => 6 * name.length, pointsAt: (onMap, { id }) => [id, 0, id, 9], Math, Map, state: { position: null },
+    placeStopsOnWays: (names, points, at, view, before) => { stops.push({ names, points, at, view, before }); return placeStopNames(names, points, at, view, before); },
     placeNamesOnWays: (labels, at, view, before) => { asked.push({ labels, at, view, before }); return new Map([['tram 4', { x: 100, y: 300, way: ways[0] }]]); },
   };
   const ways = [{ id: 0 }, { id: 1 }, { id: 2 }];
   const { namesOnWays, coveredBoxes } = vm.runInNewContext(`${part('/** What lies on the map', '\n/** Draws the names of lines')}\n({ namesOnWays, coveredBoxes });`, context);
-  const onMap = { ways, connections: ['first', 'second', 'third'], laid: { anchor: [49, 11] }, lines: [{ line: '4', mode: 'tram', both: true, ways: [ways[2], ways[0]], connections: ['second', 'third'] }, { line: 'RE1', mode: 'regional', both: false, ways: [ways[1]], connections: ['third'] }] };
-  const open = [{ x: 200, y: 300, w: 30, h: 16, name: 'Start', open: true, space: 9 }], marks = [{ x: 400, y: 300, w: 20, h: 16, ringed: true }, { x: 500, y: 300, w: 20, h: 16 }];
+  const onMap = { ways, laidWays: ways, changes: [], connections: ['first', 'second', 'third'], laid: { anchor: [49, 11] }, lines: [{ line: '4', mode: 'tram', both: true, ways: [ways[2], ways[0]], connections: ['second', 'third'] }, { line: 'RE1', mode: 'regional', both: false, ways: [ways[1]], connections: ['third'] }] };
+  const open = [{ id: 's', x: 200, y: 300, w: 30, h: 16, name: 'Start', open: true, space: 9 }], marks = [{ id: 'm', name: 'Mitte', x: 400, y: 300, w: 20, h: 16, ringed: true, space: 9 }, { id: 'o', x: 500, y: 300, w: 20, h: 16 }];
   const covered = coveredBoxes();
-  const drawn = namesOnWays(onMap, 12, () => [40, 50], open, marks, covered);
+  const { lines: drawn, stops: beside } = namesOnWays(onMap, 12, () => [40, 50], { open, marks, dots: [] }, covered);
   const plain = (value) => JSON.parse(JSON.stringify(value));
   const [{ labels, at, view, before }] = asked;
   assert.deepEqual(plain(labels.map(({ key, w, lines }) => [key, w, lines.map(({ way, points }) => [way.id, points[0]])])), [['tram 4', 6 * 7 + 14 + 4, [[2, 2], [0, 0]]], ['regional RE1', 21 + 14 + 4, [[1, 1]]]]);
@@ -808,21 +809,24 @@ test('the lines of a list are named on their ways as in its rows, clear of the c
   assert.equal(view.taken.length, 3);
   assert.deepEqual(plain(view.taken[1]), [200 + 15 + 9 - 2, 292, 5 * 6 + 4, 16]);
   assert.equal(before, undefined);
+  // (the name of an open stop on the side where the ways are not, in any case; all of the ways count, where they are on the screen)
+  assert.deepEqual(plain([stops[0].names.map(({ key, must }) => [key, must]), stops[0].points, stops[0].at]), [[['s', true]], [[0, 0, 0, 9], [1, 0, 1, 9], [2, 0, 2, 9]], { x: 40, y: 50, turn: -Math.PI / 2 }]);
+  assert.deepEqual(plain([...beside].map(([mark, { left, y: middle }]) => [mark.id, left, middle])), [['s', 224, 300]]);
   // (with the connection that takes the way it is on, not another of the line)
   assert.deepEqual(plain(drawn), [{ x: 100, y: 300, w: 60, h: 24, text: 'Tram 4', mode: 'tram', connection: 'third', size: 1 }]);
   // (nor of where the visitor is; and where the name of an open stop goes to the left, of that)
   context.state.position = { lat: 49, lon: 11 };
-  namesOnWays({ ...onMap, names: undefined }, 12, () => [840, 50], [{ ...open[0], x: 860 }], marks, covered);
+  namesOnWays({ ...onMap, names: undefined }, 12, () => [840, 50], { open: [{ ...open[0], x: 860 }], marks, dots: [] }, covered);
   assert.deepEqual(plain(asked.at(-1).view.taken.slice(0, 2)), [[840 - 20, 50 - 20, 40, 40], [860 - 15, 292, 30, 16]]);
   assert.deepEqual(plain(asked.at(-1).view.taken[2]), [860 - 15 - 9 - 30 - 2, 292, 34, 16]);
   context.state.position = null;
   // (read from afar all of it larger)
-  namesOnWays({ ...onMap, size: 2 }, 12, () => [40, 50], open, marks, covered);
+  namesOnWays({ ...onMap, size: 2 }, 12, () => [40, 50], { open, marks, dots: [] }, covered);
   assert.deepEqual(plain(asked.at(-1).labels.map(({ w, h }) => [w, h])), [[2 * (6 * 7 + 14 + 4), 48], [2 * (21 + 14 + 4), 48]]);
   // (those of the next connection as large as ever and on its way, the others smaller; all alike where it has none here, or all are its own)
   const sized = (...connections) => {
     const lines = onMap.lines.map((line, i) => ({ ...line, connections: connections[i] }));
-    namesOnWays({ ...onMap, lines }, 12, () => [40, 50], open, marks, covered);
+    namesOnWays({ ...onMap, lines }, 12, () => [40, 50], { open, marks, dots: [] }, covered);
     return plain(asked.at(-1).labels.map(({ h, lines: on }) => [h, on.map(({ first }) => first)]));
   };
   assert.deepEqual(sized(['second', 'first'], ['second']), [[24, [false, true]], [24 * 0.85, [false]]]);
@@ -831,12 +835,27 @@ test('the lines of a list are named on their ways as in its rows, clear of the c
   assert.deepEqual(sized(['second', 'third'], ['third']).map(([h]) => h), [24, 24]);
   asked.splice(1);
   // (each frame from where they were in the one before; none before the ways are laid out)
-  namesOnWays(onMap, 12, () => [40, 50], open, marks, covered);
+  namesOnWays(onMap, 12, () => [40, 50], { open, marks, dots: [] }, covered);
   assert.equal(asked[1].before.get('tram 4').x, 100);
-  assert.deepEqual(plain(namesOnWays({ ...onMap, laid: null }, 12, () => [0, 0], [], [], [])), []);
+  assert.equal(stops.at(-2).before.get('s').side, 'right');
+  const none = namesOnWays({ ...onMap, laid: null }, 12, () => [0, 0], { open: [], marks: [], dots: [] }, []);
+  assert.deepEqual([plain(none.lines), none.stops.size], [[], 0]);
+  // (where one changes with the next connection: on its mark, or on the dot where the map has none, at any zoom, but only where there is room beside the names of the lines, the dots and the other marks)
+  const dots = [{ key: 'd', x: 600, y: 500, w: 9, h: 9, space: 5, out: 0, ringed: true }, { key: 'd', x: 604, y: 500, w: 9, h: 9, space: 5, out: 0, ringed: true }];
+  const changing = (more = {}) => namesOnWays({ ...onMap, sides: undefined, changes: [{ station: 'm', name: 'Mitte' }, { station: 'd', name: 'Dorf' }, { station: 'far', name: 'Fern' }], ...more }, 12, () => [40, 50], { open, marks, dots }, covered).stops;
+  assert.deepEqual([...changing()].map(([mark]) => [mark.id ?? mark.key, mark.name]), [['s', 'Start'], ['m', 'Mitte'], ['d', 'Dorf']]);
+  const { names, view: room } = stops.at(-1);
+  assert.deepEqual(plain(names.map(({ key, must }) => [key, must])), [['m', false], ['d', false]]);
+  // (the open stop, its name, the marks and dots, and the name of the line)
+  assert.equal(room.taken.length, 1 + 1 + 2 + 2 + 1);
+  // (and the names of the lines keep clear of the dots as well)
+  assert.equal(asked.at(-1).view.taken.length, 1 + 1 + 1 + 2);
+  // (not while the map is on its way there, but the two ends)
+  context.map.isMoving = () => true;
+  assert.deepEqual([...changing({ fitting: true })].map(([mark]) => mark.id), ['s']);
   // (the names of stops give way to them, the faded vehicles lie under them, the others and the one a pointer rests on over them)
   const code = withoutComments(read('app.js'));
-  assert.match(code, /const wayNames = selection\?\.type === 'journeys' && selection\.onMap \? namesOnWays\(selection\.onMap, zoom, project, open, marks, covered\) : \[\];[\s\S]*?placeNames\(stopNames, \[\.\.\.obstacles, \.\.\.wayNames\.map\([\s\S]*?for \(const v of state\.drawList\)[\s\S]*?if \(!labeled\) overFaded\(\);\s*for \(const \{ x, y, dot \} of chosenDots\)[\s\S]*?const standOut = \(\) => \{[^}]*?overFaded\(\);\s*faded = false;/);
+  assert.match(code, /const \{ lines: wayNames, stops: beside \} = selection\?\.type === 'journeys' && selection\.onMap \? namesOnWays\(selection\.onMap, zoom, project, \{ open, marks, dots \}, covered\) : \{ lines: \[\], stops: new Map\(\) \};[\s\S]*?placeNames\(around, \[\.\.\.obstacles, \.\.\.wayNames\.map\([\s\S]*?for \(const v of state\.drawList\)[\s\S]*?if \(!labeled\) overFaded\(\);\s*for \(const \{ x, y, dot \} of chosenDots\)[\s\S]*?const standOut = \(\) => \{[^}]*?overFaded\(\);\s*faded = false;/);
 });
 
 test('where one gets on, changes and gets off lies over the faded vehicles, with its name, as the names of the lines do, and under those that stand out (#438)', () => {
@@ -849,7 +868,7 @@ test('where one gets on, changes and gets off lies over the faded vehicles, with
   // (the dots, the marks with a ring, the two ends, and the names)
   assert.match(drawing, /paint\(\(\) => stopDot\(x, y, ride\.mode, larger\)\);/);
   assert.match(drawing, /if \(mark\.ringed\) paint\(drawMark\);\s*else drawMark\(\);/);
-  assert.match(drawing, /if \(mark\.open \|\| mark\.ringed\) paint\(\(\) => writeName\(mark, lefts\[i\]\)\);\s*else writeName\(mark, lefts\[i\]\);/);
+  assert.match(drawing, /if \(mark\.open \|\| mark\.ringed\) paint\(\(\) => writeName\(mark, place\)\);\s*else writeName\(mark, place\);/);
   assert.match(drawing, /paint\(\(\) => drawWayNames\(wayNames\)\);/);
   // (a tap there takes what is seen: the stop before a faded vehicle under it, and a vehicle that stands out before both)
   const { layerOf } = vm.runInNewContext(`${part('const layerOf = ', '\n\n/**')}\n({ layerOf });`);
@@ -897,7 +916,45 @@ test('the names of the lines come once the map is on the ways, spread out for wh
   page.moveend();
   assert.deepEqual([page.asked, settled(onMap), onMap.names, placed.length], [1, true, 'here', 0]);
   const code = withoutComments(read('app.js'));
-  assert.match(code, /if \(!onMap\.laid \|\| !onMap\.lines\.length \|\| !waysSettled\(onMap\)\) return \[\];/);
+  assert.match(code, /const settled = waysSettled\(onMap\);[\s\S]*?if \(!settled\) \{/);
+});
+
+test('where one changes on the ways of a list has its ring at any zoom, on another route from close by (#438)', () => {
+  const code = withoutComments(read('app.js'));
+  assert.match(code, /const routeParts = zoom >= ROUTE_STOPS_ZOOM \|\| selection\?\.type === 'journeys' \? route\?\.parts \?\? \[\] : \[\];/);
+  assert.match(code, /dots\.push\(\{ x, y, [^}]*key: stop\.key/);
+  // (with a name, a stop to tap on as any other, which needs no mark on the map for that)
+  assert.match(code, /const station = mark\.station \?\? mark\.hit\?\.station \?\? /);
+  assert.match(part('function namesOnWays(', '\n/**'), /station: \{ id: change\.station, name: change\.name/);
+});
+
+test('a tap on a way of a list opens the next connection that takes it, as the name of its line does (#438)', () => {
+  const [tram, bus] = [{ id: 'tram' }, { id: 'bus' }];
+  const context = {
+    state: { covers: [], nameHits: [], hits: [], board: null }, onFreeMap: () => true, STOP_HIT_PX: 14, NAME_REACH_PX: 6, VEHICLE_RING_PX: 22, nearestOnWays: nearestWay,
+    pointsAt: (onMap, way, zoom) => (zoom === 12 && way === tram ? [0, 0, 100, 0] : [0, 100, 100, 100]), badgeText: panel.badgeText, drawing: () => ({ t: () => 'Tram' }),
+  };
+  const app = `${constants(['WAY_REACH_PX']).join('\n')}\n${part('function hiddenByBubble(', '\n/** Whether what is drawn')}\n${part('/** The way of a list', '\nconst tooltip')}\nhitTest;`;
+  const hitTest = vm.runInNewContext(app, context);
+  const connections = ['first', 'second', 'third'];
+  const onMap = { laid: {}, laidWays: [tram, bus], connections, lines: [{ line: '8', mode: 'tram', both: false, ways: [tram], connections: ['third'] }, { line: '4', mode: 'tram', both: true, ways: [bus, tram], connections: ['first', 'second'] }] };
+  const waysDrawn = { onMap, zoom: 12, at: { x: 10, y: 10, turn: 0 } };
+  const found = (x, y, { hits = [], nameHits = [], finger = false, covers = [] } = {}) => { Object.assign(context.state, { hits, nameHits, covers, waysDrawn }); return hitTest({ x, y }, { finger }); };
+  const { x, y, line, connection } = found(60, 17);
+  assert.deepEqual([x, y, line, connection], [60, 10, 'Tram 4', 'second']);
+  // (as far as a mouse, or a finger, needs)
+  assert.deepEqual([found(60, 19), found(60, 32, { finger: true })?.connection, found(60, 33, { finger: true })], [null, 'second', null]);
+  // (after what is drawn there: a faded vehicle, a stop and its name; before one only near it, as a finger reaches; but not before one that stands out)
+  const near = { x: 60, y: 34, r: 12, ring: 22, vehicle: {} }, stop = { x: 60, y: 12, r: 14, station: {} }, name = { x: 60, y: 12, r: 0, box: [50, 5, 40, 16], station: {}, named: true };
+  assert.deepEqual([found(60, 24, { hits: [near] }), found(60, 12, { hits: [stop] }), found(60, 12, { nameHits: [name] })], [near, stop, name]);
+  assert.equal(found(60, 18, { hits: [near], finger: true }).connection, 'second');
+  assert.equal(found(60, 18, { hits: [{ ...near, over: true }], finger: true }).over, true);
+  // (nor under a bubble, also one of faded vehicles, which lies over the ways)
+  assert.equal(found(60, 12, { covers: [[0, 0, 200, 40, true]] }), null);
+  context.state.waysDrawn = null;
+  assert.equal(hitTest({ x: 60, y: 12 }), null);
+  const code = withoutComments(read('app.js'));
+  assert.match(code, /state\.waysDrawn = strands \? \{ onMap: selection\.onMap, zoom, at: [^}]*\} : null;/);
 });
 
 test('of the ways of a list those of the next connection are the widest, and lie over the others (#438)', () => {
@@ -915,7 +972,7 @@ test('of the ways of a list those of the next connection are the widest, and lie
 test('the name of a line on the map opens the next connection with it, over the faded vehicles and under the others; on a board, where the rows are not tapped, nothing (#438)', () => {
   const opened = [];
   const context = { state: { covers: [], nameHits: [], hits: [], board: null }, onFreeMap: () => true, STOP_HIT_PX: 14, NAME_REACH_PX: 6, openConnection: (key) => { opened.push(key); }, connectionKey: ({ key }) => key, select: () => assert.fail(), onBoard: () => assert.fail() };
-  const { hitTest, openHit, hitKey } = vm.runInNewContext(`${part('function hiddenByBubble(', '\n/** Whether what is drawn')}\n${part('function hitTest(', '\nconst tooltip')}\n${part('function openHit(', '\n// ---------- the crosshair')}\n${part('const hitKey = ', '\n\n/**')}\n({ hitTest, openHit, hitKey });`, context);
+  const { hitTest, openHit, hitKey } = vm.runInNewContext(`${part('function hiddenByBubble(', '\n/** Whether what is drawn')}\n${part('/** The way of a list', '\nconst tooltip')}\n${part('function openHit(', '\n// ---------- the crosshair')}\n${part('const hitKey = ', '\n\n/**')}\n({ hitTest, openHit, hitKey });`, context);
   const name = { x: 0, y: 0, r: 0, box: [-20, -12, 40, 24], line: 'S1', named: true, connection: { key: 'a' } };
   const faded = { x: 0, y: 0, r: 12, vehicle: { id: 1 } }, own = { ...faded, over: true }, stop = { x: 0, y: 0, r: 14, station: { id: 's' } };
   const found = (hits, point = { x: 0, y: 0 }, more) => { Object.assign(context.state, { hits, nameHits: [name] }); return hitTest(point, more); };
@@ -1104,7 +1161,7 @@ test('beside an open connection the map fades all vehicles but those it rides wi
   };
   // (a tap finds one that stands out though a faded one under it is nearer)
   const context = { state: { covers: [], nameHits: [], hits: [] }, onFreeMap: () => true, STOP_HIT_PX: 14, NAME_REACH_PX: 6 };
-  const hitTest = vm.runInNewContext(`${part('function hiddenByBubble(', '\n/** Whether what is drawn')}\n${part('function hitTest(', '\nconst tooltip')}\nhitTest;`, context);
+  const hitTest = vm.runInNewContext(`${part('function hiddenByBubble(', '\n/** Whether what is drawn')}\n${part('/** The way of a list', '\nconst tooltip')}\nhitTest;`, context);
   const found = (...hits) => {
     context.state.hits = hits.map((hit) => ({ y: 0, r: 12, ...hit }));
     return hitTest({ x: 0, y: 0 })?.is;
@@ -2097,7 +2154,7 @@ test('a finger finds what it means on every touch screen: vehicles, the names of
   assert.match(app, /fingerOnMap = event\.pointerType === 'touch';/);
   assert.match(app, /const hit = hitTest\(event\.point, \{ finger: fingerOnMap \}\);/);
   // a stop's name opens it: its letters after a vehicle drawn over them and after a stop's mark, a finger a little past them
-  assert.match(app, /nameHits\.push\(\{ x: mark\.x, y: mark\.y, r: 0, box: \[lefts\[i\] - 2, mark\.y - mark\.tall \/ 2, mark\.width \+ 4, mark\.tall\], station, named: true/);
+  assert.match(app, /nameHits\.push\(\{ x: mark\.x, y: mark\.y, r: 0, box: \[place\.left - 2, place\.y - mark\.tall \/ 2, mark\.width \+ 4, mark\.tall\], station, named: true/);
   assert.match(app, /if \(dx === 0 && dy === 0\) score = layerOf\(hit\) \+ STOP_HIT_PX;\s*else if \(finger && dx <= NAME_REACH_PX && dy <= \(44 - h\) \/ 2\) score = 2000 \+ Math\.hypot\(dx, dy\);/);
   assert.match(read('stops.js'), /export const NAME_HEIGHT = 16;/);
   // the phone's one row of chips also on a touch screen as low as a phone on its side; the chips, the switch of the
@@ -4466,12 +4523,13 @@ test('a stop that is not in the timetable: a wall says so on its board and asks 
 });
 
 test('the ways of a list go clear of the map\'s buttons and its credits only where the cards leave room for that (#438)', () => {
-  const put = ({ fits, board = null }) => {
+  const put = ({ fits, board = null, below = null, zooms = [] }) => {
     const box = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
     let how;
     const view = { clientWidth: 844, clientHeight: 390, getBoundingClientRect: () => box(0, 0, 844, 390), querySelector: () => ({ getBoundingClientRect: () => box(0, 350, 844, 40) }) };
     const context = { map: { getContainer: () => view, resize: () => assert.fail() }, viewSize: { x: 844, y: 390 }, state: { board }, mapButtonBoxes: () => [box(452, 200, 32, 150)], fitPoints: (points, more) => { how = more; },
-      freeMap: () => ({ fits, padding: { top: 40, bottom: 40, left: 40, right: 40 } }) };
+      LINE_ZOOM: 15, zoomFor: (points, { padding, maxZoom }) => { zooms.push([padding, maxZoom]); return padding.top === 40 ? 11 : 12; },
+      freeMap: () => ({ fits, below, padding: { top: 40, bottom: 40, left: 40, right: 40 } }) };
     vm.runInNewContext(`${part('function fitClear(', '\n/**')}\nfitClear([], { duration: 0 });`, context);
     return JSON.parse(JSON.stringify(how));
   };
@@ -4479,6 +4537,34 @@ test('the ways of a list go clear of the map\'s buttons and its credits only whe
   // (a phone held sideways, with a card on either side: else they would go under the one across from the buttons)
   assert.deepEqual(put({ fits: false }), { padding: { top: 40, bottom: 40, left: 40, right: 40 }, duration: 0 });
   assert.equal(put({ fits: false, board: 50 }).padding.right, 412);
+  // (beside the header card or below it, whichever shows them larger: a trip from west to east was tiny in the strip beside it)
+  const below = { top: 240, bottom: 40, left: 40, right: 40 };
+  const zooms = [];
+  assert.deepEqual(put({ fits: true, below, zooms }).padding, { top: 240, bottom: 48, left: 40, right: 412 });
+  // (clear of the buttons and the credits in either)
+  assert.deepEqual(JSON.parse(JSON.stringify(zooms)), [[{ top: 40, bottom: 48, left: 40, right: 412 }, 15], [{ top: 240, bottom: 48, left: 40, right: 412 }, 15]]);
+  assert.equal(put({ fits: true, below: { ...below, top: 40, left: 50 } }).padding.left, 40);
+});
+
+test('what lies past the header card or below it is in sight on the free map (#438)', () => {
+  const [beside, below] = [{ top: 40, bottom: 40, left: 400, right: 40 }, { top: 240, bottom: 40, left: 40, right: 40 }];
+  const seen = (points, free) => vm.runInNewContext(`${part('function inSight(', '\n/**')}\ninSight`, { map: { project: ([x, y]) => ({ x, y }) }, viewSize: { x: 900, y: 800 }, freeMap: () => free })(points.flatMap(([x, y]) => [y, x]));
+  const both = { padding: beside, below };
+  assert.deepEqual([seen([[500, 100], [100, 500]], both), seen([[100, 100]], both), seen([[500, 100], [890, 500]], both)], [true, false, false]);
+  assert.deepEqual([seen([[500, 100]], { padding: beside, below: null }), seen([[100, 500]], { padding: beside, below: null })], [true, false]);
+  // (in a list as well as on a line: the padding itself is the one beside the card, where there is room)
+  const app = withoutComments(read('app.js'));
+  const free = part('function freeMap(', '\n/**');
+  const room = ({ width, cardRight, cardBottom, narrow = false }) => {
+    const $ = () => ({ getBoundingClientRect: () => ({ left: 12, right: cardRight, bottom: cardBottom }) });
+    const context = { $, narrowScreen: { matches: narrow }, panel: { hidden: true, getBoundingClientRect: () => ({}), classList: { contains: () => false }, style: {} }, state: { board: 50 }, viewSize: { x: width, y: 800 }, SHEET_MIDDLE: 0.5, rightToLeft: () => false, map: { getContainer: () => ({ getBoundingClientRect: () => ({ left: 0 }) }) }, parseFloat, Math };
+    return JSON.parse(JSON.stringify(vm.runInNewContext(`${free}\nfreeMap();`, context)));
+  };
+  assert.deepEqual(room({ width: 900, cardRight: 400, cardBottom: 200 }), { padding: { top: 40, bottom: 40, left: 440, right: 40 }, fits: true, margin: 40, below: { top: 240, bottom: 40, left: 40, right: 40 } });
+  assert.deepEqual(room({ width: 500, cardRight: 400, cardBottom: 200 }).padding, { top: 240, bottom: 40, left: 40, right: 40 });
+  assert.equal(room({ width: 900, cardRight: 400, cardBottom: 700 }).below, null);
+  assert.equal(room({ width: 390, cardRight: 380, cardBottom: 200, narrow: true }).below, null);
+  assert.match(app, /const zoomFor = \(points, how\) => map\.cameraForBounds\(boundsOf\(points\), \{ bearing: map\.getBearing\(\), \.\.\.how \}\)\?\.zoom \?\? 0;/);
 });
 
 test('both ends of the connections come into view on the map as large as it is beside the board (#438)', () => {
@@ -4487,7 +4573,7 @@ test('both ends of the connections come into view on the map as large as it is b
   assert.match(read('app.js'), /const showBoardPlaces = \(places\) => fitClear\(places\.flatMap\(\(\{ lat, lon \}\) => \[lat, lon\]\), \{ maxZoom: SEARCH_ZOOM, duration: 0 \}\);/);
   assert.match(show, /clientWidth !== viewSize\.x \|\| \w+\.clientHeight !== viewSize\.y\) map\.resize\(\);[\s\S]*freeMap\(\)[\s\S]*fitPoints\(/);
   // (nor under the map's own buttons, whichever way the page reads)
-  assert.match(show, /mapButtonBoxes\(\)[\s\S]*padding\.right = Math\.max\(padding\.right, [\s\S]*fitPoints\(points, \{ padding, \.\.\.how \}\);/);
+  assert.match(show, /mapButtonBoxes\(\)[\s\S]*right: [^\n]*Math\.max\(room\.right, buttons\)[\s\S]*fitPoints\(points, \{ \.\.\.how, padding: [^\n]*\}\);/);
   // (right to left the board is on the left of the map, and the card's edges are the screen's: counted from where the map begins)
   assert.match(/function freeMap\(sheetHeight\) \{[\s\S]*?\n\}/.exec(withoutComments(read('app.js')))[0], /const pastCard = \(mirrored \? viewSize\.x - \(card\.left - begins\) : card\.right - begins\) \+ margin;/);
 });
