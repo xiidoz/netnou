@@ -8,6 +8,13 @@ This file is written by
 messages when a release is made. Do not edit it by hand; see
 [Releases](CONTRIBUTING.md#releases).
 
+## [0.35.2](https://github.com/xiidoz/netnou/compare/v0.35.1...v0.35.2) (2026-12-27)
+
+
+### Bug Fixes
+
+* **map:** details opened after a pause no longer say "?" for delays the server already has ([#463](https://github.com/xiidoz/netnou/issues/463)) ([9dea12a](https://github.com/xiidoz/netnou/commit/9dea12a98d28fbe6998442cd6a72a53dafe39d17)), refs [#462](https://github.com/xiidoz/netnou/issues/462)
+
 ## [0.35.1](https://github.com/xiidoz/netnou/compare/v0.35.0...v0.35.1)
 
 
