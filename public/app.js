@@ -15,7 +15,7 @@ import { FAVOURITE_NAME_ZOOM, HEART_MIDDLE, NAME_HEIGHT, PLACES_ZOOM, RAIL_MODES
 import { favouritesFrom, isFavourite, lineFavourite, metres, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from './favourites.js';
 import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choice.js';
 import { HELD, heldArea, heldDetails, heldLast, heldPaths, holdArea, holdDetails, holdLast } from './held.js';
-import { appendConnections, busyText, estimated, connectionArrives, connectionHead, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, connectionTitle as connectionTitleOf, connectionWay, fromPlace, outOfReach, ridesAsked, startFrom, tripsAsked, underWay, VAGUE_M, walksAsked, wholeWay, journeyLists, journeysBoard, journeysBoardHead, journeysHead, mergeConnections, renewConnections, whereBand, whereKeys, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, reachOf, WALK, walkOf, WALKS, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, leftFrom, lineLeftFrom, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, pointsOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
+import { appendConnections, busyText, estimated, connectionArrives, connectionHead, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, connectionTitle as connectionTitleOf, connectionWay, fromHome, fromPlace, homeStart, outOfReach, ridesAsked, startFrom, tripsAsked, underWay, VAGUE_M, walksAsked, wholeWay, journeyLists, journeysBoard, journeysBoardHead, journeysHead, mergeConnections, renewConnections, whereBand, whereKeys, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, reachOf, WALK, walkOf, WALKS, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, leftFrom, lineLeftFrom, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, pointsOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
 import { BOARD_MAX, BOARD_SHARE, BOARD_STOPS, boardBlocks, boardQuery, boardShare, canBeBoard, displayQuery, ledBy, queryOf, readBoard, readDisplay, readStops } from './display.js';
 import { mdiAppleKeyboardShift, mdiArrowCollapse, mdiArrowExpand, mdiArrowRight, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiCityVariantOutline, mdiCrosshairs, mdiFullscreen, mdiFullscreenExit, mdiHeart, mdiHeartOutline, mdiMagnify, mdiMinusCircleOutline, mdiNavigation, mdiPlus } from './vendor/material-design-icons/icons.js';
 import { AttributionControl, MapLibreMap, NavigationControl } from './vendor/maplibre-gl/maplibre-gl.mjs';
@@ -36,6 +36,8 @@ const OPENED_AS_DISPLAY = ASKED !== null;
 const KEPT = Boolean(document.querySelector('meta[name="netnou-kept"]'));
 // A screen on a wall that nobody operates: the map stands still, and the page looks after itself (startFixed).
 const FIXED = ASKED?.fixed ?? false;
+// The minutes from where that screen hangs to the stop its connections start from, or null (#438).
+const HOME = ASKED?.settings.home ?? null;
 const DISPLAY_LEAVE_MS = 6000; // how long the way out shows after a fixed display was touched
 // A new version on the server (see "a new version"): how often a page in view
 // asks for it, and how long nobody has to use the page before it loads itself again.
@@ -57,6 +59,8 @@ const PANEL_REFRESH_MS = 15_000;
 const JOURNEYS_REFRESH_MS = 60_000;
 // (and where its search has too many questions already, after these, and then no more by itself)
 const BUSY_MS = [5000, 10_000, 20_000];
+// A screen on a wall whose stop is not in the timetable: how often it asks for it again.
+const GONE_ASK_MS = 5 * 60_000;
 // How often a stop asks also for its departures after those it lists, which the page keeps for while its connection is
 // lost (#364): not with every refresh, as they are many more.
 const LATER_MS = 5 * 60_000;
@@ -6447,21 +6451,53 @@ async function openFavouriteStop(stop) {
  */
 function addressGone(path, stop = path) {
   hideQuestion(true);
+  clearTimeout(panelTimer);
   state.selection = null;
   document.title = withPlainMarks(pageTitle);
   markLost(false);
   $('panel-said').textContent = '';
   askDraw(); // (what was open goes from the map with the next frame)
   shareable(false);
+  const gone = path.startsWith('stop/') ? t('address.stopGone') : path.startsWith('line/') ? t('address.lineGone') : path.startsWith('trip/') ? t('address.tripGone') : t('address.gone');
+  if (FIXED) {
+    goneOnWall(path, gone);
+    return;
+  }
+  if (state.board !== null) setBoard(null, false);
+  state.extra = [];
   panel.hidden = false;
   panelHead.replaceChildren();
-  const gone = path.startsWith('stop/') ? t('address.stopGone') : path.startsWith('line/') ? t('address.lineGone') : path.startsWith('trip/') ? t('address.tripGone') : t('address.gone');
   panelBody.replaceChildren(el('p', { class: 'panel-empty', text: gone }));
   const named = parseAddress(stop);
   if (!named?.name) return;
   $('controls').classList.add('searching');
   searchField.value = wordsOf(named.name);
   runSearch();
+}
+
+let goneTimer = null;
+
+/**
+ * The same on a screen on a wall, where nobody looks for another one: it says
+ * so in the board its address asks for, and asks for the address again now
+ * and then, as a later timetable may have it.
+ */
+function goneOnWall(path, gone) {
+  const board = readBoard(location.search);
+  setBoard(board, false);
+  state.extra = board === null ? [] : readStops(location.search, path.slice('stop/'.length));
+  panel.hidden = false;
+  fillPanel([], ...(board === null ? [el('p', { class: 'panel-empty', text: gone })] : [boardMessage(gone), boardCreditsNode()]));
+  const askAfterwards = () => {
+    clearTimeout(goneTimer);
+    goneTimer = setTimeout(() => {
+      if (here() !== path || state.selection) return;
+      openAddress(true).then((done) => {
+        if (!done) askAfterwards();
+      }).catch(askAfterwards);
+    }, GONE_ASK_MS);
+  };
+  askAfterwards();
 }
 
 let stepBack = null; // what is to be done once the page has gone a step back by itself; null where it has not
@@ -7211,10 +7247,11 @@ function waitForList(selection) {
 /**
  * In place of a list of connections (#430) that the search of the server had
  * no room for: that the page asks again by itself, as long as it does
- * (BUSY_MS), and a button to ask at once, which begins that anew.
+ * (BUSY_MS), and a button to ask at once, which begins that anew. A board has
+ * no button, and goes on asking.
  */
 function showBusy(selection) {
-  const again = (selection.busy = (selection.busy ?? 0) + 1) <= BUSY_MS.length;
+  const again = (selection.busy = (selection.busy ?? 0) + 1) <= BUSY_MS.length || state.board !== null;
   const text = busyText(again, { t });
   say(text);
   if (state.board !== null) {
@@ -7235,7 +7272,9 @@ function showBusy(selection) {
  *   are counted (#158). A trip has no address.
  */
 function selectionUrl({ type, id, line, at, route, fromTrip, arrival, near, start, goal, since, directionsAnew }, open = false, first = false, lines = state.lines, later = false) {
-  // (the connections from a stop to another, #430, from now or, for the later ones, from `since` on; not counted as a visit)
+  // (the connections from a stop to another, #430, from now or, for the later ones, from `since` on; not counted as a visit;
+  // on a wall from when one can be at the stop, #438)
+  if (type === 'journeys' && HOME) since ??= Math.floor(now()) + HOME * 60;
   if (type === 'journeys') return `api/journeys?${new URLSearchParams({ from: placeAsked(start), to: placeAsked(goal), change: state.change, pace: state.pace, walk: state.walk, ...(since ? { since } : {}) })}`;
   // (one of them, by its rides: not counted either)
   if (type === 'connection') return `api/connection?${new URLSearchParams({ rides: id, from: placeAsked(start), to: placeAsked(goal), pace: state.pace })}`;
@@ -7313,19 +7352,21 @@ async function loadSelection(first = false) {
       selection.busy = (selection.busy ?? 0) + 1;
       if (journeysContext().waiting) {
         showSelection();
-        say(busyText(selection.busy <= BUSY_MS.length, { t }));
+        say(busyText(journeysContext().busy === 'again', { t }));
       }
     }
     else if (first) {
       panelBody.replaceChildren(el('p', { class: 'panel-empty', text: t('panel.noData') }));
       // (no station where the search has one: its list is of another timetable than the server's)
       if (selection.at) forgetSearchList();
-    } else if (heldShown(selection)) {
+    } else if (heldShown(selection) || (res.status === 404 && (selection.type === 'journeys' || state.board !== null))) {
       // (what the page holds, which the server does not answer: where its id is not in the timetable now, as after a new
       // one, its address is asked again, which may name it still, #178, or says that it is gone; another error is no
-      // answer, as the card says too)
+      // answer, as the card says too. Connections, and a board, which may be open for days, also while the connection works)
       if (res.status === 404) {
         hideQuestion(true);
+        // (else the address would be answered with what the page holds of them, openAddress)
+        if (selection.type === 'journeys') visited.delete(selection.path);
         state.selection = null;
         openAddress();
         return;
@@ -7342,7 +7383,7 @@ async function loadSelection(first = false) {
   }
   // (a stop's departures for while the connection is lost soon after its first answer, which came without them; while
   // no answer comes at all, sooner, #365)
-  const pause = selection.busy ? BUSY_MS[selection.busy - 1] ?? (selection.data ? JOURNEYS_REFRESH_MS : undefined) : selection.failing && selection.unanswered ? retryIn(begun, ++detailTries) : selection.laterSoon ? LATER_FIRST_MS : selection.type === 'journeys' ? JOURNEYS_REFRESH_MS : PANEL_REFRESH_MS;
+  const pause = selection.busy ? BUSY_MS[selection.busy - 1] ?? (selection.data || state.board !== null ? JOURNEYS_REFRESH_MS : undefined) : selection.failing && selection.unanswered ? retryIn(begun, ++detailTries) : selection.laterSoon ? LATER_FIRST_MS : selection.type === 'journeys' ? JOURNEYS_REFRESH_MS : PANEL_REFRESH_MS;
   if (state.selection === selection && selection.turn === turn && !document.hidden && pause !== undefined) panelTimer = setTimeout(loadSelection, pause);
   delete selection.laterSoon;
 }
@@ -7577,9 +7618,17 @@ function placeOf(selection) {
   return selection.place;
 }
 
-/** The answer of these details as they show it: from where the visitor is, where it is from there (placeOf), with the walk from their place (fromPlace). */
+/** The connections of an answer with the walk from where the screen hangs (HOME); asked for with each frame of the map. */
+let homeward = { data: null, shown: null };
+function fromHomeOnce(data) {
+  if (homeward.data !== data) homeward = { data, shown: fromHome(data, HOME, state.walk) };
+  return homeward.shown;
+}
+
+/** The answer of these details as they show it: from where the visitor is, where it is from there (placeOf), with the walk from their place (fromPlace); on a wall with the walk from there. */
 function fromHere(selection) {
   const { data } = selection;
+  if (HOME && data && selection.type === 'journeys') return fromHomeOnce(data);
   const place = placeOf(selection);
   if (!place) return data;
   const { pace, walk } = state;
@@ -7716,7 +7765,9 @@ function showSelection(first = false) {
   state.selection.drawnAt = now();
   // (whether the note says that the delays shown are not current: drawn anew where that changes, tickTimes)
   state.selection.delaysShown = stage === 1 && showsDelays(state.selection);
-  panel.classList.toggle('stale', stage === 1);
+  // (and the delays of connections the server has had no time for since, which is no lost connection)
+  const old = stage === 1 || Boolean(state.selection.type === 'journeys' && state.selection.busy && now() - state.selection.answeredAt >= STALE_S);
+  panel.classList.toggle('stale', old);
   let shown = data;
   if (ofJourney(state.selection)) shown = fromHere(state.selection);
   if (ofJourney(state.selection) && state.selection.mine) {
@@ -9427,7 +9478,7 @@ function otherLinesHeld() {
 function journeysContext() {
   const { askedWith, busy, loadingLater, laterBusy, ran } = state.selection ?? {};
   const waiting = askedWith !== undefined && askedWith !== askedWithNow();
-  return { ...drawing(), change: state.change, walk: state.walk, settingsOpen: !settings.hidden, alone: !state.selection?.from, waiting, busy: busy ? (busy <= BUSY_MS.length ? 'again' : 'last') : null, loadingLater, laterBusy, ran };
+  return { ...drawing(), change: state.change, walk: state.walk, settingsOpen: !settings.hidden, alone: !state.selection?.from, waiting, busy: busy ? (busy <= BUSY_MS.length || state.board !== null ? 'again' : 'last') : null, loadingLater, laterBusy, ran };
 }
 
 /** The connections from a stop to another (#430), as panel.js draws them; as they come, a screen reader hears the first of them, or that there are none. */
@@ -11338,13 +11389,24 @@ window.addEventListener('online', poll);
 const displayButton = $('display-toggle');
 displayButton.addEventListener('click', leaveDisplay);
 $('wall-start').addEventListener('click', () => {
+  const { selection } = state;
+  const connections = selection?.type === 'journeys' && !selection.left ? selection : null;
+  // (from where the visitor is to where they walk, which the wall cannot find: its address says how long, not from where, as it may be passed on)
+  const mine = connections?.data && placeOf(connections) ? homeStart(fromHere(connections), now()) : null;
+  const list = connections && (mine ?? { path: here(), home: null });
   // (with the path: the stop or the line that is open stays in it; a query alone would be taken from the base of the page, where the instance is)
-  location.href = `${location.pathname}${displaySearch(true)}`;
+  location.href = `${new URL(list?.path ?? here(), document.baseURI).pathname}${displaySearch(true, list)}`;
 });
 
-/** The query of an address for what is shown, as a display. */
-function displaySearch(fixed) {
+/**
+ * The query of an address for what is shown, as a display.
+ * @param list the connections that are open as it becomes one (#438), with the
+ *   minutes to their stop as `home`: they fill the screen where they are no
+ *   board, and are asked for as here, which else only the browser knows
+ */
+function displaySearch(fixed, list = null) {
   const center = map.getCenter();
+  const connections = ASKED?.settings ?? (list ? { change: state.change, pace: state.pace, walk: state.walk, home: list.home || null } : {});
   const settings = {
     view: { lat: center.lat, lon: center.lng, zoom: map.getZoom() },
     theme: state.theme,
@@ -11353,8 +11415,12 @@ function displaySearch(fixed) {
     hiddenModes: MODES.filter((mode) => !state.enabled.has(mode)),
     times: state.times,
     clock: state.clock,
+    change: connections.change ?? null,
+    pace: connections.pace ?? null,
+    walk: connections.walk ?? null,
+    home: connections.home ?? null,
   };
-  return displayQuery({ fixed, language, board: state.board, stops: state.extra, lines: state.lines, settings }, MODES);
+  return displayQuery({ fixed, language, board: state.board ?? (list ? 100 : null), stops: state.extra, lines: state.lines, settings }, MODES);
 }
 
 /** Puts what is shown into the address, in place of the address so far: the page is not loaded again. */

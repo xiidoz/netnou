@@ -134,7 +134,7 @@ Page (`public/`):
 | --- | --- |
 | `index.html`, `style.css` | structure and appearance; colours for canvas and DOM live in the style sheet |
 | `app.js` | map, polling, animation, drawing on a canvas, detail panel |
-| `display.js` | display mode and the board of a stop in the address of the page: what an address asks for, and the address for what is shown |
+| `display.js` | display mode and the board of a stop or of connections in the address of the page: what an address asks for, and the address for what is shown |
 | `address.js` | the addresses of stops, lines and trips, for the page and the server: how a name is written in one, and what an address names (`stopPath`, `linePath`, `tripPath`, `parseAddress`) |
 | `stops.js` | the stops on the map: how large the mark of one is, and the heart of a favourite, from which zoom which stops carry their names and where those go so that none lies on another, the marks of a station at its places and the lines that join them, the style of the map without stops of its own, and whether the name of a stop says its town |
 | `choice.js` | the lines and directions of a stop chosen to be shown (#164): their keys, as the address and `/api/departures` take them, and what a tap does; for the page and the server |
@@ -1227,6 +1227,28 @@ otherwise a server would load a file written by older code:
   for type of a readable size. The map rings every stop of the board; a stop
   a later timetable does not have stays in the address and says so in its
   place.
+- **The board of connections** ([#438](https://github.com/xiidoz/netnou/issues/438)).
+  The list of connections has the same button and becomes the same board
+  (`canBeBoard`), for a screen at home that says which train to take and when
+  to leave. A row has the way in large type, when it leaves and arrives and
+  how long it takes, and in how many minutes to leave; below, smaller, the
+  stop where a walk comes first and the changes (`journeysBoard`). Rows are
+  read, not tapped. What does not fit a row goes in steps: first the walks
+  after the first ride, then the planned time, never a ride (`fitWays`). The
+  board asks for later connections by itself until it is full, and once more
+  for those it holds from an earlier answer, whose delays an answer from now
+  does not renew (`fillBoard`, `renewConnections`), four times after an
+  answer at the most. A connection caught only because of a delay says so in
+  words beside its sign.
+- **The walk from home.** A screen on a wall does not know where it hangs,
+  and its address may be passed on, so `home=` holds only the minutes to the
+  stop. They count as the walk before each connection (`fromHome`): in when
+  to leave, in what can still be reached, and in the longest walk, as in a
+  list from where the visitor is; and the connections are asked for from that
+  many minutes on. "As a wall screen" from such a list starts at the stop most
+  of its connections begin at (`homeStart`), not at the nearest one, where the
+  search began: the walk by way of that one would be longer than the
+  one the list says.
 - **Search.** The field in the header card finds stops and lines by name.
   The list of all of them is fetched when the field is first used, and
   searched in the browser: what is typed stays there, and so do the

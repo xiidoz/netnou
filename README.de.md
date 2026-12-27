@@ -48,7 +48,8 @@ Ein Fahrzeug kann also etwas vor oder hinter seiner Markierung sein.
 - **Teilen:** ein Link zu Haltestelle, Linie, Fahrt oder Verbindung, zum
   Beispiel um jemandem zu zeigen, wo der Bus gerade ist.
 - **Als Tafel zeigen:** Abfahrten als große Tafel, zum Beispiel für ein
-  Display an der Wand, mit bis zu vier Haltestellen.
+  Display an der Wand, mit bis zu vier Haltestellen, oder die Verbindungen zu
+  einem Ziel, mit der Zeit zum Losgehen.
 - **Linien und Richtungen wählen:** mit dem Filter neben den Abfahrten, zum
   Beispiel nur die Züge in die Stadt. Die Tafel behält sie in ihrer Adresse,
   eine favorisierte Haltestelle öffnet mit ihnen.
@@ -140,7 +141,7 @@ Sekunde aus seinem Cache. Die Zahlen für ganz Deutschland stehen in
 - Für jede Haltestelle, Linie und Fahrt eine Adresse zum Teilen, dazu eine
   Sitemap der Haltestellen und Linien für Suchmaschinen.
 - Eine Ansicht für ein Display an der Wand: Abfahrten als große Tafel, mit
-  bis zu vier Haltestellen
+  bis zu vier Haltestellen, oder die Verbindungen zu einem Ziel
   ([Ein Display an der Wand](docs/deployment.md#a-screen-on-a-wall)).
 - Besuche zählen mit einem frei wählbaren Analysedienst, dem der Server jeden
   Besuch meldet: kein Skript in der Seite, kein Cookie

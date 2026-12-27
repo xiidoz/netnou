@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { LANGUAGES, t as translate } from '../public/i18n.js';
 import de from '../public/locales/de.js';
 import en from '../public/locales/en.js';
-import { appendConnections, caughtOnlyLate, connectionHead, connectionOver, connectionsShown, connectionTimeline, connectionTitle, connectionWay, estimated, fromHome, fromPlace, journeyLists, journeysBoard, journeysBoardHead, journeysHead, mergeConnections, outOfReach, renewConnections, ridesAsked, startFrom, toHtml, tripsAsked, walksAsked, whereBand, wholeWay } from '../public/panel.js';
+import { appendConnections, caughtOnlyLate, connectionHead, connectionOver, connectionsShown, connectionTimeline, connectionTitle, connectionWay, estimated, fromHome, fromPlace, homeStart, journeyLists, journeysBoard, journeysBoardHead, journeysHead, mergeConnections, outOfReach, renewConnections, ridesAsked, startFrom, toHtml, tripsAsked, walksAsked, whereBand, wholeWay } from '../public/panel.js';
 
 const T = (hhmm, day = 16) => Date.parse(`2026-11-${day}T${hhmm}:00Z`) / 1000;
 /** A ride: line, kind, from – to as planned, with the delays in minutes (null: none reported) where it is late. */
@@ -870,6 +870,21 @@ test('from home a board counts the walk to the stop in when to leave, and where 
   assert.equal(fromHome(plain, null), plain);
 });
 
+test('from home a board has no connection that begins with a longer walk than the rider wants, and what the answer has beside it instead, as their list has (#438)', () => {
+  // (from the stop 8 minutes from home a direct S1 is 9 minutes further on foot, for which the answer has the U1 and a change only beside the others)
+  const s1 = connection(walk(9), ride('S1', 'suburban', '14:04', '14:26'));
+  const re = connection(ride('RE29', 'regional', '14:01', '14:29'));
+  const u1 = connection(ride('U1', 'subway', '13:54', '14:09'), ride('S1', 'suburban', '14:14', '14:26'));
+  // (and one that the RE29 beats: it leaves later, arrives as soon and needs no change)
+  const slow = connection(ride('34', 'bus', '13:53', '14:09'), ride('S1', 'suburban', '14:14', '14:29'));
+  const ways = (list, longest) => boardOf(journeysBoard(fromHome(answer(list, { also: [u1, slow] }), 8, longest), drawing())).map(({ times }) => times);
+  assert.deepEqual(ways([s1, re], 10), ['13:54 – 14:26', '14:01 – 14:29']);
+  // (17 minutes are not too far for this one: then the one that leaves later, as from the stop)
+  assert.deepEqual(ways([s1, re], 20), ['13:55 – 14:26', '14:01 – 14:29']);
+  // (where all are further, better those than none)
+  assert.deepEqual(boardOf(journeysBoard(fromHome(answer([s1]), 8, 10), drawing())).map(({ times }) => times), ['13:55 – 14:26']);
+});
+
 test('from where the rider is a board says the walk to its stop in the head, and in the row only one to another stop', () => {
   const start = { id: 's-S1', name: 'Nürnberg Plärrer', town: 'Nürnberg', ...NEAR };
   const list = fromPlace({ ...answer([from(connection(ride('S1', 'suburban', '13:55', '14:30')), 0, NEAR), from(connection(ride('U1', 'subway', '13:58', '14:40')), 0, FAR)], { from: start }) }, HERE, SET);
@@ -887,10 +902,33 @@ test('a board has the walk alone first where the destination is that close, and 
   assert.match(html(near), /^<ul class="board-rows conns"><li class="conn walk-only"><svg[^>]*><path[^>]*><\/path><\/svg><span aria-hidden="true"><b>7 min walk<\/b> · 510 m<\/span><span class="spoken">7 minutes&#39; walk, 510 m<\/span><\/li><li class="conn">/);
   const days = boardOf(journeysBoard(answer([DIRECT, connection(ride('R1', 'regional', '07:10', '08:00', { day: 17 })), connection(ride('R1', 'regional', '07:40', '08:00', { day: 17 }))]), drawing()));
   assert.deepEqual(days.map((row) => row.times ?? row), ['14:10 – 14:25', 'tomorrow', '07:10 – 08:00', '07:40 – 08:00']);
+  // (that of the time the row says: a train of 00:04 is one of tomorrow, also where one leaves home for it before midnight; where the row
+  // begins with the walk, it is that of the walk)
+  const night = [connection(ride('S1', 'suburban', '23:50', '23:59')), connection(ride('S1', 'suburban', '00:04', '00:40', { day: 17 }))];
+  const late = drawing({ now: T('23:35') });
+  assert.deepEqual(boardOf(journeysBoard(fromHome(answer(night), 9), late)).map((row) => row.times ?? row), ['23:50 – 23:59', 'tomorrow', '00:04 – 00:40']);
+  const afoot = night.map((one) => ({ ...one, legs: [{ kind: 'walk', own: true, minutes: 9, metres: 700 }, ...one.legs] }));
+  assert.deepEqual(boardOf(journeysBoard({ ...answer(afoot), place: HERE }, late)).map((row) => row.times ?? row), ['23:41 – 23:59', '23:55 – 00:40']);
+});
+
+test('a wall starts the connections from where the rider is at the stop most of them begin at, with the minutes they walk to it (#438)', () => {
+  const by = (stop, minutes, dep = '14:10') => ({ ...connection(ride('S1', 'suburban', dep, '14:30')), path: `stop/a/to/b/2026-11-16/${dep.replace(':', '')}-s1/${stop}/b`, legs: [...(minutes ? [{ kind: 'walk', own: true, minutes }] : []), ride('S1', 'suburban', dep, '14:30')] });
+  const start = (...connections) => homeStart({ ...answer(connections), home: 5 }, T('13:37'));
+  // (the nearest stop is only where the search began: to the U-Bahn it is 8 minutes, and not the 5 to that stop and 7 from there)
+  assert.deepEqual(start(by('c/2', 8), by('c/2', 7), by('a', 5)), { path: 'stop/c/2/to/b', home: 8 });
+  assert.deepEqual(start(by('c', 8), by('a', 5), by('a', 5)), { path: 'stop/a/to/b', home: 5 });
+  // (as many: that of the list, where it is one of them)
+  assert.deepEqual([start(by('c', 8), by('a', 5)).path, start(by('c', 8), by('d', 3)).path], ['stop/a/to/b', 'stop/c/to/b']);
+  // (right beside the stop; and those that cannot be reached any more do not count, nor is there another stop where there are none)
+  assert.deepEqual(start(by('c', 0)), { path: 'stop/c/to/b', home: 0 });
+  assert.deepEqual(start(by('c', 20, '13:45'), by('c', 20, '13:46'), by('a', 5)), { path: 'stop/a/to/b', home: 5 });
+  assert.deepEqual([start(), start({ ...by('c', 8), path: undefined })], Array(2).fill({ path: 'stop/a/to/b', home: 5 }));
 });
 
 test('a board without rows says why, alone in their place, and nothing on it is a button', () => {
   const alone = (more, drawn, list = []) => html(journeysBoard(answer(list, more), drawing(drawn)));
+  // (all have left, and the server has no time for the next ones: that, not that they load)
+  assert.match(alone({ later: T('15:00') }, { busy: 'again' }), /<p class="panel-empty busy alone">[^<]+again[^<]*<\/p>/);
   assert.equal(alone({ later: null }), '<p class="panel-empty none alone">No connections to Erlangen found in the next 24 hours.</p>');
   // (all have left, and the later ones are on their way)
   assert.equal(alone({}), '<p class="panel-empty alone">Loading …</p>');

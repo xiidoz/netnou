@@ -11,6 +11,7 @@
 // Without the page around it, so that it runs on the server and in the tests
 // as it is (test/panel.test.js).
 
+import { journeysPath, parseAddress, stopPath } from './address.js';
 import { metres as metresBetween } from './favourites.js';
 import { commaOf, isolatedEach, textDirection, timeRange, towards } from './i18n.js';
 import { HEART_MIDDLE, heartMark, stopMark, townToShow, townsAlong } from './stops.js';
@@ -624,6 +625,7 @@ export function connectionLeaves({ legs }) {
   const first = legs.findIndex((leg) => leg.kind === 'ride');
   return rideLeaves(legs[first]) - legs.slice(0, first).reduce((sum, { minutes }) => sum + minutes * 60, 0);
 }
+const byLeaving = (a, b) => connectionLeaves(a) - connectionLeaves(b);
 export function connectionArrives({ legs }) {
   const last = legs.findLastIndex((leg) => leg.kind === 'ride');
   return rideArrives(legs[last]) + legs.slice(last + 1).reduce((sum, { minutes }) => sum + minutes * 60, 0);
@@ -752,6 +754,9 @@ export function walksAsked({ from, to, connection, connections = [connection], a
 /** The longest walk that is offered where nothing is nearer, whatever a rider has set, in minutes (#449). */
 const FURTHEST = WALKS.at(-1);
 
+/** Whether one of these connections leaves no earlier than this one, arrives no later and has no more changes: then nobody takes this one. */
+const bettered = (one, others) => others.some((other) => minutesOf(connectionLeaves(other)) >= minutesOf(connectionLeaves(one)) && minutesOf(other.arrival) <= minutesOf(one.arrival) && other.changes <= one.changes);
+
 /**
  * An answer from the stop next to the rider, with where they are as its
  * beginning (#430): before the first ride the walk from there to where it
@@ -811,8 +816,7 @@ export function fromPlace(data, place, { pace, walk: longest, now, mine = 0, wal
   const none = !reachable([...listed, ...also].filter(near)).length;
   const wanted = (one) => near(one) || wasShown(one) || (none && settled && own(one) <= FURTHEST);
   const kept = listed.filter(wanted);
-  const better = (one) => kept.some((other) => minutesOf(connectionLeaves(other)) >= minutesOf(connectionLeaves(one)) && minutesOf(other.arrival) <= minutesOf(one.arrival) && other.changes <= one.changes);
-  const connections = [...kept, ...also.filter((one) => wanted(one) && (wasShown(one) || !better(one)))];
+  const connections = [...kept, ...also.filter((one) => wanted(one) && (wasShown(one) || !bettered(one, kept)))];
   const shown = reachable(connections);
   const beyond = none && shown.length > 0;
   // (where it was that far as they started from it: they may have gone on since; to the platform a ride leaves from, as its row says)
@@ -871,7 +875,7 @@ export const outOfReach = (connection, now) => Boolean(connection.legs[0].own) &
  */
 export function connectionsShown({ connections, place, seen }, now) {
   const shown = connections.filter((one) => !hasLeft(one.legs[0].own ? rideLeaves(firstRide(one)) : connectionLeaves(one), now) && (!outOfReach(one, now) || Boolean(seen?.has(connectionKey(one)))));
-  return place ? shown.sort((a, b) => connectionLeaves(a) - connectionLeaves(b)) : shown;
+  return place ? shown.sort(byLeaving) : shown;
 }
 
 /** So many minutes as they are shown, from an hour on in hours: "28 min", "1 h 50 min". */
@@ -986,12 +990,12 @@ const walkAlone = ({ minutes, metres }, { t, lang }) => [iconOf(mdiWalk),
   h('span', { 'aria-hidden': 'true' }, h('b', {}, t('walk.minutes', { count: minutes })), ' · ', t('walk.metres', { metres })),
   h('span', { class: 'spoken' }, [t('walk.said', { count: minutes }), t('walk.metres', { metres })].join(commaOf(lang)))];
 
-/** The rows of connections by day, today's first and those of each day to come with its `name` (dayAhead): the later ones go on for as long as they are asked for. */
-function byDay(shown, rows, context) {
+/** The rows of connections by day, today's first and those of each day to come with its `name` (dayAhead): the later ones go on for as long as they are asked for. The day is that of `leavesOf`, the time a row says. */
+function byDay(shown, rows, context, leavesOf = connectionLeaves) {
   const days = [{ rows: [] }];
   let day = context.day(context.now);
   shown.forEach((connection, k) => {
-    const leaves = connectionLeaves(connection);
+    const leaves = leavesOf(connection);
     if (context.day(leaves) > day) {
       day = context.day(leaves);
       days.push({ name: context.dayAhead(leaves, context.now), rows: [] });
@@ -1050,12 +1054,19 @@ export function journeyLists(data, context) {
  * the address of a wall says it (home=, display.js): that walk before each
  * connection, so that it counts in when to set off and in what they can still
  * catch. As it came where there is none. Without the walk to the destination
- * alone, which begins at the stop, not at home.
+ * alone, which begins at the stop, not at home. Those that begin at a stop
+ * further on are left out where that is a longer walk in all than they want,
+ * unless all are, and the others the answer has beside the rest are listed
+ * instead, as in a list from where the rider is (fromPlace).
+ * @param longest the longest walk they want, in minutes
  */
-export function fromHome(data, minutes) {
+export function fromHome(data, minutes, longest = Infinity) {
   if (!minutes) return data;
+  const near = ({ legs: [begin] }) => begin.kind !== 'walk' || minutes + begin.minutes <= longest;
+  const kept = data.connections.filter(near);
+  const connections = kept.length ? [...kept, ...(data.also ?? []).filter((one) => near(one) && !bettered(one, kept))].sort(byLeaving) : data.connections;
   const walked = (connection) => ({ ...connection, legs: [{ kind: 'walk', own: true, minutes }, ...connection.legs] });
-  return { ...data, connections: data.connections.map(walked), home: minutes, walk: null };
+  return { ...data, connections: connections.map(walked), home: minutes, walk: null };
 }
 
 /**
@@ -1078,6 +1089,33 @@ export function journeysBoardHead({ from, to, home }, context, ...more) {
 }
 
 /**
+ * Where the connections from where the rider is (fromPlace) start on a screen
+ * on their wall, whose address does not say where that is: at the stop most
+ * of those they can still reach begin at, with the minutes they walk there,
+ * so that the screen says when to leave as their list does. The stop the list
+ * is asked for from is only the nearest: a walk from it to the one they go to
+ * would begin with a detour.
+ * @returns { path, home } the address of the connections from there, and the minutes
+ */
+export function homeStart(data, now) {
+  const begins = new Map([[data.from.path, []]]);
+  for (const connection of connectionsShown(data, now)) {
+    const on = connection.path && !outOfReach(connection, now) ? parseAddress(connection.path)?.rides?.[0].on : null;
+    if (!on) continue;
+    const path = stopPath(on.name, on.number);
+    begins.set(path, [...(begins.get(path) ?? []), connection.legs[0].own ? connection.legs[0].minutes : 0]);
+  }
+  const [path, walks] = [...begins].reduce((most, one) => (one[1].length > most[1].length ? one : most));
+  // (to the platform that is furthest)
+  return { path: journeysPath(path, data.to.path), home: walks.length ? Math.max(...walks) : data.home };
+}
+
+/** The minutes of the walk that a board says in its head and not in the row: that to the stop the list starts from; null where there is none, as where a row begins with that to another stop (fromPlace). */
+function walkInHead({ legs: [begin, next] }, data) {
+  return begin.own && (!data.place || next.from.station === data.from.id) ? begin.minutes : null;
+}
+
+/**
  * A connection on a board (journeyParts), to be read from afar: its way, when
  * it leaves and arrives, how long it takes and in how many minutes it leaves
  * in large type; below in small print from where and when its first ride
@@ -1090,10 +1128,7 @@ export function journeysBoardHead({ from, to, home }, context, ...more) {
  */
 function boardConnection(connection, data, context) {
   const { t, time, live } = context;
-  // (the walk to the stop the list starts from is in the head: a row has only one that leads to another stop, as fromPlace
-  // finds it, or the server from that stop)
-  const [begin, next] = connection.legs;
-  const unseen = Boolean(begin.own) && (!data.place || next.from.station === data.from.id);
+  const unseen = walkInHead(connection, data) !== null;
   const { steps, late, times, long, changes, first, board, when, sentence } = journeyParts(connection, context, { unseen, far: true });
   const ride = steps.findIndex(({ leg }) => leg === first);
   const planned = delayFlag(first.from.depDelay, live)?.color === 'severe' ? t('departures.planned', { time: time(first.from.dep) }) : null;
@@ -1128,7 +1163,7 @@ export function journeysBoard(data, context) {
   if (context.waiting && context.busy) return alone(busyText(context.busy === 'again', context), ' busy');
   const shown = connectionsShown(data, context.now);
   const drawn = withKinds(shown, context);
-  const days = byDay(shown, shown.map((connection) => boardConnection(connection, data, drawn)), context);
+  const days = byDay(shown, shown.map((connection) => boardConnection(connection, data, drawn)), context, (connection) => connectionLeaves(connection) + (walkInHead(connection, data) ?? 0) * 60);
   const { walk } = data;
   if (walk) days[0].rows.unshift(h('li', { class: 'conn walk-only' }, walkAlone(walk, context)));
   const rows = days.flatMap((one) => [one.name && one.rows.length ? h('li', { class: 'day' }, h('span', {}, one.name)) : null, ...one.rows]).filter(Boolean);
@@ -1137,8 +1172,9 @@ export function journeysBoard(data, context) {
   const said = (text, name) => (rows.length ? [...list, h('p', { class: `panel-empty${name}` }, text)] : alone(text, name));
   if (context.lost) return said(t('journeys.whenBack'), ' when-back');
   if (!shown.length && data.later === null) return said(t('journeys.none', { stop: data.to.name }), ' none');
-  // (all have left, and the later ones are asked for by the page)
-  return rows.length ? list : alone(t('panel.loading'));
+  // (all have left, and the later ones are asked for by the page, where the server has time for them)
+  if (rows.length) return list;
+  return context.busy ? alone(busyText(context.busy === 'again', context), ' busy') : alone(t('panel.loading'));
 }
 
 // ---------- one of them, open ----------

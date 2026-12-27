@@ -551,7 +551,7 @@ test('what is opened over "Where to?" or closed with it leaves its step, and Bac
   assert.match(app, /selection\.path \?\?= here\(\);\s*showSelection\(first\);/);
   // (and what was typed stays too where a favourite on the map is gone, or the stop has another id in a new timetable)
   assert.match(app, /function addressGone\(path, stop = path\) \{\s*hideQuestion\(true\);/);
-  assert.match(app, /if \(res\.status === 404\) \{\s*hideQuestion\(true\);\s*state\.selection = null;\s*openAddress\(\);/);
+  assert.match(app, /if \(res\.status === 404\) \{\s*hideQuestion\(true\);[^}]*state\.selection = null;\s*openAddress\(\);/);
 });
 
 test('while "Where to?" is asked the details lie under it, not to be reached, and the search of the card and the map stay what they are (#445)', () => {
@@ -850,15 +850,18 @@ test('a connection says that it has run only where it is shown anew after that, 
   assert.match(app, /select\('journeys', null, \{ start: found\.from, goal: found\.to, mine: history\.state\?\.mine, ran: found\.ran, counted: loaded, addressed: true/);
 });
 
-test('while the server has too many questions for connections, the page asks again after 5, 10 and 20 s, and then waits for the button (#430)', () => {
+test('while the server has too many questions for connections, the page asks again after 5, 10 and 20 s, and then waits for the button, or as a board goes on (#430, #438)', () => {
   const app = withoutComments(read('app.js'));
   assert.match(app, /const BUSY_MS = \[5000, 10_000, 20_000\];/);
   assert.match(app, /else if \(first && selection\.type === 'journeys' && res\.status === 503\) showBusy\(selection\);\s*else if \(selection\.type === 'journeys' && res\.status === 503\) \{[\s\S]*?\}\s*else if \(first\) \{/);
   // (that it asks again only while it does)
-  assert.match(app, /const again = \(selection\.busy = \(selection\.busy \?\? 0\) \+ 1\) <= BUSY_MS\.length;/);
+  assert.match(app, /const again = \(selection\.busy = \(selection\.busy \?\? 0\) \+ 1\) <= BUSY_MS\.length \|\| state\.board !== null;/);
+  assert.match(app, /busy: busy \? \(busy <= BUSY_MS\.length \|\| state\.board !== null \? 'again' : 'last'\) : null/);
   assert.match(app, /const text = busyText\(again, \{ t \}\);\s*say\(text\);/);
-  // (a list that is there goes on being asked for as ever after that)
-  assert.match(app, /const pause = selection\.busy \? BUSY_MS\[selection\.busy - 1\] \?\? \(selection\.data \? JOURNEYS_REFRESH_MS : undefined\) : /);
+  // (a list that is there goes on being asked for as ever after that, and a board, which has no button: nobody stands at a wall)
+  assert.match(app, /const pause = selection\.busy \? BUSY_MS\[selection\.busy - 1\] \?\? \(selection\.data \|\| state\.board !== null \? JOURNEYS_REFRESH_MS : undefined\) : /);
+  // (and the delays of what it shows meanwhile grey after a while, as without a connection, but it does not say it is offline)
+  assert.match(app, /const old = stage === 1 \|\| Boolean\(state\.selection\.type === 'journeys' && state\.selection\.busy && now\(\) - state\.selection\.answeredAt >= STALE_S\);\s*panel\.classList\.toggle\('stale', old\);/);
   // (an answer ends it, and the button begins anew)
   assert.match(app, /selection\.loaded = true;\s*delete selection\.busy;/);
 });
@@ -1004,8 +1007,8 @@ test('every element app.js asks for by its id is in index.html', () => {
 // place (its button, its edge, its stops) writes it anew.
 test('what is opened or closed after a board or a vehicle on the map leaves a step back to what was open', () => {
   const app = withoutComments(read('app.js'));
-  // (and where details the page holds, or an address it could not ask about, take its place without a connection)
-  assert.deepEqual(app.match(/setBoard\(null\b[^)]*\)/g), ['setBoard(null, false)', 'setBoard(null, false)', 'setBoard(null, false)', 'setBoard(null, false)']);
+  // (and where details the page holds, or an address it could not ask about, take its place without a connection, or one that names nothing now)
+  assert.deepEqual(app.match(/setBoard\(null\b[^)]*\)/g), Array(5).fill('setBoard(null, false)'));
   // (the next address has a board where one is shown, not where the address before had one; and the lines chosen of a stop that is open, #164)
   // (with the name of the details it was opened from, where it was, for the way back to them; and of a list from a trip's arrival, that, #428)
   assert.match(app, /history\[step\]\(from \|\| Object\.keys\(more\)\.length \? \{ \.\.\.\(from \? \{ from \} : \{\}\), \.\.\.\(fromStop \? \{ fromStop \} : \{\}\), \.\.\.more \} : null, '', new URL\(`\$\{path\}\$\{boardQuery\(location\.search, state\.board, state\.extra, state\.lines\)\}`/);
@@ -2036,7 +2039,7 @@ test('a start without a connection opens what the page holds for its address, sa
   assert.match(app, /if \(KEPT\) startHeld\(\)\.finally\(recallHeld\);\s*else setTimeout\(recallHeld, 2000\);/);
   // (a stop without a place of its own placed by its answer; a 404 for what is held asks the address again)
   assert.match(app, /const \{ lat, lon \} = selection\.at \?\? selection\.data \?\? \{\};/);
-  assert.match(app, /if \(res\.status === 404\) \{\s*hideQuestion\(true\);\s*state\.selection = null;\s*openAddress\(\);\s*return;\s*\}/);
+  assert.match(app, /if \(res\.status === 404\) \{\s*hideQuestion\(true\);[^}]*state\.selection = null;\s*openAddress\(\);\s*return;\s*\}/);
   // what is held opens as Back without a connection opens it, saying that the page connects, until its first answer or failure
   assert.match(app, /const lost = connectionLost\(\);\s*restoreHeld\(entry, path, lost, !lost\);\s*placeSent\(entry\.selection\);/);
   // (at the address of a stop by its name and place, as a favourite's link has it, the stop held under its own address, which
@@ -2049,7 +2052,7 @@ test('a start without a connection opens what the page holds for its address, sa
   assert.match(app, /lost: heldShown\(\), laterKnown: !heldShown\(\) \|\| !\(now\(\) - shownAt\(state\.selection\) > LATER_S\), staleS: STALE_S \};/);
   assert.match(read('style.css'), /\.panel-head \.notes \.connection\.connecting \.dot \{ background: var\(--delay-none\); \}/);
   // (an error answer ends the waiting: an address gone says so)
-  assert.match(app, /\} else if \(heldShown\(selection\)\) \{[^]*?\}\s*disconnected\(selection\);/);
+  assert.match(app, /\} else if \(heldShown\(selection\) \|\| [^\n]*\) \{[^]*?\}\s*disconnected\(selection\);/);
   assert.match(app, /const lost = !connecting && \(lostNow \|\| connectionLost\(\) \|\| Boolean\(state\.selection\?\.failing\)\);\s*back\.selection\.connecting = connecting;/);
   assert.match(app, /selection\.liveAt = realtimeState\(\) === 'live';\s*if \(selection\.connecting && !selection\.failing\) say\(''\);\s*selection\.connecting = false;/);
   assert.match(app, /selection\.failing = true;\s*selection\.connecting = false;/);
@@ -3124,7 +3127,7 @@ function fromWhereOneIs({ later = null, connections = [] } = {}) {
   const page = { now: Date.parse('2026-11-16T13:37:00Z') / 1000, draws: 0, fetched: 0, locates: 0, chosen: null, stops: [], north, answers: [], opened: null, loads: [], ways: null, timers: [] };
   const goal = { name: 'Ziel', ...north(20_000) };
   const context = {
-    state: { position: null, change: 3, pace: 5, walk: 10, asking: null, selection: null }, watch: 1, now: () => page.now, metres: metresBetween,
+    HOME: null, state: { position: null, change: 3, pace: 5, walk: 10, asking: null, selection: null }, watch: 1, now: () => page.now, metres: metresBetween,
     reachOf: panel.reachOf, estimated: panel.estimated, walksAsked: panel.walksAsked, WALKS: panel.WALKS, VAGUE_M: panel.VAGUE_M, fromPlace: panel.fromPlace, startFrom: panel.startFrom, connectionsShown: panel.connectionsShown, outOfReach: panel.outOfReach, underWay: () => false,
     ofJourney: (selection) => ['journeys', 'connection'].includes(selection?.type), journeysContext: () => ({}), t: (key, { count } = {}) => (count ? `${key} ${count}` : key), icon: () => ({}), mdiCrosshairs: '', formatKm: String,
     goalSearch: { field: { value: '', blur() {} }, listed: [] }, goalKeyboard: false, listResults() {}, sayFound() {}, el: (tag, props) => props,
@@ -3664,6 +3667,96 @@ test('a board of connections asks for no more while the connection is lost, whil
   // (after each fitting: drawn anew, or in another size)
   assert.match(app, /function renderJourneysBoard\([\s\S]*?fitBoard\(\);\s*fillBoard\(\);\s*\}/);
   assert.match(app, /else \{\s*fitBoard\(\);\s*fillBoard\(\);\s*\}\s*\}\)\.observe\(panel\);/);
+});
+
+/** Runs what writes the address of a wall (#438). */
+function wallAddress({ board = null, asked = null, fixed = false }, ...how) {
+  const context = {
+    map: { getCenter: () => ({ lat: 49.45, lng: 11.06 }), getZoom: () => 12 }, MODES: ['bus', 'tram'], language: 'de', ASKED: asked && { fixed, settings: asked }, displayQuery: (shown) => shown,
+    state: { theme: 'auto', colorBy: 'mode', flags: true, times: 'both', clock: true, enabled: new Set(['bus', 'tram']), extra: [], lines: [], change: 5, pace: 4, walk: 15, board },
+  };
+  const { displaySearch } = vm.runInNewContext(`${part('/**\n * The query of an address for what is shown, as a display', '\n/** Puts what is shown into the address')}\n({ displaySearch })`, context);
+  const { board: share, settings: { change, pace, walk, home } } = displaySearch(...how);
+  return { board: share, change, pace, walk, home };
+}
+
+/** Presses "As a wall screen" with what is open: the address it goes to, up to its query, and what the query is made with. */
+function wallStarted(selection, at = 'stop/a/to/b') {
+  const page = { to: null, asked: null };
+  const context = {
+    state: { selection }, URL, document: { baseURI: 'https://example.org/map/' }, here: () => at, now: () => 1000, placeOf: ({ place }) => place ?? null, fromHere: ({ data }) => data,
+    homeStart: (list, at) => { assert.equal(at, 1000); return list.starts; }, displaySearch: (...asked) => { page.asked = asked; return '?q'; }, location: { set href(to) { page.to = to; } }, $: () => ({ addEventListener: (type, run) => { page.press = run; } }),
+  };
+  vm.runInNewContext(part("$('wall-start').addEventListener(", '\n/**'), context);
+  page.press();
+  return JSON.parse(JSON.stringify([page.to, ...page.asked]));
+}
+
+test('"As a wall screen" keeps what connections are asked for with and how long the walk from home is, and fills the screen where they were a list (#438)', () => {
+  assert.deepEqual(wallAddress({}, true, { path: 'stop/a/to/b', home: 9 }), { board: 100, change: 5, pace: 4, walk: 15, home: 9 });
+  // (a board is as large as it was; from a stop there is no walk to it, nor from right beside it)
+  for (const home of [null, 0]) assert.deepEqual(wallAddress({ board: 50 }, true, { path: 'stop/a/to/b', home }), { board: 50, change: 5, pace: 4, walk: 15, home: null });
+  // (a stop, a line, one connection, the map alone: as ever, none of these)
+  assert.deepEqual(wallAddress({}, true, null), { board: null, change: null, pace: null, walk: null, home: null });
+  for (const selection of [{ type: 'station', data: {} }, { type: 'line', data: {} }, { type: 'connection', data: {}, place: {} }, { type: 'journeys', data: { starts: {} }, place: {}, left: true }, null]) {
+    assert.deepEqual(wallStarted(selection, 'stop/a'), ['/map/stop/a?q', true, null]);
+  }
+  assert.deepEqual(wallStarted(null, ''), ['/map/?q', true, null]);
+  // (connections from where the visitor is start at the stop they walk to, which the wall does not find by itself: homeStart; the others, and
+  // those still to come, where they do)
+  assert.deepEqual(wallStarted({ type: 'journeys', data: { starts: { path: 'stop/c/to/b', home: 8 } }, place: {} }), ['/map/stop/c/to/b?q', true, { path: 'stop/c/to/b', home: 8 }]);
+  for (const selection of [{ type: 'journeys', data: {} }, { type: 'journeys', data: null, place: {} }]) assert.deepEqual(wallStarted(selection), ['/map/stop/a/to/b?q', true, { path: 'stop/a/to/b', home: null }]);
+  // (the address a display writes as its map moves keeps what it had, also while nothing is open, as where a stop is gone)
+  const asked = { change: 8, pace: 3, walk: 5, home: 12 };
+  assert.deepEqual(wallAddress({ board: 70, asked, fixed: true }, true), { board: 70, ...asked });
+  assert.deepEqual(wallAddress({ asked, fixed: true }, true), { board: null, ...asked });
+});
+
+test('a wall counts the walk from home, and asks for the connections one can still reach from there (#438)', () => {
+  const app = withoutComments(read('app.js'));
+  const { selectionUrl } = vm.runInNewContext(`${part('function selectionUrl(', '\nasync function loadSelection(')}\n({ selectionUrl })`, { URLSearchParams, HOME: 9, now: () => 1000.7, placeAsked: ({ name }) => name, state: { change: 3, pace: 5, walk: 10, lines: [] }, Math });
+  const asked = (more) => new URLSearchParams(selectionUrl({ type: 'journeys', start: { name: 'a' }, goal: { name: 'b' }, ...more }).split('?')[1]).get('since');
+  assert.deepEqual([asked(), asked({ since: 5000 })], ['1540', '5000']);
+  assert.match(app, /const HOME = ASKED\?\.settings\.home \?\? null;/);
+  assert.match(app, /function fromHere\(selection\) \{\s*const \{ data \} = selection;\s*if \(HOME && data && selection\.type === 'journeys'\) return fromHomeOnce\(data\);/);
+  // (asked for with each frame of the map: the same as long as the answer is)
+  const { fromHomeOnce } = vm.runInNewContext(`${part('let homeward = ', '\n/**')}\n({ fromHomeOnce })`, { HOME: 9, state: { walk: 10 }, fromHome: (data, minutes, longest) => ({ ...data, home: minutes, longest }) });
+  const data = { connections: [] };
+  assert.equal(fromHomeOnce(data), fromHomeOnce(data));
+  assert.deepEqual([fromHomeOnce(data).home, fromHomeOnce(data).longest], [9, 10]);
+  assert.notEqual(fromHomeOnce({ ...data }), fromHomeOnce(data));
+});
+
+test('a stop that is not in the timetable: a wall says so on its board and asks for it again every five minutes (#438)', async () => {
+  const app = withoutComments(read('app.js'));
+  const page = { asked: 0, timers: [], board: null, said: null };
+  const context = {
+    GONE_ASK_MS: 300_000, goneTimer: null, state: { selection: null, extra: [], board: null }, readBoard: () => 70, readStops: () => ['more'], location: { search: '' }, setBoard: (share, written) => { page.board = [share, written]; context.state.board = share; },
+    setTimeout: (run, ms) => { page.timers.push(ms); page.wait = run; return 1; }, clearTimeout() {}, openAddress: async (loaded) => { page.asked += 1; assert.equal(loaded, true); const answer = page.answers.shift(); if (answer instanceof Error) throw answer; return answer; }, here: () => page.at ?? 'stop/a/to/b',
+    fillPanel: (head, ...body) => { page.said = body; }, boardMessage: (text) => text, boardCreditsNode: () => 'credits', panel: {}, shareable() {},
+  };
+  const { goneOnWall } = vm.runInNewContext(`${part('function goneOnWall(', '\n/**')}\n({ goneOnWall })`, context);
+  goneOnWall('stop/a/to/b', 'gone');
+  // (the further stops of a board stay in the address too, for when they are back)
+  assert.deepEqual([page.board, page.said, page.timers, context.panel.hidden, context.state.extra], [[70, false], ['gone', 'credits'], [300_000], false, ['more']]);
+  // (the server has no timetable just then, or something fails: asked again after as long; and once it has answered no more by this)
+  page.answers = [false, new Error('test'), true];
+  for (const [asked, timers] of [[1, 2], [2, 3], [3, 3]]) {
+    page.wait();
+    await new Promise((done) => setImmediate(done));
+    assert.deepEqual([page.asked, page.timers.length], [asked, timers]);
+  }
+  // (another address by then, or details open: not that one)
+  page.at = 'stop/c';
+  page.wait();
+  delete page.at;
+  context.state.selection = {};
+  page.wait();
+  assert.equal(page.asked, 3);
+  assert.match(app, /if \(FIXED\) \{\s*goneOnWall\(path, gone\);\s*return;\s*\}/);
+  assert.match(app, /const GONE_ASK_MS = 5 \* 60_000;/);
+  // (as a new timetable comes while the wall runs: its connections, or a board, asked for by the address again, not by what the page holds of it)
+  assert.match(app, /\} else if \(heldShown\(selection\) \|\| \(res\.status === 404 && \(selection\.type === 'journeys' \|\| state\.board !== null\)\)\) \{\s*if \(res\.status === 404\) \{\s*hideQuestion\(true\);\s*if \(selection\.type === 'journeys'\) visited\.delete\(selection\.path\);\s*state\.selection = null;\s*openAddress\(\);\s*return;/);
 });
 
 test('both ends of the connections come into view on the map as large as it is beside the board (#438)', () => {
