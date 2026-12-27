@@ -1301,6 +1301,45 @@ export function wholeWay({ from, to, place, connection, rides }) {
 }
 
 /**
+ * The ways of all connections a list shows, for the map (#438): a ride that
+ * several take is there once, and so is a walk. The walk from where the rider
+ * is (fromPlace) begins at that place; the one from home (fromHome) is not
+ * there, as nobody says where it begins.
+ * @param data the list as it is shown
+ * @param connections those of it that are on the map
+ * @param known (rides) => { rides: [{ mode, path, stops }], walks }, the ways of a connection by its rides (ridesAsked), as api/ways
+ *   has them; null where the server knows none, undefined where it has not been asked
+ * @returns { ways, walks: [{ points, from, to }], missing } – the ways of
+ *   the rides, in the order of the list; the walks, with the stop of the list
+ *   one begins or ends at; and the rides of the connections to be asked for
+ */
+export function waysShown({ from, to, place }, connections, known) {
+  const ways = new Set();
+  const walks = new Map(); // (by their points)
+  const missing = [];
+  for (const { legs } of connections) {
+    const asked = ridesAsked({ legs });
+    const way = known(asked);
+    if (way === undefined) missing.push(asked);
+    if (!way) continue;
+    let ridden = 0;
+    legs.forEach(({ kind, own, path }) => {
+      if (kind === 'ride') {
+        ways.add(way.rides[ridden]);
+        ridden += 1;
+        return;
+      }
+      if (own && !place) return;
+      const [begins, ends] = [ridden === 0, ridden === way.rides.length];
+      const along = own ? path : way.walks[ridden];
+      const points = along ? pointsOf(along) : [begins ? (own ? place : from) : way.rides[ridden - 1].stops[1], ends ? to : way.rides[ridden].stops[0]].map(({ lat, lon }) => ({ lat, lon }));
+      walks.set(JSON.stringify(points), { points, ...(begins && !own ? { from } : {}), ...(ends ? { to } : {}) });
+    });
+  }
+  return { ways: [...ways], walks: [...walks.values()], missing };
+}
+
+/**
  * The head of an open connection: when it leaves and arrives, and below it
  * how long it takes (not where a change of it is missed, which leaves those
  * two times apart from each other), how often one changes and in how many minutes it leaves

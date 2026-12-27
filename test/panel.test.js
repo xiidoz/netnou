@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { t as translate } from '../public/i18n.js';
 import en from '../public/locales/en.js';
-import { badge, hoursText, stopRing, stopSaid, stopSign, tallMark, placeByStops, vehicleSpot, choiceChip, clockOf, delayClass, delayFlag, delayText, departureLists, departuresSub, h, lineHead, lineLists, lineStops, panelHead, stopHeading, toHtml, trackAt, vehicleLabel, departuresShown, heldDepartures, nextOfWay } from '../public/panel.js';
+import { badge, hoursText, stopRing, stopSaid, stopSign, tallMark, placeByStops, vehicleSpot, choiceChip, clockOf, delayClass, delayFlag, delayText, departureLists, departuresSub, h, lineHead, lineLists, lineStops, panelHead, stopHeading, toHtml, trackAt, vehicleLabel, waysShown, departuresShown, heldDepartures, nextOfWay } from '../public/panel.js';
 
 const NOW = Date.parse('2026-10-23T10:00:00Z') / 1000;
 // (times of day and dates in UTC, so that the test reads the same anywhere)
@@ -438,4 +438,35 @@ test('hours in a language read right to left keep the half of the day, and the d
   assert.equal(hoursText(at(8), at(10), arabic), `\u2067\u20688\u2069–\u206810\u2069${rest(at(10))}\u2069`);
   assert.equal(hoursText(at(5), at(20), arabic), `\u2067\u20685${rest(at(5))}\u2069–\u20688${rest(at(20))}\u2069\u2069`);
   assert.equal(hoursText(at(5), at(20), clock('he')), '\u20665:00–20:00\u2069');
+});
+
+test('the ways of all connections of a list are each there once, with their walks, and what is still to be asked for (#438)', () => {
+  const [start, goal, here] = [{ id: 's', lat: 49, lon: 10 }, { id: 'g', lat: 49, lon: 13 }, { lat: 49, lon: 9.9 }];
+  const stop = (station, lon) => ({ station, lat: 49, lon });
+  const ride = (trip) => ({ kind: 'ride', trip, from: { call: 0 }, until: { call: 3 } });
+  const walk = (more = {}) => ({ kind: 'walk', minutes: 4, ...more });
+  const tram = { mode: 'tram', path: [49, 10.1, 49, 11], stops: [stop('a', 10.1), stop('b', 11)] };
+  const train = { mode: 'regional', path: [49, 11.2, 49, 12.8], stops: [stop('c', 11.2), stop('d', 12.8)] };
+  const known = new Map([
+    ['x_20261116.0.3,y_20261116.0.3', { rides: [tram, train], walks: [[49, 10, 49.1, 10.05, 49, 10.1], null, null] }],
+    ['x_20261117.0.3,y_20261117.0.3', { rides: [tram, train], walks: [[49, 10, 49.1, 10.05, 49, 10.1], null, null] }],
+    ['gone_20261116.0.3', null],
+  ]);
+  const both = (day) => [walk(), ride(`x_${day}`), walk(), ride(`y_${day}`), walk()].map((leg) => ({ ...leg }));
+  const list = [{ legs: both('20261116') }, { legs: both('20261117') }, { legs: [ride('gone_20261116')] }, { legs: [ride('new_20261116')] }];
+  const shown = waysShown({ from: start, to: goal }, list, (rides) => known.get(rides));
+  assert.deepEqual(shown.ways, [tram, train]);
+  assert.deepEqual(shown.missing, ['new_20261116.0.3']);
+  // (along its way, or straight to where the next ride leaves from; at the start and at the end from and to the mark of the stop)
+  const place = ({ lat, lon }) => ({ lat, lon });
+  assert.deepEqual(shown.walks, [
+    { points: [{ lat: 49, lon: 10 }, { lat: 49.1, lon: 10.05 }, { lat: 49, lon: 10.1 }], from: start },
+    { points: [tram.stops[1], train.stops[0]].map(place) },
+    { points: [train.stops[1], goal].map(place), to: goal },
+  ]);
+  // (from where the rider is their own walk to the first ride; from home, whose place the page does not know, none, and the walk after it from the stop)
+  const own = (more) => waysShown({ from: start, to: goal, ...more }, [{ legs: [walk({ own: true, ...(more.place ? { path: [49, 9.9, 49, 10.1] } : {}) }), ...both('20261116').slice(more.place ? 1 : 0)] }], (rides) => known.get(rides)).walks;
+  assert.deepEqual(own({ place: here })[0], { points: [{ lat: 49, lon: 9.9 }, { lat: 49, lon: 10.1 }] });
+  assert.deepEqual(own({ home: 6 }), shown.walks);
+  assert.deepEqual(waysShown({ from: start, to: goal, place: here }, [{ legs: [walk({ own: true }), ...both('20261116').slice(1)] }], (rides) => known.get(rides)).walks[0], { points: [here, tram.stops[0]].map(place) });
 });

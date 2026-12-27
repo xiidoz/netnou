@@ -8,10 +8,12 @@
 /** How far apart two strands lie, in pixels of the page: as wide as one, and a gap. */
 const APART_PX = 5;
 // Two kinds share their way where the one runs no further than this beside
-// the other, in metres (the tracks of a station with their platforms, the
-// lanes of a wide street), and in the same direction, or the opposite one,
-// but for SHARED_TURN.
-const SHARED_M = 80;
+// the other, in metres, and in the same direction, or the opposite one, but
+// for SHARED_TURN. Side by side takes them off their tracks by as much, which
+// is only as long as those are too close to each other on the screen to be
+// told apart (OWN_PX): the lanes of a street nearly always, tracks that far
+// apart with all of a region in view.
+const SHARED_M = 250;
 const SHARED_TURN = Math.cos(Math.PI / 6);
 // Where they part for no more than GAP_M, as round a block, they stay side by
 // side; what they share for less than SHORT_M, as at a crossing, is nothing.
@@ -22,13 +24,12 @@ const SHORT_M = 250;
 const END_M = 150;
 // A strand goes to its place over this length of its way, and back.
 const EASE_M = 300;
-// Side by side takes the ways off their tracks. Zoomed in, where the tracks
-// are that many pixels apart themselves, each is on its own: from the first
-// number on it goes there, at the second it is there.
+// Where the tracks are that many pixels apart themselves each strand is on its
+// own: from the first number on it goes there, at the second it is there.
 const OWN_PX = [5, 15];
 // The points a way is looked at by are no further apart than this, in metres.
 const STEP_M = 60;
-const CELL_M = 100;
+const CELL_M = SHARED_M;
 // Beside others, the points of a strand are no closer to each other than this,
 // in pixels: the way of closer ones is too rough to be beside it.
 const ROUGH_PX = 6;

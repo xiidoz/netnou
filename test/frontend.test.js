@@ -729,7 +729,14 @@ test('the map draws every ride and walk of an open connection, rings its vehicle
   // (and once more at a start without a connection, when the map is there: as held, not as a trip)
   assert.match(app, /else if \(!selection\.kept\) \{\s*selection\.fit = true;\s*if \(selection\.type === 'connection'\) fitConnection\(selection\.data\);\s*else fitTrip\(\{ \.\.\.selection\.data, now: now\(\) \}\);/);
   // (each of its vehicles is in the answer, as far off as it is)
-  assert.match(app, /const picked = chosenTrips\(selection\)\.map\(\(id\) => `&vehicle=\$\{encodeURIComponent\(id\)\}`\)\.join\(''\);/);
+  const { state, pickedQuery } = vm.runInNewContext(`${part('const chosenTrips = ', '\n\n/**')}\n${part('function pickedQuery(', '\n/**')}\n({ state, pickedQuery })`, { state: {}, tripsAsked: panel.tripsAsked, VEHICLES_ASKED: 3, URLSearchParams });
+  state.selection = { type: 'connection', id: 'a_20261116.0.1,b,c_20261116.2.3' };
+  assert.equal(pickedQuery(), '&vehicle=a_20261116&vehicle=b%2Cc_20261116&lines=1');
+  // (and of a list those of all its connections, as far as the server takes them, not the others of their lines, #438)
+  state.selection = { type: 'journeys', onMap: { trips: [['a', 'b'], ['a', 'c'], ['d', 'e']] } };
+  assert.equal(pickedQuery(), '&vehicle=a&vehicle=b&vehicle=c');
+  state.selection = { type: 'journeys' };
+  assert.equal(pickedQuery(), '');
 });
 
 test('a walk is drawn along its way, and at the two ends of the connection from and to the mark of the stop (#449)', () => {
@@ -751,6 +758,122 @@ test('a walk is drawn along its way, and at the two ends of the connection from 
   assert.deepEqual(lineOf(routeShown(open({ kind: 'walk', own: true })).walks[0], 12), [90, 110]);
   const list = (more, walk) => routeShown({ type: 'journeys', data: { from: start, to: goal, walk }, ...more }).walks.map((shown) => lineOf(shown, 12));
   assert.deepEqual(Array.from(list({}, { path: [49, 10.1, 49, 12.4] })), [[100, 101, 124, 125]]);
+});
+
+test('the ways of all connections of a list are on the map, those of a kind of transport in one stroke, with the stops where one gets on and off (#438)', () => {
+  const route = vm.runInNewContext(`${part('function routeShown(', '/**\n * The ring of the mark')}routeShown;`, { fromHere: ({ data }) => data, placeOf: () => null, pointsOf: panel.pointsOf, Set });
+  const stop = (station, lon) => ({ station, lat: 49, lon });
+  const ways = [
+    { mode: 'tram', path: [49, 10, 49, 11], stops: [stop('a', 10), stop('b', 11)] },
+    { mode: 'bus', path: [49, 10, 49, 12], stops: [stop('a', 10), stop('c', 12)] },
+    { mode: 'tram', path: [49, 11, 49, 12], stops: [stop('b', 11), stop('d', 12)] },
+  ];
+  const walks = [{ points: [{ lat: 49, lon: 12 }, { lat: 49, lon: 12.1 }] }];
+  const selection = { type: 'journeys', data: { from: { id: 'a' }, to: { id: 'e' } }, onMap: { ways, walks } };
+  const { parts, walks: drawn } = route(selection);
+  // (the kind of the first way last, so on top where they cross)
+  assert.deepEqual(Array.from(parts, ({ mode, own, paths, stops }) => [mode, [...own], paths.length, Array.from(stops, ({ key }) => key).join('')]), [['bus', [1], 1, 'ac'], ['tram', [0, 2], 2, 'abbd']]);
+  assert.deepEqual(['a', 'b', 'c', 'd', 'e'].map((id) => parts[1].calls({ id })), [true, true, false, true, false]);
+  assert.deepEqual([...drawn], walks);
+  // (and the walk all the way, where one gets there on foot as well; before the ways are there, that alone or nothing)
+  assert.equal(route({ ...selection, data: { ...selection.data, walk: { path: [49, 10, 49, 12] } } }).walks.length, 2);
+  assert.equal(route({ ...selection, onMap: undefined }), null);
+});
+
+/** Runs what asks for the ways of the connections of a list (#438). */
+function listWithWays(connections, more = {}) {
+  const page = { asked: [], answers: [], drawn: 0, polls: 0, time: 1e12, laid: 0, fits: 0 };
+  const selection = { type: 'journeys', start: { lat: 49, lon: 10 }, goal: { lat: 49, lon: 12 }, data: { from: { id: 'a', lat: 49, lon: 10 }, to: { id: 'z', lat: 49, lon: 12 } } };
+  const context = {
+    MODES, URLSearchParams, Map, Set, Date: { now: () => page.time }, state: { selection, pace: 5, board: null }, waysShown: panel.waysShown, ridesAsked: panel.ridesAsked, tripsAsked: panel.tripsAsked, placeAsked,
+    fromHere: ({ data }) => data, pickedQuery: () => JSON.stringify(selection.onMap?.trips), pickedChanged: (before) => { if (before !== context.pickedQuery()) page.polls += 1; }, askDraw: () => { page.drawn += 1; }, fitList: () => { page.fits += 1; }, failingNow: () => page.lost, console: { warn() {} },
+    startStrands: async () => { context.setLayOut((ways) => { page.laid += 1; return { ways }; }); },
+    askServer: async (url) => {
+      const { searchParams } = new URL(url, 'https://example.org/');
+      const rides = searchParams.getAll('rides');
+      page.asked.push(rides);
+      const answer = page.answers.shift() ?? 200;
+      if (answer === 'lost') throw new TypeError('lost');
+      // (all on one way, each with a walk after it; a trip named "gone" is none of the timetable)
+      return { ok: answer === 200, json: async () => ({ ways: [{ mode: 'bus', path: [49, 10, 49, 11.9], stops: [{ station: 'a', lat: 49, lon: 10 }, { station: 'y', lat: 49, lon: 11.9 }] }], connections: rides.map((one) => (one.startsWith('gone') ? null : { rides: [0], walks: [null, null] })) }) };
+    },
+    ...more,
+  };
+  const run = vm.runInNewContext(`${part('const WAYS_ASKED = ', '\n/** Has the script')}\nconst setLayOut = (made) => { layOutWays = made; };\n({ showWays, waysKept, setLayOut })`, context);
+  context.setLayOut = run.setLayOut;
+  return Object.assign(page, { selection, context, waysKept: run.waysKept, show: (list = connections) => run.showWays(selection, list), settled: () => new Promise((done) => setTimeout(done, 5)) });
+}
+const ridden = (trip) => ({ legs: [{ kind: 'ride', trip: `${trip}_20261116`, from: { call: 0 }, until: { call: 2 } }, { kind: 'walk' }] });
+
+test('the ways of the connections of a list are asked for once, eight at a time, and only those the page has not had (#438)', async () => {
+  const list = Array.from({ length: 10 }, (_, k) => ridden(`t${k}`));
+  const page = listWithWays(list);
+  page.show();
+  // (their vehicles are asked for at once)
+  assert.deepEqual([page.polls, page.selection.onMap.trips[9]], [1, ['t9_20261116']]);
+  await page.settled();
+  assert.deepEqual(page.asked.map((rides) => rides.length), [8, 2]);
+  // (ten connections on one way, which is drawn once, with one walk)
+  assert.deepEqual([page.selection.onMap.ways.length, page.selection.onMap.walks.length, page.laid], [1, 1, 1]);
+  assert.ok(page.drawn > 0);
+  // the first has left and another has come
+  page.show([...list.slice(1), ridden('gone')]);
+  await page.settled();
+  page.show([...list.slice(1), ridden('gone')]);
+  await page.settled();
+  assert.deepEqual([page.asked.slice(2), page.laid, page.polls], [[['gone_20261116.0.2']], 1, 2]);
+  // (after an hour anew, as a new timetable may have given a trip's id to another; what was known stays until then)
+  page.time += 3_700_000;
+  page.show(list.slice(1, 3));
+  assert.equal(page.selection.onMap.ways.length, 1);
+  await page.settled();
+  assert.deepEqual(page.asked.slice(3), [['t1_20261116.0.2', 't2_20261116.0.2']]);
+  // (and what no list has shown for that long is let go of)
+  assert.deepEqual(page.waysKept.size, 2);
+});
+
+test('without an answer for the ways the list stays as it is, and they are asked for again a while later (#438)', async () => {
+  for (const answer of ['lost', 503]) {
+    const page = listWithWays([ridden('a')]);
+    page.answers = [answer, answer];
+    page.show();
+    await page.settled();
+    page.show();
+    await page.settled();
+    assert.deepEqual([page.asked.length, page.selection.onMap.ways.length], [1, 0], String(answer));
+    page.time += 31_000;
+    page.show();
+    await page.settled();
+    page.time += 31_000;
+    page.show();
+    await page.settled();
+    assert.deepEqual([page.asked.length, page.selection.onMap.ways.length], [3, 1], String(answer));
+  }
+  // (not where the connection is known to be lost; nor for a board without a map)
+  const lost = listWithWays([ridden('a')]);
+  lost.lost = true;
+  lost.show();
+  const none = listWithWays([]);
+  none.show();
+  await none.settled();
+  assert.deepEqual([lost.asked, none.asked, none.selection.onMap.ways], [[], [], []]);
+  // (another selection meanwhile: kept for the list, but neither drawn nor the map moved)
+  const gone = listWithWays([ridden('a')]);
+  gone.show();
+  gone.context.state.selection = {};
+  const { drawn } = gone;
+  await gone.settled();
+  assert.deepEqual([gone.drawn, gone.fits, gone.waysKept.size], [drawn, 0, 1]);
+});
+
+test('the map shows the ways of the connections the list shows, or of those a board beside it has room for (#438)', () => {
+  const rows = (board, seen) => vm.runInNewContext(`${part('function connectionsOnMap(', '\n/**')}\nconnectionsOnMap({});`, { state: { board }, fromHere: () => ({}), now: () => 0, connectionsShown: () => ['a', 'b', 'c'], boardRows: () => seen });
+  assert.deepEqual([rows(null, 0), rows(50, 2), rows(100, 2)].map((list) => Array.from(list)), [['a', 'b', 'c'], ['a', 'b'], []]);
+  const app = withoutComments(read('app.js'));
+  // (as the list is drawn, and as a board has another size: with the rows it has room for then)
+  assert.match(app, /else \{\s*const notYet = [\s\S]{0,900}?panelBody\.scrollTop = scrollTop;\s*showWays\(state\.selection, connectionsOnMap\(state\.selection\)\);\s*\}/);
+  assert.match(app, /function fitJourneysBoard\(\) \{\s*fitBoard\(\);\s*const \{ selection \} = state;\s*if \(selection\?\.type !== 'journeys' \|\| !selection\.data \|\| selection\.left\) return;\s*showWays\(selection, connectionsOnMap\(selection\)\);\s*fillBoard\(\);\s*\}/);
+  assert.equal(app.match(/ fitJourneysBoard\(\);/g).length, 2);
 });
 
 test('beside an open connection the map fades all vehicles but those it rides with and those on the stretches it takes, which lie over the others and win a tap (#430)', () => {
@@ -789,6 +912,11 @@ test('beside an open connection the map fades all vehicles but those it rides wi
   const ids = new Set(['a']);
   assert.equal(standingOut({ type: 'line', ids }, 0), ids);
   assert.deepEqual([standingOut(null, 0), standingOut({ type: 'trip' }, 0), standingOut({ type: 'connection' }, 0)], [null, null, null]);
+  // (of a list the vehicles of all its connections, #438, once it has some; the ring is for those of the next one alone)
+  const { list, chosen } = vm.runInNewContext(`${part('const chosenTrips = ', '\n\n/**')}\n${part('function standingOut(', '\n/**')}\n({ list: standingOut, chosen: chosenTrips });`, { tripsAsked: panel.tripsAsked });
+  const trips = [['a', 'b'], ['a', 'c']];
+  assert.deepEqual([[...list({ type: 'journeys', onMap: { trips } }, 0)], [...chosen({ type: 'journeys', onMap: { trips } })]], [['a', 'b', 'c'], ['a', 'b']]);
+  assert.deepEqual([list({ type: 'journeys', onMap: { trips: [] } }, 0), list({ type: 'journeys' }, 0), [...chosen({ type: 'journeys' })]], [null, null, []]);
   // (whatever kinds the map shows, and with their line at any zoom)
   assert.match(code, /if \(!own\?\.has\(v\.id\) && !state\.enabled\.has\(v\.mode\)\) continue;/);
   assert.match(code, /if \(!labeled && !own\?\.has\(v\.id\)\) \{/);
@@ -824,7 +952,7 @@ test('beside an open line the others are faded as well, not gone, and only its o
     const node = { hidden: true };
     const context = {
       mapNoteText: null, mapNoteNode: node, chipCounts: new Map([['bus', { parentElement: { hidden: false } }]]), panel: { hidden: !selection }, tip: { hidden: true }, offer: { hidden: true },
-      state: { lost, board: null, display: null, enabled: new Set(enabled) }, t: (key) => key, placeBubble: () => {}, offerWaits: () => false,
+      state: { lost, board: null, display: null, enabled: new Set(enabled) }, t: (key) => key, placeBubble: () => {}, offerWaits: () => false, ofJourney: (one) => /^(journeys|connection)$/.test(one?.type),
     };
     vm.runInNewContext(`${app.slice(from, to)}\nmapNote(left, selection);`, { ...context, left, selection: selection && { failing: true, ...selection } });
     return !node.hidden;
@@ -1664,7 +1792,7 @@ test('without a connection the card says it, and the map goes on with what it ha
   // and not where none is
   // (where the connection is lost, not while the server loads its timetable; the kinds by the chips the card shows; an
   // open line's own vehicles whatever is chosen)
-  assert.match(app, /const kinds = \(\) => selection\?\.type === 'line' \|\| selection\?\.type === 'connection' \|\| \[\.\.\.chipCounts\]\.some\(\(\[mode, node\]\) => state\.enabled\.has\(mode\) && !node\.parentElement\.hidden\);\s*const lost = state\.lost && \(panel\.hidden \|\| Boolean\(selection\?\.failing\)\) && state\.board === null && !state\.display && tip\.hidden && \(offer\.hidden \|\| offerWaits\(\)\) && kinds\(\);/);
+  assert.match(app, /const kinds = \(\) => selection\?\.type === 'line' \|\| ofJourney\(selection\) \|\| \[\.\.\.chipCounts\]\.some\(\(\[mode, node\]\) => state\.enabled\.has\(mode\) && !node\.parentElement\.hidden\);\s*const lost = state\.lost && \(panel\.hidden \|\| Boolean\(selection\?\.failing\)\) && state\.board === null && !state\.display && tip\.hidden && \(offer\.hidden \|\| offerWaits\(\)\) && kinds\(\);/);
   // the one tip waits for a later landing at a stop
   assert.match(app, /OFFERING \|\| UNDO \|\| connectionLost\(\)\) return;/);
 });
@@ -3748,7 +3876,7 @@ test('a train that makes up time stays on the board: what is asked for again beg
   const since = (connections, also = [], realtimeAt = 390) => {
     const context = {
       givenLive: panel.givenLive, LATER_MS: 300_000, now: () => 0, Date: { now: () => 400_000 }, connectionKey: ({ departure }) => departure, connectionsShown: ({ connections: rows }) => rows, fromHere: ({ data }) => ({ connections: [...data.connections, ...data.also].sort((a, b) => a.departure - b.departure) }),
-      panelBody: { querySelectorAll: () => ({ length: 9 }) }, roomForRow: () => false,
+      boardRows: () => 9, roomForRow: () => false,
     };
     return vm.runInNewContext(`${part('function boardNeeds(', '\n/**')}\nboardNeeds`, context)({ data: { now: 400, realtimeAt, connections, also, later: 9000 } });
   };
@@ -3844,8 +3972,8 @@ test('a board of connections asks for no more while the connection is lost, whil
   assert.match(/function setBoard\([\s\S]*?\n\}/.exec(app)[0], /state\.selection\.boardFilled = 0;/);
   assert.match(app, /appendConnections\(selection\.data, taken\(more\)\)/);
   // (after each fitting: drawn anew, or in another size)
-  assert.match(app, /function renderJourneysBoard\([\s\S]*?fitBoard\(\);\s*fillBoard\(\);\s*\}/);
-  assert.match(app, /else \{\s*fitBoard\(\);\s*fillBoard\(\);\s*\}\s*\}\)\.observe\(panel\);/);
+  assert.match(app, /function renderJourneysBoard\([\s\S]*?fitJourneysBoard\(\);\s*\}/);
+  assert.match(app, /else fitJourneysBoard\(\);\s*\}\)\.observe\(panel\);/);
 });
 
 /** Runs what writes the address of a wall (#438). */

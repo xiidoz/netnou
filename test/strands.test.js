@@ -105,9 +105,16 @@ test('tracks beside each other are two strands from afar and where they are clos
   }
 });
 
+test('tracks far apart are side by side from as far as they would lie on each other, and nowhere closer', () => {
+  // (200 m apart: 4 px where all of a region is in view, 40 px in a town)
+  const ways = [way('suburban', [0, 0], [9000, 0]), way('regional', [0, 0], [2000, 200], [7000, 200], [9000, 0])];
+  near(apart(...at(ways, 0.02)), 5);
+  near(apart(...at(ways, 0.2)), 40, 1);
+});
+
 test('where the sharing begins and ends, and at a short gap, a strand has no step', () => {
-  // (the bus joins the street, leaves it round a block for 200 m, and goes on along it)
-  const bus = [[0, 2000], [1000, 0], [2500, 0], [2520, 150], [2700, 150], [2720, 0], [4500, 0], [5000, -1500]];
+  // (the bus joins the street, leaves it for 200 m, far round a block, and goes on along it)
+  const bus = [[0, 2000], [1000, 0], [2500, 0], [2520, 400], [2700, 400], [2720, 0], [4500, 0], [5000, -1500]];
   const [t] = at([way('tram', [0, 0], [6000, 0]), way('bus', ...bus)], 0.1);
   const heights = t.map(([, y]) => y - t[0][1]);
   heights.slice(1).forEach((y, i) => assert.ok(Math.abs(y - heights[i]) < 1, `${heights[i]} to ${y}`));
