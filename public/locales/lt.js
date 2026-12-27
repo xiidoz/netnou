@@ -233,6 +233,7 @@ export default {
   'notes.warningOf': 'Įspėjimas: {text}',
 
   'line.vehicles': { one: '{count} transporto priemonė kelyje', few: '{count} transporto priemonės kelyje', many: '{count} transporto priemonės kelyje', other: '{count} transporto priemonių kelyje' },
+  'line.noVehicle': 'šiuo metu kelyje nėra transporto priemonių',
   'line.to': 'kryptimi {destination}',
   'line.toward': 'kryptimi',
   'line.ways': 'Kryptis',

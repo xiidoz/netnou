@@ -234,6 +234,7 @@ export default {
   'notes.warningOf': 'Hoiatus: {text}',
 
   'line.vehicles': { one: '{count} sõiduk liinil', other: '{count} sõidukit liinil' },
+  'line.noVehicle': 'praegu pole liinil ühtegi sõidukit',
   'line.to': 'suund {destination}',
   'line.toward': 'suund',
   'line.ways': 'Suund',

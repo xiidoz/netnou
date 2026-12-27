@@ -237,6 +237,7 @@ export default {
   'notes.warningOf': 'Warnung: {text}',
 
   'line.vehicles': { one: '{count} Fahrzeug unterwegs', other: '{count} Fahrzeuge unterwegs' },
+  'line.noVehicle': 'zurzeit kein Fahrzeug unterwegs',
   'line.to': 'nach {destination}',
   'line.toward': 'nach',
   'line.ways': 'Richtung',

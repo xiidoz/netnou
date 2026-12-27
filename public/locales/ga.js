@@ -233,6 +233,7 @@ export default {
   'notes.warningOf': 'Rabhadh: {text}',
 
   'line.vehicles': { one: 'feithicil amháin ar an mbealach', two: '{count} fheithicil ar an mbealach', few: '{count} fheithicil ar an mbealach', many: '{count} bhfeithicil ar an mbealach', other: '{count} feithicil ar an mbealach' },
+  'line.noVehicle': 'níl aon fheithicil ar an mbealach faoi láthair',
   'line.to': 'go dtí {destination}',
   'line.toward': 'go dtí',
   'line.ways': 'Treo',

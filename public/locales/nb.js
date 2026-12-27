@@ -234,6 +234,7 @@ export default {
   'notes.warningOf': 'Advarsel: {text}',
 
   'line.vehicles': { one: '{count} kjøretøy i trafikk', other: '{count} kjøretøy i trafikk' },
+  'line.noVehicle': 'ingen kjøretøy i trafikk akkurat nå',
   'line.to': 'mot {destination}',
   'line.toward': 'mot',
   'line.ways': 'Retning',

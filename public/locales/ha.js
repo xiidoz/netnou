@@ -233,6 +233,7 @@ export default {
   'notes.warningOf': 'Gargaɗi: {text}',
 
   'line.vehicles': { one: 'abin hawa {count} yana tafiya', other: 'ababen hawa {count} suna tafiya' },
+  'line.noVehicle': 'babu abin hawa da ke tafiya a yanzu',
   'line.to': 'zuwa {destination}',
   'line.toward': 'zuwa',
   'line.ways': 'Hanya',

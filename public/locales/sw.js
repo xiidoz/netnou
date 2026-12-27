@@ -233,6 +233,7 @@ export default {
   'notes.warningOf': 'Onyo: {text}',
 
   'line.vehicles': { one: 'gari {count} njiani', other: 'magari {count} njiani' },
+  'line.noVehicle': 'hakuna gari njiani kwa sasa',
   'line.to': 'kwenda {destination}',
   'line.toward': 'kwenda',
   'line.ways': 'Mwelekeo',

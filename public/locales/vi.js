@@ -234,6 +234,7 @@ export default {
   'notes.warningOf': 'Cảnh báo: {text}',
 
   'line.vehicles': { other: '{count} phương tiện đang chạy' },
+  'line.noVehicle': 'hiện không có phương tiện nào đang chạy',
   'line.to': 'hướng {destination}',
   'line.toward': 'hướng',
   'line.ways': 'Hướng đi',

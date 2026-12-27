@@ -234,6 +234,7 @@ export default {
   'notes.warningOf': 'Ostrzeżenie: {text}',
 
   'line.vehicles': { one: '{count} pojazd w trasie', few: '{count} pojazdy w trasie', many: '{count} pojazdów w trasie', other: '{count} pojazdu w trasie' },
+  'line.noVehicle': 'teraz brak pojazdów w trasie',
   'line.to': 'kierunek {destination}',
   'line.toward': 'kierunek',
   'line.ways': 'Kierunek',

@@ -234,6 +234,7 @@ export default {
   'notes.warningOf': 'Varning: {text}',
 
   'line.vehicles': { one: '{count} fordon i trafik', other: '{count} fordon i trafik' },
+  'line.noVehicle': 'inga fordon i trafik just nu',
   'line.to': 'mot {destination}',
   'line.toward': 'mot',
   'line.ways': 'Riktning',

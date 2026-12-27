@@ -233,6 +233,7 @@ export default {
   'notes.warningOf': 'Advertència: {text}',
 
   'line.vehicles': { one: '{count} vehicle en circulació', many: '{count} vehicles en circulació', other: '{count} vehicles en circulació' },
+  'line.noVehicle': 'ara mateix cap vehicle en circulació',
   'line.to': 'cap a {destination}',
   'line.toward': 'cap a',
   'line.ways': 'Direcció',

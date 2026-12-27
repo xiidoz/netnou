@@ -234,6 +234,7 @@ export default {
   'notes.warningOf': 'Peringatan: {text}',
 
   'line.vehicles': { other: '{count} kendaraan sedang berjalan' },
+  'line.noVehicle': 'saat ini tidak ada kendaraan yang berjalan',
   'line.to': 'ke {destination}',
   'line.toward': 'ke',
   'line.ways': 'Arah',

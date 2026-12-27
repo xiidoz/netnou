@@ -2257,15 +2257,17 @@ export function delayFlag(delay, live) {
 
 /**
  * The head of the details of a line: its name and kind, who runs it and how
- * many of its vehicles are under way; and where it goes two ways, the
- * switch between them (#256), each named by the destination it shows over
- * most of its way.
+ * many of its vehicles are under way, or that none is, as the map then shows
+ * nothing but the line; and where it goes two ways, the switch between them
+ * (#256), each named by the destination it shows over most of its way.
  * @param way the way shown, or null for no switch
  */
 export function lineHead(line, context, way = null) {
   const { t } = context;
   // (not where the page does not know it: without a connection, see app.js "a connection lost")
-  const sub = [line.agency, line.vehicles.length && line.counted !== false ? t('line.vehicles', { count: line.vehicles.length }) : ''].filter(Boolean).join(' · ');
+  const { length: count } = line.vehicles;
+  const underWay = line.counted === false ? '' : count ? t('line.vehicles', { count }) : t('line.noVehicle');
+  const sub = [line.agency, underWay].filter(Boolean).join(' · ');
   const ways = line.ways ?? [];
   // (the way to its timetable for the keyboard, before the stops: a button that cannot be seen, whose ring is drawn on the
   // heading of the timetable, which waits at the foot of the details, and which does what that heading does; see app.js)

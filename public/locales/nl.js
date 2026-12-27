@@ -233,6 +233,7 @@ export default {
   'notes.warningOf': 'Waarschuwing: {text}',
 
   'line.vehicles': { one: '{count} voertuig onderweg', other: '{count} voertuigen onderweg' },
+  'line.noVehicle': 'nu geen voertuig onderweg',
   'line.to': 'naar {destination}',
   'line.toward': 'naar',
   'line.ways': 'Richting',

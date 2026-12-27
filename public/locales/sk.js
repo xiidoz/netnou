@@ -234,6 +234,7 @@ export default {
   'notes.warningOf': 'Varovanie: {text}',
 
   'line.vehicles': { one: '{count} vozidlo na trase', few: '{count} vozidlá na trase', many: '{count} vozidla na trase', other: '{count} vozidiel na trase' },
+  'line.noVehicle': 'teraz žiadne vozidlo na trase',
   'line.to': 'smer {destination}',
   'line.toward': 'smer',
   'line.ways': 'Smer',

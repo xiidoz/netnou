@@ -233,6 +233,7 @@ export default {
   'notes.warningOf': 'Paralajmërim: {text}',
 
   'line.vehicles': { one: '{count} mjet në lëvizje', other: '{count} mjete në lëvizje' },
+  'line.noVehicle': 'tani asnjë mjet në lëvizje',
   'line.to': 'për në {destination}',
   'line.toward': 'për në',
   'line.ways': 'Drejtimi',

@@ -234,6 +234,7 @@ export default {
   'notes.warningOf': '경고: {text}',
 
   'line.vehicles': { other: '{count}대 운행 중' },
+  'line.noVehicle': '현재 운행 중인 차량 없음',
   'line.to': '{destination}행',
   'line.toward': '방향',
   'line.ways': '운행 방향',

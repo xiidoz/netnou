@@ -234,6 +234,7 @@ export default {
   'notes.warningOf': 'Προειδοποίηση: {text}',
 
   'line.vehicles': { one: '{count} όχημα σε κίνηση', other: '{count} οχήματα σε κίνηση' },
+  'line.noVehicle': 'κανένα όχημα σε κίνηση αυτή τη στιγμή',
   'line.to': 'προς {destination}',
   'line.toward': 'προς',
   'line.ways': 'Κατεύθυνση',

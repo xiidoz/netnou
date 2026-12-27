@@ -234,6 +234,7 @@ export default {
   'notes.warningOf': 'Viðvörun: {text}',
 
   'line.vehicles': { one: '{count} farartæki á ferðinni', other: '{count} farartæki á ferðinni' },
+  'line.noVehicle': 'ekkert farartæki á ferðinni núna',
   'line.to': 'til {destination}',
   'line.toward': 'til',
   'line.ways': 'Átt',

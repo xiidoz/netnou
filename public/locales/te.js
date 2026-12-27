@@ -233,6 +233,7 @@ export default {
   'notes.warningOf': 'హెచ్చరిక: {text}',
 
   'line.vehicles': { one: '{count} వాహనం నడుస్తోంది', other: '{count} వాహనాలు నడుస్తున్నాయి' },
+  'line.noVehicle': 'ప్రస్తుతం ఏ వాహనమూ నడవడం లేదు',
   'line.to': '{destination} వైపు',
   'line.toward': 'దిశ:',
   'line.ways': 'దిశ',
