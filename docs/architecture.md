@@ -1212,7 +1212,10 @@ otherwise a server would load a file written by older code:
   out of sight (`fitList`), beside the header card or below it, whichever shows
   them larger (`fitClear`). Once the rider has moved the map or had it follow
   their position, it stays where it is (`keepMap`) until the list or the board
-  is opened anew.
+  is opened anew. As a result of a search is tapped, a phone's keyboard may
+  still be up and the page only as high as what it leaves of the screen: once
+  the map has the rest of it, it goes to the ways again, as it does to a line
+  or a town (`bring`).
 - **An open connection** ([#430](https://github.com/xiidoz/netnou/issues/430)).
   A connection of the list opens with all its rides, as details at an address
   of their own (`connectionHead`, `connectionTimeline`): the stops where one

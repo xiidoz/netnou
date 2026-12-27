@@ -4478,16 +4478,16 @@ test('the map of a wall follows the ways of its connections: its address says wh
 
 /** What brings the map to the ways of a list (#438): where it was put, and what there is to change about it. */
 function listOnMap({ board = null, follow = false, ...more } = {}) {
-  const page = { put: [], located: 0, dragging: false, inSight: [] };
+  const page = { put: [], located: 0, dragging: false, inSight: [], at: 0, size: { x: 412, y: 770 } };
   const data = { from: { lat: 49, lon: 10 }, to: { lat: 49, lon: 12 } };
   const selection = { type: 'journeys', data, fit: true, onMap: { ways: [], walks: [], missing: ['a'] }, ...more };
   const context = {
     state: { selection, board, follow }, wholeList: panel.wholeList, fromHere: (one) => one.data, glideNow: () => ({ glides: true }), showLocating: () => { page.located += 1; },
     panel: { classList: { contains: (name) => name === 'dragging' && page.dragging } }, inSight: (points) => !points.length || page.inSight.includes(points[0]), fitClear: (points, how) => page.put.push([points[0], how.glides ? 'glides' : how.duration]),
-    map: { on: (event, run) => { assert.equal(event, 'movestart'); page.move = run; } }, boardSize: () => 1,
+    map: { on: (event, run) => { assert.equal(event, 'movestart'); page.move = run; } }, boardSize: () => 1, viewSize: page.size, performance: { now: () => page.at },
   };
-  const { fitList, letGo } = vm.runInNewContext(`${part('/**\n * The map on the ways of the connections of a list', '\n/** The open stop as the start')}\n({ fitList, letGo })`, context);
-  return Object.assign(page, { selection, state: context.state, letGo, come: (ways, missing = []) => { Object.assign(selection.onMap, { ways, missing }); fitList(selection, ways); }, again: () => fitList(selection, []) });
+  const { fitList, letGo, bring, bringAgain } = vm.runInNewContext(`${part('/**\n * The map on the ways of the connections of a list', '\n/** The open stop as the start')}\n({ fitList, letGo, bring, bringAgain })`, context);
+  return Object.assign(page, { selection, state: context.state, letGo, bring, resized: (y, at) => { Object.assign(page.size, { y }); page.at = at; bringAgain(); }, come: (ways, missing = []) => { Object.assign(selection.onMap, { ways, missing }); fitList(selection, ways); }, again: () => fitList(selection, []) });
 }
 const way = (at) => ({ path: [at, 10, at, 12], stops: [{ lat: at, lon: 10 }, { lat: at, lon: 12 }] });
 
@@ -4508,6 +4508,50 @@ test('the map goes to the ways of a list once the first of them are there, and l
   const walked = listOnMap({ onMap: { ways: [], walks: [{ points: [{ lat: 48, lon: 10 }, { lat: 49, lon: 12 }] }], missing: [] } });
   walked.again();
   assert.deepEqual(walked.put, [[48, 'glides']]);
+});
+
+test('what the map is brought to while a phone\'s keyboard is still up it is brought to again once that has gone (#438)', () => {
+  // (the page is as high as what the keyboard leaves of the screen, in some browsers)
+  const chosen = (more = {}) => {
+    const page = listOnMap(more);
+    page.size.y = 450;
+    page.come([way(49)]);
+    page.selection.onMap.fitting = false;
+    return page;
+  };
+  const page = chosen();
+  page.resized(770, 300);
+  assert.deepEqual([page.put, page.selection.onMap.fitting], [[[49, 'glides'], [49, 'glides']], true]);
+  // (once: nothing has changed after that)
+  page.resized(770, 400);
+  assert.equal(page.put.length, 2);
+  // (a keyboard that comes up leaves the map as it is, and so does one that goes long after)
+  const later = listOnMap();
+  later.come([way(49)]);
+  later.resized(450, 300);
+  later.resized(770, 5000);
+  assert.equal(later.put.length, 1);
+  // (nor where the rider has moved the map meanwhile, or has opened something else)
+  const moved = chosen();
+  moved.move({ originalEvent: {} });
+  moved.resized(770, 300);
+  const left = chosen();
+  left.state.selection = { type: 'station' };
+  left.resized(770, 300);
+  assert.deepEqual([moved.put.length, left.put.length], [1, 1]);
+  // (a map that takes its new size as it is brought there is not brought there twice)
+  const taking = listOnMap();
+  let times = 0;
+  taking.size.y = 450;
+  taking.bring(() => { times += 1; taking.resized(770, 0); });
+  assert.equal(times, 1);
+
+  const app = withoutComments(read('app.js'));
+  // (a line and a town that are searched for as well)
+  assert.match(app, /const show = \(box\) => bring\(\(\) => fitMap\(box, \{ padding: clearOfCards\(\), maxZoom: LINE_ZOOM, \.\.\.glide \}\)\);/);
+  assert.match(app, /bring\(\(\) => fitMap\(\[\[west, south\], \[east, north\]\], \{ padding: clearOfCards\(\), maxZoom: TOWN_ZOOM \}\)\);/);
+  // (with the sheet on its way to as high as it is by itself in the page as it is now)
+  assert.match(app, /fitQuestion\(\);\s*if \(sheetNatural !== null\) restNatural\(false\);\s*bringAgain\(\);\s*\}\);/);
 });
 
 test('once the rider has moved the map it stays where they put it, until the list or the board is opened anew (#438)', () => {

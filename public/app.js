@@ -5002,7 +5002,7 @@ function chooseTown(town) {
   leaveSearch(town.name);
   if (!panel.hidden) closePanel();
   const [south, west, north, east] = town.box;
-  fitMap([[west, south], [east, north]], { padding: clearOfCards(), maxZoom: TOWN_ZOOM });
+  bring(() => fitMap([[west, south], [east, north]], { padding: clearOfCards(), maxZoom: TOWN_ZOOM }));
 }
 
 function chooseStop(stop) {
@@ -9895,11 +9895,12 @@ function renderLine(line, first) {
 function fitLine(line) {
   const bounds = state.selection?.route?.bounds;
   const glide = glideNow();
-  if (bounds) fitMap([[bounds[1], bounds[0]], [bounds[3], bounds[2]]], { padding: clearOfCards(), maxZoom: LINE_ZOOM, ...glide });
+  const show = (box) => bring(() => fitMap(box, { padding: clearOfCards(), maxZoom: LINE_ZOOM, ...glide }));
+  if (bounds) show([[bounds[1], bounds[0]], [bounds[3], bounds[2]]]);
   else if (line.vehicles.length) {
     const lats = line.vehicles.map((v) => v.lat);
     const lons = line.vehicles.map((v) => v.lon);
-    fitMap([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: clearOfCards(), maxZoom: LINE_ZOOM, ...glide });
+    show([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]]);
   }
 }
 
@@ -10193,14 +10194,40 @@ function fitList(selection, fresh) {
     state.follow = false;
     showLocating();
   }
-  onMap.fitting = true;
   // (beside a board at once, as large as the map is there now)
-  fitClear(wholeList(fromHere(selection), onMap), fit && state.board !== null ? { duration: 0 } : glideNow());
+  const how = fit && state.board !== null ? { duration: 0 } : glideNow();
+  bring(() => {
+    onMap.fitting = true;
+    fitClear(wholeList(fromHere(selection), onMap), how);
+  });
 }
 
 /** The rider has put the map where they want it, by hand or by a button for that: it stays there until the list is opened anew. */
 function keepMap() {
+  brought = null;
   if (state.selection?.type === 'journeys') state.selection.kept = true;
+}
+
+// As a result of a search is tapped the keyboard of a phone is still up, and
+// some browsers make the page only as high as what it leaves of the screen.
+// What the map is brought to then has the size for that low map, and is far
+// too small on the whole one, which is there a moment later: it is brought
+// there again then, unless the rider has moved it or has opened something
+// else meanwhile.
+const KEYBOARD_GOES_MS = 2000; // how long after it was brought somewhere the map may still get higher by that
+let brought = null;
+
+/** Brings the map to what is to be seen whole: at once, and again as a keyboard gives it the rest of the screen (bringAgain). */
+function bring(there) {
+  // (it may take a new size on the way, fitClear)
+  brought = null;
+  there();
+  brought = { there, selection: state.selection, height: viewSize.y, until: performance.now() + KEYBOARD_GOES_MS };
+}
+
+/** The map has another size: see bring. */
+function bringAgain() {
+  if (brought && viewSize.y > brought.height && state.selection === brought.selection && performance.now() < brought.until) bring(brought.there);
 }
 map.on('movestart', (event) => {
   if (event.originalEvent) keepMap();
@@ -10664,6 +10691,9 @@ narrowScreen.addEventListener('change', () => {
 map.on('resize', () => {
   if (state.asking && sheetAtTop) raiseSheet();
   fitQuestion();
+  // (on its way back to as high as it is by itself, which is another height now)
+  if (sheetNatural !== null) restNatural(false);
+  bringAgain();
 });
 
 // (the way back after a choice waits for a dialog to close, see offerLanguage)
