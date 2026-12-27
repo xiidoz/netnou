@@ -16,6 +16,7 @@ open to other clients as well.
 - [`GET /api/footpaths`](#get-apifootpaths)
 - [`GET /api/journeys`](#get-apijourneys)
 - [`GET /api/connection`](#get-apiconnection)
+- [`GET /api/ways`](#get-apiways)
 - [`GET /api/address`](#get-apiaddress)
 - [Knots](#knots)
 - [Modes](#modes)
@@ -55,7 +56,7 @@ shortened where marked with `…`.
 | --- | --- | --- |
 | 200 | success | see the endpoints |
 | 304 | `/api/area`, `/api/search` or `/api/footpaths` with a matching `If-None-Match` | none |
-| 400 | the URL cannot be decoded; for `/api/journeys`, `/api/connection` and `/api/footpaths`, what they need is missing | none; `{ "error": "…" }` for those three |
+| 400 | the URL cannot be decoded; for `/api/journeys`, `/api/connection`, `/api/ways` and `/api/footpaths`, what they need is missing | none; `{ "error": "…" }` for those four |
 | 404 | unknown trip, station, line, connection or path | `{ "error": "…" }` |
 | 405 | any method other than `GET` and `HEAD`; the `Allow` header names them | none |
 | 500 | an error in the server | none |
@@ -194,7 +195,7 @@ keeps it going.
 | `zoom` | the zoom of the map the answer is for, as MapLibre counts it (the world is 512 px wide at zoom 0): where a screen cannot take every vehicle, the answer is [thinned out](#zoomed-out) |
 | `modes` | the [modes](#modes) a map shows, separated by commas: the answer has no others, and where it is thinned out they take no room |
 | `line`, `mode`, `agency`, `at` | a line as `/api/line` takes it (`line` for its `name`): its vehicles are in the answer whatever is left out |
-| `vehicle` | the id of a vehicle: it is in the answer whatever is left out, also outside `bbox`, so that a map can keep it in sight; up to eight times, for each vehicle of a connection |
+| `vehicle` | the id of a vehicle: it is in the answer whatever is left out, also outside `bbox`, so that a map can keep it in sight; up to 60 times, for the vehicles of a connection or of those of a list |
 | `lines=1` | with `vehicle`: all vehicles of the lines of those are in the answer as well, whatever is left out, but only inside `bbox` |
 
 Without a valid `bbox`, all vehicles are returned, always in a reduced
@@ -1113,6 +1114,33 @@ where the timetable does not have one of the trips on its day, or they are no
 connection of these two stations: no more than 3.5 km to walk to the first ride,
 between two and after the last, half an hour at the fastest pace, however short
 the longest walk of whoever opens it is. The server logs nothing of it.
+
+## `GET /api/ways`
+
+The ways of several connections between the same two stations at once, for a
+map that shows all those of a list (#438). Those of a list are mostly of the
+same lines, which take the same way from one trip to the next: each way is in
+the answer once. Of the timetable alone, so it is the same as long as that is.
+
+| Parameter | Meaning |
+| --- | --- |
+| `rides` | the rides of a connection as for [`/api/connection`](#get-apiconnection); given once for each connection, up to twelve |
+| `from`, `to`, `pace` | as for `/api/connection` |
+
+```json
+{ "connections": [{ "rides": [0, 1], "walks": [null, null, [49.59601, 11.0019, …]] }, null], "ways": [{ "mode": "subway", "path": [49.44809, 11.0648, …], "stops": [{ "station": "544129", "lat": 49.44809, "lon": 11.0648 }, …] }, …] }
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `connections` | array | one entry for each `rides`, in their order; `null` for one the timetable does not have |
+| `connections[].rides` | array | for each of its rides the index of its way in `ways` |
+| `connections[].walks` | array | the ways of its walks, `[lat, lon, lat, lon, …]`: one entry for the walk before each ride and one for the walk after the last, `null` where there is none, or no way on the footpaths |
+| `ways` | array | `mode`, the [kind of transport](#modes); `path`, the way from where one gets on to where one gets off, `[lat, lon, lat, lon, …]`; and `stops`, the places of these two, each with the id of its station |
+
+400 `{ "error": "rides are needed" }` without any, with more than twelve, or
+where one is not written so, and as `/api/journeys` for `from` and `to`; 404
+`{ "error": "station not found" }`. The server logs nothing of it.
 
 ## `GET /api/address`
 

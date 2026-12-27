@@ -745,6 +745,27 @@ test('a connection is asked for by its rides, and has an address (#430)', async 
   assert.deepEqual((await get(`/api/connection?rides=${asked}&from=A&to=nope`)).json, { error: 'station not found' });
 });
 
+test('the ways of several connections come in one answer, for a map that shows them all (#438)', async () => {
+  await until(async () => (await get('/api/departures?station=B')).json.departures, 'the timetable');
+  const { connections } = (await get('/api/journeys?from=A&to=B')).json;
+  const rides = connections.map(({ legs: [leg] }) => `${leg.trip}.${leg.from.call}.${leg.until.call}`);
+  assert.ok(rides.length > 1);
+  const ask = (list, ends = 'from=A&to=B') => get(`/api/ways?${list.map((one) => `rides=${encodeURIComponent(one)}`).join('&')}&${ends}`);
+  const { status, json } = await ask([rides[0], `nope_${today}.0.1`, rides[1]]);
+  assert.equal(status, 200);
+  // (the way as one open connection has it, once; what the timetable does not have is none)
+  const { rides: [{ path, stops }], connection: { legs: [{ mode }] } } = (await get(`/api/connection?rides=${rides[0]}&from=A&to=B`)).json;
+  assert.deepEqual(json, { ways: [{ mode, path, stops: [stops[0], stops.at(-1)].map(({ station, lat, lon }) => ({ station, lat, lon })) }], connections: [{ rides: [0], walks: [null, null] }, null, { rides: [0], walks: [null, null] }] });
+
+  for (const list of [[], [''], ['x'], [rides[0], 'x'], Array(13).fill(rides[0])]) {
+    const wrong = await ask(list);
+    assert.deepEqual([wrong.status, wrong.json], [400, { error: 'rides are needed' }], list.join(' '));
+  }
+  assert.equal((await ask(Array(12).fill(rides[0]))).status, 200);
+  assert.equal((await ask([rides[0]], 'from=A')).status, 400);
+  assert.deepEqual([(await ask([rides[0]], 'from=A&to=nope')).status, (await ask([rides[0]], 'from=A&to=nope')).json], [404, { error: 'station not found' }]);
+});
+
 test('static files: types, revalidation, HEAD, gzip and Brotli', async () => {
   const page = await request('/');
   assert.equal(page.status, 200);
@@ -1392,6 +1413,8 @@ test('a zoomed-out map of a large instance is thinned out', async () => {
     const far = (await get(`/api/vehicles?bbox=0,0,0.001,0.001&detail=lite&zoom=15&vehicle=${hidden}`)).json.vehicles;
     assert.deepEqual(far.map((v) => v.id), [hidden]);
     assert.equal((await get('/api/vehicles?bbox=0,0,0.001,0.001&detail=lite&zoom=15&vehicle=nothing')).json.vehicles.length, 0);
+    // (as many as a list of connections has, #438; no more than 60)
+    for (const [before, there] of [[59, 1], [60, 0]]) assert.equal((await get(`/api/vehicles?bbox=0,0,0.001,0.001&detail=lite&zoom=15${'&vehicle=nothing'.repeat(before)}&vehicle=${hidden}`)).json.vehicles.length, there);
     // (several, as those of a connection, #430)
     const others = [...at9].filter((id) => id.startsWith('BUS') && !at5.has(id)).slice(0, 2);
     assert.deepEqual((await get(`/api/vehicles?bbox=0,0,0.001,0.001&detail=lite&zoom=15&${others.map((id) => `vehicle=${id}`).join('&')}&vehicle=nothing`)).json.vehicles.map((v) => v.id).sort(), others.sort());

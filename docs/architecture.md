@@ -113,7 +113,7 @@ Server (`server/`):
 | `lib/realtime-worker.js` | the thread that fetches the feed, reads it and matches it |
 | `lib/journeys.js` | the search for connections (`Journeys`): the routes of the timetable with their trips in order, lower bounds of the time to a destination, the earliest arrivals by number of rides with live data, and the connections of an answer, each from its latest departure |
 | `lib/journeys-thread.js` | starts the thread that searches connections for the timetable in use, hands it one question at a time and the live data when it has changed, keeps answers 30 s (`JourneyThread`); the answer of `/api/journeys` (`answerOf`) |
-| `lib/connection.js` | one connection as it is now, put together again from its rides without a search (`connectionOf`), and the way of its walks (`waysOnFoot`), for `/api/connection` |
+| `lib/connection.js` | one connection as it is now, put together again from its rides without a search (`connectionOf`), and the way of its walks (`waysOnFoot`), for `/api/connection`; the ways of several at once (`waysOf`), for `/api/ways` |
 | `lib/journeys-worker.js` | the thread that searches connections over the dataset's shared memory |
 | `lib/snapshot.js` | the realtime data of one fetch in columns: filled while the feed is read (`Gathering`), read by the timetable (`Snapshot`) |
 | `lib/search-list.js` | the list the page searches in, as small as it gets: the stations in an order in which neighbours follow each other, with their places as differences and their towns named once, and the lines by operator (`searchList`); finds the station the list has at a place |

@@ -106,6 +106,45 @@ export function connectionOf(timetable, realtime, rides, { from, to, pace }) {
 }
 
 /**
+ * The ways of several connections, for a map that shows them all (#438):
+ * those of a list have mostly the same lines, whose ways are the same from
+ * one trip to the next, so each is there once.
+ * @param connections their rides, as connectionOf() takes them
+ * @param asked { from, to, pace } as it takes them
+ * @param walkWays WalkWays (walks.js)
+ * @returns { ways: [{ mode, path, stops }], connections } – the kind of a
+ *   ride, its way [lat, lon, …] and the places where one gets on and off; and
+ *   for each connection which of the ways its rides are, and the ways of its
+ *   walks: before each ride, and after the last, null for none. Null for a
+ *   connection the timetable does not have.
+ */
+export function waysOf(timetable, connections, asked, walkWays) {
+  const ways = [];
+  const known = new Map(); // a way as text → its index
+  const wayOf = ({ t, date, board, alight }) => {
+    const { path, stops } = timetable.ride(t, date, board, alight, null);
+    const { mode } = timetable.lines[timetable.tripLine[t]];
+    const key = `${mode} ${path}`;
+    if (!known.has(key)) known.set(key, ways.push({ mode, path, stops: [stops[0], stops.at(-1)].map(({ station, lat, lon }) => ({ station, lat, lon })) }) - 1);
+    return known.get(key);
+  };
+  return {
+    connections: connections.map((rides) => {
+      const connection = connectionOf(timetable, null, rides, asked);
+      if (!connection) return null;
+      const walks = Array(rides.length + 1).fill(null);
+      let ridden = 0;
+      waysOnFoot(timetable, connection.legs, walkWays).forEach((path, k) => {
+        if (connection.legs[k].ride) ridden += 1;
+        else walks[ridden] = path;
+      });
+      return { rides: rides.map(wayOf), walks };
+    }),
+    ways,
+  };
+}
+
+/**
  * The way of each walk of a connection for the map: from the platform where
  * the ride before it ends to the one where the next one leaves, and at the
  * start and the end of the connection from any platform of the stop, and to

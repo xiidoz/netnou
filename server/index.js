@@ -14,13 +14,13 @@ import { kilometres } from '../public/search.js';
 import { townToShow } from '../public/stops.js';
 import { loadConfig, parseBox, parsePlace } from './config.js';
 import { Addresses, KeptNumbers, stopTitle } from './lib/addresses.js';
-import { alongRides, connectionOf, hasRun, readRides, waysOnFoot } from './lib/connection.js';
+import { alongRides, connectionOf, hasRun, readRides, waysOf, waysOnFoot } from './lib/connection.js';
 import { facts } from './lib/facts.js';
 import { FeedUpdater } from './lib/feed.js';
 import { publicPath } from './lib/files.js';
 import { FOOTPATHS_FILE, Footpaths } from './lib/footpaths.js';
 import { answerOf, JourneyThread, stationFor } from './lib/journeys-thread.js';
-import { MAX_RIDES, PACE, paceOf, reachOf, WALK, walkOf, walksTo } from './lib/journeys.js';
+import { PACE, paceOf, reachOf, WALK, walkOf, walksTo } from './lib/journeys.js';
 import { OwnWalks } from './lib/own-walk.js';
 import { RealtimePoller } from './lib/realtime.js';
 import { addressTitle, inlineHashes, LANGUAGE_CODES, languageFor, ownFiles, PAGE_INLINE, pageVersion, panelHtml, pictureSize, renderManifest, renderPage, robotsTxt, securityPolicy, serviceWorker, shellOf, sitemapFiles, titleOf, versionsOfFiles } from './lib/page.js';
@@ -508,8 +508,8 @@ function journeysAnswer(answer, from, to, now) {
  * @param rides as readRides() has them
  */
 function connectionAnswer(rides, from, to, pace, now) {
-  const numbered = rides.map(({ trip, ...ride }) => ({ ...ride, t: timetable.tripIndex.get(trip) }));
-  const connection = connectionOf(timetable, realtime.snapshot, numbered, { from, to, pace });
+  const ridden = numbered(rides);
+  const connection = connectionOf(timetable, realtime.snapshot, ridden, { from, to, pace });
   if (!connection) return null;
   const ends = endsOf(from, to);
   const { connections: [given], list } = connectionsAnswer({ timetable, connections: [connection], walk: null, later: null }, ends, now);
@@ -521,10 +521,13 @@ function connectionAnswer(rides, from, to, pace, now) {
     list,
     path: given.path,
     connection: given,
-    rides: numbered.map(({ t, date, board, alight }) => timetable.ride(t, date, board, alight, realtime.snapshot)),
-    vehicles: alongRides(timetable, numbered, vehicles().all),
+    rides: ridden.map(({ t, date, board, alight }) => timetable.ride(t, date, board, alight, realtime.snapshot)),
+    vehicles: alongRides(timetable, ridden, vehicles().all),
   };
 }
+
+/** Rides as readRides() has them, their trips by their numbers in the timetable. */
+const numbered = (rides) => rides.map(({ trip, ...ride }) => ({ ...ride, t: timetable.tripIndex.get(trip) }));
 
 /** The numbers of the lines that trips run on, as vehicles carry them (lineIndex). */
 const tripLines = (trips) => new Set(trips.map(({ t }) => timetable.tripLine[t]));
@@ -1012,6 +1015,9 @@ describeArea();
 
 // How far ahead api/journeys may be asked from (#429).
 const SINCE_MAX_S = 366 * 86_400;
+// How many connections api/ways answers for at once, and how many vehicles api/vehicles is asked for by their trips (#438).
+const WAYS_MAX = 12;
+const VEHICLES_MAX = 60;
 
 function handleApi(req, res, url) {
   if (url.pathname === '/api/status') return sendJson(req, res, 200, status());
@@ -1059,8 +1065,8 @@ function handleApi(req, res, url) {
       const wanted = new Set(MODES.filter((mode, k) => counted[k]));
       const thin = /^\d+(\.\d+)?$/.test(zoom) ? thinned(Number(zoom), counted) : null;
       const line = url.searchParams.has('line') ? timetable.lineNumber({ name: url.searchParams.get('line'), mode: url.searchParams.get('mode') ?? '', agency: url.searchParams.get('agency') ?? '' }, parsePlace(url.searchParams.get('at'))) : undefined;
-      // (no more of them than a connection has rides, #430)
-      const picked = url.searchParams.getAll('vehicle').slice(0, MAX_RIDES).map((id) => /^(.+)_(\d{8})$/.exec(id)).map((id) => ({ t: timetable.tripIndex.get(id?.[1]), date: id?.[2] })).filter(({ t }) => t !== undefined);
+      // (as many as those a list of connections takes, #438)
+      const picked = url.searchParams.getAll('vehicle').slice(0, VEHICLES_MAX).map((id) => /^(.+)_(\d{8})$/.exec(id)).map((id) => ({ t: timetable.tripIndex.get(id?.[1]), date: id?.[2] })).filter(({ t }) => t !== undefined);
       const whole = tripLines(url.searchParams.get('lines') === '1' ? picked : []);
       const list = [];
       for (let i = 0; i < all.length; i++) {
@@ -1206,6 +1212,17 @@ function handleApi(req, res, url) {
       realtime.touch();
       const answer = connectionAnswer(rides, from, to, paceOf(url.searchParams.get('pace')), now);
       return answer ? sendJson(req, res, 200, answer) : sendJson(req, res, 404, { error: 'connection not found' });
+    }
+
+    case '/api/ways': {
+      // The ways of several connections between the same two stations, for a
+      // map that shows all those of a list (#438): ?rides= once for each, with
+      // &from=, &to= and &pace= as for /api/connection. Nothing of it is logged.
+      const asked = url.searchParams.getAll('rides').map(readRides);
+      if (!asked.length || asked.length > WAYS_MAX || asked.includes(null)) return sendJson(req, res, 400, { error: 'rides are needed' });
+      const { from, to, status, error } = endsAsked(url.searchParams);
+      if (error) return sendJson(req, res, status, { error });
+      return sendJson(req, res, 200, waysOf(timetable, asked.map(numbered), { from, to, pace: paceOf(url.searchParams.get('pace')) }, walkWays));
     }
 
     default:
