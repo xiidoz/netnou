@@ -11,7 +11,10 @@
 //   display                   the mode itself. display=fixed is for a screen
 //                             on a wall that nobody operates: the map stands
 //                             still and the page looks after itself
-//   view=<lat>,<lon>,<zoom>   the section of the map, else the whole area
+//   view=<lat>,<lon>,<zoom>   the section of the map, else the whole area; with
+//                             connections open (#438) the map goes to their
+//                             ways, and has a section only where the rider
+//                             had moved it
 //   theme=light|dark          else as the device has it (first.js reads it)
 //   color=delay               coloured by delay, else by kind of transport
 //   flags=off                 without the delay flags
@@ -76,11 +79,11 @@ export function readDisplay(search, modes) {
 /**
  * The query of the address of a display that shows this: what readDisplay
  * makes the same of again. Only what differs from a display without any
- * settings is named, but for the section of the map and the language.
+ * settings is named, but for the section of the map, where it has one (`view`), and the language.
  * @param modes the kinds of transport there are
  */
 export function displayQuery({ fixed, language, board = null, stops = [], lines = [], settings: { view, theme, colorBy, flags, hiddenModes, times, clock, ...connections } }, modes) {
-  const asked = [fixed ? 'display=fixed' : 'display', `view=${view.lat.toFixed(4)},${view.lon.toFixed(4)},${view.zoom.toFixed(1)}`, `lang=${language}`];
+  const asked = [fixed ? 'display=fixed' : 'display', ...(view ? [`view=${view.lat.toFixed(4)},${view.lon.toFixed(4)},${view.zoom.toFixed(1)}`] : []), `lang=${language}`];
   if (theme === 'light' || theme === 'dark') asked.push(`theme=${theme}`);
   if (colorBy === 'delay') asked.push('color=delay');
   if (!flags) asked.push('flags=off');

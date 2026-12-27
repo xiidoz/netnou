@@ -11,7 +11,7 @@ import { ATTRIBUTES, commaOf, dayOf, dayStartOf, formatDayAhead, formatKm, forma
 import { serviceDayStart, setTimeZone as setServerZone } from '../server/lib/time.js';
 import en from '../public/locales/en.js';
 import { languageFound, languageOrder, nameAlone, nameIn, secondName } from '../public/languages.js';
-import { placeAsked } from '../public/address.js';
+import { parseAddress, placeAsked } from '../public/address.js';
 import { metres as metresBetween } from '../public/favourites.js';
 import * as panel from '../public/panel.js';
 import { PAGE_INLINE, PAGE_MODULES, languageFor } from '../server/lib/page.js';
@@ -897,9 +897,9 @@ test('without an answer for the ways the list stays as it is, and they are asked
   const gone = listWithWays([ridden('a')]);
   gone.show();
   gone.context.state.selection = {};
-  const { drawn } = gone;
+  const { drawn, fits } = gone;
   await gone.settled();
-  assert.deepEqual([gone.drawn, gone.fits, gone.waysKept.size], [drawn, 0, 1]);
+  assert.deepEqual([gone.drawn, gone.fits, gone.waysKept.size], [drawn, fits, 1]);
 });
 
 test('the map shows the ways of the connections the list shows, or of those a board beside it has room for (#438)', () => {
@@ -2343,7 +2343,7 @@ test('the vehicle of an open trip stays in sight: a tap glides it into the middl
   // kept in sight from when its trip opens: one tapped on the map is there and glides at once, with the ring closing in
   // on it; one opened elsewhere only once it comes
   assert.match(app, /select\('trip', hit\.vehicle\.id, \{[^\n]*\}\);\s*keepInSight\(state\.selection, true\);\s*return true;/);
-  assert.match(app, /state\.selection = \{ type, id, data: null, \.\.\.more, back \};\s*keepInSight\(state\.selection\);/);
+  assert.match(app, /state\.selection = \{ type, id, data: null, [^;]*\.\.\.more, back \};\s*keepInSight\(state\.selection\);/);
   assert.match(app, /state\.selection = back\.selection;\s*keepInSight\(state\.selection\);/);
   assert.match(app, /sight = selection\?\.type === 'trip' \? \{ selection, seen, now: seen, rests: 0, spot: null, stepped: 0, gripped: seen \? performance\.now\(\) : 0 \} : null;\s*if \(seen\) sightSeen\(\);/);
   assert.match(app, /const gap = RING_GAP \+ sightGrip\(\);/);
@@ -2952,7 +2952,7 @@ function facingMap({ iphone = false, answer = 'granted', compass = true, drawn =
   const window = { addEventListener: (type, listener) => { sensors[type] = listener; }, removeEventListener: (type) => { delete sensors[type]; } };
   if (compass && !iphone) window.ondeviceorientationabsolute = null;
   const context = {
-    map, window, FIXED: false, document: { activeElement: null }, performance: { now: () => page.now }, t: (key) => key, $: () => ({}), screen: { orientation: { get angle() { return page.angle; } } },
+    map, window, FIXED: false, keepMap() {}, document: { activeElement: null }, performance: { now: () => page.now }, t: (key) => key, $: () => ({}), screen: { orientation: { get angle() { return page.angle; } } },
     // (Chromium has the question as well, and the event that says it need not be asked)
     DeviceOrientationEvent: compass ? { requestPermission: async () => { page.asked += 1; await page.late; return answer; } } : undefined,
     navigator: { geolocation: { watchPosition: (found, failed) => { Object.assign(page, { found, refuse: () => failed({ code: 1, PERMISSION_DENIED: 1 }), loses: () => failed({ code: 2, PERMISSION_DENIED: 1 }) }); return 1; }, clearWatch() { page.off += 1; } } },
@@ -3812,11 +3812,11 @@ test('the connections to a stop have the button of the board as a stop has, and 
   assert.match(app, /shareable\(true, canBeBoard\(type\)\);\s*markLost\(\);/);
   // opened from its address it keeps the board it has there, and the map shows both its ends
   assert.match(app, /const search = queryOf\(found\.type, location\.search\);/);
-  assert.match(app, /if \(found\.type === 'journeys'\) \{\s*const board = readBoard\(location\.search\);\s*if \(board !== state\.board\) setBoard\(board\);\s*if \(board !== null && !mapStays\) showBoardPlaces\(\[found\.from, found\.to\]\);/);
+  assert.match(app, /if \(found\.type === 'journeys'\) \{\s*const board = readBoard\(location\.search\);\s*if \(board !== state\.board\) setBoard\(board\);\s*select\([^;]*, fit: !mapStays, kept: mapStays, [^;]*\);\s*if \(\(loaded \|\| board !== null\) && !mapStays\) showBoardPlaces\(\[found\.from, found\.to\]\);/);
   // opened from the page it is small, also where the board of the stop it is opened from is open
   assert.match(app, /if \(state\.board !== null && !\(type === 'station' \|\| \(type === 'journeys' && more\.addressed\)\)\) setBoard\(null, false\);/);
-  // made a board, it brings both ends into view
-  assert.match(app, /if \(share !== null && state\.selection\?\.type === 'journeys' && at\) showBoardPlaces\(\[at\.from, at\.to\]\);/);
+  // made a board, it brings both ends into view, where the ways between them are not there yet
+  assert.match(app, /if \(share !== null && state\.selection\?\.type === 'journeys' && at && state\.selection\.fit\) showBoardPlaces\(\[at\.from, at\.to\]\);/);
 });
 
 test('while the connections of a board load, are too many to search for or do not come, its head stays and the word stands alone, without a button (#438)', () => {
@@ -4009,17 +4009,19 @@ test('a board of connections asks for no more while the connection is lost, whil
   assert.match(app, /appendConnections\(selection\.data, taken\(more\)\)/);
   // (after each fitting: drawn anew, or in another size)
   assert.match(app, /function renderJourneysBoard\([\s\S]*?fitJourneysBoard\(\);\s*\}/);
-  assert.match(app, /else fitJourneysBoard\(\);\s*\}\)\.observe\(panel\);/);
+  // (and the map, of another size then, goes to their ways again, but for one the rider has moved)
+  assert.match(app, /else \{\s*if \(state\.selection\?\.type === 'journeys'\) state\.selection\.fit = true;\s*fitJourneysBoard\(\);\s*\}\s*\}\)\.observe\(panel\);/);
 });
 
 /** Runs what writes the address of a wall (#438). */
-function wallAddress({ board = null, asked = null, fixed = false }, ...how) {
+function wallAddress({ board = null, asked = null, fixed = false, selection = null, at = '', display = false, viewAsked = false }, ...how) {
   const context = {
     map: { getCenter: () => ({ lat: 49.45, lng: 11.06 }), getZoom: () => 12 }, MODES: ['bus', 'tram'], language: 'de', ASKED: asked && { fixed, settings: asked }, displayQuery: (shown) => shown,
-    state: { theme: 'auto', colorBy: 'mode', flags: true, times: 'both', clock: true, enabled: new Set(['bus', 'tram']), extra: [], lines: [], change: 5, pace: 4, walk: 15, board },
+    state: { theme: 'auto', colorBy: 'mode', flags: true, times: 'both', clock: true, enabled: new Set(['bus', 'tram']), extra: [], lines: [], change: 5, pace: 4, walk: 15, board, selection, display, viewAsked }, here: () => at, parseAddress,
   };
   const { displaySearch } = vm.runInNewContext(`${part('/**\n * The query of an address for what is shown, as a display', '\n/** Puts what is shown into the address')}\n({ displaySearch })`, context);
-  const { board: share, settings: { change, pace, walk, home } } = displaySearch(...how);
+  const { board: share, settings: { change, pace, walk, home, view } } = displaySearch(...how);
+  if (selection || at) return view && view.zoom;
   return { board: share, change, pace, walk, home };
 }
 
@@ -4034,6 +4036,107 @@ function wallStarted(selection, at = 'stop/a/to/b') {
   page.press();
   return JSON.parse(JSON.stringify([page.to, ...page.asked]));
 }
+
+test('the map of a wall follows the ways of its connections: its address says where the map is only where the rider had moved it (#438)', () => {
+  const at = 'stop/a/to/b', open = { type: 'journeys' };
+  assert.deepEqual([wallAddress({ selection: open, at }, true, { path: at, home: 9 }), wallAddress({ selection: { ...open, kept: true }, at }, true, { path: at, home: 9 })], [null, 12]);
+  // (what the wall itself writes into its address, as its map takes another size: also while its connections are not there yet)
+  const wall = { display: true, fixed: true, asked: {}, at };
+  assert.deepEqual([wallAddress({ ...wall, selection: open }, true), wallAddress(wall, true), wallAddress({ ...wall, viewAsked: true }, true)], [null, null, 12]);
+  // (a stop, a line, one connection, details left by Back: as ever)
+  for (const selection of [{ type: 'station' }, { type: 'line' }, { type: 'connection' }, { ...open, left: true }]) assert.equal(wallAddress({ selection, at: 'stop/a' }, true), 12, selection.type);
+  assert.equal(wallAddress({ at: 'stop/a', display: true, asked: {} }, false), 12);
+});
+
+/** What brings the map to the ways of a list (#438): where it was put, and what there is to change about it. */
+function listOnMap({ board = null, follow = false, ...more } = {}) {
+  const page = { put: [], located: 0, dragging: false, inSight: [] };
+  const data = { from: { lat: 49, lon: 10 }, to: { lat: 49, lon: 12 } };
+  const selection = { type: 'journeys', data, fit: true, onMap: { ways: [], walks: [], missing: ['a'] }, ...more };
+  const context = {
+    state: { selection, board, follow }, wholeList: panel.wholeList, fromHere: (one) => one.data, glideNow: () => ({ glides: true }), showLocating: () => { page.located += 1; },
+    panel: { classList: { contains: (name) => name === 'dragging' && page.dragging } }, inSight: (points) => !points.length || page.inSight.includes(points[0]), fitClear: (points, how) => page.put.push([points[0], how.glides ? 'glides' : how.duration]),
+    map: { on: (event, run) => { assert.equal(event, 'movestart'); page.move = run; } },
+  };
+  const { fitList, letGo } = vm.runInNewContext(`${part('/**\n * The map on the ways of the connections of a list', '\n/** The open stop as the start')}\n({ fitList, letGo })`, context);
+  return Object.assign(page, { selection, state: context.state, letGo, come: (ways, missing = []) => { Object.assign(selection.onMap, { ways, missing }); fitList(selection, ways); }, again: () => fitList(selection, []) });
+}
+const way = (at) => ({ path: [at, 10, at, 12], stops: [{ lat: at, lon: 10 }, { lat: at, lon: 12 }] });
+
+test('the map goes to the ways of a list once the first of them are there, and later for one that is out of sight (#438)', () => {
+  const page = listOnMap();
+  page.come([], ['a']);
+  assert.deepEqual(page.put, []);
+  page.come([way(49)], ['b']);
+  page.again();
+  assert.deepEqual(page.put, [[49, 'glides']]);
+  // (of the next one some of it is in view, and of the one after that not)
+  page.inSight = [50];
+  page.come([way(50)]);
+  assert.equal(page.put.length, 1);
+  page.come([way(51)]);
+  assert.deepEqual(page.put[1], [51, 'glides']);
+  // (where one only walks there is no way to wait for)
+  const walked = listOnMap({ onMap: { ways: [], walks: [{ points: [{ lat: 48, lon: 10 }, { lat: 49, lon: 12 }] }], missing: [] } });
+  walked.again();
+  assert.deepEqual(walked.put, [[48, 'glides']]);
+});
+
+test('once the rider has moved the map it stays where they put it, until the list or the board is opened anew (#438)', () => {
+  const page = listOnMap();
+  page.come([way(49)]);
+  // (what the page does by itself is no hand)
+  page.move({});
+  assert.equal(page.selection.kept, undefined);
+  page.move({ originalEvent: {} });
+  page.come([way(51)]);
+  page.selection.fit = true;
+  page.again();
+  assert.deepEqual([page.selection.kept, page.put.length], [true, 1]);
+  // (nor where a display has its section of the map in its address)
+  const display = listOnMap({ kept: true, fit: false });
+  display.come([way(49)]);
+  assert.deepEqual(display.put, []);
+  // (nothing of this with something else open, or nothing)
+  for (const selection of [null, { type: 'station' }]) {
+    page.state.selection = selection;
+    page.move({ originalEvent: {} });
+    assert.equal(selection?.kept, undefined);
+  }
+  // (the list asked for last wins over a map that follows the visitor's position)
+  const led = listOnMap({ follow: true });
+  led.come([way(49)]);
+  assert.deepEqual([led.state.follow, led.located, led.put.length], [false, 1, 1]);
+
+  const app = withoutComments(read('app.js'));
+  // (and the button of the position, pressed after that, over the list; as does the walk there, asked to be shown)
+  assert.match(app, /state\.follow = true;\s*keepMap\(\);/);
+  assert.match(app, /function showWalk\(\) \{[^;]*;[^;]*;\s*roomForCross\(\);\s*keepMap\(\);\s*fitPoints\(/);
+  // opened from the page, by Back, or as a board: to the ways, also where the map was moved before
+  assert.match(app, /state\.selection = \{ type, id, data: null, \.\.\.\(type === 'journeys' && \{ fit: true \}\), \.\.\.more, back \};/);
+  assert.match(app, /if \(type === 'journeys'\) Object\.assign\(back\.selection, \{ fit: true, kept: false \}\);[\s\S]*?showSelection\(onItsWay\);\s*if \(type === 'journeys' && back\.selection\.fit\) showBoardPlaces\(\[data\.from, data\.to\]\);/);
+  assert.match(app, /if \(state\.selection\?\.type === 'journeys' && share !== null\) Object\.assign\(state\.selection, \{ fit: true, kept: false \}\);\s*else if \(state\.selection\?\.type === 'journeys' && written\) state\.selection\.fit = true;\s*showSelection\(\);/);
+});
+
+test('beside a board the map is on the ways at once, and while its edge is dragged only once that is let go (#438)', () => {
+  const page = listOnMap({ board: 50 });
+  page.dragging = true;
+  page.come([way(49)]);
+  assert.deepEqual(page.put, []);
+  page.dragging = false;
+  page.letGo();
+  assert.deepEqual(page.put, [[49, 0]]);
+  // (on a wall the map glides to a way that comes later)
+  page.come([way(51)]);
+  assert.deepEqual(page.put[1], [51, 'glides']);
+  // (not where it fills the screen, without a map; nor where something else is open)
+  const alone = listOnMap({ board: 100 });
+  alone.come([way(49)]);
+  alone.state.selection = { type: 'station' };
+  alone.letGo();
+  assert.deepEqual(alone.put, []);
+  assert.match(withoutComments(read('app.js')), /panel\.classList\.remove\('dragging'\);\s*writeBoard\(\);\s*letGo\(\);/);
+});
 
 test('"As a wall screen" keeps what connections are asked for with and how long the walk from home is, and fills the screen where they were a list (#438)', () => {
   assert.deepEqual(wallAddress({}, true, { path: 'stop/a/to/b', home: 9 }), { board: 100, change: 5, pace: 4, walk: 15, home: 9 });
@@ -4137,7 +4240,7 @@ test('a wall whose address says where its map is keeps that, also as its address
     openFound({ path: 'stop/a', from: {}, to: {}, ...found }, 'stop/a', loaded);
     return [page.moved, page.more.fit ?? null, page.more.kept ?? null];
   };
-  const kinds = [[{ type: 'journeys' }, [0, null, null], [1, null, null]], [{ type: 'station' }, [0, null, true], [1, null, false]], [{ type: 'trip' }, [0, false, null], [0, true, null]], [{ type: 'connection' }, [0, false, null], [0, true, null]]];
+  const kinds = [[{ type: 'journeys' }, [0, false, true], [1, true, false]], [{ type: 'station' }, [0, null, true], [1, null, false]], [{ type: 'trip' }, [0, false, null], [0, true, null]], [{ type: 'connection' }, [0, false, null], [0, true, null]]];
   for (const [found, stays, moves] of kinds) {
     for (const loaded of [true, false]) assert.deepEqual(opened(found, { loaded, fixed: true }), stays, `${found.type} ${loaded}`);
     assert.deepEqual(opened(found, { loaded: true, fixed: true, viewAsked: false }), moves, found.type);
@@ -4181,10 +4284,11 @@ test('a stop that is not in the timetable: a wall says so on its board and asks 
 
 test('both ends of the connections come into view on the map as large as it is beside the board (#438)', () => {
   // (the map takes its new size a moment after the board has opened: fitted before that, on a phone neither end was in view)
-  const show = /function showBoardPlaces\(places\) \{[\s\S]*?\n\}/.exec(withoutComments(read('app.js')))[0];
-  assert.match(show, /clientWidth !== viewSize\.x \|\| \w+\.clientHeight !== viewSize\.y\) map\.resize\(\);[\s\S]*clearOfCards\(\)[\s\S]*fitMap\(/);
+  const show = /function fitClear\(points, how\) \{[\s\S]*?\n\}/.exec(withoutComments(read('app.js')))[0];
+  assert.match(read('app.js'), /const showBoardPlaces = \(places\) => fitClear\(places\.flatMap\(\(\{ lat, lon \}\) => \[lat, lon\]\), \{ maxZoom: SEARCH_ZOOM, duration: 0 \}\);/);
+  assert.match(show, /clientWidth !== viewSize\.x \|\| \w+\.clientHeight !== viewSize\.y\) map\.resize\(\);[\s\S]*clearOfCards\(\)[\s\S]*fitPoints\(/);
   // (nor under the map's own buttons, whichever way the page reads)
-  assert.match(show, /mapButtonBoxes\(\)[\s\S]*padding\.right = Math\.max\(padding\.right, [\s\S]*fitMap\(/);
+  assert.match(show, /mapButtonBoxes\(\)[\s\S]*padding\.right = Math\.max\(padding\.right, [\s\S]*fitPoints\(points, \{ padding, \.\.\.how \}\);/);
   // (right to left the board is on the left of the map, and the card's edges are the screen's: counted from where the map begins)
   assert.match(/function freeMap\(sheetHeight\) \{[\s\S]*?\n\}/.exec(withoutComments(read('app.js')))[0], /const pastCard = \(mirrored \? viewSize\.x - \(card\.left - begins\) : card\.right - begins\) \+ margin;/);
 });

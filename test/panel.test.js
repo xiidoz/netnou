@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { t as translate } from '../public/i18n.js';
 import en from '../public/locales/en.js';
-import { badge, badgeText, hoursText, stopRing, stopSaid, stopSign, tallMark, placeByStops, vehicleSpot, choiceChip, clockOf, delayClass, delayFlag, delayText, departureLists, departuresSub, h, lineHead, lineLists, lineStops, panelHead, stopHeading, toHtml, trackAt, vehicleLabel, waysShown, departuresShown, heldDepartures, nextOfWay } from '../public/panel.js';
+import { badge, badgeText, hoursText, stopRing, stopSaid, stopSign, tallMark, placeByStops, vehicleSpot, choiceChip, clockOf, delayClass, delayFlag, delayText, departureLists, departuresSub, h, lineHead, lineLists, lineStops, panelHead, stopHeading, toHtml, trackAt, vehicleLabel, waysShown, wholeList, departuresShown, heldDepartures, nextOfWay } from '../public/panel.js';
 
 const NOW = Date.parse('2026-10-23T10:00:00Z') / 1000;
 // (times of day and dates in UTC, so that the test reads the same anywhere)
@@ -28,6 +28,14 @@ test('a tree is written as HTML with what it says escaped, and without the attri
   assert.equal(toHtml(badge('X', 'airship')), '<span class="badge" data-mode="other">X</span>');
   // (what it says, for the map as well)
   assert.deepEqual([badgeText('4', 'tram', drawing()), badgeText('4', 'tram', drawing(), true), badgeText('U1', 'subway', drawing(), true)], ['4', `${en['badge.kind.tram']} 4`, 'U1']);
+});
+
+test('all that a list of connections has on the map: its ways, its walks and both of its ends (#438)', () => {
+  const from = { lat: 1, lon: 2 }, end = { lat: 3, lon: 4 }, place = { lat: 9, lon: 8 };
+  const ways = [{ path: [5, 6, 7, 8], stops: [{ lat: 5.1, lon: 6.1 }, { lat: 7.1, lon: 8.1 }] }], walks = [{ points: [{ lat: 11, lon: 12 }, { lat: 13, lon: 14 }], from }];
+  assert.deepEqual(wholeList({ from, to: end }, { ways, walks }), [5, 6, 7, 8, 5.1, 6.1, 7.1, 8.1, 11, 12, 13, 14, 1, 2, 3, 4]);
+  // (from where the rider is, that place and not the stop the list is named after, which they may not go to)
+  assert.deepEqual(wholeList({ from, to: end, place }, { ways: [], walks: [] }), [9, 8, 3, 4]);
 });
 
 test('a clock time without what a language writes around its digits', () => {

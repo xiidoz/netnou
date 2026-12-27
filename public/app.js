@@ -15,7 +15,7 @@ import { FAVOURITE_NAME_ZOOM, HEART_MIDDLE, NAME_HEIGHT, PLACES_ZOOM, RAIL_MODES
 import { favouritesFrom, isFavourite, lineFavourite, metres, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from './favourites.js';
 import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choice.js';
 import { HELD, heldArea, heldDetails, heldLast, heldPaths, holdArea, holdDetails, holdLast } from './held.js';
-import { appendConnections, busyText, estimated, connectionArrives, connectionHead, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, connectionTitle as connectionTitleOf, connectionWay, fromHome, fromPlace, givenLive, homeStart, outOfReach, ridesAsked, startFrom, tripsAsked, underWay, VAGUE_M, walksAsked, waysShown, wholeWay, journeyLists, journeysBoard, journeysBoardHead, journeysHead, mergeConnections, renewConnections, whereBand, whereKeys, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, reachOf, WALK, walkOf, WALKS, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, LIVE_MAX_AGE_S, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, badgeText, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, leftFrom, lineLeftFrom, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, pointsOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
+import { appendConnections, busyText, estimated, connectionArrives, connectionHead, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, connectionTitle as connectionTitleOf, connectionWay, fromHome, fromPlace, givenLive, homeStart, outOfReach, ridesAsked, startFrom, tripsAsked, underWay, VAGUE_M, walksAsked, waysShown, wholeList, wholeWay, journeyLists, journeysBoard, journeysBoardHead, journeysHead, mergeConnections, renewConnections, whereBand, whereKeys, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, reachOf, WALK, walkOf, WALKS, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, LIVE_MAX_AGE_S, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, badgeText, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, leftFrom, lineLeftFrom, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, pointsOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
 import { BOARD_MAX, BOARD_SHARE, BOARD_STOPS, boardBlocks, boardQuery, boardShare, canBeBoard, displayQuery, ledBy, queryOf, readBoard, readDisplay, readStops } from './display.js';
 import { mdiAppleKeyboardShift, mdiArrowCollapse, mdiArrowExpand, mdiArrowRight, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiCityVariantOutline, mdiCrosshairs, mdiFullscreen, mdiFullscreenExit, mdiHeart, mdiHeartOutline, mdiMagnify, mdiMinusCircleOutline, mdiNavigation, mdiPlus } from './vendor/material-design-icons/icons.js';
 import { AttributionControl, MapLibreMap, NavigationControl } from './vendor/maplibre-gl/maplibre-gl.mjs';
@@ -3271,6 +3271,7 @@ function toggleLocating() {
     return;
   }
   state.follow = true;
+  keepMap();
   if (watch === null) startLocating();
   else if (state.position && !flown) flyToPosition();
   else if (state.position) centreOnPosition();
@@ -6435,14 +6436,13 @@ function openFound(found, path, loaded, answer = null) {
     select('trip', found.id, { counted: loaded, addressed: true, ...(heldTrip ? { hint: { line: heldTrip.line, mode: heldTrip.mode, to: heldTrip.to } } : {}), fit: !answer && !mapStays, from: history.state?.from, fromStop: history.state?.fromStop, ...sent });
     return;
   }
-  // (the connections between two stops, #430: the map on the one they start from, as for that stop, where the page is opened at them)
+  // (the connections between two stops, #430: where the page is opened at them, and beside a board, the map on both ends at once, until
+  // their ways are there, fitList; unless the address of a display says where the map is)
   if (found.type === 'journeys') {
-    // (as a board with both ends in view, unless the address of a display says where the map is)
     const board = readBoard(location.search);
     if (board !== state.board) setBoard(board);
-    if (board !== null && !mapStays) showBoardPlaces([found.from, found.to]);
-    else if (loaded && !mapStays) map.easeTo({ center: [found.from.lon, found.from.lat], zoom: Math.max(map.getZoom(), SEARCH_ZOOM), offset: stopOffset(), duration: 0 });
-    select('journeys', null, { start: found.from, goal: found.to, mine: history.state?.mine, ran: found.ran, counted: loaded, addressed: true, from: history.state?.from });
+    select('journeys', null, { start: found.from, goal: found.to, mine: history.state?.mine, ran: found.ran, counted: loaded, addressed: true, fit: !mapStays, kept: mapStays, from: history.state?.from });
+    if ((loaded || board !== null) && !mapStays) showBoardPlaces([found.from, found.to]);
     return;
   }
   // (one of them, as it is now: the map on all of it once it is there, see fitConnection)
@@ -6953,12 +6953,14 @@ function showWays(selection, connections) {
 /** The ways of the connections on the map as far as they are there; laid out where they are others than before. */
 function takeWays(selection) {
   const { onMap } = selection;
-  const { ways, lines, walks } = waysShown(fromHere(selection), onMap.connections, (rides) => waysKept.get(wayKey(selection, rides))?.way);
-  Object.assign(onMap, { walks, lines });
+  const { ways, lines, walks, missing } = waysShown(fromHere(selection), onMap.connections, (rides) => waysKept.get(wayKey(selection, rides))?.way);
+  Object.assign(onMap, { walks, lines, missing });
+  const fresh = ways.filter((way) => !onMap.ways?.includes(way));
   if (ways.length !== onMap.ways?.length || ways.some((way, k) => way !== onMap.ways[k]) || (!onMap.laid && layOutWays)) {
     onMap.ways = ways;
     onMap.laid = layOutWays?.(ways, MODES) ?? null;
   }
+  fitList(selection, fresh);
   askDraw();
 }
 
@@ -7390,7 +7392,8 @@ shareButton.addEventListener('click', async () => {
  *   what the address the page was loaded at names, whose visit the server has
  *   counted already (#158), and { kept: true } where the map stays where the
  *   address of a display put it; { answer } the first answer of the details,
- *   as the page was sent with it (takeSent)
+ *   as the page was sent with it (takeSent); of connections { fit: false }
+ *   where the map does not go to their ways (fitList)
  */
 function select(type, id, more = {}) {
   state.moves = (state.moves ?? 0) + 1;
@@ -7413,7 +7416,7 @@ function select(type, id, more = {}) {
   // (what they are opened from, to have the focus back when they close)
   if (panel.hidden) panelOpener = document.activeElement === document.body ? null : document.activeElement;
   const picked = pickedQuery();
-  state.selection = { type, id, data: null, ...more, back };
+  state.selection = { type, id, data: null, ...(type === 'journeys' && { fit: true }), ...more, back };
   keepInSight(state.selection);
   delete state.selection.stops;
   delete state.selection.answer;
@@ -7944,6 +7947,7 @@ function showWalk() {
   const { place, from, to, walk } = fromHere(state.selection);
   const start = place ?? from;
   roomForCross();
+  keepMap();
   fitPoints([start.lat, start.lon, to.lat, to.lon, ...(walk.path ?? [])]);
 }
 
@@ -8790,10 +8794,11 @@ function restore(back, path = here(), lostNow = false, connecting = false) {
   if (!onItsWay) panelBody.scrollTop = 0;
   panel.hidden = false;
   showAddress(path, detailsTitle(back.selection), back.selection.from, back.selection.fromStop);
-  // (a stop on the map, as opening it puts it: above the sheet; of connections the one they start from)
-  // (of one of them all of it, as when it opened: fitConnection)
+  // (a stop on the map, as opening it puts it: above the sheet)
+  // (of connections all their ways, and of one of them all of it, as when they opened: fitList, fitConnection)
   if (type === 'connection') back.selection.fit = true;
-  const place = type === 'station' ? data : type === 'journeys' ? data.from : {};
+  if (type === 'journeys') Object.assign(back.selection, { fit: true, kept: false });
+  const place = type === 'station' ? data : {};
   if (place.lat !== undefined) map.easeTo({ center: [place.lon, place.lat], zoom: Math.max(map.getZoom(), SEARCH_ZOOM), offset: stopOffset(), duration: 0 });
   askDraw();
   pickedChanged(picked);
@@ -8802,6 +8807,8 @@ function restore(back, path = here(), lostNow = false, connecting = false) {
   say(lostSince() ?? '');
   // (which open there with an answer)
   showSelection(onItsWay);
+  // (both ends where the ways are no longer held)
+  if (type === 'journeys' && back.selection.fit) showBoardPlaces([data.from, data.to]);
   loadSelection();
 }
 
@@ -9813,6 +9820,43 @@ function fitConnection(data) {
   fitPoints(wholeWay(data), glideNow());
 }
 
+/**
+ * The map on the ways of the connections of a list (#438), with both ends and
+ * the walks: once the first ways are there after the list or the board is
+ * opened, or the board has another size (`fit` of the selection), and later
+ * where one that has just come (`fresh`) is out of sight. Not while the edge
+ * of the board is dragged (letGo), nor where the rider has the map elsewhere
+ * (keepMap).
+ */
+function fitList(selection, fresh) {
+  const { onMap, fit, kept } = selection;
+  if (kept || state.board === 100 || (state.board !== null && panel.classList.contains('dragging'))) return;
+  if (!onMap.ways.length && (onMap.missing.length || !onMap.walks.length)) return;
+  if (!fit && inSight(fresh.flatMap(({ path }) => path))) return;
+  selection.fit = false;
+  // (what is asked for last wins over following the visitor's position, which would take the map back there)
+  if (state.follow) {
+    state.follow = false;
+    showLocating();
+  }
+  // (beside a board at once, as large as the map is there now)
+  fitClear(wholeList(fromHere(selection), onMap), fit && state.board !== null ? { duration: 0 } : glideNow());
+}
+
+/** The rider has put the map where they want it, by hand or by a button for that: it stays there until the list is opened anew. */
+function keepMap() {
+  if (state.selection?.type === 'journeys') state.selection.kept = true;
+}
+map.on('movestart', (event) => {
+  if (event.originalEvent) keepMap();
+});
+
+/** The edge of the board has been let go: the map, which has its size now, to the ways. */
+function letGo() {
+  const { selection } = state;
+  if (selection?.type === 'journeys' && selection.onMap && !selection.left) fitList(selection, []);
+}
+
 /** The open stop as the start of connections: as the map has it, with its kinds for its ring. */
 const startOf = (stop) => ({ id: stop.id, name: stop.name, town: stop.town, lat: stop.lat, lon: stop.lon, modes: openStop(stop).modes });
 
@@ -10352,6 +10396,9 @@ function setBoard(share, written = true) {
   if ((was === null) !== (share === null)) {
     // (a sheet has a height of its own, a board its share; in the map's corner there is room for the map's own buttons)
     setSheetHeight(null);
+    // (the map goes to the ways of connections as their board is opened, and as it is made small again unless it was moved meanwhile)
+    if (state.selection?.type === 'journeys' && share !== null) Object.assign(state.selection, { fit: true, kept: false });
+    else if (state.selection?.type === 'journeys' && written) state.selection.fit = true;
     showSelection();
     const at = state.selection?.data;
     // (all its lines, where the step it is at showed those and they are not there yet: see showView)
@@ -10364,7 +10411,8 @@ function setBoard(share, written = true) {
       // (the further stops it had before it was made small, with their departures as they are now)
       if (state.extra.length || around) loadSelection();
     }
-    if (share !== null && state.selection?.type === 'journeys' && at) showBoardPlaces([at.from, at.to]);
+    // (until their ways are there: fitList)
+    if (share !== null && state.selection?.type === 'journeys' && at && state.selection.fit) showBoardPlaces([at.from, at.to]);
   }
   showBoardButton();
   if (written) writeBoard();
@@ -10856,7 +10904,10 @@ const sumOf = (values) => [...values].reduce((all, value) => all + value, 0);
 new ResizeObserver(() => {
   if (state.board === null) return;
   if (state.extra.length && boardColumns(boardBlocks({}, state.extra).length) !== renderedColumns) showSelection();
-  else fitJourneysBoard();
+  else {
+    if (state.selection?.type === 'journeys') state.selection.fit = true;
+    fitJourneysBoard();
+  }
 }).observe(panel);
 
 // ---------- a board of several stops (#163) ----------
@@ -11074,13 +11125,18 @@ function showBoardStops(first) {
   else showBoardPlaces(places);
 }
 
-/** Brings places a board is about into view, all of them: its stops, or both ends of its connections. */
-function showBoardPlaces(places) {
+/** Brings places into view, all of them, at once: the stops of a board, or both ends of connections. */
+const showBoardPlaces = (places) => fitClear(places.flatMap(({ lat, lon }) => [lat, lon]), { maxZoom: SEARCH_ZOOM, duration: 0 });
+
+/**
+ * The map on these places as fitPoints has it, on a map that may have been
+ * given another size just now, and clear of its credits and buttons as well
+ * where there is room for that.
+ */
+function fitClear(points, how) {
   // (the map takes its new size a moment after the board has opened or gone)
   const view = map.getContainer();
   if (view.clientWidth !== viewSize.x || view.clientHeight !== viewSize.y) map.resize();
-  const lats = places.map((place) => place.lat);
-  const lons = places.map((place) => place.lon);
   const padding = clearOfCards();
   // (on a narrow map the credits lie across its foot until it is touched: no stop under them)
   const credits = map.getContainer().querySelector('.maplibregl-ctrl-attrib')?.getBoundingClientRect();
@@ -11092,7 +11148,7 @@ function showBoardPlaces(places) {
   // (nor under the map's buttons in their corner, where there is room for that)
   const buttons = Math.max(0, ...mapButtonBoxes().map((box) => edges.right - box.left + 20));
   if (padding.left + buttons < 0.8 * edges.width) padding.right = Math.max(padding.right, buttons);
-  fitMap([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding, maxZoom: SEARCH_ZOOM, duration: 0 });
+  fitPoints(points, { padding, ...how });
 }
 
 /** The stops of the board in its order, the open one first: [{ path, joined }]. */
@@ -11267,6 +11323,7 @@ function endAdding() {
     drag = null;
     panel.classList.remove('dragging');
     writeBoard();
+    letGo();
   };
   sheetHandle.addEventListener('pointerup', end);
   sheetHandle.addEventListener('pointercancel', end);
@@ -11715,9 +11772,13 @@ $('wall-start').addEventListener('click', () => {
  */
 function displaySearch(fixed, list = null) {
   const center = map.getCenter();
+  const { selection } = state;
+  // (the map goes to the ways of connections unless the rider has moved it, fitList: where it is then is not said, as it may be
+  // another place on another screen; nor by a wall whose connections are not there yet, unless its address says so)
+  const follows = selection ? selection.type === 'journeys' && !selection.left && !selection.kept : Boolean(state.display) && !state.viewAsked && parseAddress(here())?.type === 'journeys';
   const connections = ASKED?.settings ?? (list ? { change: state.change, pace: state.pace, walk: state.walk, home: list.home || null } : {});
   const settings = {
-    view: { lat: center.lat, lon: center.lng, zoom: map.getZoom() },
+    view: follows ? null : { lat: center.lat, lon: center.lng, zoom: map.getZoom() },
     theme: state.theme,
     colorBy: state.colorBy,
     flags: state.flags,

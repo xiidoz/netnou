@@ -1353,6 +1353,15 @@ export function waysShown({ from, to, place }, connections, known) {
 }
 
 /**
+ * What a list of connections has on the map, as places (as wholeWay): its ways and its walks (waysShown), and both of
+ * its ends, from where the rider is that place.
+ */
+export const wholeList = ({ from, to, place }, { ways, walks }) => [
+  ...ways.flatMap(({ path }) => path),
+  ...[...ways.flatMap(({ stops }) => stops), ...walks.flatMap(({ points }) => points), place ?? from, to].flatMap(({ lat, lon }) => [lat, lon]),
+];
+
+/**
  * The head of an open connection: when it leaves and arrives, and below it
  * how long it takes (not where a change of it is missed, which leaves those
  * two times apart from each other), how often one changes and in how many minutes it leaves
