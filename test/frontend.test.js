@@ -680,7 +680,7 @@ test('later connections on their way or refused are said as long as they are, no
   const app = withoutComments(read('app.js'));
   // (asked for with a pace that has changed meanwhile: not taken, and the button is itself again)
   assert.match(app, /open = state\.selection === selection && !selection\.left;\s*if \(selection\.askedWith !== askedWith\) \{\s*if \(open\) showSelection\(\);\s*return;\s*\}/);
-  assert.match(app, /function takeConnections\(selection, data\) \{[\s\S]*?selection\.laterBusy = false;[\s\S]*?return mergeConnections\(kept, data\);/);
+  assert.match(app, /function takeConnections\(selection, data\) \{[\s\S]*?selection\.laterBusy = false;[\s\S]*?return mergeConnections\(kept, taken\(data\)\);/);
 });
 
 test('the list of connections asks again by itself, with its own minutes, pace and longest walk, and keeps nothing of an answer with others (#430)', () => {
@@ -3543,6 +3543,97 @@ test('the rows of a board of connections: narrow, the times stand below the way;
   assert.match(css, /\.conns \.plan \{ white-space: nowrap; \}/);
   assert.match(fit, /dot\.style\.visibility = 'hidden'/);
   assert.match(fit, /getClientRects\(\)\.length/);
+});
+
+/**
+ * Runs what fills a board of connections (#438), with room for so many rows:
+ * the trains leave every ten minutes from `now` on, five in an answer.
+ */
+function filledBoard({ room, selection = {}, waiting = false, answers = () => ({ ok: true }) }) {
+  const page = { asked: [], now: 1_000_000, clock: 0, drawn: 0 };
+  const from = (since) => Array.from({ length: 5 }, (_, k) => ({ departure: Math.ceil(since / 600) * 600 + 600 * k }));
+  const answer = (since) => ({ connections: from(since), later: from(since)[4].departure + 60 });
+  const rows = () => page.selection.data.connections.filter(({ departure }) => departure >= page.now).map((_, k) => ({ hidden: k >= page.room, offsetHeight: 10, classList: { contains: () => false }, getBoundingClientRect: () => ({ bottom: 10 * (k + 1) }) }));
+  const context = {
+    state: { board: 50 }, FILLED: 4, now: () => page.now, Date: { now: () => page.clock }, journeysContext: () => ({ waiting }), connectionKey: ({ departure }) => departure,
+    connectionsShown: ({ connections }, at) => connections.filter(({ departure }) => departure >= at), fromHere: ({ data }) => data,
+    panelBody: { querySelectorAll: () => rows().filter(({ hidden }) => !hidden), querySelector: () => (rows().length ? { children: rows(), getBoundingClientRect: () => ({ bottom: 10 * page.room + 5 }) } : null) },
+    renewConnections: (data, more, since) => ({ connections: [...data.connections.filter(({ departure }) => departure < since), ...more.connections, ...data.connections.filter(({ departure }) => departure >= more.later)], later: Math.max(data.later, more.later) }),
+    selectionUrl: ({ since }) => since,
+    askServer: async (since) => { page.asked.push((since - page.now) / 60); const said = answers(page.asked.length); if (!said) throw new Error('lost'); return { ...said, json: async () => answer(since) }; },
+    showSelection: () => { page.drawn += 1; page.filling = page.fillBoard(); },
+  };
+  const { fillBoard, taken } = vm.runInNewContext([...constants(['LATER_MS']), part('function taken(', '\n/**\n * Connections as they came'), part('/** Whether a board of connections has room for another row', '\n/** The head of such a board as it is now'), '({ fillBoard, taken })'].join('\n'), context);
+  Object.assign(page, { room, fillBoard, state: context.state, selection: context.state.selection = { type: 'journeys', boardFilled: 0, askedWith: '5 2 10', data: taken(answer(page.now)), ...selection } });
+  // (until it asks for nothing more)
+  page.fill = async () => { page.filling = page.fillBoard(); for (let last; last !== page.filling;) { last = page.filling; await last; } };
+  // (the list's own question, each minute: the next ones from now on, before those held)
+  page.refresh = async () => { const fresh = taken(answer(page.now)); const { data } = page.selection; page.selection.data = { connections: [...fresh.connections, ...data.connections.filter(({ departure }) => departure >= fresh.later)], later: Math.max(fresh.later, data.later) }; page.selection.boardFilled = 0; await page.fill(); };
+  return page;
+}
+
+test('a board of connections asks for the next ones while it has room for a row, at most four times after each refresh (#438)', async () => {
+  const eight = filledBoard({ room: 8 });
+  await eight.fill();
+  assert.equal(eight.asked.length, 1);
+  assert.equal(eight.selection.data.connections.length, 10);
+  // (five fill it)
+  const five = filledBoard({ room: 5 });
+  await five.fill();
+  assert.deepEqual(five.asked, []);
+  // (a screen on end, with room for more than four further answers)
+  const many = filledBoard({ room: 60 });
+  await many.fill();
+  assert.equal(many.asked.length, 4);
+  await many.refresh();
+  assert.equal(many.asked.length, 8);
+});
+
+test('what a board of connections shows after the next ones is asked for again every five minutes, one question each (#438)', async () => {
+  const page = filledBoard({ room: 8 });
+  await page.fill();
+  const times = [];
+  for (let minute = 1; minute <= 20; minute++) {
+    page.now += 60; page.clock += 60_000;
+    const before = page.asked.length;
+    await page.refresh();
+    if (page.asked.length > before) times.push([minute, page.asked.length - before]);
+    // (nothing in view is older than that)
+    assert.ok(page.selection.data.connections.filter(({ departure }) => departure >= page.now).slice(0, 8).every(({ got }) => page.clock - got < 5 * 60_000));
+  }
+  assert.deepEqual(times, [[5, 1], [10, 1], [15, 1], [20, 1]]);
+});
+
+test('a board of connections asks for no more while the connection is lost, while others are on their way, or the server is too busy (#438)', async () => {
+  for (const selection of [{ failing: true }, { laterBusy: true }, { busy: 1 }, { loadingLater: true }, { asking: {} }, { left: true }]) {
+    const page = filledBoard({ room: 8, selection });
+    await page.fill();
+    assert.deepEqual(page.asked, [], JSON.stringify(selection));
+  }
+  const waiting = filledBoard({ room: 8, waiting: true });
+  await waiting.fill();
+  assert.deepEqual(waiting.asked, []);
+  // (an answer that does not come, or too many questions: not at once again, but after the list's own question)
+  for (const said of [null, { ok: false, status: 503 }]) {
+    const page = filledBoard({ room: 8, answers: () => said });
+    await page.fill();
+    assert.deepEqual([page.asked.length, page.selection.loadingLater], [1, false]);
+    await page.refresh();
+    assert.equal(page.asked.length, 2);
+  }
+  // (made small again, or closed, while it asks: what comes is kept, and it asks no further)
+  const small = filledBoard({ room: 60 });
+  const asked = small.fill();
+  small.state.board = null;
+  await asked;
+  assert.deepEqual([small.asked.length, small.selection.data.connections.length], [1, 10]);
+  const app = withoutComments(read('app.js'));
+  assert.match(/function takeConnections\([\s\S]*?\n\}/.exec(app)[0], /selection\.boardFilled = 0;[\s\S]*mergeConnections\(kept, taken\(data\)\)/);
+  assert.match(/function setBoard\([\s\S]*?\n\}/.exec(app)[0], /state\.selection\.boardFilled = 0;/);
+  assert.match(app, /appendConnections\(selection\.data, taken\(more\)\)/);
+  // (after each fitting: drawn anew, or in another size)
+  assert.match(app, /function renderJourneysBoard\([\s\S]*?fitBoard\(\);\s*fillBoard\(\);\s*\}/);
+  assert.match(app, /else \{\s*fitBoard\(\);\s*fillBoard\(\);\s*\}\s*\}\)\.observe\(panel\);/);
 });
 
 test('both ends of the connections come into view on the map as large as it is beside the board (#438)', () => {

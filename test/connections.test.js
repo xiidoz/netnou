@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { LANGUAGES, t as translate } from '../public/i18n.js';
 import de from '../public/locales/de.js';
 import en from '../public/locales/en.js';
-import { appendConnections, caughtOnlyLate, connectionHead, connectionOver, connectionsShown, connectionTimeline, connectionTitle, connectionWay, estimated, fromHome, fromPlace, journeyLists, journeysBoard, journeysBoardHead, journeysHead, mergeConnections, outOfReach, ridesAsked, startFrom, toHtml, tripsAsked, walksAsked, whereBand, wholeWay } from '../public/panel.js';
+import { appendConnections, caughtOnlyLate, connectionHead, connectionOver, connectionsShown, connectionTimeline, connectionTitle, connectionWay, estimated, fromHome, fromPlace, journeyLists, journeysBoard, journeysBoardHead, journeysHead, mergeConnections, outOfReach, renewConnections, ridesAsked, startFrom, toHtml, tripsAsked, walksAsked, whereBand, wholeWay } from '../public/panel.js';
 
 const T = (hhmm, day = 16) => Date.parse(`2026-11-${day}T${hhmm}:00Z`) / 1000;
 /** A ride: line, kind, from – to as planned, with the delays in minutes (null: none reported) where it is late. */
@@ -87,6 +87,29 @@ test('a list asked for again keeps the later ones shown before, none twice and n
   assert.deepEqual(mergeConnections(first, answer([b, c], { later: T('14:01') })).later, T('14:01'));
   assert.deepEqual(mergeConnections(more, answer([b], { later: null })), answer([b], { later: null }));
   assert.deepEqual(mergeConnections(null, first), first);
+});
+
+test('the connections of a board after the next ones, asked for again from one of them on, take the place of those held from there to where the answer ends (#438)', () => {
+  const at = (hhmm, more) => connection(ride('U1', 'subway', hhmm, '15:00', more));
+  const [a, b, c, d, e, f] = ['13:40', '13:50', '14:00', '14:10', '14:20', '14:30'].map((hhmm) => at(hhmm));
+  const held = answer([a, b, c, d, f], { also: [at('14:01'), at('14:31')], later: T('14:31') });
+  // (14:00 runs late now, 14:10 is cancelled, 14:20 is new; before and after that all stays)
+  const late = at('14:00', { late: 5 });
+  const again = renewConnections(held, answer([late, e], { also: [at('14:02')], later: T('14:21') }), c.departure);
+  assert.deepEqual([again.connections, again.later], [[a, b, late, e, f], T('14:31')]);
+  assert.deepEqual(again.also.map(({ departure }) => departure), ['14:02', '14:31'].map((hhmm) => at(hhmm).departure));
+  // (late enough to leave after those that follow: once, where it is now)
+  const after = at('14:10', { late: 25 });
+  assert.deepEqual(renewConnections(held, answer([c, after], { later: T('14:36') }), c.departure).connections, [a, b, c, after]);
+  assert.deepEqual(renewConnections(held, answer([b, c, d], { later: T('14:11') }), c.departure).connections, [a, b, c, d, f]);
+  // (after the last of them: they are more, and one can go on from where they end)
+  const more = renewConnections(answer([a, b], { later: T('13:51') }), answer([c, d], { later: T('14:11') }), T('13:51'));
+  assert.deepEqual([more.connections, more.later], [[a, b, c, d], T('14:11')]);
+  // (none after it any more: what was held goes)
+  const last = renewConnections(held, answer([c], { later: null }), c.departure);
+  assert.deepEqual([last.connections, last.also, last.later], [[a, b, c], [], null]);
+  // (held to the end of the 24 hours, which has moved on)
+  assert.equal(renewConnections(answer([a, b], { later: null }), answer([b, c], { later: T('14:01') }), b.departure).later, T('14:01'));
 });
 
 test('what an answer has beside its connections goes along with them, and is not listed as one of them (#449)', () => {

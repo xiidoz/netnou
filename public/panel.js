@@ -703,6 +703,24 @@ export function mergeConnections(shown, fresh) {
   return more.length ? appendConnections(fresh, { connections: more, also: after(shown.also), later: shown.later }) : fresh;
 }
 
+/**
+ * A list with an answer asked for from `since` on, one of its own connections
+ * (#438): it takes the place of what was held from there to where the answer
+ * ends (`later`), as a board has more of them than the next ones, and their
+ * delays change too.
+ */
+export function renewConnections(data, more, since) {
+  const { later } = more;
+  const parts = (list = []) => [list.filter((one) => one.departure < since), later === null ? [] : list.filter((one) => one.departure >= later)];
+  const [before, after] = parts(data.connections);
+  // (one that runs late now is where the answer has it; those before were asked for since, with the next ones)
+  const fresh = without(more.connections, before);
+  const connections = [...before, ...fresh, ...without(after, fresh)];
+  const [alsoBefore, alsoAfter] = parts(data.also);
+  const also = without(more.also ?? [], alsoBefore);
+  return { ...data, connections, also: without([...alsoBefore, ...also, ...without(alsoAfter, also)], connections), later: after.length ? data.later : later };
+}
+
 // How near to where a ride leaves a rider is there already, in metres: a phone
 // knows its place no better than that.
 const THERE_M = 30;

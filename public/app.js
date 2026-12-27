@@ -15,7 +15,7 @@ import { FAVOURITE_NAME_ZOOM, HEART_MIDDLE, NAME_HEIGHT, PLACES_ZOOM, RAIL_MODES
 import { favouritesFrom, isFavourite, lineFavourite, metres, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from './favourites.js';
 import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choice.js';
 import { HELD, heldArea, heldDetails, heldLast, heldPaths, holdArea, holdDetails, holdLast } from './held.js';
-import { appendConnections, busyText, estimated, connectionArrives, connectionHead, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, connectionTitle as connectionTitleOf, connectionWay, fromPlace, outOfReach, ridesAsked, startFrom, tripsAsked, underWay, VAGUE_M, walksAsked, wholeWay, journeyLists, journeysBoard, journeysBoardHead, journeysHead, mergeConnections, whereBand, whereKeys, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, reachOf, WALK, walkOf, WALKS, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, leftFrom, lineLeftFrom, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, pointsOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
+import { appendConnections, busyText, estimated, connectionArrives, connectionHead, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, connectionTitle as connectionTitleOf, connectionWay, fromPlace, outOfReach, ridesAsked, startFrom, tripsAsked, underWay, VAGUE_M, walksAsked, wholeWay, journeyLists, journeysBoard, journeysBoardHead, journeysHead, mergeConnections, renewConnections, whereBand, whereKeys, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, reachOf, WALK, walkOf, WALKS, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, leftFrom, lineLeftFrom, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, pointsOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
 import { BOARD_MAX, BOARD_SHARE, BOARD_STOPS, boardBlocks, boardQuery, boardShare, canBeBoard, displayQuery, ledBy, queryOf, readBoard, readDisplay, readStops } from './display.js';
 import { mdiAppleKeyboardShift, mdiArrowCollapse, mdiArrowExpand, mdiArrowRight, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiCityVariantOutline, mdiCrosshairs, mdiFullscreen, mdiFullscreenExit, mdiHeart, mdiHeartOutline, mdiMagnify, mdiMinusCircleOutline, mdiNavigation, mdiPlus } from './vendor/material-design-icons/icons.js';
 import { AttributionControl, MapLibreMap, NavigationControl } from './vendor/maplibre-gl/maplibre-gl.mjs';
@@ -7471,6 +7471,12 @@ function takeAnswer(selection, data, first, sentAt = null) {
 /** The settings that connections are asked for with, as they are now: the minutes to change, the walking pace and the longest walk. */
 const askedWithNow = () => `${state.change} ${state.pace} ${state.walk}`;
 
+/** Connections that have just come, each with when: what a board shows of them is asked for again after LATER_MS (boardNeeds). */
+function taken(data) {
+  for (const one of [...data.connections, ...(data.also ?? [])]) one.got = Date.now();
+  return data;
+}
+
 /**
  * Connections as they came, with the later ones shown before after them
  * (mergeConnections), unless those were asked for with other settings.
@@ -7483,7 +7489,8 @@ function takeConnections(selection, data) {
   if (!kept) Object.assign(selection, { seen: new Set(), here: null, filled: 0 });
   // (it has answered again: that it was asked too much for the later ones is no longer so)
   selection.laterBusy = false;
-  return mergeConnections(kept, data);
+  selection.boardFilled = 0;
+  return mergeConnections(kept, taken(data));
 }
 
 /**
@@ -7517,7 +7524,7 @@ async function loadLaterConnections(byKeyboard, most = FILLED) {
     selection.laterBusy = res?.status === 503;
     if (!more) break;
     const had = new Set(listed());
-    selection.data = appendConnections(selection.data, more);
+    selection.data = appendConnections(selection.data, taken(more));
     const next = listed().find((key) => !had.has(key));
     if (byKeyboard && next) focusNext = `journey ${next}`;
     if (next || !open || !selection.data.later || times === most || !placeOf(selection)) break;
@@ -9985,6 +9992,7 @@ let boardWas = BOARD_SHARE;
 function setBoard(share, written = true) {
   const was = state.board;
   state.board = share;
+  if (state.selection) state.selection.boardFilled = 0;
   const root = document.documentElement;
   if (share === null) {
     delete root.dataset.board;
@@ -10085,6 +10093,60 @@ function boardCreditsNode() {
 function renderJourneysBoard(shown, context) {
   fillPanel([journeysBoardHeadNow(shown)], boardBlock(journeysBoard(shown, context).map((node) => toDom(node))), boardCreditsNode());
   fitBoard();
+  fillBoard();
+}
+
+/** Whether a board of connections has room for another row: all of its rows are shown, with as much below them as the lowest takes. */
+function roomForRow() {
+  const list = panelBody.querySelector('.board-rows.conns');
+  if (!list) return true;
+  const rows = [...list.children].filter((row) => !row.classList.contains('day'));
+  if (rows.some((row) => row.hidden)) return false;
+  const room = list.getBoundingClientRect().bottom - rows.at(-1).getBoundingClientRect().bottom;
+  return room >= Math.min(...rows.map((row) => row.offsetHeight));
+}
+
+/**
+ * From when on a board of connections is to ask for more, or null. The list's
+ * own question brings the next ones anew each minute; of the rows after them
+ * it is the first whose delays are as they were LATER_MS ago. Where all are
+ * current, but there is room for another row: from after the last one.
+ */
+function boardNeeds(selection) {
+  const { data } = selection;
+  const seen = panelBody.querySelectorAll('.conn:not([hidden], .walk-only)').length;
+  // (as the server has them: from where the visitor is, a list shows them with their walk from there, fromPlace)
+  const held = new Map([...data.connections, ...(data.also ?? [])].map((one) => [connectionKey(one), one]));
+  const old = connectionsShown(fromHere(selection), now()).slice(0, seen).map((one) => held.get(connectionKey(one))).find((one) => Date.now() - one?.got >= LATER_MS);
+  return old ? old.departure : roomForRow() ? data.later : null;
+}
+
+/**
+ * Asks for what a board of connections still needs (boardNeeds), one question
+ * at a time and FILLED after each answer to the list's own at the most, as
+ * its rows may all be ones that cannot be reached. Without a word: the rows
+ * it has stay as they are until the others are there.
+ */
+async function fillBoard() {
+  const { selection } = state;
+  if (state.board === null || selection?.type !== 'journeys' || !selection.data || selection.left) return;
+  // (nor where that would only be in vain or in the way: without a connection, with the server too busy, with a question on its way)
+  if (selection.failing || selection.busy || selection.laterBusy || selection.loadingLater || selection.asking || journeysContext().waiting || selection.boardFilled >= FILLED) return;
+  const since = boardNeeds(selection);
+  if (since === null) return;
+  const { askedWith } = selection;
+  selection.boardFilled += 1;
+  selection.loadingLater = true;
+  const res = await askServer(selectionUrl({ ...selection, since })).catch(() => null);
+  const more = res?.ok ? await res.json().catch(() => null) : null;
+  selection.loadingLater = false;
+  // (for settings the list is not for any more: its own answer has reset the count)
+  if (selection.askedWith === askedWith) {
+    if (more) selection.data = renewConnections(selection.data, taken(more), since);
+    // (no answer, or the server is too busy: not before the list's own question has been answered again)
+    else selection.boardFilled = FILLED;
+  }
+  if (state.selection === selection && !selection.left) showSelection();
 }
 
 /** The head of such a board as it is now: with the clock, and the note that the connection is lost. */
@@ -10428,7 +10490,10 @@ const sumOf = (values) => [...values].reduce((all, value) => all + value, 0);
 new ResizeObserver(() => {
   if (state.board === null) return;
   if (state.extra.length && boardColumns(boardBlocks({}, state.extra).length) !== renderedColumns) showSelection();
-  else fitBoard();
+  else {
+    fitBoard();
+    fillBoard();
+  }
 }).observe(panel);
 
 // ---------- a board of several stops (#163) ----------
