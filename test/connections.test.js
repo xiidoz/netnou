@@ -159,6 +159,8 @@ test('a connection\'s row: the way with the delays as flags and the sign, the ti
 test('without a delay reported a question mark while others have one, on time and early as they are; direct, now, and beyond the hour no minutes', () => {
   const live = html(journeyLists(answer([DIRECT]), drawing()));
   assert.ok(live.includes('<span class="flag" data-delay="none">?</span>'), live);
+  // (one of two digits or more takes more room)
+  assert.match(html(journeysBoard(answer([connection(ride('S1', 'suburban', '14:10', '14:25', { late: 12 }))]), drawing())), /<span class="flag wide" data-delay="severe">\+12<\/span>/);
   assert.ok(live.includes('RE 29, no delay reported. Leaves 14:10, arrives 14:25, 15 minutes, direct. In 33 minutes.'), live);
   assert.ok(!html(journeyLists(answer([DIRECT]), drawing({ live: false }))).includes('flag'));
   assert.ok(html(journeyLists(answer([connection(ride('U1', 'subway', '13:50', '13:58', { late: -2 }))]), drawing())).includes('U1 running 2 minutes early.'));
@@ -217,6 +219,11 @@ test('the band at the foot of a stop\'s details has two buttons, to it and from 
 test('a list asked for with other minutes, another pace or another longest walk is not shown as what the head says: quiet while the new one comes, not at all without a connection; and where the server has too many questions, that', () => {
   const waiting = html(journeyLists(answer([DIRECT]), drawing({ waiting: true })));
   assert.ok(waiting.startsWith('<ul class="rows journeys waiting" aria-busy="true"><li>'), waiting.slice(0, 80));
+  // (all of them gone while the server has no time: why there are none, before the way to the later ones; not while some are there)
+  const none = drawing({ busy: 'again', now: T('15:00') });
+  assert.equal(html(journeyLists(answer([DIRECT], { later: T('14:11') }), none)), '<p class="panel-empty busy">Lots of people are searching right now. Trying again shortly …</p><div class="later-row"><button type="button" class="later" data-focus="later">Later connections</button></div>');
+  assert.equal(html(journeyLists(answer([DIRECT], { later: T('14:11') }), { ...none, laterBusy: true })).match(/panel-empty busy/g).length, 1);
+  assert.ok(!html(journeyLists(answer([DIRECT], { later: T('14:11') }), drawing({ busy: 'again' }))).includes('busy'));
   const busy = html(journeyLists(answer([DIRECT]), drawing({ waiting: true, busy: 'again' })));
   assert.ok(busy.startsWith('<p class="panel-empty busy">Lots of people are searching right now. Trying again shortly …</p><ul'), busy.slice(0, 160));
   assert.deepEqual(journeyLists(answer([DIRECT]), drawing({ waiting: true, lost: true })), []);

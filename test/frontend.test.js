@@ -863,7 +863,7 @@ test('while the server has too many questions for connections, the page asks aga
   // (a list that is there goes on being asked for as ever after that, and a board, which has no button: nobody stands at a wall)
   assert.match(app, /const pause = selection\.busy \? BUSY_MS\[selection\.busy - 1\] \?\? \(selection\.data \|\| asksOn\(\) \? JOURNEYS_REFRESH_MS : undefined\) : /);
   // (and the delays of what it shows meanwhile grey after a while, as without a connection, but it does not say it is offline)
-  assert.match(app, /panel\.classList\.toggle\('stale', stage === 1 \|\| busyLong\(state\.selection\)\);/);
+  assert.match(app, /panel\.classList\.toggle\('stale', stage === 1 \|\| old\);/);
   // (an answer ends it, and the button begins anew)
   assert.match(app, /selection\.loaded = true;\s*delete selection\.busy;/);
 });
@@ -1608,10 +1608,10 @@ test('a board that fills the screen has a gear of its own, which opens the same 
   assert.equal(css.match(/\.board-gear \{[^}]*display: grid/g).length, 1);
   // (the box is out of sight with the card it hangs at: not here, where it is below this gear, also on a narrow phone, with its tip at it)
   assert.match(css, /:root\[data-board="alone"\] \.bubble \{[^}]*position: fixed;[^}]*visibility: visible;/);
-  assert.match(css, /:root\[data-board="alone"\]:not\(\[data-display\]\) \.panel\.boardable \.board-head h2 \{ padding-inline-end: 166px; \}/);
+  assert.match(css, /:root\[data-board="alone"\]:not\(\[data-display\]\) \.panel \.panel-head\.board-head h2 \{ padding-inline-end: 166px; \}/);
   // (on a screen on end the name is below the four of them, with all of the width, as beside them a phone has room for a word)
-  assert.match(css, /@media \(orientation: landscape\) \{ :root\[data-board="alone"\]:not\(\[data-display\]\) \.panel\.boardable \.board-head h2 \{ padding-inline-end: 166px; \} \}/);
-  assert.match(css, /:root\[data-board="alone"\]:not\(\[data-display="fixed"\]\) \.panel \.panel-head\.board-head:not\(\.columns\) \{ padding-top: max\(0\.6em, 46px\); \}\s*:root\[data-board="alone"\]:not\(\[data-display="fixed"\]\) \.panel\.boardable \.board-head h2 \{ padding-inline-end: 0; \}/);
+  assert.match(css, /@media \(orientation: landscape\) \{ :root\[data-board="alone"\]:not\(\[data-display\]\) \.panel \.panel-head\.board-head h2 \{ padding-inline-end: 166px; \} \}/);
+  assert.match(css, /:root\[data-board="alone"\]:not\(\[data-display="fixed"\]\) \.panel \.panel-head\.board-head:not\(\.columns\) \{ padding-top: max\(0\.6em, 46px\); \}\s*:root\[data-board="alone"\]:not\(\[data-display="fixed"\]\) \.panel \.panel-head\.board-head h2 \{ padding-inline-end: 0; \}/);
   // (the grip at the top of a phone's board keeps clear of it: 64 px wide, its end where a finger's room for the gear begins)
   assert.match(css, /:root\[data-board="alone"\]:not\(\[data-display\]\) \.handle \{ inset-inline-start: min\(50% - 32px, 100% - 242px - var\(--safe-end\)\); \}/);
   // (a second press on it closes them, a touch beside them as well; Escape and that bring the keyboard back to it)
@@ -1953,7 +1953,8 @@ test('long without an answer, the details show their delays grey for as long as 
   assert.match(app, /const STALE_S = 120;/);
   assert.match(app, /return now\(\) - shownAt\(selection\) >= STALE_S \? 1 : 0;/);
   // (as the delays turn grey, a screen reader hears it once, however the details come to be drawn anew then)
-  assert.match(app, /if \(stage > \(state\.selection\.stage \?\? 0\)\) say\(lostSince\(\)\);/);
+  // (and as those of connections the server has no time for do, #438)
+  assert.match(app, /const old = busyLong\(state\.selection\);\s*if \(stage > \(state\.selection\.stage \?\? 0\) \|\| \(old && !state\.selection\.old\)\) say\(lostSince\(\) \?\? ''\);\s*state\.selection\.stage = stage;\s*state\.selection\.old = old;/);
   assert.match(app, /let shown = data;/);
   assert.doesNotMatch(app, /SCHEDULE_S|byTimetable|offlineSchedule|heardAt/);
   // the note gives the time of what the details show, true whether or not the page saw the connection go: their own last
@@ -3691,8 +3692,14 @@ test('the small print of a board of connections is never too small to read, and 
   // (where the small print is at its least, what is larger in it is so by less)
   assert.match(rule('.conns .first'), /font-size: min\(1\.29em, 1\.1em \+ 5 \* \(1em - 12px\)\);/);
   // (its head has neither jumped nor been cut as the answer comes; a long word breaks rather than being cut)
-  assert.match(rule('.panel .panel-head.board-head h2'), /grid-area: title; font-size: 1\.3em; overflow-wrap: anywhere;/);
-  assert.match(rule('.panel.boardable .board-head h2'), /^\.panel\.boardable \.board-head h2 \{ padding-inline-end: 122px; \}/);
+  assert.match(rule('.panel .panel-head.board-head h2'), /grid-area: title; padding-inline-end: 122px; font-size: 1\.3em; overflow-wrap: anywhere;/);
+  // (nor its name wraps anew once the buttons beside it are there, or the walk from home on a wall)
+  assert.doesNotMatch(css, /\.boardable \.board-head h2/);
+  assert.match(withoutComments(read('app.js')), /return journeysBoardHeadNow\(\{ from: start, to: goal, home: HOME \?\? 0 \}\);/);
+  // (a delay of two digits or more is wider than the room up to what follows: clear of the walk, and of the sign)
+  assert.match(rule('.conns .ride:has(.flag.wide)'), /margin-inline-end: max\(0\.2em, 21px - 0\.81em\);/);
+  assert.match(rule('.conns .step:is(:has(.sign), :last-child) .ride:has(.flag.wide)'), /margin-inline-end: max\(0\.85em, 21px - 0\.16em\);/);
+  assert.match(rule('.conns .minutes .in'), /font-size: max\(12px, 0\.7em\);/);
   assert.match(rule('.board-head .sub .walk'), /white-space: nowrap;/);
   // (narrow, a row's way has the room its own minutes leave, not that of the longest on the board, so that no walk goes that has room)
   const narrow = /@container rows \(max-width: 25\.2em\) \{\n([\s\S]*?)\n\}/.exec(css.slice(css.indexOf('.conns .way')))?.[1] ?? '';

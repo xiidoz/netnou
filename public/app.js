@@ -7776,13 +7776,15 @@ function showSelection(first = false) {
   const stage = staleness();
   // (whether delays come in as the details are drawn while they answer: what they keep once they do not, delaysLive)
   if (!heldShown(state.selection)) state.selection.liveAt = realtimeState() === 'live';
-  if (stage > (state.selection.stage ?? 0)) say(lostSince());
+  // (and the delays of connections the server has had no time for since, which is no lost connection)
+  const old = busyLong(state.selection);
+  if (stage > (state.selection.stage ?? 0) || (old && !state.selection.old)) say(lostSince() ?? '');
   state.selection.stage = stage;
+  state.selection.old = old;
   state.selection.drawnAt = now();
   // (whether the note says that the delays shown are not current: drawn anew where that changes, tickTimes)
   state.selection.delaysShown = stage === 1 && showsDelays(state.selection);
-  // (and the delays of connections the server has had no time for since, which is no lost connection)
-  panel.classList.toggle('stale', stage === 1 || busyLong(state.selection));
+  panel.classList.toggle('stale', stage === 1 || old);
   let shown = data;
   if (ofJourney(state.selection)) shown = fromHere(state.selection);
   if (ofJourney(state.selection) && state.selection.mine) {
@@ -8307,7 +8309,7 @@ function focusRetry() {
  */
 function failedHead(selection) {
   const { type, hint, line, at, start, goal, failing } = selection;
-  if (type === 'journeys' && state.board !== null) return journeysBoardHeadNow({ from: start, to: goal, home: 0 });
+  if (type === 'journeys' && state.board !== null) return journeysBoardHeadNow({ from: start, to: goal, home: HOME ?? 0 });
   if (type === 'journeys') return toDom(journeysHead({ from: start, to: goal, place: placeOf(selection) }, journeysContext()));
   // (one connection at its address: between which stops, once it is known that it does not come; its times are its heading)
   if (type === 'connection' && failing) return toDom(panelHeadOf(t('journeys.to', { stop: goal.name }), el('p', { class: 'facts', text: t('board.from', { stop: start.name }) })));

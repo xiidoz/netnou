@@ -944,7 +944,7 @@ function journeyParts(connection, context, { unseen = false, far = false } = {})
     const minutes = Math.round((depDelay ?? 0) / 60);
     const said = minutes > 0 ? t('journeys.lateSaid', { line, count: minutes }) : minutes < 0 ? t('journeys.earlySaid', { line, count: -minutes }) : flag ? [line, t('departures.noDelay')].join(commaOf(lang)) : line;
     return {
-      shown: [h('span', { class: 'ride' }, lineBadge(leg.line, leg.mode, context, both), flag ? h('span', { class: 'flag', 'data-delay': flag.color }, flag.text) : null),
+      shown: [h('span', { class: 'ride' }, lineBadge(leg.line, leg.mode, context, both), flag ? h('span', { class: flag.text.length > 2 ? 'flag wide' : 'flag', 'data-delay': flag.color }, flag.text) : null),
         late.has(k) ? iconOf(mdiAlert, { class: 'icon sign', 'data-said': t('journeys.onlyLate') }) : null],
       said: late.has(k) ? [said, t('journeys.onlyLate')].join(commaOf(lang)) : said,
       leg,
@@ -1037,14 +1037,16 @@ export function journeyLists(data, context) {
   const list = (part) => h('ul', context.waiting ? { class: 'rows journeys waiting', 'aria-busy': 'true' } : { class: 'rows journeys' }, part);
   const days = byDay(shown, rows, context);
   if (onFoot) days[0].rows.unshift(onFoot);
-  const lists = [context.waiting && context.busy ? crowded(context.busy === 'again') : null,
+  // (why it is so quiet: there are others now, or all have left meanwhile)
+  const busy = context.busy && (context.waiting || (!rows.length && data.later !== null)) ? crowded(context.busy === 'again') : null;
+  const lists = [busy,
     ...days.filter((one) => one.rows.length).flatMap((one) => [one.name ? h('h2', { class: 'rows-head day-head' }, one.name) : null, list(one.rows)])].filter(Boolean);
   if (context.lost) return [...lists, h('p', { class: 'panel-empty when-back' }, t('journeys.whenBack'))];
   if (!rows.length && data.later === null) {
     return [...lists, h('p', { class: 'panel-empty none' }, t('journeys.none', { stop: data.to.name })), h('button', { type: 'button', class: 'retry', 'data-focus': 'other' }, t('journeys.other'))];
   }
   if (data.later === null) return lists;
-  return [...lists, ...(context.laterBusy ? [crowded(false)] : []), h('div', { class: 'later-row' }, h('button', { type: 'button', class: 'later', 'data-focus': 'later', 'aria-busy': context.loadingLater ? 'true' : null }, context.loadingLater ? t('panel.loading') : t('journeys.later')))];
+  return [...lists, ...(context.laterBusy && !busy ? [crowded(false)] : []), h('div', { class: 'later-row' }, h('button', { type: 'button', class: 'later', 'data-focus': 'later', 'aria-busy': context.loadingLater ? 'true' : null }, context.loadingLater ? t('panel.loading') : t('journeys.later')))];
 }
 
 // ---------- the list as a board (#438) ----------

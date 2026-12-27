@@ -2236,7 +2236,7 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
   :root[data-board="alone"]:not([data-display="fixed"]) .panel .panel-head.board-head { padding-top: max(0.6em, 28px); }
   /* (and below the four buttons, with all of the width: beside them a phone has room for little more than a word) */
   :root[data-board="alone"]:not([data-display="fixed"]) .panel .panel-head.board-head:not(.columns) { padding-top: max(0.6em, 46px); }
-  :root[data-board="alone"]:not([data-display="fixed"]) .panel.boardable .board-head h2 { padding-inline-end: 0; }
+  :root[data-board="alone"]:not([data-display="fixed"]) .panel .panel-head.board-head h2 { padding-inline-end: 0; }
 }
 /* (and a board's grip at its edge on a screen on its side, 44 px wide for a finger: 10 px over the map, clear of its
    buttons, the rest over the board, whose rows are no buttons; its pill stays on the edge, right to left as well, and
@@ -2307,9 +2307,9 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
   padding: 0.6em 0.9em 0.3em;
   border-bottom: 0;
 }
-.panel .panel-head.board-head h2 { grid-area: title; font-size: 1.3em; overflow-wrap: anywhere; }
-.panel.boardable .board-head h2 { padding-inline-end: 122px; }
-@media (orientation: landscape) { :root[data-board="alone"]:not([data-display]) .panel.boardable .board-head h2 { padding-inline-end: 166px; } }
+/* (with the room for its buttons also before they are there, so that a long name does not wrap anew with the first answer) */
+.panel .panel-head.board-head h2 { grid-area: title; padding-inline-end: 122px; font-size: 1.3em; overflow-wrap: anywhere; }
+@media (orientation: landscape) { :root[data-board="alone"]:not([data-display]) .panel .panel-head.board-head h2 { padding-inline-end: 166px; } }
 .board-head .sub { grid-area: sub; margin: 0.1em 0 0; font-size: max(13px, 0.6em); }
 .board-head .sub .walk { white-space: nowrap; }
 .board-clock { grid-area: clock; margin: 0; font-size: 1.3em; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; }
@@ -2329,7 +2329,7 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
 /* (its own line height, so that badges on two lines of it keep apart) */
 .board-lines .badge { font-size: 1em; line-height: 1.25; }
 .board-lines .arrow { margin-inline-end: 0.1em; }
-:root[data-display="fixed"] .panel.boardable .board-head h2 { padding-inline-end: 0; }
+:root[data-display="fixed"] .panel .panel-head.board-head h2 { padding-inline-end: 0; }
 
 /* The departures: one grid for all rows, so that the parts of a row begin
    at the same place in each (subgrid): the line, where it goes, a platform,
@@ -2546,6 +2546,9 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
 .conns .ride { position: relative; display: inline-flex; }
 /* (the flag at the badge's shoulder: over the arrow after it, with room of its own where a sign or nothing follows) */
 .conns .step:is(:has(.sign), :last-child) .ride:has(.flag) { margin-inline-end: 0.72em; }
+/* (a delay of two digits or more reaches further than the arrow: clear of the walk after it, or of the sign) */
+.conns .ride:has(.flag.wide) { margin-inline-end: max(0.2em, 21px - 0.81em); }
+.conns .step:is(:has(.sign), :last-child) .ride:has(.flag.wide) { margin-inline-end: max(0.85em, 21px - 0.16em); }
 .conns .flag { position: absolute; top: -0.62em; inset-inline-start: calc(100% - 0.45em); padding: 0 0.26em; border: 0.06em solid var(--letters); border-radius: 0.3em; background: var(--delay-none); color: var(--letters); font-size: max(10.5px, 0.5em); font-weight: 700; line-height: 1.35; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .conns .flag[data-delay="early"] { background: var(--delay-early); }
 .conns .flag[data-delay="ok"] { background: var(--delay-ok); }
@@ -2559,7 +2562,7 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
 .conns .long { margin-inline-start: 0.5em; color: var(--text-muted); font-size: max(12px, 0.66em); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .conns .beside { display: none; }
 .conns .minutes { min-width: 4.4em; margin-inline-start: 0.5em; text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.conns .minutes .in { color: var(--text-muted); font-size: 0.7em; font-weight: 400; }
+.conns .minutes .in { color: var(--text-muted); font-size: max(12px, 0.7em); font-weight: 400; }
 .conns .minutes .sign { width: 0.8em; height: 0.8em; margin-inline: 0 0.3em; vertical-align: -0.06em; }
 .conns .minutes.tight { color: var(--delay-severe-text); }
 .conns .small { grid-column: 1 / -1; color: var(--text-muted); font-size: max(12px, 0.58em); line-height: 1.42; font-variant-numeric: tabular-nums; }
