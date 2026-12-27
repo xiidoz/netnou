@@ -144,7 +144,7 @@ Page (`public/`):
 | `footpaths.js` | the shortest ways on foot in a network of footpaths (`FootNetwork`), for the server and the page, and for the page the walks from where its visitor is (`WalksFrom`); loaded with the first connections from there |
 | `nearby.js` | the stations the search suggests near the map before anything is typed (#257): stations close together as one place, the biggest places near the map or the busiest towns in view; for the page and the server |
 | `search-worker.js` | the thread that loads the list of stops, lines and towns and searches it |
-| `strands.js` | the ways of several connections on the map (#438): where kinds of transport share their way, side by side (`layOut`); loaded with the first list of connections |
+| `strands.js` | the ways of several connections on the map (#438): where kinds of transport share their way, side by side (`layOut`), and where the names of the lines go on them (`placeLabels`); loaded with the first list of connections |
 | `i18n.js`, `locales/`, `languages.js` | texts in the visitor's language, and the list of languages behind the gear (#392); see [translating.md](translating.md) |
 | `first.js` | what is settled before the page is drawn: light or dark, by the visitor's choice or else the scheme of the device, whether the header card shows at once and in which language, and where the instance is (the base of the page) |
 | `sw.js`, `manifest.webmanifest`, `icons/` | installable app and offline start |
@@ -1163,6 +1163,28 @@ otherwise a server would load a file written by older code:
   how far the nearest of these is. Where no
   stop is as near as that, or the position is a rough one, the question says
   so and lists the nearest stops to choose from.
+- **The ways of a list** ([#438](https://github.com/xiidoz/netnou/issues/438)).
+  The map shows the ways of all connections of a list, or of those a board
+  beside it has rows for (`connectionsOnMap`). The list comes without them:
+  the page asks `/api/ways` for up to eight connections at a time by their
+  rides, once the list is there, and keeps the answers for an hour, as the
+  connections of the next minutes mostly take the same ways (`askWays`,
+  `waysShown`). Without an answer the list and its board work as before.
+  A way that several rides take is drawn once. Where kinds of transport share
+  their tracks each has a strand of its own beside the others, as wide on the
+  screen at any zoom; two ways count as together up to 250 m apart, and closer
+  in each goes over to its own tracks (`layOut` in `strands.js`, worked out
+  once for a list, `strand` for a zoom). Each line has its name on its way
+  once, in the badge of the rows, which is square where a vehicle is round;
+  one that has no room clear of the cards, the open stops and the other names
+  is left out until there is some, and one that has a place keeps it while the
+  map moves (`placeLabels`). The vehicles of the next connection have the
+  ring, those of the others are at full strength, all else is faded, as beside
+  one open connection. The map goes to the ways as the list or the board
+  opens, as the edge of the board is let go, and when a new way is out of
+  sight (`fitList`). Once the rider has moved the map or had it follow their
+  position, it stays where it is (`keepMap`) until the list or the board is
+  opened anew.
 - **An open connection** ([#430](https://github.com/xiidoz/netnou/issues/430)).
   A connection of the list opens with all its rides, as details at an address
   of their own (`connectionHead`, `connectionTimeline`): the stops where one
@@ -1252,7 +1274,10 @@ otherwise a server would load a file written by older code:
   before the first old one (`boardNeeds`): a late train that has made up time
   leaves earlier than it is held with. On a wall the address keeps what it was
   set up with, its board, its lines and its section of the map, also while its
-  stop is gone or the server does not answer (`boardOfWall`).
+  stop is gone or the server does not answer (`boardOfWall`). With connections
+  it has a section only where the rider had moved the map before
+  (`displaySearch`): else the map of the wall goes to their ways, on a screen
+  of any size, and the address says nothing of it.
 - **The walk from home.** A screen on a wall does not know where it hangs,
   and its address may be passed on, so `home=` holds only the minutes to the
   stop. They count as the walk before each connection (`fromHome`): in when
