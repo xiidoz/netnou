@@ -722,7 +722,7 @@ test('the timeline of a connection: its rail goes on beside a platform below the
 test('the map draws every ride and walk of an open connection, rings its vehicles, and shows the whole of it once, as it does a line (#430)', () => {
   const app = withoutComments(read('app.js'));
   assert.match(app, /const way = connectionWay\(shown\);\s*way\.rides\.forEach\(ride\);\s*walks\.push\(\.\.\.way\.walks\.map\(\(points\) => \(\{ points \}\)\)\);/);
-  assert.match(app, /drawJoins\(\(route\?\.walks \?\? \[\]\)\.map\(\(walk\) => walkLine\(walk, zoom, big, project\)\)\);/);
+  assert.match(app, /drawJoins\(\(route\?\.walks \?\? \[\]\)\.map\(\(walk\) => walkLine\(walk, zoom, big, project\)\), larger\);/);
   assert.match(app, /const chosenIds = chosenTrips\(selection\);\s*const isChosen = \(v\) => chosenIds\.includes\(v\.id\);/);
   assert.match(app, /if \(!selection\?\.fit \|\| !data\.rides\) return;\s*selection\.fit = false;\s*fitPoints\(wholeWay\(data\), glideNow\(\)\);/);
   assert.match(app, /const glideNow = \(\) => \(map\.isStyleLoaded\(\) \? \{\} : \{ duration: 0 \}\);/);
@@ -790,11 +790,11 @@ test('the lines of a list are named on their ways as in its rows, clear of the c
     ctx: { measureText: (text) => ({ width: 7 * text.length }) }, map: { getContainer: () => ({ ...node(rect(500, 0, 900, 800)), querySelector: () => node(rect(500, 780, 300, 20)) }), getBearing: () => 90, on() {} }, viewSize: { x: 900, y: 800 },
     badgeText: panel.badgeText, drawing: () => ({ t: (key) => ({ 'badge.kind.tram': 'Tram', 'badge.kind.bus': 'Bus' })[key] }), $: () => node(rect(512, 12, 420, 200)), panel: node(rect(0, 0, 0, 0), true), mapButtonBoxes: () => [rect(1350, 600, 40, 80)],
     RING_GAP: 5, RING_WIDTH: 2.5, NAME_HEIGHT: 16, nameWidth: (name) => 6 * name.length, pointsAt: (onMap, { id }) => [id, 0, id, 9], Math, Map, state: { position: null }, placeNames,
-    placeNamesOnWays: (labels, at, view, before) => { asked.push({ labels, at, view, before }); return new Map([['tram 4', { x: 100, y: 300 }]]); },
+    placeNamesOnWays: (labels, at, view, before) => { asked.push({ labels, at, view, before }); return new Map([['tram 4', { x: 100, y: 300, way: ways[0] }]]); },
   };
-  const { namesOnWays, coveredBoxes } = vm.runInNewContext(`${part('/** What lies on the map', '\n/** Draws the names of lines')}\n({ namesOnWays, coveredBoxes });`, context);
   const ways = [{ id: 0 }, { id: 1 }, { id: 2 }];
-  const onMap = { ways, laid: { anchor: [49, 11] }, lines: [{ line: '4', mode: 'tram', both: true, ways: [ways[2], ways[0]], connection: 'first' }, { line: 'RE1', mode: 'regional', both: false, ways: [ways[1]] }] };
+  const { namesOnWays, coveredBoxes } = vm.runInNewContext(`${part('/** What lies on the map', '\n/** Draws the names of lines')}\n({ namesOnWays, coveredBoxes });`, context);
+  const onMap = { ways, connections: ['first', 'second', 'third'], laid: { anchor: [49, 11] }, lines: [{ line: '4', mode: 'tram', both: true, ways: [ways[2], ways[0]], connections: ['second', 'third'] }, { line: 'RE1', mode: 'regional', both: false, ways: [ways[1]], connections: ['third'] }] };
   const open = [{ x: 200, y: 300, w: 30, h: 16, name: 'Start', open: true, space: 9 }], marks = [{ x: 400, y: 300, w: 20, h: 16, ringed: true }, { x: 500, y: 300, w: 20, h: 16 }];
   const covered = coveredBoxes();
   const drawn = namesOnWays(onMap, 12, () => [40, 50], open, marks, covered);
@@ -808,7 +808,8 @@ test('the lines of a list are named on their ways as in its rows, clear of the c
   assert.equal(view.taken.length, 3);
   assert.deepEqual(plain(view.taken[1]), [200 + 15 + 9 - 2, 292, 5 * 6 + 4, 16]);
   assert.equal(before, undefined);
-  assert.deepEqual(plain(drawn), [{ x: 100, y: 300, w: 60, h: 24, text: 'Tram 4', mode: 'tram', connection: 'first' }]);
+  // (with the connection that takes the way it is on, not another of the line)
+  assert.deepEqual(plain(drawn), [{ x: 100, y: 300, w: 60, h: 24, text: 'Tram 4', mode: 'tram', connection: 'third', size: 1 }]);
   // (nor of where the visitor is; and where the name of an open stop goes to the left, of that)
   context.state.position = { lat: 49, lon: 11 };
   namesOnWays({ ...onMap, names: undefined }, 12, () => [840, 50], [{ ...open[0], x: 860 }], marks, covered);
@@ -817,7 +818,17 @@ test('the lines of a list are named on their ways as in its rows, clear of the c
   context.state.position = null;
   // (read from afar all of it larger)
   namesOnWays({ ...onMap, size: 2 }, 12, () => [40, 50], open, marks, covered);
-  assert.deepEqual(plain(asked.at(-1).labels.map(({ w, h }) => [w, h])), [[6 * 7 + 28 + 8, 48], [21 + 28 + 8, 48]].map(([w, h], i) => [i ? Math.max(w, 60 + 8) : w, h]));
+  assert.deepEqual(plain(asked.at(-1).labels.map(({ w, h }) => [w, h])), [[2 * (6 * 7 + 14 + 4), 48], [2 * (21 + 14 + 4), 48]]);
+  // (those of the next connection as large as ever and on its way, the others smaller; all alike where it has none here, or all are its own)
+  const sized = (...connections) => {
+    const lines = onMap.lines.map((line, i) => ({ ...line, connections: connections[i] }));
+    namesOnWays({ ...onMap, lines }, 12, () => [40, 50], open, marks, covered);
+    return plain(asked.at(-1).labels.map(({ h, lines: on }) => [h, on.map(({ first }) => first)]));
+  };
+  assert.deepEqual(sized(['second', 'first'], ['second']), [[24, [false, true]], [24 * 0.85, [false]]]);
+  assert.deepEqual(sized(['second', 'third'], ['first']), [[24 * 0.85, [false, false]], [24, [true]]]);
+  assert.deepEqual(sized(['first', 'first'], ['first']).map(([h]) => h), [24, 24]);
+  assert.deepEqual(sized(['second', 'third'], ['third']).map(([h]) => h), [24, 24]);
   asked.splice(1);
   // (each frame from where they were in the one before; none before the ways are laid out)
   namesOnWays(onMap, 12, () => [40, 50], open, marks, covered);
@@ -825,7 +836,47 @@ test('the lines of a list are named on their ways as in its rows, clear of the c
   assert.deepEqual(plain(namesOnWays({ ...onMap, laid: null }, 12, () => [0, 0], [], [], [])), []);
   // (the names of stops give way to them, the faded vehicles lie under them, the others and the one a pointer rests on over them)
   const code = withoutComments(read('app.js'));
-  assert.match(code, /const wayNames = selection\?\.type === 'journeys' && selection\.onMap \? namesOnWays\(selection\.onMap, zoom, project, open, marks, covered\) : \[\];[\s\S]*?placeNames\(stopNames, \[\.\.\.obstacles, \.\.\.wayNames\.map\([\s\S]*?for \(const v of state\.drawList\)[\s\S]*?if \(!labeled\) drawWayNames\(wayNames\);\s*for \(const \{ x, y, dot \} of chosenDots\)[\s\S]*?const standOut = \(\) => \{[^}]*?if \(labeled && faded\) drawWayNames\(wayNames\);\s*faded = false;/);
+  assert.match(code, /const wayNames = selection\?\.type === 'journeys' && selection\.onMap \? namesOnWays\(selection\.onMap, zoom, project, open, marks, covered\) : \[\];[\s\S]*?placeNames\(stopNames, \[\.\.\.obstacles, \.\.\.wayNames\.map\([\s\S]*?for \(const v of state\.drawList\)[\s\S]*?if \(!labeled\) overFaded\(\);\s*for \(const \{ x, y, dot \} of chosenDots\)[\s\S]*?const standOut = \(\) => \{[^}]*?overFaded\(\);\s*faded = false;/);
+});
+
+test('where one gets on, changes and gets off lies over the faded vehicles, with its name, as the names of the lines do, and under those that stand out (#438)', () => {
+  const code = withoutComments(read('app.js'));
+  const drawing = code.slice(code.indexOf('function draw() {'));
+  // (with a connection or a list of them open; with anything else, and while none is faded, under all vehicles as ever)
+  assert.match(drawing, /const raised = \[\];\s*const paint = \(one\) => \(ofJourney\(selection\) \? raised\.push\(one\) : one\(\)\);/);
+  assert.match(drawing, /const overFaded = \(\) => \{\s*ctx\.save\(\);\s*ctx\.globalAlpha = 1;\s*for \(const one of raised\.splice\(0\)\) one\(\);\s*ctx\.restore\(\);\s*\};/);
+  assert.match(drawing, /const own = standingOut\(selection, time\);[\s\S]*?if \(!own\) overFaded\(\);[\s\S]*?for \(const v of state\.drawList\)/);
+  // (the dots, the marks with a ring, the two ends, and the names)
+  assert.match(drawing, /paint\(\(\) => stopDot\(x, y, ride\.mode, larger\)\);/);
+  assert.match(drawing, /if \(mark\.ringed\) paint\(drawMark\);\s*else drawMark\(\);/);
+  assert.match(drawing, /if \(mark\.open \|\| mark\.ringed\) paint\(\(\) => writeName\(mark, lefts\[i\]\)\);\s*else writeName\(mark, lefts\[i\]\);/);
+  assert.match(drawing, /paint\(\(\) => drawWayNames\(wayNames\)\);/);
+  // (a tap there takes what is seen: the stop before a faded vehicle under it, and a vehicle that stands out before both)
+  const { layerOf } = vm.runInNewContext(`${part('const layerOf = ', '\n\n/**')}\n({ layerOf });`);
+  const [over, line, raised, faded, stop] = [{ over: true, vehicle: {} }, { line: 'S1' }, { raised: true, station: {} }, { vehicle: {} }, { station: {} }].map(layerOf);
+  assert.ok(over < line && line < raised && raised < faded && faded < stop);
+  assert.match(code, /!\(under && \(hit\.over \|\| hit\.above \|\| hit\.line \|\| hit\.raised\)\)/);
+});
+
+test('beside a board the walks, the stops and the two ends are larger with the ways (#438)', () => {
+  const drawn = [];
+  const ctx = { beginPath() {}, moveTo() {}, lineTo() {}, stroke() { drawn.push([ctx.lineWidth, ctx.dash]); }, fill() {}, setLineDash(dash) { if (dash.length) ctx.dash = Array.from(dash); }, arc: (x, y, r) => drawn.push(r) };
+  const { drawJoins, stopDot } = vm.runInNewContext(`${part('function drawJoins(', '\n/**')}\n${part('function stopDot(', '\n/**')}\n({ drawJoins, stopDot });`, { ctx, colors: { mode: {} } });
+  drawJoins([[{ x: 0, y: 0 }, { x: 1, y: 1 }]]);
+  drawJoins([[{ x: 0, y: 0 }, { x: 1, y: 1 }]], 2);
+  assert.deepEqual(drawn.splice(0), [[2, [3, 4]], [4, [6, 8]]]);
+  stopDot(0, 0, 'bus', 1);
+  stopDot(0, 0, 'bus', 2);
+  assert.deepEqual(drawn.map((one) => (Array.isArray(one) ? one[0] : one)), [3.5, 2, 7, 4]);
+  const code = withoutComments(read('app.js'));
+  assert.match(code, /const larger = \(selection\?\.type === 'journeys' && selection\.onMap\?\.size\) \|\| 1;/);
+  assert.match(code, /drawJoins\(\(route\?\.walks \?\? \[\]\)\.map\(\(walk\) => walkLine\(walk, zoom, big, project\)\), larger\);/);
+});
+
+test('a pointer that rests on the name of a line is told which connection it opens, but not on a board, where it opens none (#438)', () => {
+  const code = withoutComments(read('app.js'));
+  assert.match(code, /const opens = Boolean\(hit\) && !\(hit\.line && state\.board !== null\);\s*map\.getContainer\(\)\.classList\.toggle\('clickable', opens\);/);
+  assert.match(code, /tooltip\.hidden = !opens \|\| !hovering\.matches \|\| Boolean\(hit\.named && !hit\.line\);\s*if \(tooltip\.hidden\) return;\s*tooltip\.textContent = hit\.line \? aimName\(hit\) : hit\.vehicle \? vehicleSummary\(hit\.vehicle\) : hit\.station\.name;/);
 });
 
 test('the names of the lines come once the map is on the ways, spread out for where it stops, not for where it came from (#438)', () => {
@@ -878,7 +929,6 @@ test('the name of a line on the map opens the next connection with it, over the 
   const code = withoutComments(read('app.js'));
   assert.match(code, /nameHits\.push\(\.\.\.wayNames\.map\(\(\{ x, y, w, h, text, connection \}\) => \(\{ x, y, r: 0, box: \[x - w \/ 2, y - h \/ 2, w, h\], line: text, connection, named: true \}\)\)\);/);
   // (what a mouse can press on; what the keyboard hears of it is the connection it opens)
-  assert.match(code, /toggle\('clickable', !!hit && !\(hit\.line && state\.board !== null\)\);/);
   assert.match(code, /if \(hit\.line\) return state\.board === null \? connectionTitleOf\(\{ \.\.\.state\.selection\.data, connection: hit\.connection \}, drawing\(\)\) : hit\.line;/);
   assert.match(code, /cross\.opened = hit\.line \? null : \{/);
 });

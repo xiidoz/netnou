@@ -481,8 +481,11 @@ test('the ways of all connections of a list are each there once, with their walk
   const [tram4, bus4] = [{ legs: [named('4', 'tram', 'x_20261116')] }, { legs: [named('4', 'bus', 'y_20261116')] }];
   const one = () => ({ rides: [tram], walks: [null, null] });
   assert.deepEqual([waysShown({ from: start, to: goal }, [tram4], one).lines[0].both, waysShown({ from: start, to: goal }, [tram4], one, [tram4, bus4]).lines[0].both], [false, true]);
-  // (of each line the first connection that takes it, and of the first connection its ways)
-  assert.deepEqual(waysShown({ from: start, to: goal }, [tram4, bus4, tram4], one).lines.map(({ connection }) => connection), [tram4, bus4]);
+  // (of each line the first connection that takes it there on each of its ways, and of the first connection its ways)
+  assert.deepEqual(waysShown({ from: start, to: goal }, [tram4, bus4, tram4], one).lines.map(({ connections }) => connections), [[tram4], [bus4]]);
+  const [there, elsewhere, again] = ['x_20261116', 'y_20261116', 'x_20261117'].map((trip) => ({ legs: [named('U3', 'subway', trip)] }));
+  const u3 = waysShown({ from: start, to: goal }, [there, elsewhere, again], (asked) => ({ rides: [asked.startsWith('x') ? tram : train], walks: [null, null] })).lines[0];
+  assert.deepEqual([u3.ways, u3.connections], [[tram, train], [there, elsewhere]]);
   assert.deepEqual([shown.next, waysShown({ from: start, to: goal }, list.slice(2), (rides) => known.get(rides)).next, waysShown({ from: start, to: goal }, [], one).next], [[tram, train], [], []]);
   assert.deepEqual(lines([named('4', 'tram', 'x_20261116'), named('RE1', 'regional', 'y_20261116')], [named('4', 'tram', 'y_20261117')], [named('4', 'tram', 'x_20261118')]), [['4', 'tram', false, 'tram,train'], ['RE1', 'regional', false, 'train']]);
   assert.deepEqual(lines([named('4', 'tram', 'x_20261116')], [named('4', 'bus', 'y_20261116')], [named('8', 'bus', 'x_20261116', { twoKinds: true })]), [['4', 'tram', true, 'tram'], ['4', 'bus', true, 'train'], ['8', 'bus', true, 'tram']]);

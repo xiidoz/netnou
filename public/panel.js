@@ -1318,8 +1318,8 @@ export function wholeWay({ from, to, place, connection, rides }) {
  * @param all the whole list, whose names in two kinds are those the badges of its rows say the kind of
  * @returns { ways, next, lines, walks: [{ points, from, to }], missing } – the ways
  *   of the rides, in the order of the list, and those of the first connection;
- *   its lines, each with its kind, its ways, what its badge says of its kind
- *   and the first connection that takes it, { line, mode, both, ways, connection }; the
+ *   its lines, each with its kind, what its badge says of that, its ways, and
+ *   of each of these the first connection that takes it there, { line, mode, both, ways, connections }; the
  *   walks, with the stop of the list one begins or ends at; and the rides of
  *   the connections to be asked for
  */
@@ -1342,8 +1342,9 @@ export function waysShown({ from, to, place }, connections, known, all = connect
       if (kind === 'ride') {
         ways.add(way.rides[ridden]);
         const name = `${mode} ${line}`;
-        if (!lines.has(name)) lines.set(name, { line, mode, both: Boolean(two) || inTwo.has(line), ways: new Set(), connection });
-        lines.get(name).ways.add(way.rides[ridden]);
+        if (!lines.has(name)) lines.set(name, { line, mode, both: Boolean(two) || inTwo.has(line), takers: new Map() });
+        const { takers } = lines.get(name);
+        if (!takers.has(way.rides[ridden])) takers.set(way.rides[ridden], connection);
         ridden += 1;
         return;
       }
@@ -1354,7 +1355,7 @@ export function waysShown({ from, to, place }, connections, known, all = connect
       walks.set(JSON.stringify(points), { points, ...(begins && !own ? { from } : {}), ...(ends ? { to } : {}) });
     });
   }
-  return { ways: [...ways], next, lines: [...lines.values()].map((line) => ({ ...line, ways: [...line.ways] })), walks: [...walks.values()], missing };
+  return { ways: [...ways], next, lines: [...lines.values()].map(({ takers, ...line }) => ({ ...line, ways: [...takers.keys()], connections: [...takers.values()] })), walks: [...walks.values()], missing };
 }
 
 /**

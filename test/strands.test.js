@@ -173,6 +173,17 @@ test('the name of a line is on its way, in the middle of what is in sight of it'
   near(middles(placed([label('a', [0, 0, 0, 400])], {}, { x: 100, y: 200, turn: -Math.PI / 2 })).a.map((v, k) => v - [300, 200][k]), 0, 5);
 });
 
+test('the name of a line of the next connection is on the way that takes, also where another of the line is longer in sight', () => {
+  const [short, long] = [[100, 100, 300, 100], [100, 300, 900, 300]];
+  const both = (first, more = {}) => ({ ...label('a', long, short), lines: [{ way: 'long', points: long, first: first === 'long' }, { way: 'short', points: short, first: first === 'short' }], ...more });
+  assert.deepEqual(['short', 'long', ''].map((first) => placed([both(first)]).get('a').way), ['short', 'long', 'long']);
+  // (and on the other where there is no room on that)
+  assert.equal(placed([both('short')], { covered: [[0, 0, 400, 200]] }).get('a').way, 'long');
+  // (also once another way is that of the next one: not on the way of a later one)
+  const before = placed([both('long')]);
+  assert.equal(placed([both('short')], {}, HERE, before).get('a').way, 'short');
+});
+
 test('names are clear of each other, of what they must not cover, and of the edges; the first has the choice', () => {
   const line = [100, 300, 900, 300];
   const taken = [[480, 290, 40, 20]];
@@ -193,6 +204,19 @@ test('names on one way are well apart where there is room, and closer only where
   assert.ok(gaps(placed(names.map((key) => label(key, [100, 300, 900, 300])))).every((gap) => gap >= 40 && gap < 60));
   const close = gaps(placed(names.map((key) => label(key, [400, 300, 580, 300]))));
   assert.ok(close.length === 2 && close.every((gap) => gap >= 3), String(close));
+});
+
+test('a name stays at one place of its street while the map zooms, however its way is simplified there', () => {
+  // (a street with a bend every 30 m, and another kind on half of it)
+  const street = Array.from({ length: 200 }, (_, i) => [30 * i, i % 2 ? 9 : 0]);
+  const laid = layOut([way('bus', ...street), way('tram', ...street.slice(0, 100))], ORDER);
+  let before;
+  // (how far east of the anchor, in metres)
+  const zoomed = Array.from({ length: 60 }, (_, i) => 0.1 * 1.02 ** i).map((scale) => {
+    before = placeLabels([{ key: 'a', w: 40, h: 20, lines: [{ way: 'a', points: laid.strand(0, scale) }] }], { x: 500, y: 300, turn: 0 }, VIEW, before);
+    return { scale, east: (before.get('a').x - 500) / scale };
+  });
+  near(zoomed.map(({ scale, east }) => (east - zoomed[0].east) * scale), 0, 1.5);
 });
 
 test('there is no name where there is no room for it, or where the way is shorter than it is', () => {

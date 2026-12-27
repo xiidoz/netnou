@@ -308,18 +308,20 @@ export function layOut(ways, order) {
 
   /** The way number k at a scale: see layOut(). */
   function strand(k, scale, size = 1) {
-    const { x, y } = lines[k];
+    const { x, y, s } = lines[k];
     const n = x.length;
     const by = beside[k];
     const points = [];
+    const along = [];
     if (!by) {
       for (let i = 0; i < n; i++) {
         const [px, py] = [x[i] * scale, y[i] * scale];
         const m = points.length;
         if (m && i < n - 1 && Math.abs(px - points[m - 2]) + Math.abs(py - points[m - 1]) < 1) continue;
         points.push(px, py);
+        along.push(s[i]);
       }
-      return points;
+      return Object.assign(points, { along });
     }
     const lanes = [];
     let lastLane = 0;
@@ -333,6 +335,7 @@ export function layOut(ways, order) {
       const reach = lane || lastLane ? ROUGH_PX * size : 1;
       if (m && i < n - 1 && Math.hypot(px - points[m - 2], py - points[m - 1]) < reach) continue;
       points.push(px, py);
+      along.push(s[i]);
       lanes.push(lane);
       lastLane = lane;
     }
@@ -346,7 +349,7 @@ export function layOut(ways, order) {
       out[2 * i] = points[2 * i] - (ey / length) * lanes[i];
       out[2 * i + 1] = points[2 * i + 1] + (ex / length) * lanes[i];
     }
-    return out;
+    return Object.assign(out, { along });
   }
   return { anchor, strand };
 }
@@ -370,21 +373,27 @@ function lengthsOf(points) {
   return sums;
 }
 
+/** How far along its way each point is, the same at every scale: in metres as strand() has it (`along`), which leaves out other points at each; else in shares of its length. */
+const alongOf = (points) => points.along ?? lengthsOf(points).map((sum, _, sums) => sum / (sums.at(-1) || 1));
+
 /**
  * Where the names of lines go on the map, each on its way: in the middle of
  * the longest part of it in sight, or as near to that as there is room, clear
  * of what must not be covered and well apart from the other names, or at least
- * clear of them. The first of them has
- * the choice. One that has a place keeps it, as the map moves and as others
- * come, for as long as it is in sight and free.
- * @param labels [{ key, w, h, lines: [{ way, points }] }]: how large the name
- *   is, and the ways of the line – what tells one from another, and its points
- *   [x, y, …] as strand() has them
+ * clear of them. The first of them has the choice. Of the ways of a line
+ * those that come first take the name where there is room on one. A name that
+ * has a place keeps it, as the map moves and as others come, for as long as it
+ * is in sight and free.
+ * @param labels [{ key, w, h, lines: [{ way, points, first }] }]: how large
+ *   the name is, and the ways of the line – what tells one from another, its
+ *   points [x, y, …] as strand() has them, and whether it is one of those that
+ *   come first
  * @param at { x, y, turn }: where the anchor of those points is on the screen, and by which angle they are turned around it
  * @param view { width, height, covered, taken }: the size of the map, the
  *   boxes [left, top, width, height] of the cards that lie on it, and of what no name is to cover
  * @param before what this has returned for the frame before
- * @returns Map key → { x, y, way, share }: the middle of the name, and which share of which way that is at; without those there is no room for
+ * @returns Map key → { x, y, way, along }: the middle of the name, and how far
+ *   along which way that is (alongOf); without those there is no room for
  */
 export function placeLabels(labels, { x: x0, y: y0, turn }, { width, height, covered, taken }, before = new Map()) {
   const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
@@ -392,7 +401,7 @@ export function placeLabels(labels, { x: x0, y: y0, turn }, { width, height, cov
   const names = [];
   const free = (x, y, w, h, boxes, apart = CLEAR_PX) => boxes.every(([left, top, across, down]) => x + w / 2 + apart <= left || x - w / 2 - apart >= left + across || y + h / 2 + apart <= top || y - h / 2 - apart >= top + down);
   const inView = (x, y, w, h) => x >= w / 2 + CLEAR_PX && x <= width - w / 2 - CLEAR_PX && y >= h / 2 + CLEAR_PX && y <= height - h / 2 - CLEAR_PX;
-  /** The place on the screen so far along a way, between the points i - 1 and i. */
+  /** The place on the screen so far along a way (by `sums`), between the points i - 1 and i. */
   const placeAt = (points, sums, far, i) => {
     const t = (far - sums[i - 1]) / (sums[i] - sums[i - 1] || 1);
     const px = points[2 * i - 2] + t * (points[2 * i] - points[2 * i - 2]);
@@ -400,34 +409,41 @@ export function placeLabels(labels, { x: x0, y: y0, turn }, { width, height, cov
     return { x: x0 + px * cos - py * sin, y: y0 + px * sin + py * cos };
   };
   const clear = ({ x, y }, { w, h }, apart = CLEAR_PX) => free(x, y, w, h, taken) && free(x, y, w, h, names, apart);
-  const put = ({ x, y }, { key, w, h }, way, share) => {
-    placed.set(key, { x, y, way, share });
+  const put = ({ x, y, way, along }, { key, w, h }) => {
+    placed.set(key, { x, y, way, along });
     names.push([x - w / 2, y - h / 2, w, h]);
   };
-  const waysOf = ({ w, lines }) => lines.map(({ way, points }) => ({ way, points, sums: lengthsOf(points) })).filter(({ sums }) => sums.at(-1) >= w);
-  // (those that keep their place, before any other is put on it)
-  for (const label of labels) {
+  const waysOf = ({ w, lines }) => lines.map(({ way, points, first = false }) => ({ way, points, first, sums: lengthsOf(points) })).filter(({ sums }) => sums.at(-1) >= w);
+  /** The place a name has had, where it can keep it: { x, y, way, along, first }, or null. */
+  const keptOf = (label) => {
     const { key, w, h } = label;
     const kept = before.get(key);
     const same = kept && waysOf(label).find(({ way }) => way === kept.way);
-    if (!same) continue;
-    const { points, sums } = same;
-    const far = kept.share * sums.at(-1);
-    let [low, high] = [1, sums.length - 1];
+    if (!same) return null;
+    const { points } = same;
+    const along = alongOf(points);
+    let [low, high] = [1, along.length - 1];
     while (low < high) {
       const middle = (low + high) >> 1;
-      if (sums[middle] < far) low = middle + 1;
+      if (along[middle] < kept.along) low = middle + 1;
       else high = middle;
     }
-    const place = placeAt(points, sums, far, low);
-    if (inView(place.x, place.y, w, h) && free(place.x, place.y, w, h, covered) && clear(place, label)) put(place, label, kept.way, kept.share);
+    const place = placeAt(points, along, kept.along, low);
+    if (!inView(place.x, place.y, w, h) || !free(place.x, place.y, w, h, covered) || !clear(place, label)) return null;
+    return { ...place, way: kept.way, along: kept.along, first: same.first };
+  };
+  // (those that keep their place, before any other is put on it; not on a way that comes after another of its own)
+  for (const label of labels) {
+    const kept = keptOf(label);
+    if (kept && (kept.first || !label.lines.some(({ first }) => first))) put(kept, label);
   }
   for (const label of labels) {
     const { key, w, h } = label;
     if (placed.has(key)) continue;
     // (the parts of its ways where a name would be in sight, as places PLACE_STEP_PX apart)
     const runs = [];
-    for (const { way, points, sums } of waysOf(label)) {
+    for (const { way, points, sums, first } of waysOf(label)) {
+      const along = alongOf(points);
       let run = null;
       for (let i = 1; i < sums.length; i++) {
         const [a, b] = [placeAt(points, sums, sums[i - 1], i), placeAt(points, sums, sums[i], i)];
@@ -446,18 +462,21 @@ export function placeLabels(labels, { x: x0, y: y0, turn }, { width, height, cov
             run = null;
             continue;
           }
-          if (!run) runs.push(run = []);
-          run.push({ ...place, way, share: far / sums.at(-1) });
+          if (!run) runs.push(run = Object.assign([], { first }));
+          run.push({ ...place, way, along: along[i - 1] + ((far - sums[i - 1]) / (length || 1)) * (along[i] - along[i - 1]) });
         }
       }
     }
     runs.sort((a, b) => b.length - a.length);
-    const tried = runs.map((run) => {
-      const middle = (run.length - 1) / 2;
-      return run.map((place, k) => ({ place, off: Math.abs(k - middle) })).sort((a, b) => a.off - b.off).map(({ place }) => place);
-    }).flat();
-    const place = tried.find((one) => clear(one, label, SPREAD_PX)) ?? tried.find((one) => clear(one, label));
-    if (place) put(place, label, place.way, place.share);
+    const placeIn = (those) => {
+      const tried = those.map((run) => {
+        const middle = (run.length - 1) / 2;
+        return run.map((place, k) => ({ place, off: Math.abs(k - middle) })).sort((a, b) => a.off - b.off).map(({ place }) => place);
+      }).flat();
+      return tried.find((one) => clear(one, label, SPREAD_PX)) ?? tried.find((one) => clear(one, label));
+    };
+    const place = placeIn(runs.filter(({ first }) => first)) ?? keptOf(label) ?? placeIn(runs.filter(({ first }) => !first));
+    if (place) put(place, label);
   }
   return placed;
 }

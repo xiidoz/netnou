@@ -71,6 +71,9 @@ test('the name of an open stop goes to the left where the right side of it ends 
   assert.deepEqual([placeNames(open(280, 240), [], view), placeNames(open(280, 120), [], view)], [[205], [295]]);
   // (where neither side is all in sight, on the right as ever)
   assert.deepEqual(placeNames(open(40), [], { ...view, width: 80 }), [55]);
+  // (nor all of it on the left, but more of it than on the right)
+  assert.deepEqual(placeNames(open(60), [], { ...view, width: 80 }), [-15]);
+  assert.deepEqual(placeNames(open(300, 240), [], { ...view, covered: [[340, 200, 40, 80], [200, 200, 30, 80]] }), [225]);
   // (as tall as it is written)
   assert.deepEqual([placeNames([{ ...open(280, 190)[0] }], [], view), placeNames([{ ...open(280, 190)[0], tall: 32 }], [], view)], [[295], [205]]);
 });
