@@ -881,6 +881,8 @@ test('from home a board has no connection that begins with a longer walk than th
   assert.deepEqual(ways([s1, re], 10), ['13:54 – 14:26', '14:01 – 14:29']);
   // (17 minutes are not too far for this one: then the one that leaves later, as from the stop)
   assert.deepEqual(ways([s1, re], 20), ['13:55 – 14:26', '14:01 – 14:29']);
+  // (all of the list are further, but not what is beside it: that, in the order one leaves)
+  assert.deepEqual(ways([s1], 10), ['13:53 – 14:29', '13:54 – 14:26']);
   // (where all are further, better those than none)
   assert.deepEqual(boardOf(journeysBoard(fromHome(answer([s1]), 8, 10), drawing())).map(({ times }) => times), ['13:55 – 14:26']);
 });

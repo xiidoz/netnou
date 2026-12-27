@@ -1064,7 +1064,8 @@ export function fromHome(data, minutes, longest = Infinity) {
   if (!minutes) return data;
   const near = ({ legs: [begin] }) => begin.kind !== 'walk' || minutes + begin.minutes <= longest;
   const kept = data.connections.filter(near);
-  const connections = kept.length ? [...kept, ...(data.also ?? []).filter((one) => near(one) && !bettered(one, kept))].sort(byLeaving) : data.connections;
+  const all = [...kept, ...(data.also ?? []).filter((one) => near(one) && !bettered(one, kept))].sort(byLeaving);
+  const connections = all.length ? all : data.connections;
   const walked = (connection) => ({ ...connection, legs: [{ kind: 'walk', own: true, minutes }, ...connection.legs] });
   return { ...data, connections: connections.map(walked), home: minutes, walk: null };
 }

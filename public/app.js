@@ -57,7 +57,7 @@ const PANEL_REFRESH_MS = 15_000;
 // (the connections from a stop to another, #430: as often as the realtime feed is fetched unless set otherwise; each question
 // is a search of the server, up to seconds across a country)
 const JOURNEYS_REFRESH_MS = 60_000;
-// (and where its search has too many questions already, after these, and then no more by itself)
+// (and where its search has too many questions already, after these, and then no more by itself, but for asksOn)
 const BUSY_MS = [5000, 10_000, 20_000];
 // A screen on a wall whose stop is not in the timetable: how often it asks for it again.
 const GONE_ASK_MS = 5 * 60_000;
@@ -6290,6 +6290,9 @@ async function openAddress(loaded = false) {
  *   (placeSent); null to ask for it
  */
 function openFound(found, path, loaded, answer = null) {
+  // (a display whose address names a section of the map keeps it: it was set up so. On a wall also where the address is opened
+  // anew, as after a new timetable: nobody has moved the map there)
+  const mapStays = state.viewAsked && (loaded || FIXED);
   // (a stop that has moved a little, or has another name: the address it has now; that of a line or a trip without a board, which only a stop and the connections to one have)
   const search = queryOf(found.type, location.search);
   if (found.path !== path || search !== location.search) history.replaceState(history.state, '', new URL(`${found.path}${search}`, document.baseURI));
@@ -6303,24 +6306,23 @@ function openFound(found, path, loaded, answer = null) {
     // (open already, and not left by Back: as it is, its question on its way)
     if (state.selection?.type === 'trip' && state.selection.id === found.id && !state.selection.left) return;
     const heldTrip = visited.get(found.path)?.selection?.data;
-    select('trip', found.id, { counted: loaded, addressed: true, ...(heldTrip ? { hint: { line: heldTrip.line, mode: heldTrip.mode, to: heldTrip.to } } : {}), fit: !answer && !(loaded && state.viewAsked), from: history.state?.from, fromStop: history.state?.fromStop, ...sent });
+    select('trip', found.id, { counted: loaded, addressed: true, ...(heldTrip ? { hint: { line: heldTrip.line, mode: heldTrip.mode, to: heldTrip.to } } : {}), fit: !answer && !mapStays, from: history.state?.from, fromStop: history.state?.fromStop, ...sent });
     return;
   }
   // (the connections between two stops, #430: the map on the one they start from, as for that stop, where the page is opened at them)
   if (found.type === 'journeys') {
     // (as a board with both ends in view, unless the address of a display says where the map is)
     const board = readBoard(location.search);
-    const kept = loaded && state.viewAsked;
     if (board !== state.board) setBoard(board);
-    if (board !== null && !kept) showBoardPlaces([found.from, found.to]);
-    else if (loaded && !kept) map.easeTo({ center: [found.from.lon, found.from.lat], zoom: Math.max(map.getZoom(), SEARCH_ZOOM), offset: stopOffset(), duration: 0 });
+    if (board !== null && !mapStays) showBoardPlaces([found.from, found.to]);
+    else if (loaded && !mapStays) map.easeTo({ center: [found.from.lon, found.from.lat], zoom: Math.max(map.getZoom(), SEARCH_ZOOM), offset: stopOffset(), duration: 0 });
     select('journeys', null, { start: found.from, goal: found.to, mine: history.state?.mine, ran: found.ran, counted: loaded, addressed: true, from: history.state?.from });
     return;
   }
   // (one of them, as it is now: the map on all of it once it is there, see fitConnection)
   if (found.type === 'connection') {
     if (state.selection?.type === 'connection' && state.selection.id === found.rides && !state.selection.left) return;
-    select('connection', found.rides, { start: found.from, goal: found.to, mine: history.state?.mine, counted: loaded, addressed: true, fit: !(loaded && state.viewAsked), from: history.state?.from });
+    select('connection', found.rides, { start: found.from, goal: found.to, mine: history.state?.mine, counted: loaded, addressed: true, fit: !mapStays, from: history.state?.from });
     return;
   }
   // (the board of the stop, where the address has one: a line has none; and its further stops, read before the board is written into the address again)
@@ -6332,14 +6334,12 @@ function openFound(found, path, loaded, answer = null) {
   const lines = asked.has('lines') ? readChoice(asked.get('lines')) : undefined;
   state.lines = lines ?? [];
   if (board !== state.board) setBoard(board);
-  // (as from the search: on a narrow screen the details cover the lower half, so the stop goes above the middle; a board does not.
-  // A display whose address names a section of the map keeps that section: it was set up so.)
-  const kept = loaded && state.viewAsked;
-  if (!kept && (!answer || history.state?.arrival)) map.easeTo({ center: [found.lon, found.lat], zoom: Math.max(map.getZoom(), SEARCH_ZOOM), offset: board === null ? stopOffset() : [0, 0], duration: 0 });
+  // (as from the search: on a narrow screen the details cover the lower half, so the stop goes above the middle; a board does not)
+  if (!mapStays && (!answer || history.state?.arrival)) map.easeTo({ center: [found.lon, found.lat], zoom: Math.max(map.getZoom(), SEARCH_ZOOM), offset: board === null ? stopOffset() : [0, 0], duration: 0 });
   // (landing here, not on a board: the one tip may follow, once the departures are there)
   // (a list from a trip's arrival as the step has it, #428: asked for as such, not as the page was sent with the list from now)
   const step = arrivalStep(history.state ?? {});
-  select('station', null, { at: found, counted: loaded, addressed: true, kept, stops, tip: loaded && board === null, from: history.state?.from, view: history.state?.view, ...(lines ? { lines } : {}), ...step, ...(step.arrival ? {} : sent) });
+  select('station', null, { at: found, counted: loaded, addressed: true, kept: mapStays, stops, tip: loaded && board === null, from: history.state?.from, view: history.state?.view, ...(lines ? { lines } : {}), ...step, ...(step.arrival ? {} : sent) });
 }
 
 /**
@@ -6478,14 +6478,27 @@ function addressGone(path, stop = path) {
 let goneTimer = null;
 
 /**
+ * Gives a screen on a wall the board its address asks for while that is not
+ * open, as its stop is gone or the server does not answer: its share, its
+ * further stops and its lines, which it would lose for good otherwise, as the
+ * map writes the address anew once it has another size.
+ * @returns the board's share, or null where the screen shows the map alone
+ */
+function boardOfWall(path) {
+  const board = readBoard(location.search);
+  if (board !== state.board) setBoard(board, false);
+  state.extra = board === null ? [] : readStops(location.search, path.slice('stop/'.length));
+  state.lines = board === null ? [] : readChoice(new URLSearchParams(location.search).get('lines'));
+  return board;
+}
+
+/**
  * The same on a screen on a wall, where nobody looks for another one: it says
  * so in the board its address asks for, and asks for the address again now
  * and then, as a later timetable may have it.
  */
 function goneOnWall(path, gone) {
-  const board = readBoard(location.search);
-  setBoard(board, false);
-  state.extra = board === null ? [] : readStops(location.search, path.slice('stop/'.length));
+  const board = boardOfWall(path);
   panel.hidden = false;
   fillPanel([], ...(board === null ? [el('p', { class: 'panel-empty', text: gone })] : [boardMessage(gone), boardCreditsNode()]));
   const askAfterwards = () => {
@@ -7244,6 +7257,9 @@ function waitForList(selection) {
   }, SLOW_MS);
 }
 
+/** Whether the page goes on asking a busy server by itself: on a board, which has no button for it, and on a wall, where nobody presses one. */
+const asksOn = () => FIXED || state.board !== null;
+
 /**
  * In place of a list of connections (#430) that the search of the server had
  * no room for: that the page asks again by itself, as long as it does
@@ -7251,7 +7267,7 @@ function waitForList(selection) {
  * no button, and goes on asking.
  */
 function showBusy(selection) {
-  const again = (selection.busy = (selection.busy ?? 0) + 1) <= BUSY_MS.length || state.board !== null;
+  const again = (selection.busy = (selection.busy ?? 0) + 1) <= BUSY_MS.length || asksOn();
   const text = busyText(again, { t });
   say(text);
   if (state.board !== null) {
@@ -7273,8 +7289,8 @@ function showBusy(selection) {
  */
 function selectionUrl({ type, id, line, at, route, fromTrip, arrival, near, start, goal, since, directionsAnew }, open = false, first = false, lines = state.lines, later = false) {
   // (the connections from a stop to another, #430, from now or, for the later ones, from `since` on; not counted as a visit;
-  // on a wall from when one can be at the stop, #438)
-  if (type === 'journeys' && HOME) since ??= Math.floor(now()) + HOME * 60;
+  // on a wall from when one can be at the stop, #438, who leaves with the minute it is: "leave now" stays for as long)
+  if (type === 'journeys' && HOME) since ??= Math.floor(now() / 60) * 60 + HOME * 60;
   if (type === 'journeys') return `api/journeys?${new URLSearchParams({ from: placeAsked(start), to: placeAsked(goal), change: state.change, pace: state.pace, walk: state.walk, ...(since ? { since } : {}) })}`;
   // (one of them, by its rides: not counted either)
   if (type === 'connection') return `api/connection?${new URLSearchParams({ rides: id, from: placeAsked(start), to: placeAsked(goal), pace: state.pace })}`;
@@ -7383,7 +7399,7 @@ async function loadSelection(first = false) {
   }
   // (a stop's departures for while the connection is lost soon after its first answer, which came without them; while
   // no answer comes at all, sooner, #365)
-  const pause = selection.busy ? BUSY_MS[selection.busy - 1] ?? (selection.data || state.board !== null ? JOURNEYS_REFRESH_MS : undefined) : selection.failing && selection.unanswered ? retryIn(begun, ++detailTries) : selection.laterSoon ? LATER_FIRST_MS : selection.type === 'journeys' ? JOURNEYS_REFRESH_MS : PANEL_REFRESH_MS;
+  const pause = selection.busy ? BUSY_MS[selection.busy - 1] ?? (selection.data || asksOn() ? JOURNEYS_REFRESH_MS : undefined) : selection.failing && selection.unanswered ? retryIn(begun, ++detailTries) : selection.laterSoon ? LATER_FIRST_MS : selection.type === 'journeys' ? JOURNEYS_REFRESH_MS : PANEL_REFRESH_MS;
   if (state.selection === selection && selection.turn === turn && !document.hidden && pause !== undefined) panelTimer = setTimeout(loadSelection, pause);
   delete selection.laterSoon;
 }
@@ -7766,8 +7782,7 @@ function showSelection(first = false) {
   // (whether the note says that the delays shown are not current: drawn anew where that changes, tickTimes)
   state.selection.delaysShown = stage === 1 && showsDelays(state.selection);
   // (and the delays of connections the server has had no time for since, which is no lost connection)
-  const old = stage === 1 || Boolean(state.selection.type === 'journeys' && state.selection.busy && now() - state.selection.answeredAt >= STALE_S);
-  panel.classList.toggle('stale', old);
+  panel.classList.toggle('stale', stage === 1 || busyLong(state.selection));
   let shown = data;
   if (ofJourney(state.selection)) shown = fromHere(state.selection);
   if (ofJourney(state.selection) && state.selection.mine) {
@@ -8197,15 +8212,26 @@ function showsDelays(selection) {
   return departures.some((dep) => ahead(dep) && known(dep.delay));
 }
 
+/** Whether the open connections are as long without an answer as staleness counts because the server has no time to search, which it does say. */
+function busyLong(selection) {
+  return Boolean(selection.type === 'journeys' && selection.busy && !heldShown(selection)) && now() - selection.answeredAt >= STALE_S;
+}
+
 /**
  * The note that the connection is lost: how old what the details show is
  * (shownAt), and what that means for them: the delays they show not current
  * any more (staleness). Where the page shows what it held at a start without
  * a connection and has not had an answer or a failure yet, that it connects
- * (#362): "offline" only once it could not. Null while it is neither.
+ * (#362): "offline" only once it could not. And where the server answers, but
+ * has no time to search (busyLong), that the delays are not current, without
+ * the word "offline" between the two parts. Null while it is none of these.
  */
 function lostSince() {
   const selection = state.selection;
+  if (selection && busyLong(selection)) {
+    const [since, , old] = t('panel.offlineStale', { time: formatWhen(shownAt(selection), now()) }).split(' · ');
+    return showsDelays(selection) ? `${since} · ${old}` : null;
+  }
   if (!(selection?.failing || selection?.connecting) || !selection.answeredAt) return null;
   // (with the day, where that is another than today: "Stand gestern 13:37", #375)
   const time = formatWhen(shownAt(selection), now());
@@ -8685,7 +8711,8 @@ async function recallHeld() {
  * An address the page could not ask about, as on the way back without a
  * connection: what it showed in this visit, as the page holds it, else that
  * it will load, which it does once the connection is back. (A board is
- * opened anew from its address: its further stops are not held so.)
+ * opened anew from its address: its further stops are not held so; that of a
+ * screen on a wall stays and says it, without a button.)
  * @returns whether the address is open
  */
 function addressLost(path, loaded = false) {
@@ -8700,8 +8727,12 @@ function addressLost(path, loaded = false) {
   if (!panel.hidden && panelBody.querySelector(`.retry[data-address="${CSS.escape(path)}"]`)) return true;
   clearTimeout(panelTimer);
   const picked = pickedQuery();
-  if (state.board !== null) setBoard(null, false);
-  state.extra = [];
+  let board = null;
+  if (FIXED) board = boardOfWall(path);
+  else {
+    if (state.board !== null) setBoard(null, false);
+    state.extra = [];
+  }
   state.selection = null;
   closeChoice();
   panel.hidden = false;
@@ -8711,8 +8742,10 @@ function addressLost(path, loaded = false) {
   markLost(true);
   // (not yet known what it is: the page's own title)
   showAddress(path, null);
-  lostLoad(heldHead(path), () => openAddress(loaded));
-  panelBody.querySelector('.retry').dataset.address = path;
+  if (board === null) {
+    lostLoad(heldHead(path), () => openAddress(loaded));
+    panelBody.querySelector('.retry').dataset.address = path;
+  } else fillPanel([], boardMessage(t('panel.loadFailed')), boardCreditsNode());
   $('panel-said').textContent = t('panel.loadFailed');
   focusRetry();
   return true;
@@ -8722,7 +8755,10 @@ function addressLost(path, loaded = false) {
 function openPending() {
   const { loaded } = state.addressPending;
   state.addressPending = false;
-  openAddress(loaded);
+  // (the server without its timetable just then: asked again with the map's next answer, as at the start)
+  openAddress(loaded).then((done) => {
+    if (!done) state.addressOpened = false;
+  });
 }
 
 // (the connection back: an address that could not be opened without it, and what failed to load, or stopped being
@@ -8812,8 +8848,8 @@ function notesList(notes, own = [], alert = null) {
   // (first that the connection is lost, with the dot of the status line in the card: see "a connection lost". Never cut:
   // where it does not fit, it goes on in a second line, broken between its parts only, "Stand 13:37 · offline")
   const lostNote = lostSince();
-  const connecting = Boolean(state.selection?.connecting) && !state.selection?.failing;
-  const connection = lostNote ? el('li', { class: `connection warning${connecting ? ' connecting' : ''}` }, [el('span', {}, [
+  // (the dot red only where it is lost)
+  const connection = lostNote ? el('li', { class: `connection warning${state.selection.failing ? '' : ' connecting'}` }, [el('span', {}, [
     el('i', { class: 'dot', 'aria-hidden': 'true' }),
     ...lostNote.split(' · ').flatMap((part, i) => [...(i ? ['\u00a0· '] : []), el('span', { class: 'part', text: part })]),
   ])]) : null;
@@ -9478,7 +9514,7 @@ function otherLinesHeld() {
 function journeysContext() {
   const { askedWith, busy, loadingLater, laterBusy, ran } = state.selection ?? {};
   const waiting = askedWith !== undefined && askedWith !== askedWithNow();
-  return { ...drawing(), change: state.change, walk: state.walk, settingsOpen: !settings.hidden, alone: !state.selection?.from, waiting, busy: busy ? (busy <= BUSY_MS.length || state.board !== null ? 'again' : 'last') : null, loadingLater, laterBusy, ran };
+  return { ...drawing(), change: state.change, walk: state.walk, settingsOpen: !settings.hidden, alone: !state.selection?.from, waiting, busy: busy ? (busy <= BUSY_MS.length || asksOn() ? 'again' : 'last') : null, loadingLater, laterBusy, ran };
 }
 
 /** The connections from a stop to another (#430), as panel.js draws them; as they come, a screen reader hears the first of them, or that there are none. */
@@ -10174,7 +10210,9 @@ function roomForRow() {
  * From when on a board of connections is to ask for more, or null. The list's
  * own question brings the next ones anew each minute; of the rows after them
  * it is the first whose delays are as they were LATER_MS ago. Where all are
- * current, but there is room for another row: from after the last one.
+ * current, but there is room for another row: from after the last one. From
+ * right after the one before it, as a late train may have made up time since
+ * and leave earlier than it is held with.
  */
 function boardNeeds(selection) {
   const { data } = selection;
@@ -10182,7 +10220,9 @@ function boardNeeds(selection) {
   // (as the server has them: from where the visitor is, a list shows them with their walk from there, fromPlace)
   const held = new Map([...data.connections, ...(data.also ?? [])].map((one) => [connectionKey(one), one]));
   const old = connectionsShown(fromHere(selection), now()).slice(0, seen).map((one) => held.get(connectionKey(one))).find((one) => Date.now() - one?.got >= LATER_MS);
-  return old ? old.departure : roomForRow() ? data.later : null;
+  if (!old) return roomForRow() ? data.later : null;
+  const before = data.connections.map(({ departure }) => departure).filter((departure) => departure < old.departure);
+  return before.length ? Math.max(...before) + 1 : old.departure;
 }
 
 /**
@@ -11330,6 +11370,11 @@ async function poll() {
     if (state.bannerOfServer) showBanner(null);
     // (no area yet: the map at the area as held meanwhile, #366)
     if (!state.areaShown) showHeldArea();
+    // (a screen on a wall that comes on just then: its board says it, not the map beside it alone, and opens once there is an answer)
+    if (FIXED && here() && !state.addressOpened && !state.selection && readBoard(location.search) !== null) {
+      state.addressOpened = true;
+      addressLost(here(), true);
+    }
     // (tried again sooner while it fails, #365: by the open details first, which would try only at their next refresh
     // otherwise, while the map's question waits for theirs)
     delay = retryIn(begun, ++mapTries);

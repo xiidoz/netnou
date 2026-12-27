@@ -855,13 +855,15 @@ test('while the server has too many questions for connections, the page asks aga
   assert.match(app, /const BUSY_MS = \[5000, 10_000, 20_000\];/);
   assert.match(app, /else if \(first && selection\.type === 'journeys' && res\.status === 503\) showBusy\(selection\);\s*else if \(selection\.type === 'journeys' && res\.status === 503\) \{[\s\S]*?\}\s*else if \(first\) \{/);
   // (that it asks again only while it does)
-  assert.match(app, /const again = \(selection\.busy = \(selection\.busy \?\? 0\) \+ 1\) <= BUSY_MS\.length \|\| state\.board !== null;/);
-  assert.match(app, /busy: busy \? \(busy <= BUSY_MS\.length \|\| state\.board !== null \? 'again' : 'last'\) : null/);
+  assert.match(app, /const again = \(selection\.busy = \(selection\.busy \?\? 0\) \+ 1\) <= BUSY_MS\.length \|\| asksOn\(\);/);
+  assert.match(app, /busy: busy \? \(busy <= BUSY_MS\.length \|\| asksOn\(\) \? 'again' : 'last'\) : null/);
+  // (nor at one whose address has no board, which shows them on the map alone)
+  assert.match(app, /const asksOn = \(\) => FIXED \|\| state\.board !== null;/);
   assert.match(app, /const text = busyText\(again, \{ t \}\);\s*say\(text\);/);
   // (a list that is there goes on being asked for as ever after that, and a board, which has no button: nobody stands at a wall)
-  assert.match(app, /const pause = selection\.busy \? BUSY_MS\[selection\.busy - 1\] \?\? \(selection\.data \|\| state\.board !== null \? JOURNEYS_REFRESH_MS : undefined\) : /);
+  assert.match(app, /const pause = selection\.busy \? BUSY_MS\[selection\.busy - 1\] \?\? \(selection\.data \|\| asksOn\(\) \? JOURNEYS_REFRESH_MS : undefined\) : /);
   // (and the delays of what it shows meanwhile grey after a while, as without a connection, but it does not say it is offline)
-  assert.match(app, /const old = stage === 1 \|\| Boolean\(state\.selection\.type === 'journeys' && state\.selection\.busy && now\(\) - state\.selection\.answeredAt >= STALE_S\);\s*panel\.classList\.toggle\('stale', old\);/);
+  assert.match(app, /panel\.classList\.toggle\('stale', stage === 1 \|\| busyLong\(state\.selection\)\);/);
   // (an answer ends it, and the button begins anew)
   assert.match(app, /selection\.loaded = true;\s*delete selection\.busy;/);
 });
@@ -1986,7 +1988,7 @@ test('long without an answer, the details show their delays grey for as long as 
   // TRY_MS where its answer has not begun, #365)
   assert.match(app, /const whole = giveUp\(ANSWER_MS\);\s*const begun = failingNow\(\) \? giveUp\(TRY_MS\) : null;\s*const asked = fetch\(url, \{ signal: asking\.signal \}\);\s*asked\.then\(\(\) => clearTimeout\(begun\), \(\) => \{\s*clearTimeout\(begun\);\s*clearTimeout\(whole\);\s*\}\);\s*return asked;/);
   assert.deepEqual(app.match(/\bfetch\(/g), ['fetch(']);
-  assert.match(app, /function openPending\(\) \{\s*const \{ loaded \} = state\.addressPending;\s*state\.addressPending = false;\s*openAddress\(loaded\);/);
+  assert.match(app, /function openPending\(\) \{\s*const \{ loaded \} = state\.addressPending;\s*state\.addressPending = false;\s*openAddress\(loaded\)/);
   assert.match(app, /if \(state\.addressPending\) openPending\(\);/);
   // what did not load has the head its row knew of it
   assert.match(app, /hint: tripHint\(row\.dataset\.trip\)/);
@@ -3541,7 +3543,7 @@ test('the connections to a stop have the button of the board as a stop has, and 
   assert.match(app, /shareable\(true, canBeBoard\(type\)\);\s*markLost\(\);/);
   // opened from its address it keeps the board it has there, and the map shows both its ends
   assert.match(app, /const search = queryOf\(found\.type, location\.search\);/);
-  assert.match(app, /if \(found\.type === 'journeys'\) \{\s*const board = readBoard\(location\.search\);\s*const kept = loaded && state\.viewAsked;\s*if \(board !== state\.board\) setBoard\(board\);\s*if \(board !== null && !kept\) showBoardPlaces\(\[found\.from, found\.to\]\);/);
+  assert.match(app, /if \(found\.type === 'journeys'\) \{\s*const board = readBoard\(location\.search\);\s*if \(board !== state\.board\) setBoard\(board\);\s*if \(board !== null && !mapStays\) showBoardPlaces\(\[found\.from, found\.to\]\);/);
   // opened from the page it is small, also where the board of the stop it is opened from is open
   assert.match(app, /if \(state\.board !== null && !\(type === 'station' \|\| \(type === 'journeys' && more\.addressed\)\)\) setBoard\(null, false\);/);
   // made a board, it brings both ends into view
@@ -3637,6 +3639,68 @@ test('what a board of connections shows after the next ones is asked for again e
   assert.deepEqual(times, [[5, 1], [10, 1], [15, 1], [20, 1]]);
 });
 
+test('a train that makes up time stays on the board: what is asked for again begins right after the row before it (#438)', () => {
+  const since = (connections, also = []) => {
+    const context = {
+      LATER_MS: 300_000, now: () => 0, Date: { now: () => 400_000 }, connectionKey: ({ departure }) => departure, connectionsShown: ({ connections: rows }) => rows, fromHere: ({ data }) => ({ connections: [...data.connections, ...data.also].sort((a, b) => a.departure - b.departure) }),
+      panelBody: { querySelectorAll: () => ({ length: 9 }) }, roomForRow: () => false,
+    };
+    return vm.runInNewContext(`${part('function boardNeeds(', '\n/**')}\nboardNeeds`, context)({ data: { connections, also, later: 9000 } });
+  };
+  const fresh = (departure) => ({ departure, got: 390_000 });
+  const old = (departure) => ({ departure, got: 0 });
+  assert.equal(since([fresh(1000), fresh(1600), old(2200), old(2800)]), 1601);
+  // (two that leave at once: after the one before both)
+  assert.equal(since([fresh(1000), fresh(2200), old(2200)]), 1001);
+  // (the first of the list: from when it leaves; one listed beside the others is not what the server counts from)
+  assert.equal(since([old(1000), old(1600)]), 1000);
+  assert.equal(since([fresh(1000), old(2200)], [fresh(1600)]), 1001);
+  assert.equal(since([fresh(1000), fresh(1600)]), null);
+});
+
+test('while the server has no time to search, old delays are said to be old, not that the page is offline (#438)', async () => {
+  const lost = (selection, delays = true) => {
+    const context = { state: { selection }, formatWhen: (at) => `13:${at}`, now: () => 300, STALE_S: 120, shownAt: ({ answeredAt }) => answeredAt, staleness: () => (selection.failing ? 1 : 0), heldShown: ({ failing, connecting }) => Boolean(failing || connecting), showsDelays: () => delays, t: (key, { time }) => en[key].replace('{time}', time) };
+    return vm.runInNewContext(`${part('/** Whether the open connections', '\n/**')}\n${part('function lostSince(', '\n/**')}\nlostSince()`, context);
+  };
+  const busy = { type: 'journeys', busy: 5, answeredAt: 38 };
+  assert.equal(lost(busy), 'As of 13:38 · delays not current');
+  // (where none is shown, or not for long yet, or there is an answer: nothing; and offline as ever)
+  assert.equal(lost(busy, false), null);
+  for (const selection of [{ ...busy, answeredAt: 200 }, { ...busy, busy: undefined }, { ...busy, type: 'station' }]) assert.equal(lost(selection), null);
+  assert.equal(lost({ ...busy, failing: true }), 'As of 13:38 · offline · delays not current');
+  // (the same three parts in every language, the first two those of the note without old delays)
+  for (const file of fs.readdirSync(new URL('locales/', publicDir))) {
+    const { default: texts } = await import(`../public/locales/${file}`);
+    const parts = texts['panel.offlineStale'].split(' · ');
+    assert.deepEqual([parts.length, parts.slice(0, 2).join(' · ')], [3, texts['panel.offline']], file);
+  }
+  // (the grey dot, not the red one of a connection lost)
+  const app = withoutComments(read('app.js'));
+  assert.match(app, /class: `connection warning\$\{state\.selection\.failing \? '' : ' connecting'\}`/);
+});
+
+test('the small print of a board of connections is never too small to read, and its head is as large before its first answer (#438)', () => {
+  const css = read('style.css');
+  const rule = (selector) => css.split('\n').find((line) => line.startsWith(`${selector} {`)) ?? '';
+  assert.match(rule('.conns .small'), /font-size: max\(12px, 0\.58em\);/);
+  assert.match(rule('.conns .long'), /font-size: max\(12px, 0\.66em\);/);
+  assert.match(rule('  .conns .long'), /font-size: max\(12px, 0\.58em\);/);
+  assert.match(rule('.conns .way .walk'), /font-size: max\(12px, 0\.62em\);/);
+  assert.match(rule('.conns .flag'), /font-size: max\(10\.5px, 0\.5em\);/);
+  // (where the small print is at its least, what is larger in it is so by less)
+  assert.match(rule('.conns .first'), /font-size: min\(1\.29em, 1\.1em \+ 5 \* \(1em - 12px\)\);/);
+  // (its head has neither jumped nor been cut as the answer comes; a long word breaks rather than being cut)
+  assert.match(rule('.panel .panel-head.board-head h2'), /grid-area: title; font-size: 1\.3em; overflow-wrap: anywhere;/);
+  assert.match(rule('.panel.boardable .board-head h2'), /^\.panel\.boardable \.board-head h2 \{ padding-inline-end: 122px; \}/);
+  assert.match(rule('.board-head .sub .walk'), /white-space: nowrap;/);
+  // (narrow, a row's way has the room its own minutes leave, not that of the longest on the board, so that no walk goes that has room)
+  const narrow = /@container rows \(max-width: 25\.2em\) \{\n([\s\S]*?)\n\}/.exec(css.slice(css.indexOf('.conns .way')))?.[1] ?? '';
+  assert.match(narrow, /\.conns > li\.conn \{ grid-template-columns: auto minmax\(0, 1fr\) auto; \}/);
+  // (at the edge of the screen a finger has 44 px for the buttons of a board that fills it: what is above them, and the rest below)
+  assert.match(css, /:root\[data-board="alone"\] \.panel :is\(\.close, \.share, \.board-toggle, \.board-gear\)::after \{ inset: -8px -6px -4px; \}/);
+});
+
 test('a board of connections asks for no more while the connection is lost, while others are on their way, or the server is too busy (#438)', async () => {
   for (const selection of [{ failing: true }, { laterBusy: true }, { busy: 1 }, { loadingLater: true }, { asking: {} }, { left: true }]) {
     const page = filledBoard({ room: 8, selection });
@@ -3716,7 +3780,7 @@ test('a wall counts the walk from home, and asks for the connections one can sti
   const app = withoutComments(read('app.js'));
   const { selectionUrl } = vm.runInNewContext(`${part('function selectionUrl(', '\nasync function loadSelection(')}\n({ selectionUrl })`, { URLSearchParams, HOME: 9, now: () => 1000.7, placeAsked: ({ name }) => name, state: { change: 3, pace: 5, walk: 10, lines: [] }, Math });
   const asked = (more) => new URLSearchParams(selectionUrl({ type: 'journeys', start: { name: 'a' }, goal: { name: 'b' }, ...more }).split('?')[1]).get('since');
-  assert.deepEqual([asked(), asked({ since: 5000 })], ['1540', '5000']);
+  assert.deepEqual([asked(), asked({ since: 5000 })], ['1500', '5000']);
   assert.match(app, /const HOME = ASKED\?\.settings\.home \?\? null;/);
   assert.match(app, /function fromHere\(selection\) \{\s*const \{ data \} = selection;\s*if \(HOME && data && selection\.type === 'journeys'\) return fromHomeOnce\(data\);/);
   // (asked for with each frame of the map: the same as long as the answer is)
@@ -3727,11 +3791,88 @@ test('a wall counts the walk from home, and asks for the connections one can sti
   assert.notEqual(fromHomeOnce({ ...data }), fromHomeOnce(data));
 });
 
+/** Runs what gives a wall whose address is not open the board that has (#438): its share there, its further stops and its lines. */
+function wallUnopened(board = 70) {
+  const page = { boards: [], said: null, head: null, retry: null, asked: [], lost: null, timers: [], board: null };
+  const context = {
+    FIXED: true, GONE_ASK_MS: 300_000, goneTimer: null, panelTimer: null, state: { selection: {}, extra: [], lines: [], board: 30, moves: 0 }, location: { search: '?lines=tram-4' }, URLSearchParams,
+    readBoard: () => board, readStops: (search, path) => [`beside ${path}`], readChoice: (value) => value?.split(',') ?? [], setBoard: (share, written) => { page.boards.push([share, written]); context.state.board = share; },
+    setTimeout: (run, ms) => { page.timers.push(ms); page.wait = run; return 1; }, clearTimeout() {}, here: () => 'stop/a/to/b', heldAt: () => null, restoreHeld() {}, pickedQuery: () => '', pickedChanged() {}, closeChoice() {}, askDraw() {}, shareable() {}, showAddress() {}, focusRetry() {},
+    openAddress: async (loaded) => { page.asked.push(loaded); return page.answers?.shift() ?? true; }, markLost: (lost) => { page.lost = lost; }, heldHead: () => 'head', lostLoad: (head, retry) => { page.said = [head]; page.retry = { dataset: {}, click: retry }; },
+    fillPanel: (head, ...body) => { page.head = head; page.said = body; }, boardMessage: (text) => text, boardCreditsNode: () => 'credits', el: (tag, { text }) => text, t: (key) => key, $: () => ({}), CSS: { escape: String }, console: { warn() {} },
+    panel: { hidden: true }, panelBody: { querySelector: () => page.retry },
+  };
+  const parts = [part('function boardOfWall(', '\n/**'), part('function goneOnWall(', '\n/**'), part('function addressLost(', '\n/**'), part('function openPending(', '\n// (the connection back')];
+  return Object.assign(page, vm.runInNewContext(`${parts.join('\n')}\n({ goneOnWall, addressLost, openPending })`, context), { state: context.state, panel: context.panel, context });
+}
+
+test('a wall keeps its board while the connection is lost before its address is open, or once its stop was gone, and opens it once it is back (#438)', async () => {
+  const wall = wallUnopened();
+  assert.equal(wall.addressLost('stop/a/to/b', true), true);
+  // (its share, its further stops and its lines stay in the address, which the map writes anew as it takes the room it has)
+  assert.deepEqual([wall.boards, wall.state.board, [...wall.state.extra], [...wall.state.lines]], [[[70, false]], 70, ['beside a/to/b'], ['tram-4']]);
+  // (said in the place of its rows, without a button, as nobody stands there to press it)
+  assert.deepEqual([[...wall.head], wall.said, wall.retry, wall.panel.hidden, wall.lost, wall.state.selection], [[], ['panel.loadFailed', 'credits'], null, false, true, null]);
+  assert.deepEqual({ ...wall.state.addressPending }, { loaded: true });
+  // (lost again, as it tries: as it is)
+  wall.addressLost('stop/a/to/b', true);
+  assert.equal(wall.boards.length, 1);
+  wall.openPending();
+  assert.deepEqual([wall.asked, wall.state.addressPending], [[true], false]);
+  // (the server without its timetable just then: asked again with the next answer of the map, as at the start)
+  wall.state.addressOpened = true;
+  wall.answers = [false];
+  wall.state.addressPending = { loaded: true };
+  wall.openPending();
+  await new Promise((done) => setImmediate(done));
+  assert.equal(wall.state.addressOpened, false);
+  // (gone, then lost: the same board)
+  const gone = wallUnopened();
+  gone.goneOnWall('stop/a/to/b', 'gone');
+  gone.addressLost('stop/a/to/b', true);
+  assert.deepEqual([gone.boards, gone.said[0]], [[[70, false]], 'panel.loadFailed']);
+  // (a wall that shows the map alone, and a page that is none: the button, and no board)
+  const map = wallUnopened(null);
+  map.addressLost('stop/a/to/b', true);
+  assert.deepEqual([map.boards, map.state.board, [...map.state.extra], map.said, map.retry.dataset.address], [[[null, false]], null, [], ['head'], 'stop/a/to/b']);
+  const page = wallUnopened();
+  page.context.FIXED = false;
+  page.addressLost('stop/a/to/b');
+  assert.deepEqual([page.boards, page.state.board, [...page.state.extra], page.said, page.retry.dataset.address], [[[null, false]], null, [], ['head'], 'stop/a/to/b']);
+});
+
+test('a wall that comes on while the server does not answer says so on its board, and opens its address once it does (#438)', () => {
+  const app = withoutComments(read('app.js'));
+  const failed = /\} catch \(err\) \{\s*if \(seq !== pollSeq\) return;[\s\S]*?\n {2}\}\n/.exec(app)[0];
+  assert.match(failed, /if \(FIXED && here\(\) && !state\.addressOpened && !state\.selection && readBoard\(location\.search\) !== null\) \{\s*state\.addressOpened = true;\s*addressLost\(here\(\), true\);\s*\}/);
+});
+
+test('a wall whose address says where its map is keeps that, also as its address is opened anew after hours (#438)', () => {
+  const opened = (found, { loaded, fixed, viewAsked = true }) => {
+    const page = { moved: 0, more: null };
+    const context = {
+      FIXED: fixed, state: { viewAsked, board: 70, selection: null }, location: { search: '' }, history: { state: null, replaceState() {} }, URL, document: { baseURI: 'https://example.org/' }, URLSearchParams, queryOf: () => '', readBoard: () => 70, readStops: () => [], readChoice: () => [], arrivalStep: () => ({}),
+      setBoard() {}, showBoardPlaces: () => { page.moved += 1; }, map: { easeTo: () => { page.moved += 1; }, getZoom: () => 12 }, SEARCH_ZOOM: 14, stopOffset: () => [0, 0], visited: new Map(), selectLine() {}, select: (type, id, more) => { page.more = more; },
+    };
+    const { openFound } = vm.runInNewContext(`${part('function openFound(', '\n/**')}\n({ openFound })`, context);
+    openFound({ path: 'stop/a', from: {}, to: {}, ...found }, 'stop/a', loaded);
+    return [page.moved, page.more.fit ?? null, page.more.kept ?? null];
+  };
+  const kinds = [[{ type: 'journeys' }, [0, null, null], [1, null, null]], [{ type: 'station' }, [0, null, true], [1, null, false]], [{ type: 'trip' }, [0, false, null], [0, true, null]], [{ type: 'connection' }, [0, false, null], [0, true, null]]];
+  for (const [found, stays, moves] of kinds) {
+    for (const loaded of [true, false]) assert.deepEqual(opened(found, { loaded, fixed: true }), stays, `${found.type} ${loaded}`);
+    assert.deepEqual(opened(found, { loaded: true, fixed: true, viewAsked: false }), moves, found.type);
+    // (a display that is touched: what is opened in it by hand moves the map)
+    assert.deepEqual(opened(found, { loaded: true, fixed: false }), stays, found.type);
+    assert.deepEqual(opened(found, { loaded: false, fixed: false }), moves, found.type);
+  }
+});
+
 test('a stop that is not in the timetable: a wall says so on its board and asks for it again every five minutes (#438)', async () => {
   const app = withoutComments(read('app.js'));
   const page = { asked: 0, timers: [], board: null, said: null };
   const context = {
-    GONE_ASK_MS: 300_000, goneTimer: null, state: { selection: null, extra: [], board: null }, readBoard: () => 70, readStops: () => ['more'], location: { search: '' }, setBoard: (share, written) => { page.board = [share, written]; context.state.board = share; },
+    GONE_ASK_MS: 300_000, goneTimer: null, state: { selection: null, extra: [], board: null }, boardOfWall: () => { context.setBoard(70, false); context.state.extra = ['more']; return 70; }, setBoard: (share, written) => { page.board = [share, written]; context.state.board = share; },
     setTimeout: (run, ms) => { page.timers.push(ms); page.wait = run; return 1; }, clearTimeout() {}, openAddress: async (loaded) => { page.asked += 1; assert.equal(loaded, true); const answer = page.answers.shift(); if (answer instanceof Error) throw answer; return answer; }, here: () => page.at ?? 'stop/a/to/b',
     fillPanel: (head, ...body) => { page.said = body; }, boardMessage: (text) => text, boardCreditsNode: () => 'credits', panel: {}, shareable() {},
   };

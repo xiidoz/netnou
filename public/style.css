@@ -2049,6 +2049,8 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
   /* (for a finger, see "room for a finger": the buttons from the foot of the bar down, the chips under them, side by side, from there to the departures; on a board, whose bar is a tab over the map, from the edge of the screen) */
   :root:not([data-board]) .panel :is(.close, .share, .board-toggle, .heart)::after { inset: 0 -6px -12px; }
   :root[data-board] .panel :is(.close, .share, .board-toggle, .board-gear, .heart)::after { inset: -12px -6px 0; }
+  /* (at the edge of the screen there are 8 px above them, and the rest of the 44 is below) */
+  :root[data-board="alone"] .panel :is(.close, .share, .board-toggle, .board-gear)::after { inset: -8px -6px -4px; }
   .panel-head .notes, .panel-head .sub.with-choice { margin-inline-end: 0; }
   /* A sheet has little room: every note is one line there, cut where it does
      not fit. app.js makes a button of what is cut, and keeps all notes to a
@@ -2305,9 +2307,11 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
   padding: 0.6em 0.9em 0.3em;
   border-bottom: 0;
 }
-.panel.boardable .board-head h2 { grid-area: title; font-size: 1.3em; padding-inline-end: 122px; }
+.panel .panel-head.board-head h2 { grid-area: title; font-size: 1.3em; overflow-wrap: anywhere; }
+.panel.boardable .board-head h2 { padding-inline-end: 122px; }
 @media (orientation: landscape) { :root[data-board="alone"]:not([data-display]) .panel.boardable .board-head h2 { padding-inline-end: 166px; } }
 .board-head .sub { grid-area: sub; margin: 0.1em 0 0; font-size: max(13px, 0.6em); }
+.board-head .sub .walk { white-space: nowrap; }
 .board-clock { grid-area: clock; margin: 0; font-size: 1.3em; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; }
 .board-head .notes { grid-area: notes; margin: 0.4em 0 0; font-size: max(12.5px, 0.55em); }
 :root[data-display="fixed"] .panel .panel-head.board-head { grid-template-areas: "title clock" "sub sub" "notes notes"; }
@@ -2542,36 +2546,38 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
 .conns .ride { position: relative; display: inline-flex; }
 /* (the flag at the badge's shoulder: over the arrow after it, with room of its own where a sign or nothing follows) */
 .conns .step:is(:has(.sign), :last-child) .ride:has(.flag) { margin-inline-end: 0.72em; }
-.conns .flag { position: absolute; top: -0.62em; inset-inline-start: calc(100% - 0.45em); padding: 0 0.26em; border: 0.06em solid var(--letters); border-radius: 0.3em; background: var(--delay-none); color: var(--letters); font-size: 0.5em; font-weight: 700; line-height: 1.35; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.conns .flag { position: absolute; top: -0.62em; inset-inline-start: calc(100% - 0.45em); padding: 0 0.26em; border: 0.06em solid var(--letters); border-radius: 0.3em; background: var(--delay-none); color: var(--letters); font-size: max(10.5px, 0.5em); font-weight: 700; line-height: 1.35; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .conns .flag[data-delay="early"] { background: var(--delay-early); }
 .conns .flag[data-delay="ok"] { background: var(--delay-ok); }
 .conns .flag[data-delay="major"] { background: var(--delay-major); }
 .conns .flag[data-delay="severe"] { background: var(--delay-severe); }
-.conns .way .walk { display: inline-flex; align-items: center; padding-block: 0.06em; padding-inline: 0.12em 0.3em; border: max(1px, 0.05em) dashed var(--text-muted); border-radius: 0.3em; font-size: 0.62em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.conns .way .walk { display: inline-flex; align-items: center; padding-block: 0.06em; padding-inline: 0.12em 0.3em; border: max(1px, 0.05em) dashed var(--text-muted); border-radius: 0.3em; font-size: max(12px, 0.62em); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .conns .walk .icon { width: 1.3em; height: 1.3em; }
 .conns .then { width: 0.5em; height: 0.5em; color: var(--text-muted); }
 .conns .way .sign { width: 0.72em; height: 0.72em; margin: 0; vertical-align: 0; }
 .conns .times { justify-self: end; margin-inline-start: 0.5em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.conns .long { margin-inline-start: 0.5em; color: var(--text-muted); font-size: 0.66em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.conns .long { margin-inline-start: 0.5em; color: var(--text-muted); font-size: max(12px, 0.66em); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .conns .beside { display: none; }
 .conns .minutes { min-width: 4.4em; margin-inline-start: 0.5em; text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .conns .minutes .in { color: var(--text-muted); font-size: 0.7em; font-weight: 400; }
 .conns .minutes .sign { width: 0.8em; height: 0.8em; margin-inline: 0 0.3em; vertical-align: -0.06em; }
 .conns .minutes.tight { color: var(--delay-severe-text); }
-.conns .small { grid-column: 1 / -1; color: var(--text-muted); font-size: 0.58em; line-height: 1.42; font-variant-numeric: tabular-nums; }
-/* (from where and when the first ride leaves is what one goes by: larger and dark) */
-.conns .first { color: var(--text); font-size: 1.29em; line-height: 1.1; }
+.conns .small { grid-column: 1 / -1; color: var(--text-muted); font-size: max(12px, 0.58em); line-height: 1.42; font-variant-numeric: tabular-nums; }
+/* (from where and when the first ride leaves is what one goes by: larger and dark; by less where the small print is as small as it gets) */
+.conns .first { color: var(--text); font-size: min(1.29em, 1.1em + 5 * (1em - 12px)); line-height: 1.1; }
 .conns .plan { white-space: nowrap; }
 .conns .why { display: inline-block; max-width: 100%; color: var(--delay-major-text); line-height: 1.3; }
 .conns > li.walk-only { display: flex; align-items: center; gap: 0.3em; }
 .conns > li.walk-only .icon { width: 1.1em; height: 1.1em; }
-/* On a narrow board the times stand below the way, and beside them how long it takes and how often one changes. */
+/* On a narrow board the times stand below the way, and beside them how long it takes and how often one changes. (Each row
+   for itself, so that its way has the room its own minutes leave.) */
 @container rows (max-width: 25.2em) {
   .board-rows.conns { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .conns > li.conn { grid-template-columns: auto minmax(0, 1fr) auto; }
   .conns .way { grid-column: 1 / 3; grid-row: 1; }
   .conns .minutes { grid-column: 3; grid-row: 1; min-width: 0; }
   .conns .times { grid-column: 1; grid-row: 2; justify-self: start; margin-inline-start: 0; line-height: 1.25; }
-  .conns .long { grid-column: 2 / -1; grid-row: 2; margin-inline-start: 0.9em; font-size: 0.58em; white-space: normal; }
+  .conns .long { grid-column: 2 / -1; grid-row: 2; margin-inline-start: 0.9em; font-size: max(12px, 0.58em); white-space: normal; }
   .conns .beside { display: inline; }
   .conns .small { line-height: 1.35; }
   .conns .small:not(:has(> :is(.first, .why))),

@@ -1239,7 +1239,11 @@ otherwise a server would load a file written by older code:
   for those it holds from an earlier answer, whose delays an answer from now
   does not renew (`fillBoard`, `renewConnections`), four times after an
   answer at the most. A connection caught only because of a delay says so in
-  words beside its sign.
+  words beside its sign. Each such question starts right after the connection
+  before the first old one (`boardNeeds`): a late train that has made up time
+  leaves earlier than it is held with. On a wall the address keeps what it was
+  set up with, its board, its lines and its section of the map, also while its
+  stop is gone or the server does not answer (`boardOfWall`).
 - **The walk from home.** A screen on a wall does not know where it hangs,
   and its address may be passed on, so `home=` holds only the minutes to the
   stop. They count as the walk before each connection (`fromHome`): in when

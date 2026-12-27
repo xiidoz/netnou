@@ -421,9 +421,11 @@ What a fixed display does by itself:
   that knows the Screen Wake Lock API; set the screen's own power saving as
   well.
 - Without realtime data or without a connection it says so under its title,
-  and goes on by itself when they are back.
+  and goes on by itself when they are back. Switched on without a
+  connection to the server, a board says so in the place of its rows.
 - While the server has no time to search for connections, it keeps those it
-  has and asks again every minute.
+  has and asks again every minute. After two minutes their delays turn grey,
+  and the board says since when they are not current.
 - Where its stop is not in the timetable, it says so and asks for it again
   every five minutes.
 - A touch or a key shows a button for a few seconds that leads to the page
