@@ -64,6 +64,7 @@ const SHELL = [
   'search.js',
   'search-worker.js',
   'stops.js',
+  'strands.js',
   'locales/en.js',
   'favicon.svg',
   'manifest.webmanifest',

@@ -144,6 +144,7 @@ Page (`public/`):
 | `footpaths.js` | the shortest ways on foot in a network of footpaths (`FootNetwork`), for the server and the page, and for the page the walks from where its visitor is (`WalksFrom`); loaded with the first connections from there |
 | `nearby.js` | the stations the search suggests near the map before anything is typed (#257): stations close together as one place, the biggest places near the map or the busiest towns in view; for the page and the server |
 | `search-worker.js` | the thread that loads the list of stops, lines and towns and searches it |
+| `strands.js` | the ways of several connections on the map (#438): where kinds of transport share their way, side by side (`layOut`); loaded with the first list of connections |
 | `i18n.js`, `locales/`, `languages.js` | texts in the visitor's language, and the list of languages behind the gear (#392); see [translating.md](translating.md) |
 | `first.js` | what is settled before the page is drawn: light or dark, by the visitor's choice or else the scheme of the device, whether the header card shows at once and in which language, and where the instance is (the base of the page) |
 | `sw.js`, `manifest.webmanifest`, `icons/` | installable app and offline start |

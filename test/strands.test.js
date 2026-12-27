@@ -1,0 +1,138 @@
+// The ways of several connections on the map (public/strands.js, #438): where
+// kinds of transport share their tracks or their street, side by side.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { layOut } from '../public/strands.js';
+
+const ORDER = ['tram', 'subway', 'suburban', 'regional', 'bus'];
+const [LAT, LON] = [49.45, 11.05];
+const M = 40_075_016.686 / 360; // metres a degree of latitude has
+/** A way through points given in metres east and north of one place, as the server has ways. */
+const way = (mode, ...points) => ({ mode, path: points.flatMap(([east, north]) => [LAT + north / M, LON + east / (M * Math.cos((LAT * Math.PI) / 180))]) });
+/** The strands at so many pixels a metre: lists of [x, y] in pixels, x to the east and y to the south. */
+const at = (ways, scale) => {
+  const laid = layOut(ways, ORDER);
+  return ways.map((_, k) => {
+    const flat = laid.strand(k, scale);
+    return Array.from({ length: flat.length / 2 }, (__, i) => [flat[2 * i], flat[2 * i + 1]]);
+  });
+};
+/** How far a point is from a line. */
+const off = ([x, y], line) => Math.min(...line.slice(1).map(([bx, by], i) => {
+  const [ax, ay] = line[i];
+  const [dx, dy] = [bx - ax, by - ay];
+  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(ax + t * dx - x, ay + t * dy - y);
+}));
+/** How far apart two strands are, in the middle half of the first. */
+const apart = (a, b) => a.slice(Math.floor(a.length / 4), Math.ceil((3 * a.length) / 4)).map((point) => off(point, b));
+const near = (list, value, by = 0.6) => assert.ok(list.length && list.every((one) => Math.abs(one - value) <= by), `${list.map((one) => one.toFixed(1)).slice(0, 12)} not ${value}`);
+/** The height of a strand at x: how far south. */
+const heightAt = (line, x) => {
+  const i = line.findIndex((point, k) => k > 0 && (line[k - 1][0] - x) * (point[0] - x) <= 0);
+  const [a, b] = [line[i - 1], line[i]];
+  return a[1] + ((x - a[0]) / (b[0] - a[0] || 1)) * (b[1] - a[1]);
+};
+
+const STREET = [[0, 0], [1000, 0], [2000, 300], [4000, 300]];
+
+test('a way of its own is where its tracks are, and so are ways of one kind on the same tracks', () => {
+  for (const ways of [[way('tram', ...STREET)], [way('tram', ...STREET), way('tram', ...STREET.slice(0, 3))], [way('tram', ...STREET), way('bus', [0, 3000], [4000, 3000])]]) {
+    for (const scale of [0.05, 1]) {
+      const [line] = at(ways, scale);
+      // (from the first point to the last, and through those between)
+      const [[x0, y0], [x1, y1]] = [line[0], line.at(-1)];
+      near([x1 - x0], 4000 * scale, 4 * scale + 0.1);
+      near([y1 - y0], -300 * scale, scale + 0.1);
+      assert.ok(off([x0 + 1000 * scale, y0], line) < 1, `${ways.length} ${scale}`);
+    }
+  }
+});
+
+test('two kinds in one street are 5 px apart, close and from afar, on the same sides whichever comes first', () => {
+  const [tram, bus] = [way('tram', ...STREET), way('bus', ...STREET)];
+  for (const scale of [0.04, 0.08, 0.3, 1.3]) {
+    const [t, b] = at([tram, bus], scale);
+    near(apart(t, b), 5);
+    const [b2, t2] = at([bus, tram], scale);
+    for (const [one, other] of [[t, t2], [b, b2]]) near(apart(one, other), 0, 0.1);
+    // (each half of it off the street, the tram north of the bus as one goes east)
+    const middle = (t[0][0] + t.at(-1)[0]) / 2;
+    assert.ok(heightAt(t, middle) < heightAt(b, middle), String(scale));
+  }
+});
+
+test('three kinds are side by side, the second in the middle, and one that leaves makes room for the others', () => {
+  const straight = [[0, 0], [6000, 0]];
+  const ways = [way('tram', ...straight), way('subway', ...straight), way('bus', [0, 0], [3000, 0], [3000, 3000])];
+  const [t, s, b] = at(ways, 0.1);
+  const y = s[0][1];
+  const x = (metres) => t[0][0] + metres * 0.1;
+  near([heightAt(t, x(1500)) - y, heightAt(s, x(1500)) - y, heightAt(b, x(1500)) - y].map((v, k) => v - [-5, 0, 5][k]), 0);
+  near([heightAt(t, x(5000)) - heightAt(s, x(5000))], -5);
+  near([heightAt(t, x(5000)) + heightAt(s, x(5000))].map((sum) => sum / 2 - y), 0);
+});
+
+test('the way back lies beside the other kind on the same side as the way there', () => {
+  const back = STREET.toReversed();
+  const [t, b, home] = at([way('tram', ...STREET), way('bus', ...STREET), way('bus', ...back)], 0.1);
+  near(apart(t, b), 5);
+  near(apart(home, b), 0, 1);
+});
+
+test('a way that only crosses another, or is near it for a moment, stays where it is', () => {
+  const road = [[-2000, 0], [2000, 0]];
+  for (const other of [[[0, -2000], [0, 2000]], [[-1000, -1000], [-60, -10], [60, 10], [1000, 1000]]]) {
+    const [t, b] = at([way('tram', ...road), way('bus', ...other)], 0.1);
+    near(t.map(([, y]) => y - t[0][1]), 0, 0.05);
+    const alone = at([way('bus', ...other)], 0.1)[0];
+    near([b.at(-1)[0] - b[0][0], b.at(-1)[1] - b[0][1]].map((v, k) => v - (alone.at(-1)[k] - alone[0][k])), 0, 0.05);
+  }
+});
+
+test('tracks beside each other are two strands from afar and where they are close by', () => {
+  const tracks = (y) => [[0, y], [5000, y]];
+  const ways = [way('suburban', ...tracks(0)), way('regional', ...tracks(-40))];
+  near(apart(...at(ways, 0.04)), 5);
+  near(apart(...at(ways, 1)), 40, 1);
+  // (and never closer than side by side in between, nor in leaps from one zoom to the next)
+  let before = null;
+  for (let scale = 0.04; scale < 1; scale *= 1.03) {
+    const [distance] = apart(...at(ways, scale));
+    assert.ok(distance > 4.4, `${distance} at ${scale}`);
+    if (before !== null) assert.ok(Math.abs(distance - before) < 1.5, `${before} to ${distance} at ${scale}`);
+    before = distance;
+  }
+});
+
+test('where the sharing begins and ends, and at a short gap, a strand has no step', () => {
+  // (the bus joins the street, leaves it round a block for 200 m, and goes on along it)
+  const bus = [[0, 2000], [1000, 0], [2500, 0], [2520, 150], [2700, 150], [2720, 0], [4500, 0], [5000, -1500]];
+  const [t] = at([way('tram', [0, 0], [6000, 0]), way('bus', ...bus)], 0.1);
+  const heights = t.map(([, y]) => y - t[0][1]);
+  heights.slice(1).forEach((y, i) => assert.ok(Math.abs(y - heights[i]) < 1, `${heights[i]} to ${y}`));
+  assert.ok(Math.min(...heights) < -2.3, 'beside the bus');
+  // (over the gap it stays beside where the bus was)
+  const x0 = t[0][0];
+  near([heightAt(t, x0 + 260) - t[0][1]], -2.5, 0.3);
+  near([t.at(-1)[1] - t[0][1]], 0, 0.1);
+});
+
+test('a list of long ways is laid out in a moment', () => {
+  const long = (mode, y) => way(mode, ...Array.from({ length: 3000 }, (_, i) => [i * 100, y + 200 * Math.sin(i / 9)]));
+  const ways = Array.from({ length: 12 }, (_, k) => long(ORDER[k % 3 + 1], (k % 3) * 10));
+  const start = performance.now();
+  const laid = layOut(ways, ORDER);
+  const ready = performance.now();
+  for (let k = 0; k < ways.length; k++) laid.strand(k, 0.01);
+  const drawn = performance.now();
+  assert.ok(ready - start < 1500, `laid out in ${Math.round(ready - start)} ms`);
+  assert.ok(drawn - ready < 100, `strands in ${Math.round(drawn - ready)} ms`);
+});
+
+test('ways of nothing, of one point, or of the same point twice do not matter', () => {
+  const ways = [way('tram', [0, 0]), way('bus', [0, 0], [0, 0]), { mode: 'bus', path: [] }, way('ferry', [0, 0], [500, 0])];
+  const laid = layOut(ways, ORDER);
+  for (let k = 0; k < ways.length; k++) assert.ok([...laid.strand(k, 1)].every(Number.isFinite), String(k));
+  assert.deepEqual([...layOut([], ORDER).anchor], [0, 0]);
+});
