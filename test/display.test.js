@@ -78,6 +78,10 @@ test('the address written for a display reads as the same display again', () => 
   for (const display of displays) assert.deepEqual(readDisplay(displayQuery(display, MODES), MODES), display);
 
   assert.equal(displayQuery(displays[0], MODES), '?display&view=49.4478,11.0765,14.2&lang=de');
+  // (of connections the map goes to their ways, #438: where nobody has moved it, no section is named)
+  const follows = { ...displays[3], settings: { ...displays[3].settings, view: null } };
+  assert.equal(displayQuery(follows, MODES), '?display=fixed&lang=de&clock=off&change=0&pace=5&walk=10&home=9&board=100');
+  assert.deepEqual(readDisplay(displayQuery(follows, MODES), MODES), follows);
   assert.equal(displayQuery(displays[1], MODES), '?display=fixed&view=50.3000,11.9000,9.0&lang=en&theme=dark&color=delay&flags=off&modes=subway,tram,suburban,regional,longdistance&times=time&clock=off&board=100');
   // (the walk after the clock, before the board)
   assert.equal(displayQuery(displays[3], MODES), '?display=fixed&view=49.4000,11.1000,11.0&lang=de&clock=off&change=0&pace=5&walk=10&home=9&board=100');

@@ -113,7 +113,7 @@ Server (`server/`):
 | `lib/realtime-worker.js` | the thread that fetches the feed, reads it and matches it |
 | `lib/journeys.js` | the search for connections (`Journeys`): the routes of the timetable with their trips in order, lower bounds of the time to a destination, the earliest arrivals by number of rides with live data, and the connections of an answer, each from its latest departure |
 | `lib/journeys-thread.js` | starts the thread that searches connections for the timetable in use, hands it one question at a time and the live data when it has changed, keeps answers 30 s (`JourneyThread`); the answer of `/api/journeys` (`answerOf`) |
-| `lib/connection.js` | one connection as it is now, put together again from its rides without a search (`connectionOf`), and the way of its walks (`waysOnFoot`), for `/api/connection` |
+| `lib/connection.js` | one connection as it is now, put together again from its rides without a search (`connectionOf`), and the way of its walks (`waysOnFoot`), for `/api/connection`; the ways of several at once (`waysOf`), for `/api/ways` |
 | `lib/journeys-worker.js` | the thread that searches connections over the dataset's shared memory |
 | `lib/snapshot.js` | the realtime data of one fetch in columns: filled while the feed is read (`Gathering`), read by the timetable (`Snapshot`) |
 | `lib/search-list.js` | the list the page searches in, as small as it gets: the stations in an order in which neighbours follow each other, with their places as differences and their towns named once, and the lines by operator (`searchList`); finds the station the list has at a place |
@@ -144,6 +144,7 @@ Page (`public/`):
 | `footpaths.js` | the shortest ways on foot in a network of footpaths (`FootNetwork`), for the server and the page, and for the page the walks from where its visitor is (`WalksFrom`); loaded with the first connections from there |
 | `nearby.js` | the stations the search suggests near the map before anything is typed (#257): stations close together as one place, the biggest places near the map or the busiest towns in view; for the page and the server |
 | `search-worker.js` | the thread that loads the list of stops, lines and towns and searches it |
+| `strands.js` | the ways of several connections on the map (#438): where kinds of transport share their way, side by side (`layOut`), and where the names of the lines go on them (`placeLabels`); loaded with the first list of connections |
 | `i18n.js`, `locales/`, `languages.js` | texts in the visitor's language, and the list of languages behind the gear (#392); see [translating.md](translating.md) |
 | `first.js` | what is settled before the page is drawn: light or dark, by the visitor's choice or else the scheme of the device, whether the header card shows at once and in which language, and where the instance is (the base of the page) |
 | `sw.js`, `manifest.webmanifest`, `icons/` | installable app and offline start |
@@ -1162,6 +1163,59 @@ otherwise a server would load a file written by older code:
   how far the nearest of these is. Where no
   stop is as near as that, or the position is a rough one, the question says
   so and lists the nearest stops to choose from.
+- **The ways of a list** ([#438](https://github.com/xiidoz/netnou/issues/438)).
+  The map shows the ways of all connections of a list, or of those a board
+  beside it has rows for (`connectionsOnMap`). The list comes without them: the
+  page asks `/api/ways` for up to eight connections at a time by their rides,
+  once the list is there, and keeps the answers for an hour, as the connections
+  of the next minutes mostly take the same ways (`askWays`, `waysShown`).
+  Without an answer the list and its board work as before. A way that several
+  rides take is drawn once. Where kinds of transport share their tracks each
+  has a strand of its own beside the others, as wide on the screen at any zoom;
+  two ways count as together up to 250 m apart, and closer in each goes over to
+  its own tracks (`layOut` in `strands.js`, worked out for a list, and again
+  only as other ways come in; `strand` for a zoom). All are equally wide, and
+  those of the next connection lie on top (`strokesOf`). Each line has its
+  name on its way once, in the badge of the rows, which is square where a
+  vehicle is round; one that has no room clear of the cards, the open stops,
+  the visitor's position and the other names is left out until there is some,
+  and one that has a place keeps it while the map moves (`placeLabels`). Those
+  of the next connection are the largest, as far as there is room for that on
+  its way, before they go to another.
+  The names appear once the page has put the map on the ways, well apart from
+  each other where the ways are long enough. A tap on one, or on the way itself
+  (`wayHit`), opens the next connection that takes this line there, and a
+  finger that covers several side by side the first of them, also where faded
+  vehicles are drawn as dots along it; a mouse and the crosshair are told which
+  one (`connectionInShort`). Beside a board, whose rows open nothing either, it
+  does nothing. The names of the two ends go beside the ways, not across them:
+  to whichever side of their sign is in sight, clear of where one changes and
+  of the vehicles of the next connection, and covers the least of the ways, and
+  of those of the next connection least of all (`placeStopNames`). Where one
+  gets on, changes and gets off with the connections has its ring at any zoom,
+  and with the next of them its name as well where there is room. It lies over
+  the faded vehicles, here and with one open connection, as the names of the
+  lines do, and under those that stand out (`overFaded` in `draw`). Beside a
+  board the ways, the walks and the names are larger, as far as its rows are
+  (`boardSize`), as it is read from as far away. The vehicles of the next
+  connection have the ring, those of the others are at full strength, all else
+  is faded, as beside one open connection. A vehicle that is still to come to
+  where one gets on with it has a thin line from it to that stop, here and with
+  one open connection, so that it does not stand out beside no line: how it
+  gets there comes with the ways (`before`), and which part of that it has
+  still to go say the timetable, its delay and where it is (`drawComing`,
+  `wayThere`). Around the ways one rides these lines are laid out with them,
+  so that each lies beside the others there as well (`coming` of `layOut`,
+  `comingLine`). The map is not put on these lines, only on what one rides and
+  walks: that of a vehicle outside it leads to its edge. The map goes to the ways as the list
+  or the board opens, as the edge of the board is let go, and when a new way is
+  out of sight (`fitList`), beside the header card or below it, whichever shows
+  them larger (`fitClear`). Once the rider has moved the map or had it follow
+  their position, it stays where it is (`keepMap`) until the list or the board
+  is opened anew. As a result of a search is tapped, a phone's keyboard may
+  still be up and the page only as high as what it leaves of the screen: once
+  the map has the rest of it, it goes to the ways again, as it does to a line
+  or a town (`bring`).
 - **An open connection** ([#430](https://github.com/xiidoz/netnou/issues/430)).
   A connection of the list opens with all its rides, as details at an address
   of their own (`connectionHead`, `connectionTimeline`): the stops where one
@@ -1174,7 +1228,8 @@ otherwise a server would load a file written by older code:
   said in its place. The map draws all its rides, and its walks along the
   footpaths, rings each of its
   vehicles, and is put once on all of it (`wholeWay`), as on a line. There the
-  vehicles it rides with stand out, and of the others of its lines each for as
+  vehicles it rides with stand out, each until one has got off it (`gotOff`),
+  and of the others of its lines each for as
   long as it is on a stretch one rides, in either direction (`standingOut`):
   the server says from when until when that is, by the stops of its trip
   (`alongRides`, `vehicles` in `/api/connection`), and keeps them where it
@@ -1251,7 +1306,10 @@ otherwise a server would load a file written by older code:
   before the first old one (`boardNeeds`): a late train that has made up time
   leaves earlier than it is held with. On a wall the address keeps what it was
   set up with, its board, its lines and its section of the map, also while its
-  stop is gone or the server does not answer (`boardOfWall`).
+  stop is gone or the server does not answer (`boardOfWall`). With connections
+  it has a section only where the rider had moved the map before
+  (`displaySearch`): else the map of the wall goes to their ways, on a screen
+  of any size, and the address says nothing of it.
 - **The walk from home.** A screen on a wall does not know where it hangs,
   and its address may be passed on, so `home=` holds only the minutes to the
   stop. They count as the walk before each connection (`fromHome`): in when

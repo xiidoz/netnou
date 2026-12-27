@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { t as translate } from '../public/i18n.js';
 import en from '../public/locales/en.js';
-import { badge, hoursText, stopRing, stopSaid, stopSign, tallMark, placeByStops, vehicleSpot, choiceChip, clockOf, delayClass, delayFlag, delayText, departureLists, departuresSub, h, lineHead, lineLists, lineStops, panelHead, stopHeading, toHtml, trackAt, vehicleLabel, departuresShown, heldDepartures, nextOfWay } from '../public/panel.js';
+import { badge, badgeText, hoursText, stopRing, stopSaid, stopSign, tallMark, placeByStops, vehicleSpot, choiceChip, clockOf, delayClass, delayFlag, delayText, departureLists, departuresSub, h, lineHead, lineLists, lineStops, panelHead, stopHeading, toHtml, trackAt, vehicleLabel, waysShown, wholeList, departuresShown, heldDepartures, nextOfWay } from '../public/panel.js';
 
 const NOW = Date.parse('2026-10-23T10:00:00Z') / 1000;
 // (times of day and dates in UTC, so that the test reads the same anywhere)
@@ -26,6 +26,16 @@ test('a tree is written as HTML with what it says escaped, and without the attri
   // the name of a line on the colour of its kind, any other kind as "other"
   assert.equal(toHtml(badge('U1', 'subway')), '<span class="badge" data-mode="subway">U1</span>');
   assert.equal(toHtml(badge('X', 'airship')), '<span class="badge" data-mode="other">X</span>');
+  // (what it says, for the map as well)
+  assert.deepEqual([badgeText('4', 'tram', drawing()), badgeText('4', 'tram', drawing(), true), badgeText('U1', 'subway', drawing(), true)], ['4', `${en['badge.kind.tram']} 4`, 'U1']);
+});
+
+test('all that a list of connections has on the map: its ways, its walks and both of its ends (#438)', () => {
+  const from = { lat: 1, lon: 2 }, end = { lat: 3, lon: 4 }, place = { lat: 9, lon: 8 };
+  const ways = [{ path: [5, 6, 7, 8], stops: [{ lat: 5.1, lon: 6.1 }, { lat: 7.1, lon: 8.1 }] }], walks = [{ points: [{ lat: 11, lon: 12 }, { lat: 13, lon: 14 }], from }];
+  assert.deepEqual(wholeList({ from, to: end }, { ways, walks }), [5, 6, 7, 8, 5.1, 6.1, 7.1, 8.1, 11, 12, 13, 14, 1, 2, 3, 4]);
+  // (from where the rider is, that place and not the stop the list is named after, which they may not go to)
+  assert.deepEqual(wholeList({ from, to: end, place }, { ways: [], walks: [] }), [9, 8, 3, 4]);
 });
 
 test('a clock time without what a language writes around its digits', () => {
@@ -438,4 +448,60 @@ test('hours in a language read right to left keep the half of the day, and the d
   assert.equal(hoursText(at(8), at(10), arabic), `\u2067\u20688\u2069–\u206810\u2069${rest(at(10))}\u2069`);
   assert.equal(hoursText(at(5), at(20), arabic), `\u2067\u20685${rest(at(5))}\u2069–\u20688${rest(at(20))}\u2069\u2069`);
   assert.equal(hoursText(at(5), at(20), clock('he')), '\u20665:00–20:00\u2069');
+});
+
+test('the ways of all connections of a list are each there once, with their walks, and what is still to be asked for (#438)', () => {
+  const [start, goal, here] = [{ id: 's', lat: 49, lon: 10 }, { id: 'g', lat: 49, lon: 13 }, { lat: 49, lon: 9.9 }];
+  const stop = (station, lon) => ({ station, lat: 49, lon });
+  const ride = (trip) => ({ kind: 'ride', trip, from: { call: 0 }, until: { call: 3 } });
+  const walk = (more = {}) => ({ kind: 'walk', minutes: 4, ...more });
+  const tram = { mode: 'tram', path: [49, 10.1, 49, 11], stops: [stop('a', 10.1), stop('b', 11)] };
+  const train = { mode: 'regional', path: [49, 11.2, 49, 12.8], stops: [stop('c', 11.2), stop('d', 12.8)] };
+  const known = new Map([
+    ['x_20261116.0.3,y_20261116.0.3', { rides: [tram, train], walks: [[49, 10, 49.1, 10.05, 49, 10.1], null, null] }],
+    ['x_20261117.0.3,y_20261117.0.3', { rides: [tram, train], walks: [[49, 10, 49.1, 10.05, 49, 10.1], null, null] }],
+    ['gone_20261116.0.3', null],
+  ]);
+  const both = (day) => [walk(), ride(`x_${day}`), walk(), ride(`y_${day}`), walk()].map((leg) => ({ ...leg }));
+  const list = [{ legs: both('20261116') }, { legs: both('20261117') }, { legs: [ride('gone_20261116')] }, { legs: [ride('new_20261116')] }];
+  const shown = waysShown({ from: start, to: goal }, list, (rides) => known.get(rides));
+  assert.deepEqual(shown.ways, [tram, train]);
+  assert.deepEqual(shown.missing, ['new_20261116.0.3']);
+  // (along its way, or straight to where the next ride leaves from; at the start and at the end from and to the mark of the stop)
+  const place = ({ lat, lon }) => ({ lat, lon });
+  assert.deepEqual(shown.walks, [
+    { points: [{ lat: 49, lon: 10 }, { lat: 49.1, lon: 10.05 }, { lat: 49, lon: 10.1 }], from: start },
+    { points: [tram.stops[1], train.stops[0]].map(place) },
+    { points: [train.stops[1], goal].map(place), to: goal },
+  ]);
+  // (its lines, each once with the ways it takes here, in the order of the rows: with their kind where the list has a name in two, as its badges)
+  const named = (line, mode, trip, more = {}) => ({ ...ride(trip), line, mode, ...more });
+  const lines = (...rides) => waysShown({ from: start, to: goal }, rides.map((legs) => ({ legs })), (asked) => ({ rides: asked.split(',').map((one) => (one.startsWith('x') ? tram : train)), walks: Array(3).fill(null) })).lines.map(({ line, mode, both, ways }) => [line, mode, both, ways.map((way) => (way === tram ? 'tram' : 'train')).join()]);
+  // (on a board of which not all rows are in sight: as those say it, whose names are those of all)
+  const [tram4, bus4] = [{ legs: [named('4', 'tram', 'x_20261116')] }, { legs: [named('4', 'bus', 'y_20261116')] }];
+  const one = () => ({ rides: [tram], walks: [null, null] });
+  assert.deepEqual([waysShown({ from: start, to: goal }, [tram4], one).lines[0].both, waysShown({ from: start, to: goal }, [tram4], one, [tram4, bus4]).lines[0].both], [false, true]);
+  // (of each line the first connection that takes it there on each of its ways, and of the first connection its ways)
+  assert.deepEqual(waysShown({ from: start, to: goal }, [tram4, bus4, tram4], one).lines.map(({ connections }) => connections), [[tram4], [bus4]]);
+  const [there, elsewhere, again] = ['x_20261116', 'y_20261116', 'x_20261117'].map((trip) => ({ legs: [named('U3', 'subway', trip)] }));
+  const u3 = waysShown({ from: start, to: goal }, [there, elsewhere, again], (asked) => ({ rides: [asked.startsWith('x') ? tram : train], walks: [null, null] })).lines[0];
+  assert.deepEqual([u3.ways, u3.connections], [[tram, train], [there, elsewhere]]);
+  assert.deepEqual([shown.next, waysShown({ from: start, to: goal }, list.slice(2), (rides) => known.get(rides)).next, waysShown({ from: start, to: goal }, [], one).next], [[tram, train], [], []]);
+  // (and where one gets on, changes and gets off with that, with their names, each stop once; but not the two the list is between, nor one a vehicle goes on from as another line)
+  const stopping = (trip, from, until, more = {}) => ({ ...ride(trip), mode: 'tram', from: { call: 0, station: from, name: from.toUpperCase() }, until: { call: 3, station: until, name: until.toUpperCase() }, ...more });
+  const changes = (legs, more = {}) => waysShown({ from: start, to: goal, ...more }, [{ legs }, { legs: [stopping('x_20261117', 'a', 'b')] }], (asked) => ({ rides: asked.split(',').map((one) => (one.startsWith('x') ? tram : train)), walks: Array(3).fill(null) })).changes;
+  assert.deepEqual(changes([walk(), stopping('x_20261116', 'a', 'b'), walk(), stopping('y_20261116', 'c', 'd'), walk()]), [
+    { station: 'a', name: 'A', mode: 'tram', lat: 49, lon: 10.1 }, { station: 'b', name: 'B', mode: 'tram', lat: 49, lon: 11 }, { station: 'c', name: 'C', mode: 'regional', lat: 49, lon: 11.2 }, { station: 'd', name: 'D', mode: 'regional', lat: 49, lon: 12.8 },
+  ]);
+  assert.deepEqual(changes([stopping('x_20261116', 's', 'b'), stopping('y_20261116', 'b', 'g')]).map(({ station }) => station), ['b']);
+  assert.deepEqual(changes([stopping('x_20261116', 's', 'b'), stopping('y_20261116', 'b', 'g', { rideOn: true })]), []);
+  assert.deepEqual(changes([walk({ own: true }), stopping('x_20261116', 's', 'b'), stopping('y_20261116', 'b', 'g')], { place: here }).map(({ station }) => station), ['s', 'b']);
+  assert.deepEqual(waysShown({ from: start, to: goal }, [], one).changes, []);
+  assert.deepEqual(lines([named('4', 'tram', 'x_20261116'), named('RE1', 'regional', 'y_20261116')], [named('4', 'tram', 'y_20261117')], [named('4', 'tram', 'x_20261118')]), [['4', 'tram', false, 'tram,train'], ['RE1', 'regional', false, 'train']]);
+  assert.deepEqual(lines([named('4', 'tram', 'x_20261116')], [named('4', 'bus', 'y_20261116')], [named('8', 'bus', 'x_20261116', { twoKinds: true })]), [['4', 'tram', true, 'tram'], ['4', 'bus', true, 'train'], ['8', 'bus', true, 'tram']]);
+  // (from where the rider is their own walk to the first ride; from home, whose place the page does not know, none, and the walk after it from the stop)
+  const own = (more) => waysShown({ from: start, to: goal, ...more }, [{ legs: [walk({ own: true, ...(more.place ? { path: [49, 9.9, 49, 10.1] } : {}) }), ...both('20261116').slice(more.place ? 1 : 0)] }], (rides) => known.get(rides)).walks;
+  assert.deepEqual(own({ place: here })[0], { points: [{ lat: 49, lon: 9.9 }, { lat: 49, lon: 10.1 }] });
+  assert.deepEqual(own({ home: 6 }), shown.walks);
+  assert.deepEqual(waysShown({ from: start, to: goal, place: here }, [{ legs: [walk({ own: true }), ...both('20261116').slice(1)] }], (rides) => known.get(rides)).walks[0], { points: [here, tram.stops[0]].map(place) });
 });

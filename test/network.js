@@ -31,9 +31,10 @@ after(() => fs.rmSync(dir, { recursive: true, force: true }));
  * A timetable of a network drawn as
  *   stops: { id: latitude, or [latitude, parent station id] }
  *   trips: [[line, trip id, ['A 08:00', 'B 08:10/08:11', …], { block, service }], …]
- * every line a bus; services WD (Monday to Friday) unless said otherwise.
+ *   types: { line: its route_type }
+ * every line a bus unless said otherwise, and services WD (Monday to Friday).
  */
-export async function network({ stops, trips }) {
+export async function network({ stops, trips, types = {} }) {
   const lines = [...new Set(trips.map(([line]) => line))];
   const feed = {
     'agency.txt': 'agency_id,agency_name,agency_url,agency_timezone\n1,Teststadtwerke,https://example.org,Europe/Berlin\n',
@@ -43,7 +44,7 @@ export async function network({ stops, trips }) {
         const isParent = Object.values(stops).some((other) => Array.isArray(other) && other[1] === id);
         return `${id},${parent || id},${lat},11.00,${isParent ? 1 : 0},${parent},${parent ? id : ''}`;
       })].join('\n'),
-    'routes.txt': ['route_id,agency_id,route_short_name,route_type', ...lines.map((line) => `${line},1,${line},3`)].join('\n'),
+    'routes.txt': ['route_id,agency_id,route_short_name,route_type', ...lines.map((line) => `${line},1,${line},${types[line] ?? 3}`)].join('\n'),
     'trips.txt': ['route_id,service_id,trip_id,trip_headsign,block_id', ...trips.map(([line, id, calls, { block = '', service = 'WD' } = {}]) => `${line},${service},${id},${calls.at(-1).split(' ')[0]},${block}`)].join('\n'),
     'calendar.txt': `service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nWD,1,1,1,1,1,0,0,${MONDAY},20261204\nMO,1,0,0,0,0,0,0,${MONDAY},20261204\n`,
     'stop_times.txt': ['trip_id,arrival_time,departure_time,stop_id,stop_sequence', ...trips.flatMap(([, id, calls]) => calls.map((call, k) => {

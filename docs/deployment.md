@@ -332,7 +332,7 @@ https://example.org/?display=fixed&view=49.4478,11.0765,13.4&theme=dark&lang=de
 | In the address | Meaning | Without it |
 | --- | --- | --- |
 | `display=fixed` | the page as a display: no buttons, the map stands still | the page with its controls |
-| `view=<lat>,<lon>,<zoom>` | the section of the map | the whole area |
+| `view=<lat>,<lon>,<zoom>` | the section of the map | the whole area; the stop or the stops of a board; the ways of connections |
 | `theme=light` or `theme=dark` | the colour scheme | as the device has it |
 | `color=delay` | vehicles coloured by delay, with the legend | coloured by kind of transport |
 | `flags=off` | no delay flags on the vehicles | with flags |
@@ -412,6 +412,12 @@ Wandbildschirm" as above, from the list or from its board; from the list they
 fill the screen. The page works out the walk and starts from the stop most of
 the connections begin at. The address holds only that stop and the minutes to
 it, not where you are. To count another walk, change `home` in the address.
+
+Beside such a board the map shows the ways of all connections on it, and goes
+to them by itself, also when later ones take another way. To keep it on a
+section of your own, move the map before you press "Als Wandbildschirm": the
+address then has `view=`, and the map stays there. The walk from home is not on
+the map, as the address does not say where it begins.
 
 What a fixed display does by itself:
 

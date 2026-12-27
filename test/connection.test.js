@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { connectionPath, parseAddress } from '../public/address.js';
 import { Addresses } from '../server/lib/addresses.js';
-import { alongRides, connectionOf, hasRun, readRides, waysOnFoot } from '../server/lib/connection.js';
+import { alongRides, connectionOf, hasRun, readRides, waysOf, waysOnFoot } from '../server/lib/connection.js';
 import { answerOf } from '../server/lib/journeys-thread.js';
 import { Journeys } from '../server/lib/journeys.js';
 import { addDays, momentOf, setTimeZone } from '../server/lib/time.js';
@@ -67,6 +67,47 @@ test('the way of a walk is looked for from the platform where a ride ends to tha
   assert.deepEqual(lengths, legs.flatMap(({ walk }) => (walk ? [walk.metres] : [])));
   // (no footpath near one of them: from any platform of the stop to any of the other)
   assert.deepEqual(waysOnFoot(timetable, legs, { way: (from, to) => (from.length + to.length > 2 ? [ids(from), ids(to)] : null) })[2], [['C1', 'C2'], ['D1', 'D2']]);
+});
+
+test('of several connections each way is once, and each walk beside the ride it comes before (#438)', async () => {
+  const timetable = await network({
+    stops: STOPS,
+    // (r1 and r2 run the same way, s1 as well, but is of another kind)
+    trips: [['4', 'r1', ['A 08:00', 'B 08:10']], ['4', 'r2', ['A 08:20', 'B 08:30']], ['9', 'z1', ['Z 08:45', 'C 09:00', 'D 09:20']], ['S', 's1', ['A 08:05', 'B 08:12']], ['6', 'x1', ['A2 04:00', 'D2 04:30']]],
+    types: { S: 0 },
+  });
+  const [from, to] = ['A2', 'D'].map((id) => timetable.stopIndex.get(id));
+  const foot = { way: (a, b, metres) => [metres] };
+  const asked = [
+    [ride(timetable, 'r1', 0, 1), ride(timetable, 'z1', 0, 2)],
+    [ride(timetable, 'r2', 0, 1), ride(timetable, 'z1', 0, 2)],
+    [ride(timetable, 'nothing', 0, 1)],
+    [ride(timetable, 's1', 0, 1), ride(timetable, 'z1', 0, 2)],
+  ];
+  const { ways, connections } = waysOf(timetable, asked, { from, to, pace: 5 }, foot);
+  assert.deepEqual(ways.map(({ mode, stops }) => [mode, stops.map(({ station }) => station)]), [['bus', ['A', 'B']], ['bus', ['Z', 'D']], ['tram', ['A', 'B']]]);
+  assert.deepEqual(ways[1].path, timetable.ride(timetable.tripIndex.get('z1'), MONDAY, 0, 2, null).path);
+  assert.deepEqual(ways[0].stops, [{ station: 'A', lat: 49.4, lon: 11 }, { station: 'B', lat: 49.42, lon: 11 }]);
+  // (a place for the walk before each ride and for the one after the last: here none)
+  const walks = [[timetable.metresBetween(from, timetable.stopIndex.get('A'))], [timetable.metresBetween(timetable.stopIndex.get('B'), timetable.stopIndex.get('Z'))], null];
+  assert.deepEqual(connections, [{ rides: [0, 1], walks, before: [null, null] }, { rides: [0, 1], walks, before: [null, null] }, null, { rides: [2, 1], walks, before: [null, null] }]);
+});
+
+test('with the ways comes how a vehicle gets to where one gets on, once for all trips that run there alike (#438)', async () => {
+  const timetable = await network({
+    stops: { A: 49.40, B: 49.42, C: 49.44, D: 49.46 },
+    trips: [['4', 'a1', ['A 08:00', 'B 08:10/08:11', 'C 08:19/08:20', 'D 08:30']], ['4', 'a2', ['A 08:20', 'B 08:30/08:31', 'C 08:39/08:40', 'D 08:50']], ['4', 'slow', ['A 09:00', 'B 09:15', 'C 09:30', 'D 09:40']]],
+  });
+  const [from, to] = ['C', 'D'].map((id) => timetable.stopIndex.get(id));
+  const { ways, before, connections } = waysOf(timetable, ['a1', 'a2', 'slow'].map((trip) => [ride(timetable, trip, 2, 3)]), { from, to, pace: 5 }, { way: () => null });
+  const path = [49.4, 11, 49.42, 11, 49.42, 11, 49.44, 11];
+  // (of each stop before, which point of the way it is, and how long before it leaves there it leaves here, by the timetable)
+  assert.deepEqual(before, [{ path, calls: [[0, -1200], [2, -540]] }, { path, calls: [[0, -1800], [2, -900]] }]);
+  assert.deepEqual(connections.map((one) => one.before), [[0], [0], [1]]);
+  assert.equal(ways.length, 1);
+  // (none where it begins there)
+  const t = timetable.tripIndex.get('a1');
+  assert.deepEqual([timetable.wayTo(t, 0), timetable.wayTo(t, 1)], [null, { path: path.slice(0, 4), calls: [[0, -660]] }]);
 });
 
 test('a connection stays the one it is when its first ride gets later than the next one leaves: the minutes to change go below none', async () => {

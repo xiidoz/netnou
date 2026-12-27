@@ -15,7 +15,7 @@ import { FAVOURITE_NAME_ZOOM, HEART_MIDDLE, NAME_HEIGHT, PLACES_ZOOM, RAIL_MODES
 import { favouritesFrom, isFavourite, lineFavourite, metres, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from './favourites.js';
 import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choice.js';
 import { HELD, heldArea, heldDetails, heldLast, heldPaths, holdArea, holdDetails, holdLast } from './held.js';
-import { appendConnections, busyText, estimated, connectionArrives, connectionHead, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, connectionTitle as connectionTitleOf, connectionWay, fromHome, fromPlace, givenLive, homeStart, outOfReach, ridesAsked, startFrom, tripsAsked, underWay, VAGUE_M, walksAsked, wholeWay, journeyLists, journeysBoard, journeysBoardHead, journeysHead, mergeConnections, renewConnections, whereBand, whereKeys, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, reachOf, WALK, walkOf, WALKS, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, LIVE_MAX_AGE_S, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, leftFrom, lineLeftFrom, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, pointsOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
+import { appendConnections, busyText, comingRides, estimated, connectionArrives, connectionHead, connectionInShort, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, connectionTitle as connectionTitleOf, connectionWay, fromHome, fromPlace, givenLive, homeStart, outOfReach, ridesAsked, startFrom, tripsAsked, underWay, VAGUE_M, walksAsked, waysShown, wholeList, wholeWay, journeyLists, journeysBoard, journeysBoardHead, journeysHead, mergeConnections, renewConnections, whereBand, whereKeys, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, reachOf, WALK, walkOf, WALKS, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, LIVE_MAX_AGE_S, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, badgeText, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, leftFrom, lineLeftFrom, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, pointsOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
 import { BOARD_MAX, BOARD_SHARE, BOARD_STOPS, boardBlocks, boardQuery, boardShare, canBeBoard, displayQuery, ledBy, queryOf, readBoard, readDisplay, readStops } from './display.js';
 import { mdiAppleKeyboardShift, mdiArrowCollapse, mdiArrowExpand, mdiArrowRight, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiCityVariantOutline, mdiCrosshairs, mdiFullscreen, mdiFullscreenExit, mdiHeart, mdiHeartOutline, mdiMagnify, mdiMinusCircleOutline, mdiNavigation, mdiPlus } from './vendor/material-design-icons/icons.js';
 import { AttributionControl, MapLibreMap, NavigationControl } from './vendor/maplibre-gl/maplibre-gl.mjs';
@@ -171,6 +171,10 @@ const STOP_HIT_PX = 14;
 const VEHICLE_RING_PX = 22;
 // (and a finger's tap this far past either end of a stop's name, which is taken as 44 px high: hitTest)
 const NAME_REACH_PX = 6;
+// how far from a way of a list a mouse still points at it (wayHit); a finger as far as VEHICLE_RING_PX, and of those side
+// by side, which it covers this much of at once, it takes the first
+const WAY_REACH_PX = 8;
+const FINGER_PX = 10;
 // A press this soon after a tap on the map, from the tap's end, and this near it makes the two a double tap (or a tap
 // and a drag) that zooms the map and leaves what is open as it is (#414): the time as phones give a second tap, and
 // as computers give the second click of a double click; the reach as MapLibre's own for the two taps of one double tap.
@@ -191,6 +195,13 @@ const PLACE_R = 5; // the dot that marks such a place, under the bubble with the
 const RING_GAP = 5;
 const RING_WIDTH = 2.5;
 const RING_EDGE = 1;
+// How wide the way of what one rides is, of a trip, a line or a connection,
+// and the line from a vehicle that is still to come to where one gets on with
+// it (drawComing), which goes over from its street or its tracks to the way
+// beside others (strands.js) over the last of these pixels.
+const RIDE_PX = 4;
+const COMING_PX = 2;
+const COMING_EASE_PX = 40;
 // The ring of a stop of the selected trip or line (routeRing): closer to its mark than that of an open stop. And the zoom from which its stops are shown.
 const ROUTE_RING_GAP = 3;
 const ROUTE_STOPS_ZOOM = 11;
@@ -439,6 +450,7 @@ const state = {
   view: 'departures', // what the open stop shows, of VIEWS in panel.js: its next departures or all its lines (#255)
   hits: [], // what can be pointed at on the map: { x, y, r, vehicle or station; named: a stop with its name on the map }, see draw()
   nameHits: [], // (and the names of stops: { box, station }, which a tap takes as their marks, hitTest; the crosshair steps from mark to mark)
+  waysDrawn: null, // the ways of a list on the map, as they were drawn last: { onMap, zoom, at }, or null (wayHit)
   covers: [], // the boxes of the bubbles, which hide what is under them: [x, y, width, height, whether it is of faded vehicles, under those that stand out (draw)]
   peek: null, // the id of the vehicle a pointer rests on while vehicles are dots: drawn as zoomed in, see "the peek"
   chosenAt: null, // where on the screen the chosen vehicle is drawn, if it is in view: { x, y, … }
@@ -609,16 +621,27 @@ function modesQuery() {
   return on.length === MODES.length ? '' : `&modes=${on.join(',')}`;
 }
 
-/** The trips whose vehicles are chosen on the map, each with a ring: that of an open trip, or those of an open connection's rides (#430). */
-const chosenTrips = (selection) => (selection?.type === 'trip' ? [selection.id] : selection?.type === 'connection' ? tripsAsked(selection.id) : []);
+// As many vehicles as the server takes to be asked for by their trips (VEHICLES_MAX in server/index.js).
+const VEHICLES_ASKED = 60;
+
+/** Whether one has got off the ride of this number of an open connection: its vehicle, which goes on elsewhere, is one of the others then. */
+const gotOff = ({ data }, k) => {
+  const { arr, arrDelay } = data?.connection.legs.filter(({ kind }) => kind === 'ride')[k]?.until ?? {};
+  return arr + (arrDelay ?? 0) < now() - GONE_S;
+};
+
+/** The trips whose vehicles are chosen on the map, each with a ring: that of an open trip, those of an open connection's rides (#430) until one has got off, or of the next one of a list (#438). */
+const chosenTrips = (selection) => (selection?.type === 'trip' ? [selection.id] : selection?.type === 'connection' ? tripsAsked(selection.id).filter((_, k) => !gotOff(selection, k)) : selection?.type === 'journeys' ? selection.onMap?.trips[0] ?? [] : []);
 
 /**
  * The vehicles that stand out on the map at a time, all others being faded:
  * with a line open its own (#442), with a connection those it rides with,
- * wherever they are, and of the others of its lines those that are on a
- * stretch one rides, either way (#430). Null where none is faded.
+ * from wherever they come until one has got off, and of the others of its
+ * lines those that are on a stretch one rides, either way (#430); with a list of connections those they
+ * all ride with (#438). Null where none is faded.
  */
 function standingOut(selection, time) {
+  if (selection?.type === 'journeys') return selection.onMap?.trips.length ? new Set(selection.onMap.trips.flat()) : null;
   if (selection?.type !== 'connection') return selection?.ids ?? null;
   if (!selection.along) return null;
   return new Set([...chosenTrips(selection), ...selection.along.filter(({ from, until }) => from <= time && time <= until).map(({ id }) => id)]);
@@ -626,14 +649,15 @@ function standingOut(selection, time) {
 
 /**
  * What a visitor has picked, for the request for the vehicles: those of an
- * open line, the one of an open trip and those of the lines an open
- * connection takes are on the map at every zoom, also where the answer is
- * thinned out.
+ * open line, the one of an open trip, those of the lines an open
+ * connection takes and those the connections of a list ride with are on the
+ * map at every zoom, also where the answer is thinned out.
  */
 function pickedQuery() {
   const selection = state.selection;
-  const picked = chosenTrips(selection).map((id) => `&vehicle=${encodeURIComponent(id)}`).join('');
-  if (selection?.type === 'trip') return picked;
+  const trips = selection?.type === 'journeys' ? [...new Set(selection.onMap?.trips.flat())].slice(0, VEHICLES_ASKED) : chosenTrips(selection);
+  const picked = trips.map((id) => `&vehicle=${encodeURIComponent(id)}`).join('');
+  if (selection?.type === 'trip' || selection?.type === 'journeys') return picked;
   if (selection?.type === 'connection') return `${picked}&lines=1`;
   if (selection?.type === 'line') return `&${new URLSearchParams({ line: selection.line.name, mode: selection.line.mode, agency: selection.line.agency, ...(selection.line.at ? { at: selection.line.at.join(',') } : {}) })}`;
   return '';
@@ -1159,8 +1183,318 @@ function walkLine({ points, from, to }, zoom, big, project) {
   return [...(from ? [markOf(from, line[0])] : []), ...line, ...(to ? [markOf(to, line.at(-1))] : [])];
 }
 
-/** The dashed lines that join the marks of a station (#234), and those of the walks of a connection: dark on the light map, light on the dark one. */
-function drawJoins(lines) {
+/** What has been drawn of the ways of a list at a zoom, kept until there is another: the points of each way, and the path of each stroke. */
+function strandsAt(onMap, zoom) {
+  const { strands, laid, size } = onMap;
+  if (strands?.zoom !== zoom || strands.laid !== laid || strands.size !== size) onMap.strands = { zoom, laid, size, points: new Map(), paths: new Map() };
+  return onMap.strands;
+}
+
+/** The points of a way of a list at a zoom, one that is ridden or one that a vehicle still has to come (`before`), in pixels from the anchor (strands.js). */
+function pointsAt(onMap, way, zoom) {
+  const { points } = strandsAt(onMap, zoom);
+  if (!points.has(way)) points.set(way, onMap.laid.strand([...onMap.laidWays, ...onMap.laidComing ?? []].indexOf(way), 1 / metresPerPixel(onMap.laid.anchor[0], zoom), onMap.size));
+  return points.get(way);
+}
+
+/**
+ * The strokes the ways of a list are drawn with, one for each kind of
+ * transport, so that where they lie on each other they are no darker; those
+ * of the next connection over the others. All are as wide: what is thinner is
+ * not ridden (drawComing).
+ * @param parts as routeShown has them
+ * @returns [{ mode, ways }], the lowest first; two that lie side by side leave a gap (APART_PX in strands.js)
+ */
+function strokesOf(parts, { next }) {
+  const first = new Set(next);
+  return [false, true].flatMap((over) => parts.map(({ mode, own }) => ({ mode, ways: own.filter((way) => first.has(way) === over) }))).filter(({ ways }) => ways.length);
+}
+
+/**
+ * Draws the ways of a list (onMap) as they lie beside each other at a zoom
+ * (strands.js): each stroke a path in pixels from the anchor they are laid out
+ * from, with north up, kept while the map only moves.
+ */
+function drawStrands(parts, onMap, zoom, project) {
+  const { paths } = strandsAt(onMap, zoom);
+  ctx.save();
+  ctx.translate(...project(...onMap.laid.anchor));
+  ctx.rotate((-map.getBearing() * Math.PI) / 180);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.globalAlpha = 0.8;
+  for (const { mode, ways } of strokesOf(parts, onMap)) {
+    const name = `${mode} ${onMap.next.includes(ways[0])}`;
+    let kept = paths.get(name);
+    if (kept?.ways.length !== ways.length || ways.some((way) => !kept.ways.includes(way))) {
+      kept = { ways, path: new Path2D() };
+      for (const way of ways) {
+        const points = pointsAt(onMap, way, zoom);
+        for (let i = 0; i < points.length; i += 2) {
+          if (i) kept.path.lineTo(points[i], points[i + 1]);
+          else kept.path.moveTo(points[i], points[i + 1]);
+        }
+      }
+      paths.set(name, kept);
+    }
+    ctx.strokeStyle = colors.mode[mode] ?? colors.mode.other;
+    ctx.lineWidth = RIDE_PX * onMap.size;
+    ctx.stroke(kept.path);
+  }
+  ctx.restore();
+}
+
+/** The rides of an open connection or a list whose vehicles come from elsewhere to where one gets on (comingRides). */
+function comingOf(selection) {
+  if (selection?.type === 'journeys') return selection.onMap?.coming ?? [];
+  if (selection?.type !== 'connection' || !selection.data?.rides) return [];
+  const legs = selection.data.connection.legs.filter(({ kind }) => kind === 'ride');
+  return comingRides(selection.data.rides.map(({ before }, k) => ({ leg: legs[k], before })));
+}
+
+// (how much nearer another part of its way has to be than the one it is on by the timetable, in degrees of latitude: some 25 m)
+const COMING_OTHER_DEG = 0.000225;
+/**
+ * What a vehicle still has to go to where one gets on with it. A way may come
+ * by a place more than once, out of a street as into it or round a ring: which
+ * part of it the vehicle is on says the timetable, and as its delay is that at
+ * its next stop, the place itself, from the stop before that part to the one
+ * after it.
+ * @param before { path, calls } as api/ways has it
+ * @param at { lat, lon }: where the vehicle is drawn
+ * @param since how long ago it left where one gets on by the timetable and its delay, in seconds: below 0 while it is to come
+ * @returns [lat, lon, …] from the vehicle on, or null once it has left there
+ */
+function wayThere({ path, calls }, { lat, lon }, since) {
+  if (since >= 0) return null;
+  const end = path.length / 2 - 1;
+  const on = Math.max(0, calls.findLastIndex(([, seconds]) => seconds <= since));
+  const pointOf = (call) => calls[Math.max(0, call)]?.[0] ?? end;
+  const narrow = Math.cos((lat * Math.PI) / 180);
+  let next = end;
+  let nearest = Infinity;
+  for (let i = pointOf(on - 1); i < pointOf(on + 2); i++) {
+    const [y, x, toY, toX] = [path[2 * i] - lat, (path[2 * i + 1] - lon) * narrow, path[2 * i + 2] - path[2 * i], (path[2 * i + 3] - path[2 * i + 1]) * narrow];
+    const along = Math.min(1, Math.max(0, -(x * toX + y * toY) / (toX * toX + toY * toY || 1)));
+    const off = Math.hypot(x + along * toX, y + along * toY) + (i >= pointOf(on) && i < pointOf(on + 1) ? 0 : COMING_OTHER_DEG);
+    if (off > nearest) continue;
+    nearest = off;
+    next = i + 1;
+  }
+  return [lat, lon, ...path.slice(2 * next)];
+}
+
+/**
+ * The points on the screen of what a vehicle still has to go (wayThere): with
+ * a list, from where its strand begins (layOut in strands.js) on that, beside
+ * the ways that share its street or its tracks, and at its end over to where
+ * the way of its ride begins; before that, and with one connection, as it is.
+ * @param onMap that of the list, or null
+ * @returns [[x, y], …]
+ */
+function comingLine(onMap, { before, way }, there, zoom, project) {
+  const k = onMap?.laidComing?.indexOf(before) ?? -1;
+  const { first, lengths } = k < 0 ? { first: Infinity } : onMap.laid.coming[k];
+  const next = (before.path.length - there.length) / 2 + 1; // (which point of its way is the next)
+  const placeOf = (i) => project(there[2 * i], there[2 * i + 1]);
+  const points = [];
+  for (let i = 0; i < there.length / 2 && (!i || next + i - 1 < first); i++) points.push(placeOf(i));
+  if (!onMap) return points;
+  const { x, y, turn } = anchorOn(onMap, project);
+  const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+  const onScreen = (list, i) => [x + list[i] * cos - list[i + 1] * sin, y + list[i] * sin + list[i + 1] * cos];
+  if (k >= 0) {
+    const strand = pointsAt(onMap, before, zoom);
+    const [from, to] = [points[0], placeOf(1)];
+    const gone = next > first ? lengths[next - first] - Math.hypot(to[0] - from[0], to[1] - from[1]) * metresPerPixel(onMap.laid.anchor[0], zoom) : -1;
+    for (let i = 0; i < strand.along.length; i++) if (strand.along[i] > gone) points.push(onScreen(strand, 2 * i));
+  }
+  const [endX, endY] = points.at(-1);
+  const [toX, toY] = onScreen(pointsAt(onMap, way, zoom), 0);
+  let left = 0;
+  for (let i = points.length - 1; i > 0 && left < COMING_EASE_PX; i--) {
+    const [atX, atY] = points[i];
+    points[i] = [atX + (toX - endX) * (1 - left / COMING_EASE_PX), atY + (toY - endY) * (1 - left / COMING_EASE_PX)];
+    left += Math.hypot(points[i - 1][0] - atX, points[i - 1][1] - atY);
+  }
+  return points;
+}
+
+/**
+ * Of the vehicles one gets on that are still to come there the way from each
+ * to that stop: thin, as one does not ride it, in the colour of its kind, and
+ * shorter as it comes. Without it a vehicle would stand out beside no line.
+ * The map is not put on it (fitList, fitConnection).
+ */
+function drawComing(selection, zoom, project, time) {
+  const onMap = selection?.type === 'journeys' && selection.onMap?.laid ? selection.onMap : null;
+  const strokes = new Map(); // (by kind, so that where two lie on each other they are no darker)
+  for (const one of comingOf(selection)) {
+    const { trip, dep, mode, before } = one;
+    const vehicle = state.vehicles.get(trip);
+    if (!vehicle || vehicle.lat === null || !placeNow(vehicle, time)) continue;
+    const there = wayThere(before, vehicle, time - (vehicle.delay ?? 0) - dep);
+    if (!there) continue;
+    if (!strokes.has(mode)) strokes.set(mode, new Path2D());
+    comingLine(onMap, one, there, zoom, project).forEach(([x, y], i) => (i ? strokes.get(mode).lineTo(x, y) : strokes.get(mode).moveTo(x, y)));
+  }
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.globalAlpha = 0.8;
+  // (that of the first connection on top, as its way is, strokesOf)
+  for (const [mode, path] of [...strokes].reverse()) {
+    ctx.strokeStyle = colors.mode[mode] ?? colors.mode.other;
+    ctx.lineWidth = COMING_PX * (onMap?.size ?? 1);
+    ctx.stroke(path);
+  }
+  ctx.restore();
+}
+
+/** What lies on the map, as boxes [left, top, width, height] in px of it: the header card, the details, the credits and the map's buttons. */
+function coveredBoxes() {
+  const edges = map.getContainer().getBoundingClientRect();
+  const credits = map.getContainer().querySelector('.maplibregl-ctrl-attrib');
+  return [...[$('controls'), panel, credits].filter((card) => card && !card.hidden).map((card) => card.getBoundingClientRect()), ...mapButtonBoxes()]
+    .map(({ left, top, width, height }) => [left - edges.left, top - edges.top, width, height]);
+}
+
+// The names of the lines on the ways of a list (#438), as the badges of its
+// rows have them (style.css): their least width, the space beside the name,
+// their height, their corner, and the white edge around them, which parts them
+// from their way as it does a vehicle. That they are not round tells them from
+// those. A tap on one opens the next connection that takes its line there (openHit).
+// Those of the next connection are the largest.
+const WAY_NAME = { least: 30, beside: 7, height: 20, corner: 6, edge: 2, letters: 13 };
+const LATER_NAME = 0.85; // how large those of the others are beside them, and of those themselves where there is no room for more
+const POSITION_REACH = 20; // how far the ring around the visitor's position is from it, in pixels (draw)
+
+/** How much larger the ways and their names are beside a board than beside a list, as its type is, which is read from afar (style.css). */
+function boardSize() {
+  return state.board === null ? 1 : Math.min(2, Math.max(1, parseFloat(getComputedStyle(panelBody).fontSize) / 23));
+}
+
+/** Whether the names have their places: not while the page brings the map to the ways (fitList); once it is there they are spread out for what is in sight. */
+function waysSettled(onMap) {
+  if (!onMap.fitting) return true;
+  if (map.isMoving()) return false;
+  onMap.fitting = false;
+  onMap.names = undefined;
+  return true;
+}
+map.on('moveend', () => {
+  if (state.selection?.onMap?.fitting) askDraw();
+});
+
+/** Where on the screen the ways of a list are laid out from, and by what angle they are turned around it (strands.js). */
+function anchorOn(onMap, project) {
+  const [x, y] = project(...onMap.laid.anchor);
+  return { x, y, turn: (-map.getBearing() * Math.PI) / 180 };
+}
+
+/**
+ * Where the names on the ways of a list go at this frame, clear of the cards
+ * and of the visitor: first those of its two ends, beside the ways and not
+ * across them (placeStopNames in strands.js), then those of its lines on
+ * their ways, clear of the ends and of where one changes (placeLabels), and
+ * where there is room then those of the stops where one gets on, changes and
+ * gets off with the next connection, at any zoom.
+ * @param open, marks, dots the marks of the open stops and of the others, and the dots where the map has none, as draw() has them
+ * @param riding the boxes of the vehicles of the next connection with their rings, which lie over the names of the stops
+ * @param covered what lies on the map (coveredBoxes)
+ * @returns { lines: [{ x, y, w, h, text, mode, connection, size }], stops }: of the lines their middle, how large they are, and the first
+ *   connection that takes the line there; of the stops a Map from the mark to { left, y, box }
+ */
+function namesOnWays(onMap, zoom, project, { open, marks, dots, riding = [] }, covered) {
+  if (!onMap.laid) return { lines: [], stops: new Map() };
+  const { size: grown = 1 } = onMap;
+  const { least, beside, height, edge, letters } = WAY_NAME;
+  const context = drawing();
+  const view = { width: viewSize.x, height: viewSize.y, covered };
+  const at = anchorOn(onMap, project);
+  const ways = onMap.laidWays.map((way) => pointsAt(onMap, way, zoom));
+  const next = new Set(ways.filter((_, k) => onMap.next.includes(onMap.laidWays[k])));
+  const reach = (mark) => {
+    const out = mark.ringed ? mark.out ?? RING_GAP + RING_WIDTH : 0;
+    return [mark.x - mark.w / 2 - out, mark.y - mark.h / 2 - out, mark.w + 2 * out, mark.h + 2 * out];
+  };
+  const sizeOf = ({ x, y, w, h }) => ({ x, y, w, h });
+  const visitor = state.position ? [project(state.position.lat, state.position.lon)].map(([x, y]) => [x - POSITION_REACH, y - POSITION_REACH, 2 * POSITION_REACH, 2 * POSITION_REACH]) : [];
+  const taken = [...visitor, ...open.map(reach)];
+  const changing = [...marks.filter((mark) => mark.ringed), ...dots].map(reach);
+  // (each stop once, on its mark or on the first dot of it; dots that lie on each other, as those of the S-Bahn and the U-Bahn at one place, are one to go round)
+  const settled = waysSettled(onMap);
+  const changes = (settled ? onMap.changes : []).flatMap((change) => {
+    const mark = marks.find(({ id, ringed }) => ringed && id === change.station) ?? dots.find(({ key }) => key === change.station);
+    if (!mark) return [];
+    if (mark.hit) return [{ key: change.station, mark, of: [mark], ...sizeOf(mark) }];
+    Object.assign(mark, { name: change.name, modes: [change.mode], station: { id: change.station, name: change.name, lat: change.lat, lon: change.lon, modes: [change.mode] } });
+    const of = dots.filter(({ x, y, w, h }) => Math.abs(x - mark.x) < w && Math.abs(y - mark.y) < h);
+    const [left, top, right, bottom] = [Math.min(...of.map(({ x, w }) => x - w / 2)), Math.min(...of.map(({ y, h }) => y - h / 2)), Math.max(...of.map(({ x, w }) => x + w / 2)), Math.max(...of.map(({ y, h }) => y + h / 2))];
+    return [{ key: change.station, mark, of, x: (left + right) / 2, y: (top + bottom) / 2, w: right - left, h: bottom - top }];
+  });
+  const joined = new Set(changes.flatMap(({ of }) => of));
+  const stops = new Map();
+  const placeStops = (named, must, boxes) => {
+    const names = named.map(({ key, mark: { space, name }, x, y, w, h }) => ({ key, x, y, w, h, space, width: nameWidth(name) * grown, tall: NAME_HEIGHT * grown, must }));
+    const placed = placeStopsOnWays(names, ways, at, { ...view, taken: boxes, first: next }, onMap.sides);
+    for (const { key, mark } of named) if (placed.has(key)) stops.set(mark, placed.get(key));
+    return placed;
+  };
+  const ends = placeStops(open.filter((mark) => mark.open).map((mark) => ({ key: mark.id, mark, ...sizeOf(mark) })), true, [...taken, ...changing, ...riding]);
+  const written = [...ends.values()].map(({ box }) => box);
+  if (!settled) {
+    onMap.sides = ends;
+    return { lines: [], stops };
+  }
+  for (const { mark: { name } } of changes) nameWidth(name); // (measured in the font of the stops)
+  ctx.font = `700 ${letters}px system-ui, sans-serif`; // (as drawWayNames)
+  const [first] = onMap.connections;
+  const isNext = ({ connections }) => connections.includes(first);
+  const alike = !onMap.lines.some(isNext);
+  const names = onMap.lines.map((one) => {
+    const { line, mode, both, ways, connections } = one;
+    const text = badgeText(line, mode, context, both);
+    const large = alike || isNext(one);
+    const size = grown * (large ? 1 : LATER_NAME);
+    return {
+      key: `${mode} ${line}`, text, mode, size, ...(large ? { least: LATER_NAME } : {}), w: (Math.max(least, ctx.measureText(text).width + 2 * beside) + 2 * edge) * size, h: (height + 2 * edge) * size,
+      lines: ways.map((way, k) => ({ way, points: pointsAt(onMap, way, zoom), first: connections[k] === first })), takes: new Map(ways.map((way, k) => [way, connections[k]])),
+    };
+  });
+  // (up to the letters of the two ends: the box of a name is empty above and below them, and a short way has no room to spare)
+  const letteredBoxes = written.map(([left, top, width, tall]) => [left, top + 3, width, tall - 6]);
+  onMap.names = placeNamesOnWays(names, at, { ...view, taken: [...taken, ...letteredBoxes, ...changing] }, onMap.names);
+  const lines = names.flatMap(({ key, text, mode, w, h, takes, size }) => {
+    const place = onMap.names.get(key);
+    return place ? [{ x: place.x, y: place.y, w: w * place.size, h: h * place.size, text, mode, connection: takes.get(place.way), size: size * place.size }] : [];
+  });
+  onMap.sides = new Map([...ends, ...placeStops(changes, false, [...taken, ...written, ...riding, ...marks.map(reach), ...dots.filter((dot) => !joined.has(dot)).map(reach), ...changes.filter(({ mark }) => !mark.hit).map(reach), ...lines.map(({ x, y, w, h }) => [x - w / 2, y - h / 2, w, h])])]);
+  return { lines, stops };
+}
+
+/** Draws the names of lines where namesOnWays has them. */
+function drawWayNames(names) {
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const { x, y, w, h, text, mode, size } of names) {
+    const [corner, edge, letters] = [WAY_NAME.corner * size, WAY_NAME.edge * size, WAY_NAME.letters * size];
+    ctx.font = `700 ${letters}px system-ui, sans-serif`;
+    ctx.fillStyle = '#fff';
+    roundedBox(x - w / 2, y - h / 2, w, h, corner + edge);
+    ctx.fill();
+    ctx.fillStyle = colors.mode[mode] ?? colors.mode.other;
+    roundedBox(x - w / 2 + edge, y - h / 2 + edge, w - 2 * edge, h - 2 * edge, corner);
+    ctx.fill();
+    ctx.fillStyle = colors.letters;
+    ctx.fillText(text, x, y + 0.5);
+  }
+  ctx.restore();
+}
+
+/** The dashed lines that join the marks of a station (#234), and those of the walks of a connection: dark on the light map, light on the dark one; so many times as large. */
+function drawJoins(lines, size = 1) {
   if (!lines.length) return;
   ctx.beginPath();
   for (const [start, ...others] of lines) {
@@ -1168,10 +1502,23 @@ function drawJoins(lines) {
     for (const { x, y } of others) ctx.lineTo(x, y);
   }
   ctx.strokeStyle = colors.text;
-  ctx.lineWidth = 2;
-  ctx.setLineDash([3, 4]);
+  ctx.lineWidth = 2 * size;
+  ctx.setLineDash([3 * size, 4 * size]);
   ctx.stroke();
   ctx.setLineDash([]);
+}
+
+const DOT_PX = 9; // how wide it is, with its edge
+
+/** The dot of a stop on the route of what is open, in the colour of its kind, so many times as large. */
+function stopDot(x, y, mode, size) {
+  ctx.beginPath();
+  ctx.arc(x, y, 3.5 * size, 0, 2 * Math.PI);
+  ctx.fillStyle = colors.bg;
+  ctx.fill();
+  ctx.strokeStyle = colors.mode[mode] ?? colors.mode.other;
+  ctx.lineWidth = 2 * size;
+  ctx.stroke();
 }
 
 /**
@@ -1212,7 +1559,9 @@ function stationShown(station, zoom) {
  * and its stops at their platforms; of a line, the paths of its trips of the
  * day and the stations they call at; of a connection (#430), each of its
  * rides as of a trip, from where one gets on to where one gets off, and its
- * walks, as of a list of connections where one gets there on foot as well.
+ * walks; of a list of connections the ways and walks of all it shows (#438),
+ * a part for each kind of transport, and the walk where one gets there on foot
+ * as well.
  * Each stop has a key by which the
  * stations of the map are told to be one of them (`calls`, `keyOf`): the id
  * of its station, or for a line, whose route has the places of its stations
@@ -1222,7 +1571,8 @@ function stationShown(station, zoom) {
  * stop with it (`from`, `to`): it goes on to the mark of it, which is not
  * where its platforms are.
  * @param selection state.selection
- * @returns { parts: [{ paths, mode, stops: [{ lat, lon, key }], keyOf, calls }], walks: [{ points: [{ lat, lon }, …], from, to }] } or null
+ * @returns { parts: [{ paths, mode, stops: [{ lat, lon, key }], keyOf, calls, own }], walks: [{ points: [{ lat, lon }, …], from, to }] } or null; of a list
+ *   `own` are the ways (onMap) of the part
  */
 function routeShown(selection) {
   const parts = [];
@@ -1240,6 +1590,13 @@ function routeShown(selection) {
   } else if (selection?.type === 'journeys' && selection.data) {
     const { place, from, to, walk } = fromHere(selection);
     if (walk) walks.push({ points: walk.path ? pointsOf(walk.path) : [place ?? from, to], from: place ? null : from, to });
+    const { ways = [], walks: between = [] } = selection.onMap ?? {};
+    walks.push(...between);
+    // (where kinds cross, that of the first connection is on top)
+    for (const mode of [...new Set(ways.map((way) => way.mode))].reverse()) {
+      const own = ways.filter((way) => way.mode === mode);
+      parts.push({ paths: own.map(({ path }) => path), mode, stops: own.flatMap(({ stops }) => stops.map(({ lat, lon, station }) => ({ lat, lon, key: station }))), keyOf: (station) => station.id, own });
+    }
   }
   else if (selection?.type === 'line' && selection.route) {
     const { paths, stations } = selection.route;
@@ -1253,6 +1610,13 @@ function routeShown(selection) {
     const keys = new Set(part.stops.map((stop) => stop.key));
     return { ...part, calls: (station) => keys.has(part.keyOf(station)) };
   }), walks };
+}
+
+/** The parts of a route with those of its stops that are seen at a zoom: from afar only where one gets on, changes and gets off, which is all a list has. */
+function stopsSeen(route, selection, zoom) {
+  const parts = route?.parts ?? [];
+  if (zoom >= ROUTE_STOPS_ZOOM || selection?.type === 'journeys') return parts;
+  return selection?.type === 'connection' ? parts.map((ride) => ({ ...ride, stops: [ride.stops[0], ride.stops.at(-1)] })) : [];
 }
 
 /**
@@ -1275,6 +1639,16 @@ function routeRing(mark, modes, big) {
   ctx.lineWidth = RING_WIDTH;
   ctx.stroke();
 }
+
+/**
+ * Where a vehicle is at a time, as positionAt gives it. Without a connection
+ * one whose known way has ended is not where that ended: it leaves the map
+ * (null); the open trip's goes on by the stops the page holds, where its list
+ * puts it (openPlace). See "a connection lost".
+ */
+const placeNow = (v, time) => (beyondKnown(v, time) ? openPlace(v.id, time) : positionAt(v.knots, time));
+/** Whether the known way of a vehicle has ended, without a connection that could say how it goes on. */
+const beyondKnown = (v, time) => !state.online && time > v.knots[v.knots.length - 3];
 
 function draw() {
   const time = now();
@@ -1357,8 +1731,16 @@ function draw() {
   // where the route stops; a station it passes keeps its mark as it is.
   // Of a connection each ride so, and its walks as the marks of a station are
   // joined (drawJoins).
+  // Of a list of connections the ways of all, side by side where kinds of
+  // transport share them (drawStrands).
   const route = routeShown(selection);
-  for (const { paths, mode } of route?.parts ?? []) {
+  const strands = selection?.type === 'journeys' && Boolean(selection.onMap?.laid);
+  // Under them the way of each vehicle that is still to come to where one
+  // gets on with it (drawComing).
+  drawComing(selection, zoom, project, time);
+  if (strands && route) drawStrands(route.parts, selection.onMap, zoom, project);
+  for (const { paths, mode } of strands ? [] : route?.parts ?? []) {
+    ctx.save();
     ctx.beginPath();
     for (const path of paths) {
       for (let i = 0; i < path.length; i += 2) {
@@ -1371,15 +1753,28 @@ function draw() {
     ctx.lineCap = 'round';
     ctx.strokeStyle = colors.mode[mode] ?? colors.mode.other;
     ctx.globalAlpha = 0.8;
-    ctx.lineWidth = 4;
+    ctx.lineWidth = RIDE_PX;
     ctx.stroke();
-    ctx.globalAlpha = 1;
+    ctx.restore();
   }
   const big = zoom >= 15; // (the marks of the stops)
-  drawJoins((route?.walks ?? []).map((walk) => walkLine(walk, zoom, big, project)));
-  const routeParts = zoom >= ROUTE_STOPS_ZOOM ? route?.parts ?? [] : [];
+  // (the ways of a list beside a board, and what belongs to them, are read from afar, boardSize)
+  const larger = (selection?.type === 'journeys' && selection.onMap?.size) || 1;
+  drawJoins((route?.walks ?? []).map((walk) => walkLine(walk, zoom, big, project)), larger);
+  // With a connection or a list of them open, where one gets on, changes and
+  // gets off lies with its name over the vehicles that are faded, as the names
+  // of the lines do, and under those that stand out: painted once those are drawn.
+  const raised = [];
+  const paint = (one) => (ofJourney(selection) ? raised.push(one) : one());
+  const overFaded = () => {
+    ctx.save();
+    ctx.globalAlpha = 1;
+    for (const one of raised.splice(0)) one();
+    ctx.restore();
+  };
+  const routeParts = stopsSeen(route, selection, zoom);
   // (the stops with the ring of an open one, below: the one a trip or line was opened from, the two ends of a connection)
-  const ends = selection?.type === 'connection' && selection.data ? [selection.data.from.id, selection.data.to.id] : [];
+  const ends = ofJourney(selection) && selection.data ? [...(placeOf(selection) ? [] : [selection.data.from.id]), selection.data.to.id] : [];
   const isOpen = (id) => ends.includes(id) || id === selection?.fromStop?.id;
 
   const above = zoom < ALL_STATIONS_ZOOM;
@@ -1399,32 +1794,33 @@ function draw() {
     // (of a station the route calls at, the mark of the place of its mode: those of its other modes stay as they are)
     const calledAt = isOpen(station.id) ? [] : routeParts.filter((ride) => ride.calls(station));
     for (const part of parts) {
-      const hit = { x: part.x, y: part.y, r: STOP_HIT_PX, station };
-      hits.push(hit);
       const rides = calledAt.filter(({ mode }) => part.modes.includes(mode));
+      const hit = { x: part.x, y: part.y, r: STOP_HIT_PX, station, ...(ofJourney(selection) && (rides.length || isOpen(station.id)) ? { raised: true } : {}) };
+      hits.push(hit);
       marks.push({ x: part.x, y: part.y, kinds: part.modes, id: station.id, name: station.name, modes: station.modes, favourite, hit, ...(rides.length ? { ringed: true, rides, space: ROUTE_RING_GAP + RING_WIDTH + 4 } : {}) });
     }
   }
   // (the dots where the route stops, of the stations whose mark is not on the map: under the marks of others)
+  const dots = [];
   for (const ride of routeParts) {
     const marked = new Set(marks.filter((mark) => mark.rides?.includes(ride)).map((mark) => ride.keyOf(mark.hit.station)));
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = colors.mode[ride.mode] ?? colors.mode.other;
     for (const stop of ride.stops) {
       if (marked.has(stop.key) || ends.includes(stop.key)) continue;
       const [x, y] = project(stop.lat, stop.lon);
       if (!onScreen(x, y)) continue;
-      ctx.beginPath();
-      ctx.arc(x, y, 3.5, 0, 2 * Math.PI);
-      ctx.fillStyle = colors.bg;
-      ctx.fill();
-      ctx.stroke();
+      dots.push({ x, y, w: DOT_PX * larger, h: DOT_PX * larger, space: (DOT_PX / 2) * larger, ringed: true, out: 0, key: stop.key });
+      paint(() => stopDot(x, y, ride.mode, larger));
     }
   }
   drawJoins(joins);
   for (const mark of marks) {
-    if (mark.ringed) routeRing(mark, mark.rides.map(({ mode }) => mode), big);
-    Object.assign(mark, (mark.favourite ? drawHeartStop : drawStop)(mark.x, mark.y, mark.kinds, big));
+    Object.assign(mark, (mark.favourite ? heartMark : stopMark)(mark.kinds.length, big));
+    const drawMark = () => {
+      if (mark.ringed) routeRing(mark, mark.rides.map(({ mode }) => mode), big);
+      (mark.favourite ? drawHeartStop : drawStop)(mark.x, mark.y, mark.kinds, big);
+    };
+    if (mark.ringed) paint(drawMark);
+    else drawMark();
   }
   // The station whose departures are open, at any zoom, and the further stops
   // of its board: on top of the others, each of their marks in a ring in the
@@ -1449,22 +1845,31 @@ function draw() {
     const loved = isFavouriteStop(place);
     for (const { x, y, modes: kinds } of parts) {
       if (loved) {
-        if (!above) heartRing(x, y, kinds, big);
-        const mark = above ? heartMark(kinds.length, big) : drawHeartStop(x, y, kinds, big);
-        open.push({ x, y, ...mark, kinds, id, name: place.name, modes, open: x === nearest.x && y === nearest.y, ringed: true, space: RING_GAP + RING_WIDTH + 4, favourite: true, lifted: above });
+        if (!above) paint(() => {
+          heartRing(x, y, kinds, big);
+          drawHeartStop(x, y, kinds, big);
+        });
+        open.push({ x, y, ...heartMark(kinds.length, big), kinds, id, name: place.name, modes, open: x === nearest.x && y === nearest.y, ringed: true, space: RING_GAP + RING_WIDTH + 4, favourite: true, lifted: above });
         continue;
       }
       const mark = stopMark(kinds.length, big);
-      // (the outline of the pill moved out by RING_GAP, with white edges, as drawRing has it)
-      roundedBox(x - mark.w / 2 - RING_GAP, y - mark.h / 2 - RING_GAP, mark.w + 2 * RING_GAP, mark.h + 2 * RING_GAP, mark.corner + RING_GAP);
-      ctx.strokeStyle = '#fff';
-      ctx.lineWidth = RING_WIDTH + 2 * RING_EDGE;
-      ctx.stroke();
-      ctx.strokeStyle = kindsRing(x, y, kinds);
-      ctx.lineWidth = RING_WIDTH;
-      ctx.stroke();
-      drawStop(x, y, kinds, big);
-      open.push({ x, y, ...mark, id, name: place.name, modes, open: x === nearest.x && y === nearest.y, ringed: true, space: RING_GAP + RING_WIDTH + 4 });
+      paint(() => {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(larger, larger);
+        // (the outline of the pill moved out by RING_GAP, with white edges, as drawRing has it)
+        roundedBox(-mark.w / 2 - RING_GAP, -mark.h / 2 - RING_GAP, mark.w + 2 * RING_GAP, mark.h + 2 * RING_GAP, mark.corner + RING_GAP);
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = RING_WIDTH + 2 * RING_EDGE;
+        ctx.stroke();
+        ctx.strokeStyle = kindsRing(0, 0, kinds);
+        ctx.lineWidth = RING_WIDTH;
+        ctx.stroke();
+        drawStop(0, 0, kinds, big);
+        ctx.restore();
+      });
+      const out = (RING_GAP + RING_WIDTH) * larger;
+      open.push({ x, y, ...mark, w: mark.w * larger, h: mark.h * larger, id, name: place.name, modes, open: x === nearest.x && y === nearest.y, ringed: true, out, space: out + 4 });
     }
   }
   const openIds = new Set(open.map((mark) => mark.id));
@@ -1481,47 +1886,70 @@ function draw() {
     }
   }
   const hasName = (mark) => namedAt(mark.modes, zoom) || (mark.favourite && zoom >= FAVOURITE_NAME_ZOOM);
-  const stopNames = [...open, ...marks.filter((mark) => !openIds.has(mark.id) && hasName(mark)), ...lifted.filter(hasName)].sort(namePrecedence);
+  // (the names of the lines on the ways of a list come first, and those of the stops go round them, but for its two ends and
+  // where one changes with the next connection: `beside`)
+  ctx.font = '600 12px system-ui, sans-serif';
+  const covered = open.length || selection?.type === 'journeys' ? coveredBoxes() : [];
+  // (where the vehicles of the next connection were a frame ago, each in its ring)
+  const riding = selection?.type === 'journeys' ? chosenTrips(selection).map((id) => state.vehicles.get(id)).filter((v) => v && v.lat !== null).map((v) => {
+    const [x, y] = project(v.lat, v.lon);
+    const out = LABEL_R + RING_GAP + RING_WIDTH;
+    return [x - out, y - out, 2 * out, 2 * out];
+  }) : [];
+  const { lines: wayNames, stops: beside } = selection?.type === 'journeys' && selection.onMap ? namesOnWays(selection.onMap, zoom, project, { open, marks, dots, riding }, covered) : { lines: [], stops: new Map() };
+  // (each end of a list has its name once, also where the map has several marks of it)
+  const stopNames = [...open.filter((mark) => mark.open || selection?.type !== 'journeys'), ...marks.filter((mark) => !openIds.has(mark.id) && (hasName(mark) || beside.has(mark))), ...dots.filter((dot) => beside.has(dot)), ...lifted.filter(hasName)].sort(namePrecedence);
+  state.waysDrawn = strands ? { onMap: selection.onMap, zoom, at: anchorOn(selection.onMap, project) } : null;
+  nameHits.push(...wayNames.map(({ x, y, w, h, text, connection }) => ({ x, y, r: 0, box: [x - w / 2, y - h / 2, w, h], line: text, connection, named: true })));
+  paint(() => drawWayNames(wayNames));
   // (the lifted ones get theirs after the vehicles, with them)
   const liftedNames = [];
   // (in a state of its own: the names of the lifted ones come after the
   // vehicles and before their bubbles, which write their lines centred)
-  const writeName = (mark, left) => {
+  const writeName = (mark, { left, y }) => {
     ctx.save();
-    ctx.font = '600 12px system-ui, sans-serif';
+    ctx.font = `600 ${12 * (mark.size ?? 1)}px system-ui, sans-serif`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
-    ctx.lineWidth = 3.5;
+    ctx.lineWidth = 3.5 * (mark.size ?? 1);
     ctx.strokeStyle = colors.bg;
     ctx.fillStyle = colors.text;
     // (a halo in the colour of the ground, so that the name reads on any map)
-    ctx.strokeText(mark.name, left, mark.y + 0.5);
-    ctx.fillText(mark.name, left, mark.y + 0.5);
+    ctx.strokeText(mark.name, left, y + 0.5);
+    ctx.fillText(mark.name, left, y + 0.5);
     ctx.restore();
   };
   if (stopNames.length) {
     ctx.font = '600 12px system-ui, sans-serif';
-    for (const mark of stopNames) mark.width = nameWidth(mark.name);
+    for (const mark of stopNames) {
+      mark.size = mark.open || beside.has(mark) ? larger : 1;
+      mark.width = nameWidth(mark.name) * mark.size;
+      mark.tall = NAME_HEIGHT * mark.size;
+    }
     // (clear of every mark, an open one with its ring)
-    const obstacles = [...marks, ...open, ...lifted].map(({ x, y, w, h, ringed }) => {
-      const out = ringed ? RING_GAP + RING_WIDTH : 0;
+    const obstacles = [...marks, ...dots, ...open, ...lifted].map(({ x, y, w, h, ringed, out: reach }) => {
+      const out = ringed ? reach ?? RING_GAP + RING_WIDTH : 0;
       return [x - w / 2 - out, y - h / 2 - out, w + 2 * out, h + 2 * out];
     });
-    const lefts = placeNames(stopNames, obstacles);
+    const around = stopNames.filter((mark) => !beside.has(mark));
+    const lefts = placeNames(around, [...obstacles, ...wayNames.map(({ x, y, w, h }) => [x - w / 2, y - h / 2, w, h]), ...[...beside.values()].map(({ box }) => box)], { width: viewSize.x, height: viewSize.y, covered });
+    const places = new Map([...beside, ...around.map((mark, i) => [mark, lefts[i] === null ? null : { left: lefts[i], y: mark.y }])]);
     const withNames = [];
-    stopNames.forEach((mark, i) => {
-      if (lefts[i] === null) return;
+    for (const mark of stopNames) {
+      const place = places.get(mark);
+      if (!place) continue;
       // A tap on a stop's name opens the stop, as one on its mark, which a
       // vehicle may cover: the name's box as placeNames has it (hitTest).
       const station = mark.station ?? mark.hit?.station ?? state.stations.find((each) => each.id === mark.id);
-      if (station) nameHits.push({ x: mark.x, y: mark.y, r: 0, box: [lefts[i] - 2, mark.y - NAME_HEIGHT / 2, mark.width + 4, NAME_HEIGHT], station, named: true, ...(mark.lifted ? { above: true } : {}) });
-      if (mark.lifted) liftedNames.push([mark, lefts[i]]);
+      if (station) nameHits.push({ x: mark.x, y: mark.y, r: 0, box: [place.left - 2, place.y - mark.tall / 2, mark.width + 4, mark.tall], station, named: true, ...(mark.lifted ? { above: true } : {}), ...(ofJourney(selection) && (mark.open || mark.ringed) ? { raised: true } : {}) });
+      if (mark.lifted) liftedNames.push([mark, place]);
       else {
-        writeName(mark, lefts[i]);
+        if (mark.open || mark.ringed) paint(() => writeName(mark, place));
+        else writeName(mark, place);
         withNames.push(mark);
       }
-    });
+    }
     // (a mark whose name is on the map needs no tooltip to say it again; that of an open one is its own)
     for (const mark of withNames) {
       if (mark.hit) mark.hit.named = true;
@@ -1533,6 +1961,7 @@ function draw() {
   // the filters say (standingOut): all others are faded, and lie under them.
   // The ones a connection rides with have the ring as well.
   const own = standingOut(selection, time);
+  if (!own) overFaded();
   // How large the vehicles are, with their name (r) and as dots. Those that
   // stand out are few and what the map is about: they carry their name at any
   // zoom.
@@ -1629,14 +2058,11 @@ function draw() {
   ctx.globalAlpha = own ? FADED : 1;
   for (const v of state.drawList) {
     if (!own?.has(v.id) && !state.enabled.has(v.mode)) continue;
-    // (without a connection, one whose known way has ended is not where that ended: it leaves the map; the open trip's goes
-    // on by the stops the page holds, where its list puts it. See "a connection lost")
-    const beyond = !state.online && time > v.knots[v.knots.length - 3];
-    const target = beyond ? openPlace(v.id, time) : positionAt(v.knots, time);
+    const target = placeNow(v, time);
     if (!target) continue;
-    // (how many are still on it, of an open line only its own, and how many of them are the open trip's or connection's, mapNote)
+    // (how many are still on it, of an open line only its own, and how many of them are the open trip's or connections', mapNote)
     if (!counted || counted.has(v.id)) left.all++;
-    if (beyond || isChosen(v)) left.open++;
+    if (beyondKnown(v, time) || isChosen(v) || (selection?.type === 'journeys' && own?.has(v.id))) left.open++;
     if (v.lat === null || Math.abs(target.lat - v.lat) + Math.abs(target.lon - v.lon) > JUMP_DEG) {
       v.lat = target.lat;
       v.lon = target.lon;
@@ -1663,7 +2089,7 @@ function draw() {
         peeked = { v, x, y, a: headingAt(v, target) };
         continue;
       }
-      hits.push({ x, y, r: 10, ring: VEHICLE_RING_PX, vehicle: v });
+      hits.push({ x, y, r: 10, ring: VEHICLE_RING_PX, vehicle: v, dot: true });
       // (the chosen one after the loop)
       if (isChosen(v)) chosenDots.push(chosen = { x, y, dot: v });
       else drawDisc(x, y, DOT_R, v, false);
@@ -1674,6 +2100,7 @@ function draw() {
   mapNote(left, selection);
   quietMs = Math.max(soonest, Math.min(Math.max(soonest, QUIET_MAX_MS), fastest > 0 ? (1000 * still) / fastest : Infinity));
   ctx.globalAlpha = 1;
+  if (!labeled) overFaded();
   for (const { x, y, dot } of chosenDots) {
     drawRing(x, y, DOT_R, 0, vehicleColor(dot));
     drawDisc(x, y, DOT_R, dot, false);
@@ -1824,6 +2251,7 @@ function draw() {
   const standOut = () => {
     for (const group of bubbles.splice(0)) drawBubble(group);
     ctx.globalAlpha = 1;
+    overFaded();
     faded = false;
   };
   if (faded) ctx.globalAlpha = FADED;
@@ -1906,7 +2334,7 @@ function draw() {
     drawHeartStop(mark.x, mark.y, mark.kinds, big);
     hits.push({ x: mark.x, y: mark.y, r: Math.max(STOP_HIT_PX, mark.w / 2), station: mark.station, above: true, named: liftedNames.some(([withName]) => withName === mark) });
   }
-  for (const [mark, left] of liftedNames) writeName(mark, left);
+  for (const [mark, place] of liftedNames) writeName(mark, place);
 
   for (const group of bubbles) drawBubble(group);
 
@@ -2048,16 +2476,17 @@ function askDraw() {
 
 // ---------- interaction ----------
 
-/** Whether a bubble lies over something drawn on the map, at a point of it; one of faded vehicles does not over what lies above those (draw). */
+/** Whether a bubble lies over something drawn on the map, at a point of it; one of faded vehicles does not over what lies above those (draw), as the names of the lines of a list and the stops of a connection do. */
 function hiddenByBubble(hit, { x, y } = hit) {
-  return !hit.top && state.covers.some(([left, top, w, h, under]) => x >= left && x <= left + w && y >= top && y <= top + h && !(under && (hit.over || hit.above)));
+  return !hit.top && state.covers.some(([left, top, w, h, under]) => x >= left && x <= left + w && y >= top && y <= top + h && !(under && (hit.over || hit.above || hit.line || hit.raised)));
 }
 
 /**
  * Which of what is drawn at one spot a tap there takes, the lowest first: vehicles before the station they are standing
- * at, before them those that stand out while the others are faded, and before all a favourite drawn above the vehicles.
+ * at, before them the stops of an open connection or a list of them, which lie over the faded ones, and the names of the
+ * lines of a list, then those that stand out while the others are faded, and before all a favourite drawn above the vehicles.
  */
-const layerOf = (hit) => (hit.above ? -2000 : hit.over ? -1000 : hit.station ? 1000 : 0);
+const layerOf = (hit) => (hit.above ? -2000 : hit.over ? -1000 : hit.line ? -500 : hit.raised ? -400 : hit.station ? 1000 : 0);
 
 /** Whether what is drawn on the map is in sight: not under the card, the details, the map's buttons or a bubble. */
 function onFreeMap(hit) {
@@ -2066,6 +2495,19 @@ function onFreeMap(hit) {
   const canvas = map.getCanvas();
   const box = canvas.getBoundingClientRect();
   return document.elementFromPoint(box.left + x, box.top + y) === canvas;
+}
+
+/** The way of a list a tap takes that is on none of its names: as the name of its line there, or null (state.waysDrawn). */
+function wayHit(point, finger) {
+  const { onMap, zoom, at } = state.waysDrawn ?? {};
+  // (a bubble lies over the ways, also one of faded vehicles)
+  if (!onMap?.laid || hiddenByBubble({}, point)) return null;
+  const found = nearestOnWays(onMap.laidWays.map((way) => pointsAt(onMap, way, zoom)), at, point, ...(finger ? [VEHICLE_RING_PX, FINGER_PX] : [WAY_REACH_PX]));
+  const takes = found && onMap.lines.flatMap((line) => line.ways.flatMap((way, k) => (way === onMap.laidWays[found.k] ? [{ line, connection: line.connections[k] }] : [])))
+    .sort((a, b) => onMap.connections.indexOf(a.connection) - onMap.connections.indexOf(b.connection))[0];
+  if (!takes) return null;
+  const { line, mode, both } = takes.line;
+  return { x: found.x, y: found.y, r: 0, line: badgeText(line, mode, drawing(), both), connection: takes.connection, far: found.far };
 }
 
 function hitTest(point, { finger = false } = {}) {
@@ -2099,7 +2541,11 @@ function hitTest(point, { finger = false } = {}) {
       bestScore = score;
     }
   }
-  return best;
+  // (a way of a list after what is drawn on it, and before what a finger is only near, but for a vehicle that stands out)
+  if (best?.over || (bestScore < 2000 && !(finger && best.dot))) return best;
+  const way = wayHit(point, finger);
+  // (faded vehicles that are dots are all along the ways: a finger means one only where it is the nearer, and not right beside the way)
+  return !way || (best?.dot && way.far > Math.max(WAY_REACH_PX, Math.hypot(best.x - point.x, best.y - point.y))) ? best : way;
 }
 
 const tooltip = $('tooltip');
@@ -2127,13 +2573,15 @@ map.on('mousemove', (event) => {
   // (a display on a wall has nothing to point at: the map tells of the pointer all the same)
   if (FIXED) return;
   const hit = hitTest(event.point);
-  map.getContainer().classList.toggle('clickable', !!hit);
+  const opens = Boolean(hit) && !(hit.line && state.board !== null); // (openHit)
+  map.getContainer().classList.toggle('clickable', opens);
   peekAt(hovering.matches && map.getZoom() < LABEL_ZOOM ? hit?.vehicle?.id ?? null : null);
-  tooltip.hidden = !hit || !hovering.matches || Boolean(hit.named);
+  tooltip.hidden = !opens || !hovering.matches || Boolean(hit.named && !hit.line);
   if (tooltip.hidden) return;
-  tooltip.textContent = hit.vehicle ? vehicleSummary(hit.vehicle) : hit.station.name;
+  tooltip.textContent = hit.line ? aimName(hit) : hit.vehicle ? vehicleSummary(hit.vehicle) : hit.station.name;
   // (as wide as style.css has it: the crosshair's may have been narrower)
   tooltip.style.maxWidth = '';
+  tooltip.style.whiteSpace = hit.line ? 'normal' : ''; // (several lines, and then when one arrives)
   tooltip.style.transform = `translate(${event.point.x + 14}px, ${event.point.y + 14}px)`;
 });
 // It goes when the pointer leaves the map, when the map moves away under it,
@@ -2187,8 +2635,14 @@ map.on('click', (event) => {
   else if (!state.asking) tapClose = { at: event.point, moves: state.moves, timer: setTimeout(settleTap, fingerOnMap ? DOUBLE_TAP_MS : DOUBLE_CLICK_MS, true) };
 });
 
-/** Opens what a tap or Enter at the crosshair hits (hitTest): the trip of a vehicle, the departures of a stop. */
+/** Opens what a tap or Enter at the crosshair hits (hitTest): the trip of a vehicle, the departures of a stop, the next connection with a line of a list. */
 function openHit(hit) {
+  if (hit.line) {
+    // (as its row, which on a board is read and not tapped)
+    if (state.board !== null) return false;
+    openConnection(connectionKey(hit.connection));
+    return true;
+  }
   if (hit.vehicle) {
     // (the vehicle of the trip open already, loaded: kept in sight again, its details as they are, scrolled where they are)
     const open = state.selection;
@@ -2255,7 +2709,7 @@ const cross = {
 const keysOnMap = () => !FIXED && document.activeElement === map.getCanvas() && map.getCanvas().matches(':focus-visible');
 
 /** What a hit is, the same from frame to frame. */
-const hitKey = (hit) => (!hit ? null : hit.vehicle ? `vehicle ${hit.vehicle.id}` : `stop ${hit.station.id ?? `${hit.station.name} ${hit.station.lat} ${hit.station.lon}`}`);
+const hitKey = (hit) => (!hit ? null : hit.line ? `line ${hit.line}` : hit.vehicle ? `vehicle ${hit.vehicle.id}` : `stop ${hit.station.id ?? `${hit.station.name} ${hit.station.lat} ${hit.station.lon}`}`);
 
 /**
  * The crosshair where the keyboard on the map has it, or gone with it; with
@@ -2546,10 +3000,10 @@ function showAim() {
     hideTooltip();
     return;
   }
-  // (not while the map moves under it, not a stop whose name the map writes already where a tap there opens it anyway, and
-  // not over the details where the window leaves no free map: said all the same)
+  // (not while the map moves under it, not a stop whose name the map writes already where a tap there opens it anyway, nor
+  // a line of a list beside a board, where it opens nothing, and not over the details where the window leaves no free map: said all the same)
   const unseen = aim?.named && hitKey(hitTest(cross.point)) !== hitKey(aim);
-  const text = cross.covered ? null : notice ?? (!aim || map.isMoving() || (aim.named && !unseen) ? null : aim.vehicle ? vehicleSummary(aim.vehicle) : aim.station.name);
+  const text = cross.covered ? null : notice ?? (!aim || map.isMoving() ? null : aim.line ? (state.board === null ? aimName(aim) : null) : aim.named && !unseen ? null : aim.vehicle ? vehicleSummary(aim.vehicle) : aim.station.name);
   if (!text) {
     hideTooltip();
     return;
@@ -2562,6 +3016,7 @@ function showAim() {
   // it where neither side has the room, as on a phone; inside the free map's own edges)
   const at = cross.point;
   const { top, bottom, left, right } = cross.edges;
+  tooltip.style.whiteSpace = aim?.line ? 'normal' : '';
   tooltip.style.maxWidth = `${Math.max(0, Math.min(320, right - left))}px`;
   const width = tooltip.offsetWidth;
   const height = tooltip.offsetHeight;
@@ -2612,8 +3067,9 @@ function sayOnMap(text, key) {
   });
 }
 
-/** What the crosshair aims at, in words: a stop, or a vehicle as a line's vehicles are named (panel.js). */
+/** What the crosshair aims at, in words: a stop, a vehicle as a line's vehicles are named (panel.js), or the connection that the name of a line opens. */
 function aimName(hit) {
+  if (hit.line) return state.board === null ? connectionInShort(hit.connection, connectionsShown(state.selection.data, now()), drawing()) : hit.line;
   if (hit.station) return t('map.aimStop', { name: hit.station.name });
   const v = hit.vehicle;
   // (its delay only while the page has it as it is: not once the connection has been lost for a while, see "a connection lost")
@@ -2742,7 +3198,7 @@ map.getCanvas().addEventListener('keydown', (event) => {
     panel.focus({ preventScroll: true });
     return;
   }
-  cross.opened = { ...(hit.vehicle ? { vehicle: hit.vehicle.id } : { station: hit.station, at: markAt }), key: hitKey(hit) };
+  cross.opened = hit.line ? null : { ...(hit.vehicle ? { vehicle: hit.vehicle.id } : { station: hit.station, at: markAt }), key: hitKey(hit) };
   // (into the details, as from the search; they give it back to the map when they close, also where they took the place
   // of others: closePanel. A favourite without its stop loaded opens by its address: once it has, if the keyboard waited.)
   const intoDetails = () => {
@@ -3142,6 +3598,7 @@ function toggleLocating() {
     return;
   }
   state.follow = true;
+  keepMap();
   if (watch === null) startLocating();
   else if (state.position && !flown) flyToPosition();
   else if (state.position) centreOnPosition();
@@ -4545,7 +5002,7 @@ function chooseTown(town) {
   leaveSearch(town.name);
   if (!panel.hidden) closePanel();
   const [south, west, north, east] = town.box;
-  fitMap([[west, south], [east, north]], { padding: clearOfCards(), maxZoom: TOWN_ZOOM });
+  bring(() => fitMap([[west, south], [east, north]], { padding: clearOfCards(), maxZoom: TOWN_ZOOM }));
 }
 
 function chooseStop(stop) {
@@ -4993,9 +5450,9 @@ function mapNote(left, selection) {
   // timetable, nor once an answer has come back; on the map alone, or where the head of the details says it, #382. Of
   // the kinds shown, and not where none is, as it would say that vehicles come: by the chips the card has, as the kinds
   // of none are not on the map; an open line's vehicles and a connection's show whatever is chosen)
-  const kinds = () => selection?.type === 'line' || selection?.type === 'connection' || [...chipCounts].some(([mode, node]) => state.enabled.has(mode) && !node.parentElement.hidden);
+  const kinds = () => selection?.type === 'line' || ofJourney(selection) || [...chipCounts].some(([mode, node]) => state.enabled.has(mode) && !node.parentElement.hidden);
   const lost = state.lost && (panel.hidden || Boolean(selection?.failing)) && state.board === null && !state.display && tip.hidden && (offer.hidden || offerWaits()) && kinds();
-  const text = lost && (left.all === 0 || ((selection?.type === 'trip' || selection?.type === 'connection') && left.all === left.open)) ? t('map.vehiclesLoad') : null;
+  const text = lost && (left.all === 0 || ((selection?.type === 'trip' || ofJourney(selection)) && left.all === left.open)) ? t('map.vehiclesLoad') : null;
   if (text === mapNoteText) return;
   mapNoteText = text;
   mapNoteNode.hidden = text === null;
@@ -6306,14 +6763,13 @@ function openFound(found, path, loaded, answer = null) {
     select('trip', found.id, { counted: loaded, addressed: true, ...(heldTrip ? { hint: { line: heldTrip.line, mode: heldTrip.mode, to: heldTrip.to } } : {}), fit: !answer && !mapStays, from: history.state?.from, fromStop: history.state?.fromStop, ...sent });
     return;
   }
-  // (the connections between two stops, #430: the map on the one they start from, as for that stop, where the page is opened at them)
+  // (the connections between two stops, #430: where the page is opened at them, and beside a board, the map on both ends at once, until
+  // their ways are there, fitList; unless the address of a display says where the map is)
   if (found.type === 'journeys') {
-    // (as a board with both ends in view, unless the address of a display says where the map is)
     const board = readBoard(location.search);
     if (board !== state.board) setBoard(board);
-    if (board !== null && !mapStays) showBoardPlaces([found.from, found.to]);
-    else if (loaded && !mapStays) map.easeTo({ center: [found.from.lon, found.from.lat], zoom: Math.max(map.getZoom(), SEARCH_ZOOM), offset: stopOffset(), duration: 0 });
-    select('journeys', null, { start: found.from, goal: found.to, mine: history.state?.mine, ran: found.ran, counted: loaded, addressed: true, from: history.state?.from });
+    select('journeys', null, { start: found.from, goal: found.to, mine: history.state?.mine, ran: found.ran, counted: loaded, addressed: true, fit: !mapStays, kept: mapStays, from: history.state?.from });
+    if ((loaded || board !== null) && !mapStays) showBoardPlaces([found.from, found.to]);
     return;
   }
   // (one of them, as it is now: the map on all of it once it is there, see fitConnection)
@@ -6794,6 +7250,104 @@ function startFootWalks() {
   return footScript;
 }
 
+// ---------- the ways of a list of connections on the map (#438) ----------
+
+// The map shows the ways of all connections of a list, or of those a board has
+// room for, side by side where kinds of transport share them. The list has
+// them without their ways, which are asked for by their rides (api/ways), some
+// connections at a time, and kept: those of the next minutes are mostly the
+// same.
+const WAYS_ASKED = 8;
+// (after that they are asked for anew: a new timetable may give the id of a trip to another)
+const WAYS_KEEP_MS = 60 * 60_000;
+const WAYS_AGAIN_MS = 30_000; // where there was no answer
+const waysKept = new Map(); // by the two stops and the rides: { way, at }, as waysShown takes them
+let layOutWays = null; // layOut of strands.js, once it is there
+let placeNamesOnWays = null; // and its placeLabels, placeStopNames and nearestWay
+let placeStopsOnWays = null;
+let nearestOnWays = null;
+let strandsScript = null;
+
+const wayKey = ({ start, goal }, rides) => `${placeAsked(start)} ${placeAsked(goal)} ${rides}`;
+
+/** Has the map show the ways of these connections of a list, and the vehicles of their rides stand out (`onMap` of the selection). */
+function showWays(selection, connections) {
+  const before = pickedQuery();
+  selection.onMap = { ...selection.onMap, connections, trips: connections.map((one) => tripsAsked(ridesAsked(one))), size: boardSize() };
+  pickedChanged(before);
+  takeWays(selection);
+  askWays(selection);
+  // (the script that lays them out did not come with them: once more)
+  if (layOutWays || selection.askingWays || !selection.onMap.ways.length) return;
+  startStrands().then(() => {
+    if (state.selection === selection && !selection.left) takeWays(selection);
+  });
+}
+
+/** The ways of the connections on the map as far as they are there; laid out where they are others than before. */
+function takeWays(selection) {
+  const { onMap } = selection;
+  const list = fromHere(selection);
+  const { ways, next, coming, changes, lines, walks, missing } = waysShown(list, onMap.connections, (rides) => waysKept.get(wayKey(selection, rides))?.way, connectionsShown(list, now()));
+  const fresh = ways.filter((way) => !onMap.ways?.includes(way));
+  const there = [...new Set(coming.map(({ before }) => before))]; // (as api/ways has it once where two come the same way)
+  const same = !fresh.length && ways.length === onMap.ways?.length && there.every((before) => onMap.laidComing?.includes(before));
+  Object.assign(onMap, { ways, next, coming, changes, walks, lines, missing });
+  if (!same || (!onMap.laid && layOutWays)) {
+    onMap.laidWays = ways;
+    onMap.laidComing = there;
+    onMap.laid = layOutWays?.(ways, MODES, there.map((before) => ({ mode: coming.find((one) => one.before === before).mode, path: before.path }))) ?? null;
+  }
+  fitList(selection, fresh);
+  askDraw();
+}
+
+/** Asks for the ways of the connections on the map that are not there yet, or have been for long: one question at a time. */
+async function askWays(selection) {
+  const { onMap } = selection;
+  // (once the details have an answer again: that of the map, which follows it, may still be to come)
+  if (selection.askingWays || heldShown(selection) || Date.now() - selection.waysFailed < WAYS_AGAIN_MS) return;
+  const old = (kept) => !(Date.now() - kept?.at < WAYS_KEEP_MS);
+  const asked = onMap.connections.map(ridesAsked).filter((rides) => old(waysKept.get(wayKey(selection, rides)))).slice(0, WAYS_ASKED);
+  if (!asked.length) return;
+  selection.askingWays = true;
+  const query = new URLSearchParams([...asked.map((rides) => ['rides', rides]), ['from', placeAsked(selection.start)], ['to', placeAsked(selection.goal)], ['pace', state.pace]]);
+  const [res] = await Promise.all([askServer(`api/ways?${query}`).catch(() => null), startStrands()]);
+  const answer = res?.ok ? await res.json().catch(() => null) : null;
+  selection.askingWays = false;
+  if (answer) keepWays(selection, asked, answer);
+  else selection.waysFailed = Date.now();
+  if (state.selection !== selection || selection.left) return;
+  takeWays(selection);
+  if (answer) askWays(selection);
+}
+
+/** Keeps the ways of an answer of api/ways: one that another connection takes as well as the same, so that it is drawn once. */
+function keepWays(selection, asked, { ways, before = [], connections }) {
+  const shown = new Set(state.selection?.onMap?.connections.map((one) => wayKey(state.selection, ridesAsked(one))));
+  for (const [key, { at }] of waysKept) if (!shown.has(key) && Date.now() - at >= WAYS_KEEP_MS) waysKept.delete(key);
+  const known = new Map([...waysKept.values()].flatMap(({ way }) => way?.rides ?? []).map((way) => [`${way.mode} ${way.path}`, way]));
+  const same = ways.map((way) => known.get(`${way.mode} ${way.path}`) ?? way);
+  asked.forEach((rides, k) => {
+    const found = connections[k];
+    waysKept.set(wayKey(selection, rides), { way: found && { ...found, rides: found.rides.map((way) => same[way]), before: found.before?.map((way) => before[way]) }, at: Date.now() });
+  });
+}
+
+/** Has the script that lays ways out side by side loaded; without it they are drawn on each other. @returns a promise that never fails */
+function startStrands() {
+  strandsScript ??= import('./strands.js').then(({ layOut, nearestWay, placeLabels, placeStopNames }) => {
+    layOutWays = layOut;
+    placeNamesOnWays = placeLabels;
+    placeStopsOnWays = placeStopNames;
+    nearestOnWays = nearestWay;
+  }, (err) => {
+    console.warn('strands not started:', err);
+    strandsScript = null;
+  });
+  return strandsScript;
+}
+
 /** The footpaths around the visitor have come: the walks of what is open are along them now. */
 function footpathsCame() {
   const { selection } = state;
@@ -7179,7 +7733,8 @@ shareButton.addEventListener('click', async () => {
  *   what the address the page was loaded at names, whose visit the server has
  *   counted already (#158), and { kept: true } where the map stays where the
  *   address of a display put it; { answer } the first answer of the details,
- *   as the page was sent with it (takeSent)
+ *   as the page was sent with it (takeSent); of connections { fit: false }
+ *   where the map does not go to their ways (fitList)
  */
 function select(type, id, more = {}) {
   state.moves = (state.moves ?? 0) + 1;
@@ -7202,7 +7757,7 @@ function select(type, id, more = {}) {
   // (what they are opened from, to have the focus back when they close)
   if (panel.hidden) panelOpener = document.activeElement === document.body ? null : document.activeElement;
   const picked = pickedQuery();
-  state.selection = { type, id, data: null, ...more, back };
+  state.selection = { type, id, data: null, ...(type === 'journeys' && { fit: true }), ...more, back };
   keepInSight(state.selection);
   delete state.selection.stops;
   delete state.selection.answer;
@@ -7733,6 +8288,7 @@ function showWalk() {
   const { place, from, to, walk } = fromHere(state.selection);
   const start = place ?? from;
   roomForCross();
+  keepMap();
   fitPoints([start.lat, start.lon, to.lat, to.lon, ...(walk.path ?? [])]);
 }
 
@@ -8121,6 +8677,7 @@ function connected(selection, data) {
   selection.connecting = false;
   if (!selection.failing) return;
   selection.failing = false;
+  delete selection.waysFailed; // (at once, not only after WAYS_AGAIN_MS)
   $('panel-said').textContent = '';
   markLost();
 }
@@ -8579,10 +9136,11 @@ function restore(back, path = here(), lostNow = false, connecting = false) {
   if (!onItsWay) panelBody.scrollTop = 0;
   panel.hidden = false;
   showAddress(path, detailsTitle(back.selection), back.selection.from, back.selection.fromStop);
-  // (a stop on the map, as opening it puts it: above the sheet; of connections the one they start from)
-  // (of one of them all of it, as when it opened: fitConnection)
+  // (a stop on the map, as opening it puts it: above the sheet)
+  // (of connections all their ways, and of one of them all of it, as when they opened: fitList, fitConnection)
   if (type === 'connection') back.selection.fit = true;
-  const place = type === 'station' ? data : type === 'journeys' ? data.from : {};
+  if (type === 'journeys') Object.assign(back.selection, { fit: true, kept: false });
+  const place = type === 'station' ? data : {};
   if (place.lat !== undefined) map.easeTo({ center: [place.lon, place.lat], zoom: Math.max(map.getZoom(), SEARCH_ZOOM), offset: stopOffset(), duration: 0 });
   askDraw();
   pickedChanged(picked);
@@ -8591,6 +9149,8 @@ function restore(back, path = here(), lostNow = false, connecting = false) {
   say(lostSince() ?? '');
   // (which open there with an answer)
   showSelection(onItsWay);
+  // (both ends where the ways are no longer held)
+  if (type === 'journeys' && back.selection.fit) showBoardPlaces([data.from, data.to]);
   loadSelection();
 }
 
@@ -9200,10 +9760,18 @@ const glideNow = () => (map.isStyleLoaded() ? {} : { duration: 0 });
  * cards, no closer than LINE_ZOOM: at once, or as glideNow has it.
  */
 function fitPoints(points, how = { duration: 0 }) {
+  fitMap(boundsOf(points), { padding: clearOfCards(), maxZoom: LINE_ZOOM, ...how });
+}
+
+/** The corners of what these places lie in, as MapLibre has them. */
+function boundsOf(points) {
   const lats = points.filter((_, i) => i % 2 === 0);
   const lons = points.filter((_, i) => i % 2 === 1);
-  fitMap([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: clearOfCards(), maxZoom: LINE_ZOOM, ...how });
+  return [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]];
 }
+
+/** The zoom fitPoints would show these places at. */
+const zoomFor = (points, how) => map.cameraForBounds(boundsOf(points), { bearing: map.getBearing(), ...how })?.zoom ?? 0;
 
 /**
  * Opens the view of a line: its vehicles under way in the panel and, alone, on the map.
@@ -9215,10 +9783,12 @@ function selectLine(line, more = {}) {
 
 /** Whether all the points (latitude, longitude, latitude, …) lie on the part of the map that the cards leave free. */
 function inSight(points) {
-  const room = clearOfCards();
+  // (past the header card or below it: the map may have been put on either, fitClear)
+  const { padding, below } = freeMap();
+  const rooms = below ? [padding, below] : [padding];
   for (let i = 0; i < points.length; i += 2) {
     const { x, y } = map.project([points[i + 1], points[i]]);
-    if (x < room.left || x > viewSize.x - room.right || y < room.top || y > viewSize.y - room.bottom) return false;
+    if (!rooms.some((room) => x >= room.left && x <= viewSize.x - room.right && y >= room.top && y <= viewSize.y - room.bottom)) return false;
   }
   return true;
 }
@@ -9231,8 +9801,9 @@ function clearOfCards() {
 /**
  * The padding of clearOfCards, and whether the map it leaves is free of the
  * cards (fits) or it had to give up on that, with the margin it keeps from
- * them and from the edges of the screen; with a height, for a sheet as high
- * as that (roomForCross).
+ * them and from the edges of the screen, and on a wide one the padding of the
+ * map below the header card, where that fits (below); with a height, for a
+ * sheet as high as that (roomForCross).
  */
 function freeMap(sheetHeight) {
   // (on a phone between the card and the sheet there is room for little more than a vehicle's label as margin)
@@ -9258,12 +9829,13 @@ function freeMap(sheetHeight) {
   const padding = narrowScreen.matches
     ? { top: card.bottom + margin, bottom: viewSize.y - sheetTop + margin, left: margin, right: margin }
     : { top: margin, bottom: margin, left: mirrored ? beside : pastCard, right: mirrored ? pastCard : beside };
-  if (fits(padding)) return { padding, fits: true, margin };
+  const under = { top: card.bottom + margin, bottom: margin, left: mirrored ? beside : margin, right: mirrored ? margin : beside };
+  const below = !narrowScreen.matches && fits(under) ? under : null;
+  if (fits(padding)) return { padding, fits: true, margin, below };
   // (a map too narrow beside the card, such as beside a board: below the card then)
-  const below = { top: card.bottom + margin, bottom: margin, left: mirrored ? beside : margin, right: mirrored ? margin : beside };
-  if (!narrowScreen.matches && fits(below)) return { padding: below, fits: true, margin };
+  if (below) return { padding: below, fits: true, margin, below };
   // (in a window too small for that, better covered in part than not shown)
-  return { padding: { top: margin, bottom: margin, left: margin, right: margin }, fits: false, margin };
+  return { padding: { top: margin, bottom: margin, left: margin, right: margin }, fits: false, margin, below };
 }
 
 /**
@@ -9323,11 +9895,12 @@ function renderLine(line, first) {
 function fitLine(line) {
   const bounds = state.selection?.route?.bounds;
   const glide = glideNow();
-  if (bounds) fitMap([[bounds[1], bounds[0]], [bounds[3], bounds[2]]], { padding: clearOfCards(), maxZoom: LINE_ZOOM, ...glide });
+  const show = (box) => bring(() => fitMap(box, { padding: clearOfCards(), maxZoom: LINE_ZOOM, ...glide }));
+  if (bounds) show([[bounds[1], bounds[0]], [bounds[3], bounds[2]]]);
   else if (line.vehicles.length) {
     const lats = line.vehicles.map((v) => v.lat);
     const lons = line.vehicles.map((v) => v.lon);
-    fitMap([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: clearOfCards(), maxZoom: LINE_ZOOM, ...glide });
+    show([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]]);
   }
 }
 
@@ -9559,6 +10132,7 @@ function renderJourneys(shown, first) {
     const notYet = context.waiting && context.lost ? [el('p', { class: 'panel-empty', text: t('panel.loadFailed') }), retryButton(() => state.selection?.asking?.catch(() => {}) ?? loadSelection())] : [];
     fillPanel([toDom(journeysHead(shown, context, notesList([])))], ...notYet, ...journeyLists(shown, context).map((node) => toDom(node)));
     panelBody.scrollTop = scrollTop;
+    showWays(state.selection, connectionsOnMap(state.selection));
   }
   // (where there is only the walk to there, that and that there are none)
   const heard = [':is(.row.journey, .conn) > .spoken', '.panel-empty.none'].map((part) => panelBody.querySelector(part)?.textContent).filter(Boolean).join(' ');
@@ -9599,6 +10173,70 @@ function fitConnection(data) {
   if (!selection?.fit || !data.rides) return;
   selection.fit = false;
   fitPoints(wholeWay(data), glideNow());
+}
+
+/**
+ * The map on the ways of the connections of a list (#438), with both ends and
+ * the walks: once the first ways are there after the list or the board is
+ * opened, or the board has another size (`fit` of the selection), and later
+ * where one that has just come (`fresh`) is out of sight. Not while the edge
+ * of the board is dragged (letGo), nor where the rider has the map elsewhere
+ * (keepMap).
+ */
+function fitList(selection, fresh) {
+  const { onMap, fit, kept } = selection;
+  if (kept || state.board === 100 || (state.board !== null && panel.classList.contains('dragging'))) return;
+  if (!onMap.ways.length && (onMap.missing.length || !onMap.walks.length)) return;
+  if (!fit && inSight(fresh.flatMap(({ path }) => path))) return;
+  selection.fit = false;
+  // (what is asked for last wins over following the visitor's position, which would take the map back there)
+  if (state.follow) {
+    state.follow = false;
+    showLocating();
+  }
+  // (beside a board at once, as large as the map is there now)
+  const how = fit && state.board !== null ? { duration: 0 } : glideNow();
+  bring(() => {
+    onMap.fitting = true;
+    fitClear(wholeList(fromHere(selection), onMap), how);
+  });
+}
+
+/** The rider has put the map where they want it, by hand or by a button for that: it stays there until the list is opened anew. */
+function keepMap() {
+  brought = null;
+  if (state.selection?.type === 'journeys') state.selection.kept = true;
+}
+
+// As a result of a search is tapped the keyboard of a phone is still up, and
+// some browsers make the page only as high as what it leaves of the screen.
+// What the map is brought to then has the size for that low map, and is far
+// too small on the whole one, which is there a moment later: it is brought
+// there again then, unless the rider has moved it or has opened something
+// else meanwhile.
+const KEYBOARD_GOES_MS = 2000; // how long after it was brought somewhere the map may still get higher by that
+let brought = null;
+
+/** Brings the map to what is to be seen whole: at once, and again as a keyboard gives it the rest of the screen (bringAgain). */
+function bring(there) {
+  // (it may take a new size on the way, fitClear)
+  brought = null;
+  there();
+  brought = { there, selection: state.selection, height: viewSize.y, until: performance.now() + KEYBOARD_GOES_MS };
+}
+
+/** The map has another size: see bring. */
+function bringAgain() {
+  if (brought && viewSize.y > brought.height && state.selection === brought.selection && performance.now() < brought.until) bring(brought.there);
+}
+map.on('movestart', (event) => {
+  if (event.originalEvent) keepMap();
+});
+
+/** The edge of the board has been let go: the map, which has its size now, to the ways. */
+function letGo() {
+  const { selection } = state;
+  if (selection?.type === 'journeys' && selection.onMap && !selection.left) fitList(selection, []);
 }
 
 /** The open stop as the start of connections: as the map has it, with its kinds for its ring. */
@@ -10053,6 +10691,9 @@ narrowScreen.addEventListener('change', () => {
 map.on('resize', () => {
   if (state.asking && sheetAtTop) raiseSheet();
   fitQuestion();
+  // (on its way back to as high as it is by itself, which is another height now)
+  if (sheetNatural !== null) restNatural(false);
+  bringAgain();
 });
 
 // (the way back after a choice waits for a dialog to close, see offerLanguage)
@@ -10140,6 +10781,9 @@ function setBoard(share, written = true) {
   if ((was === null) !== (share === null)) {
     // (a sheet has a height of its own, a board its share; in the map's corner there is room for the map's own buttons)
     setSheetHeight(null);
+    // (the map goes to the ways of connections as their board is opened, and as it is made small again unless it was moved meanwhile)
+    if (state.selection?.type === 'journeys' && share !== null) Object.assign(state.selection, { fit: true, kept: false });
+    else if (state.selection?.type === 'journeys' && written) state.selection.fit = true;
     showSelection();
     const at = state.selection?.data;
     // (all its lines, where the step it is at showed those and they are not there yet: see showView)
@@ -10152,7 +10796,8 @@ function setBoard(share, written = true) {
       // (the further stops it had before it was made small, with their departures as they are now)
       if (state.extra.length || around) loadSelection();
     }
-    if (share !== null && state.selection?.type === 'journeys' && at) showBoardPlaces([at.from, at.to]);
+    // (until their ways are there: fitList)
+    if (share !== null && state.selection?.type === 'journeys' && at && state.selection.fit) showBoardPlaces([at.from, at.to]);
   }
   showBoardButton();
   if (written) writeBoard();
@@ -10224,8 +10869,23 @@ function boardCreditsNode() {
  */
 function renderJourneysBoard(shown, context) {
   fillPanel([journeysBoardHeadNow(shown)], boardBlock(journeysBoard(shown, context).map((node) => toDom(node))), boardCreditsNode());
+  fitJourneysBoard();
+}
+
+/** Shows as many connections as a board has room for, and their ways on the map; and asks for what it needs beside them (fillBoard). */
+function fitJourneysBoard() {
   fitBoard();
+  const { selection } = state;
+  if (selection?.type !== 'journeys' || !selection.data || selection.left) return;
+  showWays(selection, connectionsOnMap(selection));
   fillBoard();
+}
+
+/** The connections whose ways are on the map (#438): those the list shows, or those a board has room for; none where it fills the screen. */
+function connectionsOnMap(selection) {
+  if (state.board === 100) return [];
+  const shown = connectionsShown(fromHere(selection), now());
+  return state.board === null ? shown : shown.slice(0, boardRows());
 }
 
 /** Whether a board of connections has room for another row: all of its rows are shown, with as much below them as the lowest takes. */
@@ -10238,6 +10898,9 @@ function roomForRow() {
   return room >= Math.min(...rows.map((row) => row.offsetHeight));
 }
 
+/** How many connections a board of them has room for: those of its rows that are shown. */
+const boardRows = () => panelBody.querySelectorAll('.conn:not([hidden], .walk-only)').length;
+
 /**
  * From when on a board of connections is to ask for more, or null. The list's
  * own question brings the next ones anew each minute; of the rows after them
@@ -10249,10 +10912,9 @@ function roomForRow() {
  */
 function boardNeeds(selection) {
   const { data } = selection;
-  const seen = panelBody.querySelectorAll('.conn:not([hidden], .walk-only)').length;
   // (as the server has them: from where the visitor is, a list shows them with their walk from there, fromPlace)
   const held = new Map([...data.connections, ...(data.also ?? [])].map((one) => [connectionKey(one), one]));
-  const old = connectionsShown(fromHere(selection), now()).slice(0, seen).map((one) => held.get(connectionKey(one))).find((one) => Date.now() - one?.got >= LATER_MS || (one?.noRealtime && givenLive(data)));
+  const old = connectionsShown(fromHere(selection), now()).slice(0, boardRows()).map((one) => held.get(connectionKey(one))).find((one) => Date.now() - one?.got >= LATER_MS || (one?.noRealtime && givenLive(data)));
   if (!old) return roomForRow() ? data.later : null;
   const before = data.connections.map(({ departure }) => departure).filter((departure) => departure < old.departure);
   return before.length ? Math.max(...before) + 1 : old.departure;
@@ -10628,8 +11290,8 @@ new ResizeObserver(() => {
   if (state.board === null) return;
   if (state.extra.length && boardColumns(boardBlocks({}, state.extra).length) !== renderedColumns) showSelection();
   else {
-    fitBoard();
-    fillBoard();
+    if (state.selection?.type === 'journeys') state.selection.fit = true;
+    fitJourneysBoard();
   }
 }).observe(panel);
 
@@ -10848,25 +11510,40 @@ function showBoardStops(first) {
   else showBoardPlaces(places);
 }
 
-/** Brings places a board is about into view, all of them: its stops, or both ends of its connections. */
-function showBoardPlaces(places) {
+/** Brings places into view, all of them, at once: the stops of a board, or both ends of connections. */
+const showBoardPlaces = (places) => fitClear(places.flatMap(({ lat, lon }) => [lat, lon]), { maxZoom: SEARCH_ZOOM, duration: 0 });
+
+/**
+ * The map on these places as fitPoints has it, on a map that may have been
+ * given another size just now, and clear of its credits and buttons as well
+ * where there is room for that: beside the header card or below it, whichever
+ * shows them larger.
+ */
+function fitClear(points, how) {
   // (the map takes its new size a moment after the board has opened or gone)
   const view = map.getContainer();
   if (view.clientWidth !== viewSize.x || view.clientHeight !== viewSize.y) map.resize();
-  const lats = places.map((place) => place.lat);
-  const lons = places.map((place) => place.lon);
-  const padding = clearOfCards();
+  const { padding, fits, below } = freeMap();
+  // (between cards that leave too little room it only has a margin, and more of one on a side would put the places under the card
+  // across from that; beside a board there is one card at most)
+  if (!fits && state.board === null) {
+    fitPoints(points, { padding, ...how });
+    return;
+  }
   // (on a narrow map the credits lie across its foot until it is touched: no stop under them)
   const credits = map.getContainer().querySelector('.maplibregl-ctrl-attrib')?.getBoundingClientRect();
   const edges = view.getBoundingClientRect();
-  if (credits && credits.width > edges.width / 2) {
-    const below = edges.bottom - credits.top + 8;
-    if (padding.top + below < 0.8 * edges.height) padding.bottom = Math.max(padding.bottom, below);
-  }
+  const foot = credits && credits.width > edges.width / 2 ? edges.bottom - credits.top + 8 : 0;
   // (nor under the map's buttons in their corner, where there is room for that)
   const buttons = Math.max(0, ...mapButtonBoxes().map((box) => edges.right - box.left + 20));
-  if (padding.left + buttons < 0.8 * edges.width) padding.right = Math.max(padding.right, buttons);
-  fitMap([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding, maxZoom: SEARCH_ZOOM, duration: 0 });
+  const rooms = (below ? [padding, below] : [padding]).map((room) => ({
+    ...room,
+    bottom: room.top + foot < 0.8 * edges.height ? Math.max(room.bottom, foot) : room.bottom,
+    right: room.left + buttons < 0.8 * edges.width ? Math.max(room.right, buttons) : room.right,
+  }));
+  // (a way from west to east is tiny in the strip beside the card, next to a board)
+  const zooms = rooms.length > 1 ? rooms.map((room) => zoomFor(points, { maxZoom: LINE_ZOOM, ...how, padding: room })) : [];
+  fitPoints(points, { ...how, padding: zooms[1] > zooms[0] + 0.05 ? rooms[1] : rooms[0] });
 }
 
 /** The stops of the board in its order, the open one first: [{ path, joined }]. */
@@ -11041,6 +11718,7 @@ function endAdding() {
     drag = null;
     panel.classList.remove('dragging');
     writeBoard();
+    letGo();
   };
   sheetHandle.addEventListener('pointerup', end);
   sheetHandle.addEventListener('pointercancel', end);
@@ -11489,9 +12167,13 @@ $('wall-start').addEventListener('click', () => {
  */
 function displaySearch(fixed, list = null) {
   const center = map.getCenter();
+  const { selection } = state;
+  // (the map goes to the ways of connections unless the rider has moved it, fitList: where it is then is not said, as it may be
+  // another place on another screen; nor by a wall whose connections are not there yet, unless its address says so)
+  const follows = selection ? selection.type === 'journeys' && !selection.left && !selection.kept : Boolean(state.display) && !state.viewAsked && parseAddress(here())?.type === 'journeys';
   const connections = ASKED?.settings ?? (list ? { change: state.change, pace: state.pace, walk: state.walk, home: list.home || null } : {});
   const settings = {
-    view: { lat: center.lat, lon: center.lng, zoom: map.getZoom() },
+    view: follows ? null : { lat: center.lat, lon: center.lng, zoom: map.getZoom() },
     theme: state.theme,
     colorBy: state.colorBy,
     flags: state.flags,

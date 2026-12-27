@@ -16,6 +16,7 @@ open to other clients as well.
 - [`GET /api/footpaths`](#get-apifootpaths)
 - [`GET /api/journeys`](#get-apijourneys)
 - [`GET /api/connection`](#get-apiconnection)
+- [`GET /api/ways`](#get-apiways)
 - [`GET /api/address`](#get-apiaddress)
 - [Knots](#knots)
 - [Modes](#modes)
@@ -55,7 +56,7 @@ shortened where marked with `…`.
 | --- | --- | --- |
 | 200 | success | see the endpoints |
 | 304 | `/api/area`, `/api/search` or `/api/footpaths` with a matching `If-None-Match` | none |
-| 400 | the URL cannot be decoded; for `/api/journeys`, `/api/connection` and `/api/footpaths`, what they need is missing | none; `{ "error": "…" }` for those three |
+| 400 | the URL cannot be decoded; for `/api/journeys`, `/api/connection`, `/api/ways` and `/api/footpaths`, what they need is missing | none; `{ "error": "…" }` for those four |
 | 404 | unknown trip, station, line, connection or path | `{ "error": "…" }` |
 | 405 | any method other than `GET` and `HEAD`; the `Allow` header names them | none |
 | 500 | an error in the server | none |
@@ -194,7 +195,7 @@ keeps it going.
 | `zoom` | the zoom of the map the answer is for, as MapLibre counts it (the world is 512 px wide at zoom 0): where a screen cannot take every vehicle, the answer is [thinned out](#zoomed-out) |
 | `modes` | the [modes](#modes) a map shows, separated by commas: the answer has no others, and where it is thinned out they take no room |
 | `line`, `mode`, `agency`, `at` | a line as `/api/line` takes it (`line` for its `name`): its vehicles are in the answer whatever is left out |
-| `vehicle` | the id of a vehicle: it is in the answer whatever is left out, also outside `bbox`, so that a map can keep it in sight; up to eight times, for each vehicle of a connection |
+| `vehicle` | the id of a vehicle: it is in the answer whatever is left out, also outside `bbox`, so that a map can keep it in sight; up to 60 times, for the vehicles of a connection or of those of a list |
 | `lines=1` | with `vehicle`: all vehicles of the lines of those are in the answer as well, whatever is left out, but only inside `bbox` |
 
 Without a valid `bbox`, all vehicles are returned, always in a reduced
@@ -1084,7 +1085,7 @@ them. Keeps the fetching of the realtime feed going.
   "path": "stop/nuernberg-plaerrer/to/erlangen/2026-12-21/0904-u1/nuernberg-plaerrer/nuernberg-hbf/0920-063/nuernberg-zob/regensburg-hbf",
   "connection": { "departure": 1797840240, "arrival": 1797843000, "changes": 1, "path": "…", "legs": [ … ] },
   "rides": [
-    { "trip": "2716400051_20261221", "realtime": true, "cancelled": false, "path": [49.44809, 11.0648, …], "stops": [ … ] },
+    { "trip": "2716400051_20261221", "realtime": true, "cancelled": false, "path": [49.44809, 11.0648, …], "stops": [ … ], "before": { "path": [49.44201, 10.94879, …], "calls": [[0, -1140], [9, -1020], …] } },
     …
   ],
   "vehicles": [{ "id": "2716400051_20261221", "from": 1797840240, "until": 1797840480 }, …]
@@ -1098,7 +1099,7 @@ them. Keeps the fetching of the realtime feed going.
 | `list` | string | the address of the page with the connections between them |
 | `path` | string | the address of the page with this connection |
 | `connection` | object | the connection, as one of `/api/journeys`; a walk of it has its way as `path` as well, `[lat, lon, lat, lon, …]`, from the platform where the ride before it ends to the one the next ride leaves from (#449). No `path` where there is no way on the footpaths: the walk is then reckoned from the straight line |
-| `rides` | array | what [`/api/trip`](#get-apitrip) says of each ride, in their order, from where one gets on to where one gets off: `realtime`, `cancelled` and `stops` as there, and `path`, the way between them |
+| `rides` | array | what [`/api/trip`](#get-apitrip) says of each ride, in their order, from where one gets on to where one gets off: `realtime`, `cancelled` and `stops` as there, and `path`, the way between them; `before`, how its vehicle gets to where one gets on, as in [`/api/ways`](#get-apiways), `null` where its trip begins there and once it has left |
 | `vehicles` | array | the vehicles under way on the lines of its rides, in either direction, as far as they are or come between the stops where one gets on and off: `id` as in [`/api/vehicles`](#get-apivehicles), and `from` and `until`, the times it is there, so that a map can make it stand out for as long. One that is there twice is in the list twice |
 
 Nothing is searched for: where a ride is late, `change` of the one after it
@@ -1113,6 +1114,35 @@ where the timetable does not have one of the trips on its day, or they are no
 connection of these two stations: no more than 3.5 km to walk to the first ride,
 between two and after the last, half an hour at the fastest pace, however short
 the longest walk of whoever opens it is. The server logs nothing of it.
+
+## `GET /api/ways`
+
+The ways of several connections between the same two stations at once, for a
+map that shows all those of a list (#438). Those of a list are mostly of the
+same lines, which take the same way from one trip to the next: each way is in
+the answer once. Of the timetable alone, so it is the same as long as that is.
+
+| Parameter | Meaning |
+| --- | --- |
+| `rides` | the rides of a connection as for [`/api/connection`](#get-apiconnection); given once for each connection, up to eight |
+| `from`, `to`, `pace` | as for `/api/connection` |
+
+```json
+{ "connections": [{ "rides": [0, 1], "walks": [null, null, [49.59601, 11.0019, …]], "before": [0, null] }, null], "ways": [{ "mode": "subway", "path": [49.44809, 11.0648, …], "stops": [{ "station": "544129", "lat": 49.44809, "lon": 11.0648 }, …] }, …], "before": [{ "path": [49.44201, 10.94879, …], "calls": [[0, -1140], [9, -1020], …] }] }
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `connections` | array | one entry for each `rides`, in their order; `null` for one the timetable does not have |
+| `connections[].rides` | array | for each of its rides the index of its way in `ways` |
+| `connections[].walks` | array | the ways of its walks, `[lat, lon, lat, lon, …]`: one entry for the walk before each ride and one for the walk after the last, `null` where there is none, or no way on the footpaths |
+| `connections[].before` | array | for each of its rides the index in `before` of how its vehicle gets to where one gets on, `null` where its trip begins there |
+| `ways` | array | `mode`, the [kind of transport](#modes); `path`, the way from where one gets on to where one gets off, `[lat, lon, lat, lon, …]`; and `stops`, the places of these two, each with the id of its station |
+| `before` | array | the ways of the vehicles to where one gets on, once for all trips that run there alike: `path`, from where the trip begins to there, `[lat, lon, lat, lon, …]`, and `calls`, for each stop before that one which point of `path` it is, from 0, and the seconds from when the vehicle leaves there to when it leaves this stop by the timetable, below 0 |
+
+400 `{ "error": "rides are needed" }` without any, with more than eight, or
+where one is not written so, and as `/api/journeys` for `from` and `to`; 404
+`{ "error": "station not found" }`. The server logs nothing of it.
 
 ## `GET /api/address`
 

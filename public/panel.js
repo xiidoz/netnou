@@ -91,6 +91,12 @@ export const badge = (line, mode, ...more) => h('span', { class: 'badge', 'data-
  */
 export const lineSaid = (name, mode, { t }, both = false) => (both || /^\d/.test(name) ? `${t(`address.kind.${kindOf(mode)}`)} ${name}` : name);
 
+/** What the badge of a line says: its name, and where its stop has that in two kinds (`both`), or the list, with the short name of its kind before it (lineBadge). */
+export function badgeText(name, mode, { t }, both = false) {
+  const short = both ? t(`badge.kind.${kindOf(mode)}`) : '';
+  return short && !name.startsWith(short) ? `${short} ${name}` : name;
+}
+
 /**
  * The badge of a line in a list of departures: where its stop has the name
  * in two kinds (`both`), such as tram 4 and a bus 4 that stands in for it,
@@ -99,8 +105,7 @@ export const lineSaid = (name, mode, { t }, both = false) => (both || /^\d/.test
  * already ("U1"). A screen reader hears the line as a rider says it (lineSaid).
  */
 export function lineBadge(name, mode, context, both = false) {
-  const short = both ? context.t(`badge.kind.${kindOf(mode)}`) : '';
-  const shown = short && !name.startsWith(short) ? `${short} ${name}` : name;
+  const shown = badgeText(name, mode, context, both);
   const said = lineSaid(name, mode, context, both);
   return said === shown ? badge(shown, mode) : badge([], mode, h('span', { 'aria-hidden': 'true' }, shown), h('span', { class: 'spoken' }, said));
 }
@@ -1034,8 +1039,9 @@ function byDay(shown, rows, context, leavesOf = connectionLeaves) {
   return days;
 }
 
-/** The badges of a name that a list of connections has in two kinds say their kind, as those of a stop that has it in two. */
-const withKinds = (shown, context) => ({ ...context, twoKinds: twoKinds([], shown.flatMap(({ legs }) => legs.filter((leg) => leg.kind === 'ride'))) });
+/** The names that these connections have in two kinds: their badges say their kind, as those of a stop that has a name in two. */
+const namesInTwo = (shown) => twoKinds([], shown.flatMap(({ legs }) => legs.filter((leg) => leg.kind === 'ride')));
+const withKinds = (shown, context) => ({ ...context, twoKinds: namesInTwo(shown) });
 
 /** That the server has too many questions for connections just now, and that the page asks again by itself, where it does. */
 export const busyText = (again, { t }) => (again ? `${t('journeys.busy')} ${t('journeys.again')}` : t('journeys.busy'));
@@ -1259,6 +1265,19 @@ export function connectionTitle({ from, to, connection }, { t, time }) {
   return t('address.connectionTitle', { times: `${time(connectionLeaves(connection))} – ${time(connectionArrives(connection))}`, from: said(from), to: said(to) });
 }
 
+/**
+ * What a line on the map says of the connection a tap on it opens (#438), as
+ * the list has both ends in its head already: "Bus 10, dann S1 · 13:47 –
+ * 14:15", for the eye and for a screen reader.
+ * @param all the connections of the list: a name they have in two kinds is said with its kind, as their badges say it
+ */
+export function connectionInShort(connection, all, context) {
+  const { t, time, lang } = context;
+  const inTwo = namesInTwo(all);
+  const lines = connection.legs.filter((leg) => leg.kind === 'ride').map((leg) => lineSaid(leg.line, leg.mode, context, leg.twoKinds || inTwo.has(leg.line)));
+  return `${firstUp(lines.join(`${commaOf(lang)}${t('journeys.then')} `), lang)} · ${timeRange(time(connectionLeaves(connection)), time(connectionArrives(connection)), lang, '', ' – ')}`;
+}
+
 /** The points of a way [lat, lon, …] as { lat, lon } each. */
 export const pointsOf = (path) => Array.from({ length: path.length / 2 }, (_, i) => ({ lat: path[2 * i], lon: path[2 * i + 1] }));
 
@@ -1299,6 +1318,95 @@ export function connectionWay({ from, to, place, connection: { legs }, rides }) 
 export function wholeWay({ from, to, place, connection, rides }) {
   return [...rides.flatMap(({ path }) => path), ...connection.legs.flatMap(({ kind, path }) => (kind === 'walk' && path) || []), ...[connection.legs[0].own ? place : from, ...rides.flatMap(({ stops }) => stops), to].flatMap(({ lat, lon }) => [lat, lon])];
 }
+
+/**
+ * The rides whose vehicles come from elsewhere to where one gets on, for the
+ * map (#438): a trip that several connections take once, to the first stop
+ * it is taken from, as from there on it is on a way one rides.
+ * @param rides [{ leg, before, way }]: each as api/journeys has it, how its vehicle gets there as api/ways has it, none where its
+ *   trip begins there, and the way of the ride on the map
+ * @returns [{ trip, call, dep, mode, before, way }], `dep` by the timetable
+ */
+export function comingRides(rides) {
+  const first = new Map(); // (by their trips)
+  for (const { leg: { trip, mode, from: { call, dep } }, before, way } of rides) {
+    if (!(first.get(trip)?.call <= call)) first.set(trip, { trip, call, dep, mode, before, way });
+  }
+  return [...first.values()].filter(({ before }) => before);
+}
+
+/**
+ * The ways of all connections a list shows, for the map (#438): a ride that
+ * several take is there once, and so is a walk. The walk from where the rider
+ * is (fromPlace) begins at that place; the one from home (fromHome) is not
+ * there, as nobody says where it begins.
+ * @param data the list as it is shown
+ * @param connections those of it that are on the map
+ * @param known (rides) => { rides: [{ mode, path, stops }], walks }, the ways of a connection by its rides (ridesAsked), as api/ways
+ *   has them; null where the server knows none, undefined where it has not been asked
+ * @param all the whole list, whose names in two kinds are those the badges of its rows say the kind of
+ * @returns { ways, next, changes: [{ station, name, mode, lat, lon }], lines, walks: [{ points, from, to }], missing } – the
+ *   ways of the rides, in the order of the list, and those of the first
+ *   connection; the rides whose vehicles come from elsewhere (comingRides); the stops where one gets on, changes and gets off with that, but for the two ends of the list; its lines, each with its kind, what its badge says of that, its ways, and
+ *   of each of these the first connection that takes it there, { line, mode, both, ways, connections }; the
+ *   walks, with the stop of the list one begins or ends at; and the rides of
+ *   the connections to be asked for
+ */
+export function waysShown({ from, to, place }, connections, known, all = connections) {
+  const ways = new Set();
+  const taken = [];
+  const lines = new Map(); // (by kind and name)
+  const inTwo = namesInTwo(all);
+  const walks = new Map(); // (by their points)
+  const missing = [];
+  let next = [];
+  const changes = new Map(); // (by their stations)
+  for (const connection of connections) {
+    const { legs } = connection;
+    const asked = ridesAsked(connection);
+    const way = known(asked);
+    if (way === undefined) missing.push(asked);
+    if (!way) continue;
+    if (connection === connections[0]) next = way.rides;
+    let ridden = 0;
+    legs.forEach(({ kind, own, path, line, mode, twoKinds: two, from: on, until: off, rideOn }, k) => {
+      if (kind === 'ride') {
+        if (connection === connections[0]) {
+          // (one stays in a vehicle that goes on as another line)
+          const stops = [...(rideOn && k ? [] : [[on, 0]]), ...(legs[k + 1]?.rideOn ? [] : [[off, 1]])];
+          for (const [{ station, name }, end] of stops) {
+            if (station === to.id || (station === from.id && !place) || changes.has(station)) continue;
+            const { lat, lon } = way.rides[ridden].stops[end];
+            changes.set(station, { station, name, mode: way.rides[ridden].mode, lat, lon });
+          }
+        }
+        ways.add(way.rides[ridden]);
+        taken.push({ leg: legs[k], before: way.before?.[ridden], way: way.rides[ridden] });
+        const name = `${mode} ${line}`;
+        if (!lines.has(name)) lines.set(name, { line, mode, both: Boolean(two) || inTwo.has(line), takers: new Map() });
+        const { takers } = lines.get(name);
+        if (!takers.has(way.rides[ridden])) takers.set(way.rides[ridden], connection);
+        ridden += 1;
+        return;
+      }
+      if (own && !place) return;
+      const [begins, ends] = [ridden === 0, ridden === way.rides.length];
+      const along = own ? path : way.walks[ridden];
+      const points = along ? pointsOf(along) : [begins ? (own ? place : from) : way.rides[ridden - 1].stops[1], ends ? to : way.rides[ridden].stops[0]].map(({ lat, lon }) => ({ lat, lon }));
+      walks.set(JSON.stringify(points), { points, ...(begins && !own ? { from } : {}), ...(ends ? { to } : {}) });
+    });
+  }
+  return { ways: [...ways], next, coming: comingRides(taken), changes: [...changes.values()], lines: [...lines.values()].map(({ takers, ...line }) => ({ ...line, ways: [...takers.keys()], connections: [...takers.values()] })), walks: [...walks.values()], missing };
+}
+
+/**
+ * What a list of connections has on the map, as places (as wholeWay): its ways and its walks (waysShown), and both of
+ * its ends, from where the rider is that place.
+ */
+export const wholeList = ({ from, to, place }, { ways, walks }) => [
+  ...ways.flatMap(({ path }) => path),
+  ...[...ways.flatMap(({ stops }) => stops), ...walks.flatMap(({ points }) => points), place ?? from, to].flatMap(({ lat, lon }) => [lat, lon]),
+];
 
 /**
  * The head of an open connection: when it leaves and arrives, and below it
