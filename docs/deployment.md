@@ -338,7 +338,7 @@ https://example.org/?display=fixed&view=49.4478,11.0765,13.4&theme=dark&lang=de
 | `flags=off` | no delay flags on the vehicles | with flags |
 | `modes=tram,subway` | only these kinds of transport, of `subway`, `tram`, `bus`, `suburban`, `regional`, `longdistance`, `ferry`, `cable` and `other` | all |
 | `times=time` or `times=minutes` | departure times as the time of day or as the minutes until they leave | both |
-| `clock=off` | no clock on the board of a stop | with a clock |
+| `clock=off` | no clock on a board | with a clock |
 | `lang=de` | the language | the language of the browser |
 
 The quick way to such an address: open the page, set it up as the screen
@@ -390,6 +390,29 @@ later timetable does not have stays in the address, and the board says so in
 its place until it is back. The address of a display set up before #288,
 with the place of each stop in it, works as well.
 
+The connections from one stop to another can be a board too, for example at
+home for the way to work: which train to take, and when to leave for it.
+`board=` means the same there:
+
+```text
+https://example.org/stop/nuernberg-plaerrer/to/erlangen?display=fixed&change=3&pace=5&walk=10&home=9&board=100
+```
+
+| In the address | Meaning | Without it |
+| --- | --- | --- |
+| `change=<minutes>` | the least time to change, from 1 to 60 minutes | 3 minutes |
+| `pace=<km/h>` | how fast one walks: 3, 4, 5, 6 or 7 | 5 km/h |
+| `walk=<minutes>` | the longest walk: 5, 10, 15, 20 or 30 minutes | 10 minutes |
+| `home=<minutes>` | how long the walk from the screen to the stop is, from 1 to 99 minutes: the board says it once at its top and counts it in when to leave, and leaves out what can no longer be reached | no walk: the minutes are those until the connection leaves the stop |
+
+To set it up, open the connections, and set the minutes to change and the
+longest walk in their list. Where the screen hangs at home and you are there,
+choose "Mein Standort" ("My location") as their start. Then press "Als
+Wandbildschirm" as above, from the list or from its board; from the list they
+fill the screen. The page works out the walk and starts from the stop most of
+the connections begin at. The address holds only that stop and the minutes to
+it, not where you are. To count another walk, change `home` in the address.
+
 What a fixed display does by itself:
 
 - It asks the server every five minutes which version runs, and loads the
@@ -398,7 +421,13 @@ What a fixed display does by itself:
   that knows the Screen Wake Lock API; set the screen's own power saving as
   well.
 - Without realtime data or without a connection it says so under its title,
-  and goes on by itself when they are back.
+  and goes on by itself when they are back. Switched on without a
+  connection to the server, a board says so in the place of its rows.
+- While the server has no time to search for connections, it keeps those it
+  has and asks again every minute. After two minutes their delays turn grey,
+  and the board says since when they are not current.
+- Where its stop is not in the timetable, it says so and asks for it again
+  every five minutes.
 - A touch or a key shows a button for a few seconds that leads to the page
   with its controls.
 

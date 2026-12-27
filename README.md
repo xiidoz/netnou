@@ -46,7 +46,8 @@ delay put it. It can be a little ahead of or behind its marker.
 - **Share** a stop, a line, a trip or a connection, for example to show
   someone where the bus is right now.
 - **Show the departures as a board**, in large type for a screen on the wall,
-  with up to four stops.
+  with up to four stops, or the connections to one place, with when to leave
+  home.
 - **Choose the lines and directions** of a stop with the filter beside its
   departures, for example only the trains into town: the board keeps them in
   its address, and a favourite stop opens with them.
@@ -129,7 +130,8 @@ of Germany are in [docs/deployment.md](docs/deployment.md#requirements).
   [Links](docs/configuration.md#links-of-your-own)).
 - An address for every stop, line and trip to share, and a sitemap of the
   stops and lines for search engines.
-- A display for a screen on the wall, with boards of up to four stops
+- A display for a screen on the wall, with boards of up to four stops or of
+  the connections to one place
   ([A screen on a wall](docs/deployment.md#a-screen-on-a-wall)).
 - Visits counted by an analytics service of your choice, which the server
   tells of each one: no script in the page, no cookie

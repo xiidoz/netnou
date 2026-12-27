@@ -18,7 +18,13 @@
 //   modes=tram,subway         only these kinds of transport, else all
 //   times=time|minutes        departure times as the time of day or as the
 //                             minutes until they leave, else both
-//   clock=off                 no clock on the board of a stop
+//   clock=off                 no clock on the board of a stop or of connections
+//   change, pace, walk        how connections are looked for (#438): the
+//                             minutes to change, the speed in km/h and the
+//                             longest walk in minutes, else as anybody has it
+//   home=<minutes>            the walk to the stop the connections leave
+//                             from, as a time alone: where it begins is in
+//                             no address
 //   lang=…                    the language, as on the page with its controls
 // and the board of a stop where one is open (below), and the lines of the stop
 // that it shows where only some are chosen (lines=, choice.js). So the address can be
@@ -27,6 +33,9 @@
 
 import { parseAddress } from './address.js';
 import { choiceValue } from './choice.js';
+
+/** The longest walk from home to the stop that an address can name, in minutes. */
+export const HOME_MAX = 99;
 
 /**
  * What an address asks for, or null if it does not ask for a display.
@@ -41,6 +50,9 @@ export function readDisplay(search, modes) {
   if (!address.has('display')) return null;
   const [lat, lon, zoom] = (address.get('view') ?? '').split(',').map(Number);
   const shown = address.get('modes')?.split(',');
+  // (without a value it is not asked for: Number('') would be 0, which is a time to change)
+  const number = (key) => (address.get(key) ? Number(address.get(key)) : null);
+  const home = number('home');
   return {
     fixed: address.get('display') === 'fixed',
     language: address.get('lang'),
@@ -53,6 +65,10 @@ export function readDisplay(search, modes) {
       hiddenModes: shown ? modes.filter((mode) => !shown.includes(mode)) : [],
       times: address.get('times'),
       clock: address.get('clock') !== 'off',
+      change: number('change'),
+      pace: number('pace'),
+      walk: number('walk'),
+      home: Number.isInteger(home) && home >= 1 && home <= HOME_MAX ? home : null,
     },
   };
 }
@@ -63,7 +79,7 @@ export function readDisplay(search, modes) {
  * settings is named, but for the section of the map and the language.
  * @param modes the kinds of transport there are
  */
-export function displayQuery({ fixed, language, board = null, stops = [], lines = [], settings: { view, theme, colorBy, flags, hiddenModes, times, clock } }, modes) {
+export function displayQuery({ fixed, language, board = null, stops = [], lines = [], settings: { view, theme, colorBy, flags, hiddenModes, times, clock, ...connections } }, modes) {
   const asked = [fixed ? 'display=fixed' : 'display', `view=${view.lat.toFixed(4)},${view.lon.toFixed(4)},${view.zoom.toFixed(1)}`, `lang=${language}`];
   if (theme === 'light' || theme === 'dark') asked.push(`theme=${theme}`);
   if (colorBy === 'delay') asked.push('color=delay');
@@ -71,13 +87,17 @@ export function displayQuery({ fixed, language, board = null, stops = [], lines 
   if (hiddenModes.length) asked.push(`modes=${modes.filter((mode) => !hiddenModes.includes(mode)).join(',')}`);
   if (times === 'time' || times === 'minutes') asked.push(`times=${times}`);
   if (clock === false) asked.push('clock=off');
+  for (const key of ['change', 'pace', 'walk', 'home']) {
+    if (Number.isFinite(connections[key])) asked.push(`${key}=${connections[key]}`);
+  }
   if (board !== null) asked.push(`board=${board}`, ...stopsQuery(stops));
   if (lines.length) asked.push(`lines=${choiceValue(lines)}`);
   return `?${asked.join('&')}`;
 }
 
 // The board of a stop (#81): its details enlarged, beside the map or below
-// it. Where one is open, the address of the stop says so, also on the page
+// it; and that of the connections from a stop to another (#438), which has
+// neither further stops nor lines. Where one is open, the address says so, also on the page
 // with its controls, so that it opens the same again:
 //   board=<share>   the share of the screen the board takes, in percent;
 //                   100 is all of it, without the map
@@ -89,6 +109,9 @@ export const BOARD_MAX = 75;
 export const BOARD_SHARE = 50;
 // (from this share on, a board is taken to be asked for all of the screen)
 const ALONE_FROM = 90;
+
+/** Whether details of this kind (`type` of state.selection in app.js) can be a board: a stop, and the connections from one to another. */
+export const canBeBoard = (type) => type === 'station' || type === 'journeys';
 
 /** The share a board takes, in percent, of one that is asked for: 100 for all of the screen. */
 export function boardShare(asked) {
@@ -118,6 +141,17 @@ export function boardQuery(search, share, stops = [], lines = []) {
   if (share !== null) kept.push(`board=${share}`, ...stopsQuery(stops));
   if (lines.length) kept.push(`lines=${choiceValue(lines)}`);
   return kept.length ? `?${kept.join('&')}` : '';
+}
+
+/**
+ * The query of an address with what of it the thing it names can have: a stop
+ * its board, the further stops on it and the lines chosen; connections their
+ * board alone; anything else none of these.
+ * @param type what the address names, as api/address says it
+ */
+export function queryOf(type, search) {
+  if (type === 'stop') return search;
+  return boardQuery(search, type === 'journeys' ? readBoard(search) : null);
 }
 
 // A board shows up to BOARD_STOPS stops (#163): the one the address is of,

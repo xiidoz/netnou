@@ -551,7 +551,7 @@ test('what is opened over "Where to?" or closed with it leaves its step, and Bac
   assert.match(app, /selection\.path \?\?= here\(\);\s*showSelection\(first\);/);
   // (and what was typed stays too where a favourite on the map is gone, or the stop has another id in a new timetable)
   assert.match(app, /function addressGone\(path, stop = path\) \{\s*hideQuestion\(true\);/);
-  assert.match(app, /if \(res\.status === 404\) \{\s*hideQuestion\(true\);\s*state\.selection = null;\s*openAddress\(\);/);
+  assert.match(app, /if \(res\.status === 404\) \{\s*hideQuestion\(true\);[^}]*state\.selection = null;\s*openAddress\(\);/);
 });
 
 test('while "Where to?" is asked the details lie under it, not to be reached, and the search of the card and the map stay what they are (#445)', () => {
@@ -680,7 +680,7 @@ test('later connections on their way or refused are said as long as they are, no
   const app = withoutComments(read('app.js'));
   // (asked for with a pace that has changed meanwhile: not taken, and the button is itself again)
   assert.match(app, /open = state\.selection === selection && !selection\.left;\s*if \(selection\.askedWith !== askedWith\) \{\s*if \(open\) showSelection\(\);\s*return;\s*\}/);
-  assert.match(app, /function takeConnections\(selection, data\) \{[\s\S]*?selection\.laterBusy = false;[\s\S]*?return mergeConnections\(kept, data\);/);
+  assert.match(app, /function takeConnections\(selection, data\) \{[\s\S]*?selection\.laterBusy = false;[\s\S]*?return mergeConnections\(kept, taken\(data\)\);/);
 });
 
 test('the list of connections asks again by itself, with its own minutes, pace and longest walk, and keeps nothing of an answer with others (#430)', () => {
@@ -850,15 +850,20 @@ test('a connection says that it has run only where it is shown anew after that, 
   assert.match(app, /select\('journeys', null, \{ start: found\.from, goal: found\.to, mine: history\.state\?\.mine, ran: found\.ran, counted: loaded, addressed: true/);
 });
 
-test('while the server has too many questions for connections, the page asks again after 5, 10 and 20 s, and then waits for the button (#430)', () => {
+test('while the server has too many questions for connections, the page asks again after 5, 10 and 20 s, and then waits for the button, or as a board goes on (#430, #438)', () => {
   const app = withoutComments(read('app.js'));
   assert.match(app, /const BUSY_MS = \[5000, 10_000, 20_000\];/);
   assert.match(app, /else if \(first && selection\.type === 'journeys' && res\.status === 503\) showBusy\(selection\);\s*else if \(selection\.type === 'journeys' && res\.status === 503\) \{[\s\S]*?\}\s*else if \(first\) \{/);
   // (that it asks again only while it does)
-  assert.match(app, /const again = \(selection\.busy = \(selection\.busy \?\? 0\) \+ 1\) <= BUSY_MS\.length;/);
+  assert.match(app, /const again = \(selection\.busy = \(selection\.busy \?\? 0\) \+ 1\) <= BUSY_MS\.length \|\| asksOn\(\);/);
+  assert.match(app, /busy: busy \? \(busy <= BUSY_MS\.length \|\| asksOn\(\) \? 'again' : 'last'\) : null/);
+  // (nor at one whose address has no board, which shows them on the map alone)
+  assert.match(app, /const asksOn = \(\) => FIXED \|\| state\.board !== null;/);
   assert.match(app, /const text = busyText\(again, \{ t \}\);\s*say\(text\);/);
-  // (a list that is there goes on being asked for as ever after that)
-  assert.match(app, /const pause = selection\.busy \? BUSY_MS\[selection\.busy - 1\] \?\? \(selection\.data \? JOURNEYS_REFRESH_MS : undefined\) : /);
+  // (a list that is there goes on being asked for as ever after that, and a board, which has no button: nobody stands at a wall)
+  assert.match(app, /const pause = selection\.busy \? BUSY_MS\[selection\.busy - 1\] \?\? \(selection\.data \|\| asksOn\(\) \? JOURNEYS_REFRESH_MS : undefined\) : /);
+  // (and the delays of what it shows meanwhile grey after a while, as without a connection, but it does not say it is offline)
+  assert.match(app, /panel\.classList\.toggle\('stale', stage === 1 \|\| old\);/);
   // (an answer ends it, and the button begins anew)
   assert.match(app, /selection\.loaded = true;\s*delete selection\.busy;/);
 });
@@ -866,7 +871,7 @@ test('while the server has too many questions for connections, the page asks aga
 test('what a search for connections comes to is heard, once: that it takes a while, the first of them, that there are none (#430)', () => {
   const app = withoutComments(read('app.js'));
   // (where there is only the walk to there, that and that there are none)
-  assert.match(app, /const heard = \['\.row\.journey > \.spoken', '\.panel-empty\.none'\]\.map\(\(part\) => panelBody\.querySelector\(part\)\?\.textContent\)\.filter\(Boolean\)\.join\(' '\);/);
+  assert.match(app, /const heard = \[':is\(\.row\.journey, \.conn\) > \.spoken', '\.panel-empty\.none'\]\.map\(\(part\) => panelBody\.querySelector\(part\)\?\.textContent\)\.filter\(Boolean\)\.join\(' '\);/);
   // (before it, where the list is in place of a shared one that has run, that; and that the nearest stop is further than their longest walk, #449)
   // (the first the visitor can reach from where they are, once it is there: the next ones may all leave before)
   assert.match(app, /if \(first \|\| \(selection\.unheard && heard\)\) say\(\[\.\.\.\['\.ran', '\.farther'\]\.map\(\(line\) => panelHead\.querySelector\(line\)\?\.textContent\), heard\]\.filter\(Boolean\)\.join\(' '\)\);\s*selection\.unheard = !heard;/);
@@ -1004,8 +1009,8 @@ test('every element app.js asks for by its id is in index.html', () => {
 // place (its button, its edge, its stops) writes it anew.
 test('what is opened or closed after a board or a vehicle on the map leaves a step back to what was open', () => {
   const app = withoutComments(read('app.js'));
-  // (and where details the page holds, or an address it could not ask about, take its place without a connection)
-  assert.deepEqual(app.match(/setBoard\(null\b[^)]*\)/g), ['setBoard(null, false)', 'setBoard(null, false)', 'setBoard(null, false)', 'setBoard(null, false)']);
+  // (and where details the page holds, or an address it could not ask about, take its place without a connection, or one that names nothing now)
+  assert.deepEqual(app.match(/setBoard\(null\b[^)]*\)/g), Array(5).fill('setBoard(null, false)'));
   // (the next address has a board where one is shown, not where the address before had one; and the lines chosen of a stop that is open, #164)
   // (with the name of the details it was opened from, where it was, for the way back to them; and of a list from a trip's arrival, that, #428)
   assert.match(app, /history\[step\]\(from \|\| Object\.keys\(more\)\.length \? \{ \.\.\.\(from \? \{ from \} : \{\}\), \.\.\.\(fromStop \? \{ fromStop \} : \{\}\), \.\.\.more \} : null, '', new URL\(`\$\{path\}\$\{boardQuery\(location\.search, state\.board, state\.extra, state\.lines\)\}`/);
@@ -1589,6 +1594,36 @@ test('the button of the board is in the corner of the details, between the heart
   assert.match(page, /<button type="button" class="board-toggle" id="panel-board" hidden aria-pressed="false" aria-label="Enlarge" data-i18n-aria-label="panel\.enlarge" title="Enlarge" data-i18n-title="panel\.enlarge" data-icon="mdiArrowExpand"><\/button>/);
 });
 
+// A board that fills the screen covers the card with its gear (#438): one of its own, before the button that makes it small.
+test('a board that fills the screen has a gear of its own, which opens the same settings below it', () => {
+  const page = read('index.html');
+  const css = read('style.css');
+  const app = withoutComments(read('app.js'));
+  const at = (id) => page.indexOf(`id="${id}"`);
+  assert.ok(at('panel-favourite') < at('panel-settings') && at('panel-settings') < at('panel-board'));
+  assert.match(page, /<button type="button" class="board-gear" id="panel-settings" aria-label="Settings" data-i18n-aria-label="settings\.title" title="Settings" data-i18n-title="settings\.title" aria-expanded="false" aria-controls="settings" data-icon="mdiCog"><\/button>/);
+  // (only there, and not on a screen on a wall or as one, where nothing is to be touched)
+  assert.match(css, /\n\.board-gear \{ display: none; \}/);
+  assert.match(css, /:root\[data-board="alone"\]:not\(\[data-display\]\) \.board-gear \{ display: grid; \}/);
+  assert.equal(css.match(/\.board-gear \{[^}]*display: grid/g).length, 1);
+  // (the box is out of sight with the card it hangs at: not here, where it is below this gear, also on a narrow phone, with its tip at it)
+  assert.match(css, /:root\[data-board="alone"\] \.bubble \{[^}]*position: fixed;[^}]*visibility: visible;/);
+  assert.match(css, /:root\[data-board="alone"\]:not\(\[data-display\]\) \.panel \.panel-head\.board-head h2 \{ padding-inline-end: 166px; \}/);
+  // (on a screen on end the name is below the four of them, with all of the width, as beside them a phone has room for a word)
+  assert.match(css, /@media \(orientation: landscape\) \{ :root\[data-board="alone"\]:not\(\[data-display\]\) \.panel \.panel-head\.board-head h2 \{ padding-inline-end: 166px; \} \}/);
+  assert.match(css, /:root\[data-board="alone"\]:not\(\[data-display="fixed"\]\) \.panel \.panel-head\.board-head:not\(\.columns\) \{ padding-top: max\(0\.6em, 46px\); \}\s*:root\[data-board="alone"\]:not\(\[data-display="fixed"\]\) \.panel \.panel-head\.board-head h2 \{ padding-inline-end: 0; \}/);
+  // (the grip at the top of a phone's board keeps clear of it: 64 px wide, its end where a finger's room for the gear begins)
+  assert.match(css, /:root\[data-board="alone"\]:not\(\[data-display\]\) \.handle \{ inset-inline-start: min\(50% - 32px, 100% - 242px - var\(--safe-end\)\); \}/);
+  // (a second press on it closes them, a touch beside them as well; Escape and that bring the keyboard back to it)
+  assert.match(app, /const SETTINGS_LINKS = '[^']*, \.board-gear';/);
+  assert.match(app, /boardGear\.addEventListener\('click', \(event\) => \{\s*const open = settings\.hidden;\s*if \(open\) settingsFrom = '#panel-settings';\s*showSettings\(open\);/);
+  // (by the keyboard, into them: they are not after it in the page)
+  assert.match(app, /if \(open\) \(event\.detail === 0 \? languageOpen : settings\)\.focus\(\{ preventScroll: true \}\);/);
+  assert.match(page, /<div class="bubble" id="settings" role="group" tabindex="-1"/);
+  // (they hang at the one gear or the other: closed where the board begins or ends to fill the screen)
+  assert.match(/function setBoard\([\s\S]*?\n\}/.exec(app)[0], /if \(!settings\.hidden && \(was === 100\) !== \(share === 100\)\) showSettings\(false\);/);
+});
+
 test('where the connection is lost, the details say how old they are, and what did not load keeps the way back and is tried again', () => {
   const app = withoutComments(read('app.js'));
   // until a first answer has come, every try is the first: what failed to load opens as it would have, with its address
@@ -1918,7 +1953,8 @@ test('long without an answer, the details show their delays grey for as long as 
   assert.match(app, /const STALE_S = 120;/);
   assert.match(app, /return now\(\) - shownAt\(selection\) >= STALE_S \? 1 : 0;/);
   // (as the delays turn grey, a screen reader hears it once, however the details come to be drawn anew then)
-  assert.match(app, /if \(stage > \(state\.selection\.stage \?\? 0\)\) say\(lostSince\(\)\);/);
+  // (and as those of connections the server has no time for do, #438)
+  assert.match(app, /const old = busyLong\(state\.selection\);\s*if \(stage > \(state\.selection\.stage \?\? 0\) \|\| \(old && !state\.selection\.old\)\) say\(lostSince\(\) \?\? ''\);\s*state\.selection\.stage = stage;\s*state\.selection\.old = old;/);
   assert.match(app, /let shown = data;/);
   assert.doesNotMatch(app, /SCHEDULE_S|byTimetable|offlineSchedule|heardAt/);
   // the note gives the time of what the details show, true whether or not the page saw the connection go: their own last
@@ -1953,7 +1989,7 @@ test('long without an answer, the details show their delays grey for as long as 
   // TRY_MS where its answer has not begun, #365)
   assert.match(app, /const whole = giveUp\(ANSWER_MS\);\s*const begun = failingNow\(\) \? giveUp\(TRY_MS\) : null;\s*const asked = fetch\(url, \{ signal: asking\.signal \}\);\s*asked\.then\(\(\) => clearTimeout\(begun\), \(\) => \{\s*clearTimeout\(begun\);\s*clearTimeout\(whole\);\s*\}\);\s*return asked;/);
   assert.deepEqual(app.match(/\bfetch\(/g), ['fetch(']);
-  assert.match(app, /function openPending\(\) \{\s*const \{ loaded \} = state\.addressPending;\s*state\.addressPending = false;\s*openAddress\(loaded\);/);
+  assert.match(app, /function openPending\(\) \{\s*const \{ loaded \} = state\.addressPending;\s*state\.addressPending = false;\s*openAddress\(loaded\)/);
   assert.match(app, /if \(state\.addressPending\) openPending\(\);/);
   // what did not load has the head its row knew of it
   assert.match(app, /hint: tripHint\(row\.dataset\.trip\)/);
@@ -2110,7 +2146,7 @@ test('a start without a connection opens what the page holds for its address, sa
   assert.match(app, /if \(KEPT\) startHeld\(\)\.finally\(recallHeld\);\s*else setTimeout\(recallHeld, 2000\);/);
   // (a stop without a place of its own placed by its answer; a 404 for what is held asks the address again)
   assert.match(app, /const \{ lat, lon \} = selection\.at \?\? selection\.data \?\? \{\};/);
-  assert.match(app, /if \(res\.status === 404\) \{\s*hideQuestion\(true\);\s*state\.selection = null;\s*openAddress\(\);\s*return;\s*\}/);
+  assert.match(app, /if \(res\.status === 404\) \{\s*hideQuestion\(true\);[^}]*state\.selection = null;\s*openAddress\(\);\s*return;\s*\}/);
   // what is held opens as Back without a connection opens it, saying that the page connects, until its first answer or failure
   assert.match(app, /const lost = connectionLost\(\);\s*restoreHeld\(entry, path, lost, !lost\);\s*placeSent\(entry\.selection\);/);
   // (at the address of a stop by its name and place, as a favourite's link has it, the stop held under its own address, which
@@ -2123,7 +2159,7 @@ test('a start without a connection opens what the page holds for its address, sa
   assert.match(app, /lost: heldShown\(\), laterKnown: !heldShown\(\) \|\| !\(now\(\) - shownAt\(state\.selection\) > LATER_S\), staleS: STALE_S \};/);
   assert.match(read('style.css'), /\.panel-head \.notes \.connection\.connecting \.dot \{ background: var\(--delay-none\); \}/);
   // (an error answer ends the waiting: an address gone says so)
-  assert.match(app, /\} else if \(heldShown\(selection\)\) \{[^]*?\}\s*disconnected\(selection\);/);
+  assert.match(app, /\} else if \(heldShown\(selection\) \|\| [^\n]*\) \{[^]*?\}\s*disconnected\(selection\);/);
   assert.match(app, /const lost = !connecting && \(lostNow \|\| connectionLost\(\) \|\| Boolean\(state\.selection\?\.failing\)\);\s*back\.selection\.connecting = connecting;/);
   assert.match(app, /selection\.liveAt = realtimeState\(\) === 'live' && givenLive\(data\);\s*if \(selection\.connecting && !selection\.failing\) say\(''\);\s*selection\.connecting = false;/);
   assert.match(app, /selection\.failing = true;\s*selection\.connecting = false;/);
@@ -3198,7 +3234,7 @@ function fromWhereOneIs({ later = null, connections = [] } = {}) {
   const page = { now: Date.parse('2026-11-16T13:37:00Z') / 1000, draws: 0, fetched: 0, locates: 0, chosen: null, stops: [], north, answers: [], opened: null, loads: [], ways: null, timers: [] };
   const goal = { name: 'Ziel', ...north(20_000) };
   const context = {
-    state: { position: null, change: 3, pace: 5, walk: 10, asking: null, selection: null }, watch: 1, now: () => page.now, metres: metresBetween,
+    HOME: null, state: { position: null, change: 3, pace: 5, walk: 10, asking: null, selection: null }, watch: 1, now: () => page.now, metres: metresBetween,
     reachOf: panel.reachOf, estimated: panel.estimated, walksAsked: panel.walksAsked, WALKS: panel.WALKS, VAGUE_M: panel.VAGUE_M, fromPlace: panel.fromPlace, startFrom: panel.startFrom, connectionsShown: panel.connectionsShown, outOfReach: panel.outOfReach, underWay: () => false,
     ofJourney: (selection) => ['journeys', 'connection'].includes(selection?.type), journeysContext: () => ({}), t: (key, { count } = {}) => (count ? `${key} ${count}` : key), icon: () => ({}), mdiCrosshairs: '', formatKm: String,
     goalSearch: { field: { value: '', blur() {} }, listed: [] }, goalKeyboard: false, listResults() {}, sayFound() {}, el: (tag, props) => props,
@@ -3601,4 +3637,390 @@ test('the cone is drawn anew only where it shows', () => {
   page.tell('movestart', { originalEvent: {} });
   page.centre = [12, 49];
   assert.equal(draws(0), 0);
+});
+
+// ---------- the connections as a board (#438) ----------
+
+test('the connections to a stop have the button of the board as a stop has, and one of them that is open has not (#438)', () => {
+  const app = withoutComments(read('app.js'));
+  // (wherever the buttons of the details are shown: with their first answer, and as the page holds them)
+  assert.match(app, /if \(first && ofJourney\(selection\)\) \{\s*showAddress\([^;]*\);\s*shareable\(true, canBeBoard\(selection\.type\)\);/);
+  assert.match(app, /shareable\(true, canBeBoard\(type\)\);\s*markLost\(\);/);
+  // opened from its address it keeps the board it has there, and the map shows both its ends
+  assert.match(app, /const search = queryOf\(found\.type, location\.search\);/);
+  assert.match(app, /if \(found\.type === 'journeys'\) \{\s*const board = readBoard\(location\.search\);\s*if \(board !== state\.board\) setBoard\(board\);\s*if \(board !== null && !mapStays\) showBoardPlaces\(\[found\.from, found\.to\]\);/);
+  // opened from the page it is small, also where the board of the stop it is opened from is open
+  assert.match(app, /if \(state\.board !== null && !\(type === 'station' \|\| \(type === 'journeys' && more\.addressed\)\)\) setBoard\(null, false\);/);
+  // made a board, it brings both ends into view
+  assert.match(app, /if \(share !== null && state\.selection\?\.type === 'journeys' && at\) showBoardPlaces\(\[at\.from, at\.to\]\);/);
+});
+
+test('while the connections of a board load, are too many to search for or do not come, its head stays and the word stands alone, without a button (#438)', () => {
+  const app = withoutComments(read('app.js'));
+  assert.match(app, /if \(type === 'journeys' && state\.board !== null\) return journeysBoardHeadNow\(\{ from: start, to: goal,[^}]*\}\);/);
+  for (const [name, text] of [['waitForList', "''"], ['showBusy', 'text, '], ['lostLoad', "t\\('panel\\.loadFailed'\\)"]]) {
+    const body = new RegExp(`function ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n\\}`).exec(app)[0];
+    assert.match(body, new RegExp(`boardMessage\\(${text}`), name);
+  }
+});
+
+test('the rows of a board of connections: narrow, the times stand below the way; too long, the walks between rides go, never a ride (#438)', () => {
+  const css = read('style.css');
+  const narrow = /@container rows \(max-width: 25\.2em\) \{\n([\s\S]*?)\n\}/.exec(css)?.[1] ?? '';
+  assert.match(narrow, /\.board-rows\.conns \{ grid-template-columns: auto minmax\(0, 1fr\) auto; \}/);
+  assert.match(narrow, /\.conns \.beside \{ display: inline; \}/);
+  // (its delays grey with the rest, once they are old)
+  assert.match(css, /#panel\.stale :is\(\.row\.journey, \.conns\) \.flag \{ background: var\(--delay-none\); \}/);
+  const app = withoutComments(read('app.js'));
+  const fit = /function fitWays\(rows\) \{[\s\S]*?\n\}/.exec(app)[0];
+  assert.match(fit, /parts\(row, '\.between'\)\) walk\.hidden = true/);
+  assert.doesNotMatch(fit, /\.ride/);
+  // (when a late train was planned goes only where that saves a line, not wherever there are two: counted with it and without it)
+  assert.match(fit, /const counted = [^;]*lines\(plan\)[^;]*;\s*for \(const plan of plans\) leave\(plan, true\);\s*const room = [^;]*lines\(plan\) === counted\.get\(plan\)/);
+  // (a dot with nothing after it on its line is not seen; the next of what is to be seen, as a narrow board leaves some out)
+  // (nor does it break the stop and the time it belongs to)
+  assert.match(fit, /const lines = \(plan\) => linesOf\(boxes\(plan\.closest\('\.long, \.small'\)\)\) \+ linesOf\(\[\.\.\.plan\.parentElement\.getClientRects\(\)\]\);/);
+  assert.match(css, /\.conns \.plan \{ white-space: nowrap; \}/);
+  assert.match(fit, /dot\.style\.visibility = 'hidden'/);
+  assert.match(fit, /getClientRects\(\)\.length/);
+});
+
+/**
+ * Runs what fills a board of connections (#438), with room for so many rows:
+ * the trains leave every ten minutes from `now` on, five in an answer.
+ */
+function filledBoard({ room, selection = {}, waiting = false, answers = () => ({ ok: true }) }) {
+  const page = { asked: [], now: 1_000_000, clock: 0, drawn: 0 };
+  const from = (since) => Array.from({ length: 5 }, (_, k) => ({ departure: Math.ceil(since / 600) * 600 + 600 * k }));
+  const answer = (since) => ({ connections: from(since), later: from(since)[4].departure + 60 });
+  const rows = () => page.selection.data.connections.filter(({ departure }) => departure >= page.now).map((_, k) => ({ hidden: k >= page.room, offsetHeight: 10, classList: { contains: () => false }, getBoundingClientRect: () => ({ bottom: 10 * (k + 1) }) }));
+  const context = {
+    givenLive: panel.givenLive, state: { board: 50 }, FILLED: 4, now: () => page.now, Date: { now: () => page.clock }, journeysContext: () => ({ waiting }), connectionKey: ({ departure }) => departure,
+    connectionsShown: ({ connections }, at) => connections.filter(({ departure }) => departure >= at), fromHere: ({ data }) => data,
+    panelBody: { querySelectorAll: () => rows().filter(({ hidden }) => !hidden), querySelector: () => (rows().length ? { children: rows(), getBoundingClientRect: () => ({ bottom: 10 * page.room + 5 }) } : null) },
+    renewConnections: (data, more, since) => ({ connections: [...data.connections.filter(({ departure }) => departure < since), ...more.connections, ...data.connections.filter(({ departure }) => departure >= more.later)], later: Math.max(data.later, more.later) }),
+    selectionUrl: ({ since }) => since,
+    askServer: async (since) => { page.asked.push((since - page.now) / 60); const said = answers(page.asked.length); if (!said) throw new Error('lost'); return { ...said, json: async () => answer(since) }; },
+    showSelection: () => { page.drawn += 1; page.filling = page.fillBoard(); },
+  };
+  const { fillBoard, taken } = vm.runInNewContext([...constants(['LATER_MS']), part('function taken(', '\n/**\n * Connections as they came'), part('/** Whether a board of connections has room for another row', '\n/** The head of such a board as it is now'), '({ fillBoard, taken })'].join('\n'), context);
+  Object.assign(page, { room, fillBoard, state: context.state, selection: context.state.selection = { type: 'journeys', boardFilled: 0, askedWith: '5 2 10', data: taken(answer(page.now)), ...selection } });
+  // (until it asks for nothing more)
+  page.fill = async () => { page.filling = page.fillBoard(); for (let last; last !== page.filling;) { last = page.filling; await last; } };
+  // (the list's own question, each minute: the next ones from now on, before those held)
+  page.refresh = async () => { const fresh = taken(answer(page.now)); const { data } = page.selection; page.selection.data = { connections: [...fresh.connections, ...data.connections.filter(({ departure }) => departure >= fresh.later)], later: Math.max(fresh.later, data.later) }; page.selection.boardFilled = 0; await page.fill(); };
+  return page;
+}
+
+test('a board of connections asks for the next ones while it has room for a row, at most four times after each refresh (#438)', async () => {
+  const eight = filledBoard({ room: 8 });
+  await eight.fill();
+  assert.equal(eight.asked.length, 1);
+  assert.equal(eight.selection.data.connections.length, 10);
+  // (five fill it)
+  const five = filledBoard({ room: 5 });
+  await five.fill();
+  assert.deepEqual(five.asked, []);
+  // (a screen on end, with room for more than four further answers)
+  const many = filledBoard({ room: 60 });
+  await many.fill();
+  assert.equal(many.asked.length, 4);
+  await many.refresh();
+  assert.equal(many.asked.length, 8);
+});
+
+test('what a board of connections shows after the next ones is asked for again every five minutes, one question each (#438)', async () => {
+  const page = filledBoard({ room: 8 });
+  await page.fill();
+  const times = [];
+  for (let minute = 1; minute <= 20; minute++) {
+    page.now += 60; page.clock += 60_000;
+    const before = page.asked.length;
+    await page.refresh();
+    if (page.asked.length > before) times.push([minute, page.asked.length - before]);
+    // (nothing in view is older than that)
+    assert.ok(page.selection.data.connections.filter(({ departure }) => departure >= page.now).slice(0, 8).every(({ got }) => page.clock - got < 5 * 60_000));
+  }
+  assert.deepEqual(times, [[5, 1], [10, 1], [15, 1], [20, 1]]);
+});
+
+test('a train that makes up time stays on the board: what is asked for again begins right after the row before it (#438)', () => {
+  const since = (connections, also = [], realtimeAt = 390) => {
+    const context = {
+      givenLive: panel.givenLive, LATER_MS: 300_000, now: () => 0, Date: { now: () => 400_000 }, connectionKey: ({ departure }) => departure, connectionsShown: ({ connections: rows }) => rows, fromHere: ({ data }) => ({ connections: [...data.connections, ...data.also].sort((a, b) => a.departure - b.departure) }),
+      panelBody: { querySelectorAll: () => ({ length: 9 }) }, roomForRow: () => false,
+    };
+    return vm.runInNewContext(`${part('function boardNeeds(', '\n/**')}\nboardNeeds`, context)({ data: { now: 400, realtimeAt, connections, also, later: 9000 } });
+  };
+  const fresh = (departure) => ({ departure, got: 390_000 });
+  const old = (departure) => ({ departure, got: 0 });
+  assert.equal(since([fresh(1000), fresh(1600), old(2200), old(2800)]), 1601);
+  // (two that leave at once: after the one before both)
+  assert.equal(since([fresh(1000), fresh(2200), old(2200)]), 1001);
+  // (the first of the list: from when it leaves; one listed beside the others is not what the server counts from)
+  assert.equal(since([old(1000), old(1600)]), 1000);
+  assert.equal(since([fresh(1000), old(2200)], [fresh(1600)]), 1001);
+  assert.equal(since([fresh(1000), fresh(1600)]), null);
+  // (one given without realtime data at once, where the list has them: not only after five minutes, #462)
+  const early = (departure) => ({ ...fresh(departure), noRealtime: true });
+  assert.equal(since([fresh(1000), fresh(1600), early(2200), early(2800)]), 1601);
+  assert.equal(since([fresh(1000), early(1600)], [], null), null);
+});
+
+test('while the server has no time to search, old delays are said to be old, not that the page is offline (#438)', async () => {
+  const lost = (selection, delays = true) => {
+    const context = { state: { selection }, formatWhen: (at) => `13:${at}`, now: () => 300, STALE_S: 120, shownAt: ({ answeredAt }) => answeredAt, staleness: () => (selection.failing ? 1 : 0), heldShown: ({ failing, connecting }) => Boolean(failing || connecting), showsDelays: () => delays, t: (key, { time }) => en[key].replace('{time}', time) };
+    return vm.runInNewContext(`${part('/** Whether the open connections', '\n/**')}\n${part('function lostSince(', '\n/**')}\nlostSince()`, context);
+  };
+  const busy = { type: 'journeys', busy: 5, answeredAt: 38 };
+  assert.equal(lost(busy), 'As of 13:38 · delays not current');
+  // (where none is shown, or not for long yet, or there is an answer: nothing; and offline as ever)
+  assert.equal(lost(busy, false), null);
+  for (const selection of [{ ...busy, answeredAt: 200 }, { ...busy, busy: undefined }, { ...busy, type: 'station' }]) assert.equal(lost(selection), null);
+  assert.equal(lost({ ...busy, failing: true }), 'As of 13:38 · offline · delays not current');
+  // (the same three parts in every language, the first two those of the note without old delays)
+  for (const file of fs.readdirSync(new URL('locales/', publicDir))) {
+    const { default: texts } = await import(`../public/locales/${file}`);
+    const parts = texts['panel.offlineStale'].split(' · ');
+    assert.deepEqual([parts.length, parts.slice(0, 2).join(' · ')], [3, texts['panel.offline']], file);
+  }
+  // (the grey dot, not the red one of a connection lost)
+  const app = withoutComments(read('app.js'));
+  assert.match(app, /class: `connection warning\$\{state\.selection\.failing \? '' : ' connecting'\}`/);
+});
+
+test('the small print of a board of connections is never too small to read, and its head is as large before its first answer (#438)', () => {
+  const css = read('style.css');
+  const rule = (selector) => css.split('\n').find((line) => line.startsWith(`${selector} {`)) ?? '';
+  assert.match(rule('.conns .small'), /font-size: max\(12px, 0\.58em\);/);
+  assert.match(rule('.conns .long'), /font-size: max\(12px, 0\.66em\);/);
+  assert.match(rule('  .conns .long'), /font-size: max\(12px, 0\.58em\);/);
+  assert.match(rule('.conns .way .walk'), /font-size: max\(12px, 0\.62em\);/);
+  assert.match(rule('.conns .flag'), /font-size: max\(10\.5px, 0\.5em\);/);
+  // (where the small print is at its least, what is larger in it is so by less)
+  assert.match(rule('.conns .first'), /font-size: min\(1\.29em, 1\.1em \+ 5 \* \(1em - 12px\)\);/);
+  // (its head has neither jumped nor been cut as the answer comes; a long word breaks rather than being cut)
+  assert.match(rule('.panel .panel-head.board-head h2'), /grid-area: title; padding-inline-end: 122px; font-size: 1\.3em; overflow-wrap: anywhere;/);
+  // (nor its name wraps anew once the buttons beside it are there, or the walk from home on a wall)
+  assert.doesNotMatch(css, /\.boardable \.board-head h2/);
+  assert.match(withoutComments(read('app.js')), /return journeysBoardHeadNow\(\{ from: start, to: goal, home: HOME \?\? 0 \}\);/);
+  // (a delay of two digits or more is wider than the room up to what follows: clear of the walk, and of the sign)
+  assert.match(rule('.conns .ride:has(.flag.wide)'), /margin-inline-end: max\(0\.2em, 21px - 0\.81em\);/);
+  assert.match(rule('.conns .step:is(:has(.sign), :last-child) .ride:has(.flag.wide)'), /margin-inline-end: max\(0\.85em, 21px - 0\.16em\);/);
+  assert.match(rule('.conns .minutes .in'), /font-size: max\(12px, 0\.7em\);/);
+  assert.match(rule('.board-head .sub .walk'), /white-space: nowrap;/);
+  // (narrow, a row's way has the room its own minutes leave, not that of the longest on the board, so that no walk goes that has room)
+  const narrow = /@container rows \(max-width: 25\.2em\) \{\n([\s\S]*?)\n\}/.exec(css.slice(css.indexOf('.conns .way')))?.[1] ?? '';
+  assert.match(narrow, /\.conns > li\.conn \{ grid-template-columns: auto minmax\(0, 1fr\) auto; \}/);
+  // (at the edge of the screen a finger has 44 px for the buttons of a board that fills it: what is above them, and the rest below)
+  assert.match(css, /:root\[data-board="alone"\] \.panel :is\(\.close, \.share, \.board-toggle, \.board-gear\)::after \{ inset: -8px -6px -4px; \}/);
+});
+
+test('a board of connections asks for no more while the connection is lost, while others are on their way, or the server is too busy (#438)', async () => {
+  for (const selection of [{ failing: true }, { laterBusy: true }, { busy: 1 }, { loadingLater: true }, { asking: {} }, { left: true }]) {
+    const page = filledBoard({ room: 8, selection });
+    await page.fill();
+    assert.deepEqual(page.asked, [], JSON.stringify(selection));
+  }
+  const waiting = filledBoard({ room: 8, waiting: true });
+  await waiting.fill();
+  assert.deepEqual(waiting.asked, []);
+  // (an answer that does not come, or too many questions: not at once again, but after the list's own question)
+  for (const said of [null, { ok: false, status: 503 }]) {
+    const page = filledBoard({ room: 8, answers: () => said });
+    await page.fill();
+    assert.deepEqual([page.asked.length, page.selection.loadingLater], [1, false]);
+    await page.refresh();
+    assert.equal(page.asked.length, 2);
+  }
+  // (made small again, or closed, while it asks: what comes is kept, and it asks no further)
+  const small = filledBoard({ room: 60 });
+  const asked = small.fill();
+  small.state.board = null;
+  await asked;
+  assert.deepEqual([small.asked.length, small.selection.data.connections.length], [1, 10]);
+  const app = withoutComments(read('app.js'));
+  assert.match(/function takeConnections\([\s\S]*?\n\}/.exec(app)[0], /selection\.boardFilled = 0;[\s\S]*mergeConnections\(kept, taken\(data\)\)/);
+  assert.match(/function setBoard\([\s\S]*?\n\}/.exec(app)[0], /state\.selection\.boardFilled = 0;/);
+  assert.match(app, /appendConnections\(selection\.data, taken\(more\)\)/);
+  // (after each fitting: drawn anew, or in another size)
+  assert.match(app, /function renderJourneysBoard\([\s\S]*?fitBoard\(\);\s*fillBoard\(\);\s*\}/);
+  assert.match(app, /else \{\s*fitBoard\(\);\s*fillBoard\(\);\s*\}\s*\}\)\.observe\(panel\);/);
+});
+
+/** Runs what writes the address of a wall (#438). */
+function wallAddress({ board = null, asked = null, fixed = false }, ...how) {
+  const context = {
+    map: { getCenter: () => ({ lat: 49.45, lng: 11.06 }), getZoom: () => 12 }, MODES: ['bus', 'tram'], language: 'de', ASKED: asked && { fixed, settings: asked }, displayQuery: (shown) => shown,
+    state: { theme: 'auto', colorBy: 'mode', flags: true, times: 'both', clock: true, enabled: new Set(['bus', 'tram']), extra: [], lines: [], change: 5, pace: 4, walk: 15, board },
+  };
+  const { displaySearch } = vm.runInNewContext(`${part('/**\n * The query of an address for what is shown, as a display', '\n/** Puts what is shown into the address')}\n({ displaySearch })`, context);
+  const { board: share, settings: { change, pace, walk, home } } = displaySearch(...how);
+  return { board: share, change, pace, walk, home };
+}
+
+/** Presses "As a wall screen" with what is open: the address it goes to, up to its query, and what the query is made with. */
+function wallStarted(selection, at = 'stop/a/to/b') {
+  const page = { to: null, asked: null };
+  const context = {
+    state: { selection }, URL, document: { baseURI: 'https://example.org/map/' }, here: () => at, now: () => 1000, placeOf: ({ place }) => place ?? null, fromHere: ({ data }) => data,
+    homeStart: (list, at) => { assert.equal(at, 1000); return list.starts; }, displaySearch: (...asked) => { page.asked = asked; return '?q'; }, location: { set href(to) { page.to = to; } }, $: () => ({ addEventListener: (type, run) => { page.press = run; } }),
+  };
+  vm.runInNewContext(part("$('wall-start').addEventListener(", '\n/**'), context);
+  page.press();
+  return JSON.parse(JSON.stringify([page.to, ...page.asked]));
+}
+
+test('"As a wall screen" keeps what connections are asked for with and how long the walk from home is, and fills the screen where they were a list (#438)', () => {
+  assert.deepEqual(wallAddress({}, true, { path: 'stop/a/to/b', home: 9 }), { board: 100, change: 5, pace: 4, walk: 15, home: 9 });
+  // (a board is as large as it was; from a stop there is no walk to it, nor from right beside it)
+  for (const home of [null, 0]) assert.deepEqual(wallAddress({ board: 50 }, true, { path: 'stop/a/to/b', home }), { board: 50, change: 5, pace: 4, walk: 15, home: null });
+  // (a stop, a line, one connection, the map alone: as ever, none of these)
+  assert.deepEqual(wallAddress({}, true, null), { board: null, change: null, pace: null, walk: null, home: null });
+  for (const selection of [{ type: 'station', data: {} }, { type: 'line', data: {} }, { type: 'connection', data: {}, place: {} }, { type: 'journeys', data: { starts: {} }, place: {}, left: true }, null]) {
+    assert.deepEqual(wallStarted(selection, 'stop/a'), ['/map/stop/a?q', true, null]);
+  }
+  assert.deepEqual(wallStarted(null, ''), ['/map/?q', true, null]);
+  // (connections from where the visitor is start at the stop they walk to, which the wall does not find by itself: homeStart; the others, and
+  // those still to come, where they do)
+  assert.deepEqual(wallStarted({ type: 'journeys', data: { starts: { path: 'stop/c/to/b', home: 8 } }, place: {} }), ['/map/stop/c/to/b?q', true, { path: 'stop/c/to/b', home: 8 }]);
+  for (const selection of [{ type: 'journeys', data: {} }, { type: 'journeys', data: null, place: {} }]) assert.deepEqual(wallStarted(selection), ['/map/stop/a/to/b?q', true, { path: 'stop/a/to/b', home: null }]);
+  // (the address a display writes as its map moves keeps what it had, also while nothing is open, as where a stop is gone)
+  const asked = { change: 8, pace: 3, walk: 5, home: 12 };
+  assert.deepEqual(wallAddress({ board: 70, asked, fixed: true }, true), { board: 70, ...asked });
+  assert.deepEqual(wallAddress({ asked, fixed: true }, true), { board: null, ...asked });
+});
+
+test('a wall counts the walk from home, and asks for the connections one can still reach from there (#438)', () => {
+  const app = withoutComments(read('app.js'));
+  const { selectionUrl } = vm.runInNewContext(`${part('function selectionUrl(', '\nasync function loadSelection(')}\n({ selectionUrl })`, { URLSearchParams, HOME: 9, now: () => 1000.7, placeAsked: ({ name }) => name, state: { change: 3, pace: 5, walk: 10, lines: [] }, Math });
+  const asked = (more) => new URLSearchParams(selectionUrl({ type: 'journeys', start: { name: 'a' }, goal: { name: 'b' }, ...more }).split('?')[1]).get('since');
+  assert.deepEqual([asked(), asked({ since: 5000 })], ['1500', '5000']);
+  assert.match(app, /const HOME = ASKED\?\.settings\.home \?\? null;/);
+  assert.match(app, /function fromHere\(selection\) \{\s*const \{ data \} = selection;\s*if \(HOME && data && selection\.type === 'journeys'\) return fromHomeOnce\(data\);/);
+  // (asked for with each frame of the map: the same as long as the answer is)
+  const { fromHomeOnce } = vm.runInNewContext(`${part('let homeward = ', '\n/**')}\n({ fromHomeOnce })`, { HOME: 9, state: { walk: 10 }, fromHome: (data, minutes, longest) => ({ ...data, home: minutes, longest }) });
+  const data = { connections: [] };
+  assert.equal(fromHomeOnce(data), fromHomeOnce(data));
+  assert.deepEqual([fromHomeOnce(data).home, fromHomeOnce(data).longest], [9, 10]);
+  assert.notEqual(fromHomeOnce({ ...data }), fromHomeOnce(data));
+});
+
+/** Runs what gives a wall whose address is not open the board that has (#438): its share there, its further stops and its lines. */
+function wallUnopened(board = 70) {
+  const page = { boards: [], said: null, head: null, retry: null, asked: [], lost: null, timers: [], board: null };
+  const context = {
+    FIXED: true, GONE_ASK_MS: 300_000, goneTimer: null, panelTimer: null, state: { selection: {}, extra: [], lines: [], board: 30, moves: 0 }, location: { search: '?lines=tram-4' }, URLSearchParams,
+    readBoard: () => board, readStops: (search, path) => [`beside ${path}`], readChoice: (value) => value?.split(',') ?? [], setBoard: (share, written) => { page.boards.push([share, written]); context.state.board = share; },
+    setTimeout: (run, ms) => { page.timers.push(ms); page.wait = run; return 1; }, clearTimeout() {}, here: () => 'stop/a/to/b', heldAt: () => null, restoreHeld() {}, pickedQuery: () => '', pickedChanged() {}, closeChoice() {}, askDraw() {}, shareable() {}, showAddress() {}, focusRetry() {},
+    openAddress: async (loaded) => { page.asked.push(loaded); return page.answers?.shift() ?? true; }, markLost: (lost) => { page.lost = lost; }, heldHead: () => 'head', lostLoad: (head, retry) => { page.said = [head]; page.retry = { dataset: {}, click: retry }; },
+    fillPanel: (head, ...body) => { page.head = head; page.said = body; }, boardMessage: (text) => text, boardCreditsNode: () => 'credits', el: (tag, { text }) => text, t: (key) => key, $: () => ({}), CSS: { escape: String }, console: { warn() {} },
+    panel: { hidden: true }, panelBody: { querySelector: () => page.retry },
+  };
+  const parts = [part('function boardOfWall(', '\n/**'), part('function goneOnWall(', '\n/**'), part('function addressLost(', '\n/**'), part('function openPending(', '\n// (the connection back')];
+  return Object.assign(page, vm.runInNewContext(`${parts.join('\n')}\n({ goneOnWall, addressLost, openPending })`, context), { state: context.state, panel: context.panel, context });
+}
+
+test('a wall keeps its board while the connection is lost before its address is open, or once its stop was gone, and opens it once it is back (#438)', async () => {
+  const wall = wallUnopened();
+  assert.equal(wall.addressLost('stop/a/to/b', true), true);
+  // (its share, its further stops and its lines stay in the address, which the map writes anew as it takes the room it has)
+  assert.deepEqual([wall.boards, wall.state.board, [...wall.state.extra], [...wall.state.lines]], [[[70, false]], 70, ['beside a/to/b'], ['tram-4']]);
+  // (said in the place of its rows, without a button, as nobody stands there to press it)
+  assert.deepEqual([[...wall.head], wall.said, wall.retry, wall.panel.hidden, wall.lost, wall.state.selection], [[], ['panel.loadFailed', 'credits'], null, false, true, null]);
+  assert.deepEqual({ ...wall.state.addressPending }, { loaded: true });
+  // (lost again, as it tries: as it is)
+  wall.addressLost('stop/a/to/b', true);
+  assert.equal(wall.boards.length, 1);
+  wall.openPending();
+  assert.deepEqual([wall.asked, wall.state.addressPending], [[true], false]);
+  // (the server without its timetable just then: asked again with the next answer of the map, as at the start)
+  wall.state.addressOpened = true;
+  wall.answers = [false];
+  wall.state.addressPending = { loaded: true };
+  wall.openPending();
+  await new Promise((done) => setImmediate(done));
+  assert.equal(wall.state.addressOpened, false);
+  // (gone, then lost: the same board)
+  const gone = wallUnopened();
+  gone.goneOnWall('stop/a/to/b', 'gone');
+  gone.addressLost('stop/a/to/b', true);
+  assert.deepEqual([gone.boards, gone.said[0]], [[[70, false]], 'panel.loadFailed']);
+  // (a wall that shows the map alone, and a page that is none: the button, and no board)
+  const map = wallUnopened(null);
+  map.addressLost('stop/a/to/b', true);
+  assert.deepEqual([map.boards, map.state.board, [...map.state.extra], map.said, map.retry.dataset.address], [[[null, false]], null, [], ['head'], 'stop/a/to/b']);
+  const page = wallUnopened();
+  page.context.FIXED = false;
+  page.addressLost('stop/a/to/b');
+  assert.deepEqual([page.boards, page.state.board, [...page.state.extra], page.said, page.retry.dataset.address], [[[null, false]], null, [], ['head'], 'stop/a/to/b']);
+});
+
+test('a wall that comes on while the server does not answer says so on its board, and opens its address once it does (#438)', () => {
+  const app = withoutComments(read('app.js'));
+  const failed = /\} catch \(err\) \{\s*if \(seq !== pollSeq\) return;[\s\S]*?\n {2}\}\n/.exec(app)[0];
+  assert.match(failed, /if \(FIXED && here\(\) && !state\.addressOpened && !state\.selection && readBoard\(location\.search\) !== null\) \{\s*state\.addressOpened = true;\s*addressLost\(here\(\), true\);\s*\}/);
+});
+
+test('a wall whose address says where its map is keeps that, also as its address is opened anew after hours (#438)', () => {
+  const opened = (found, { loaded, fixed, viewAsked = true }) => {
+    const page = { moved: 0, more: null };
+    const context = {
+      FIXED: fixed, state: { viewAsked, board: 70, selection: null }, location: { search: '' }, history: { state: null, replaceState() {} }, URL, document: { baseURI: 'https://example.org/' }, URLSearchParams, queryOf: () => '', readBoard: () => 70, readStops: () => [], readChoice: () => [], arrivalStep: () => ({}),
+      setBoard() {}, showBoardPlaces: () => { page.moved += 1; }, map: { easeTo: () => { page.moved += 1; }, getZoom: () => 12 }, SEARCH_ZOOM: 14, stopOffset: () => [0, 0], visited: new Map(), selectLine() {}, select: (type, id, more) => { page.more = more; },
+    };
+    const { openFound } = vm.runInNewContext(`${part('function openFound(', '\n/**')}\n({ openFound })`, context);
+    openFound({ path: 'stop/a', from: {}, to: {}, ...found }, 'stop/a', loaded);
+    return [page.moved, page.more.fit ?? null, page.more.kept ?? null];
+  };
+  const kinds = [[{ type: 'journeys' }, [0, null, null], [1, null, null]], [{ type: 'station' }, [0, null, true], [1, null, false]], [{ type: 'trip' }, [0, false, null], [0, true, null]], [{ type: 'connection' }, [0, false, null], [0, true, null]]];
+  for (const [found, stays, moves] of kinds) {
+    for (const loaded of [true, false]) assert.deepEqual(opened(found, { loaded, fixed: true }), stays, `${found.type} ${loaded}`);
+    assert.deepEqual(opened(found, { loaded: true, fixed: true, viewAsked: false }), moves, found.type);
+    // (a display that is touched: what is opened in it by hand moves the map)
+    assert.deepEqual(opened(found, { loaded: true, fixed: false }), stays, found.type);
+    assert.deepEqual(opened(found, { loaded: false, fixed: false }), moves, found.type);
+  }
+});
+
+test('a stop that is not in the timetable: a wall says so on its board and asks for it again every five minutes (#438)', async () => {
+  const app = withoutComments(read('app.js'));
+  const page = { asked: 0, timers: [], board: null, said: null };
+  const context = {
+    GONE_ASK_MS: 300_000, goneTimer: null, state: { selection: null, extra: [], board: null }, boardOfWall: () => { context.setBoard(70, false); context.state.extra = ['more']; return 70; }, setBoard: (share, written) => { page.board = [share, written]; context.state.board = share; },
+    setTimeout: (run, ms) => { page.timers.push(ms); page.wait = run; return 1; }, clearTimeout() {}, openAddress: async (loaded) => { page.asked += 1; assert.equal(loaded, true); const answer = page.answers.shift(); if (answer instanceof Error) throw answer; return answer; }, here: () => page.at ?? 'stop/a/to/b',
+    fillPanel: (head, ...body) => { page.said = body; }, boardMessage: (text) => text, boardCreditsNode: () => 'credits', panel: {}, shareable() {},
+  };
+  const { goneOnWall } = vm.runInNewContext(`${part('function goneOnWall(', '\n/**')}\n({ goneOnWall })`, context);
+  goneOnWall('stop/a/to/b', 'gone');
+  // (the further stops of a board stay in the address too, for when they are back)
+  assert.deepEqual([page.board, page.said, page.timers, context.panel.hidden, context.state.extra], [[70, false], ['gone', 'credits'], [300_000], false, ['more']]);
+  // (the server has no timetable just then, or something fails: asked again after as long; and once it has answered no more by this)
+  page.answers = [false, new Error('test'), true];
+  for (const [asked, timers] of [[1, 2], [2, 3], [3, 3]]) {
+    page.wait();
+    await new Promise((done) => setImmediate(done));
+    assert.deepEqual([page.asked, page.timers.length], [asked, timers]);
+  }
+  // (another address by then, or details open: not that one)
+  page.at = 'stop/c';
+  page.wait();
+  delete page.at;
+  context.state.selection = {};
+  page.wait();
+  assert.equal(page.asked, 3);
+  assert.match(app, /if \(FIXED\) \{\s*goneOnWall\(path, gone\);\s*return;\s*\}/);
+  assert.match(app, /const GONE_ASK_MS = 5 \* 60_000;/);
+  // (as a new timetable comes while the wall runs: its connections, or a board, asked for by the address again, not by what the page holds of it)
+  assert.match(app, /\} else if \(heldShown\(selection\) \|\| \(res\.status === 404 && \(selection\.type === 'journeys' \|\| state\.board !== null\)\)\) \{\s*if \(res\.status === 404\) \{\s*hideQuestion\(true\);\s*if \(selection\.type === 'journeys'\) visited\.delete\(selection\.path\);\s*state\.selection = null;\s*openAddress\(\);\s*return;/);
+});
+
+test('both ends of the connections come into view on the map as large as it is beside the board (#438)', () => {
+  // (the map takes its new size a moment after the board has opened: fitted before that, on a phone neither end was in view)
+  const show = /function showBoardPlaces\(places\) \{[\s\S]*?\n\}/.exec(withoutComments(read('app.js')))[0];
+  assert.match(show, /clientWidth !== viewSize\.x \|\| \w+\.clientHeight !== viewSize\.y\) map\.resize\(\);[\s\S]*clearOfCards\(\)[\s\S]*fitMap\(/);
+  // (nor under the map's own buttons, whichever way the page reads)
+  assert.match(show, /mapButtonBoxes\(\)[\s\S]*padding\.right = Math\.max\(padding\.right, [\s\S]*fitMap\(/);
+  // (right to left the board is on the left of the map, and the card's edges are the screen's: counted from where the map begins)
+  assert.match(/function freeMap\(sheetHeight\) \{[\s\S]*?\n\}/.exec(withoutComments(read('app.js')))[0], /const pastCard = \(mirrored \? viewSize\.x - \(card\.left - begins\) : card\.right - begins\) \+ margin;/);
 });
