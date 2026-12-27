@@ -30,6 +30,9 @@ const OWN_PX = [5, 15];
 // The points a way is looked at by are no further apart than this, in metres.
 const STEP_M = 60;
 const CELL_M = SHARED_M;
+// Whether others are beside a way is looked at about this often along it, in
+// metres; what is between is as before and after it.
+const LOOK_M = 100;
 // Beside others, the points of a strand are no closer to each other than this,
 // in pixels: the way of closer ones is too rough to be beside it.
 const ROUGH_PX = 6;
@@ -140,13 +143,64 @@ function between(values, known, s) {
 }
 
 /**
+ * The points of all ways, those in the same square of CELL_M in a row: which
+ * way each is of, its place, and the direction there.
+ * @returns { way, px, py, pdx, pdy, around } – around(x, y): where in those
+ *   lists the points are that are in the square of a place or in one of the
+ *   eight around it, as [from, to, from, to, …]
+ */
+function bySquare(lines) {
+  const [column, row] = [(x) => Math.round(x / CELL_M), (y) => Math.round(y / CELL_M)];
+  const cells = new Map(); // square → { count, from }
+  const squares = lines.map(({ x, y }) => Array.from(x, (_, i) => {
+    const key = column(x[i]) * 1e6 + row(y[i]);
+    let cell = cells.get(key);
+    if (!cell) cells.set(key, cell = { count: 0, from: 0 });
+    cell.count += 1;
+    return cell;
+  }));
+  let count = 0;
+  for (const cell of cells.values()) {
+    cell.from = cell.next = count;
+    count += cell.count;
+  }
+  const way = new Int32Array(count);
+  const [px, py, pdx, pdy] = Array.from({ length: 4 }, () => new Float64Array(count));
+  squares.forEach((list, k) => list.forEach((cell, i) => {
+    const at = cell.next++;
+    way[at] = k;
+    px[at] = lines[k].x[i];
+    py[at] = lines[k].y[i];
+    pdx[at] = lines[k].dx[i];
+    pdy[at] = lines[k].dy[i];
+  }));
+  let last = { key: NaN, ranges: [] };
+  const around = (x, y) => {
+    const key = column(x) * 1e6 + row(y);
+    if (key !== last.key) {
+      const ranges = [];
+      for (let right = -1; right <= 1; right++) {
+        for (let down = -1; down <= 1; down++) {
+          const cell = cells.get(key + right * 1e6 + down);
+          if (cell) ranges.push(cell.from, cell.from + cell.count);
+        }
+      }
+      last = { key, ranges };
+    }
+    return last.ranges;
+  };
+  return { way, px, py, pdx, pdy, around };
+}
+
+/**
  * Ways laid out: where kinds of transport share their way, side by side.
  * Worked out once for all zooms, and drawn at one with strand().
  * @param ways [{ mode, path }]: the kind and the way [lat, lon, …]
  * @param order the kinds in the order they lie in beside each other, seen in the direction of the way from the left
  * @returns { anchor, strand } – the place [lat, lon] the strands are drawn
- *   from; and strand(k, scale), the way number k as [x, y, …] in pixels east
- *   and south of it, with `scale` pixels to a metre there
+ *   from; and strand(k, scale, size), the way number k as [x, y, …] in pixels
+ *   east and south of it, with `scale` pixels to a metre there, and strands
+ *   `size` times as wide and as far apart as on a page one sits before
  */
 export function layOut(ways, order) {
   const drawn = ways.filter(({ path }) => path.length);
@@ -166,59 +220,62 @@ export function layOut(ways, order) {
   const rank = [];
   ranked.forEach((k, i) => { rank[k] = i; });
 
-  // (the points of all ways by the square they are in)
-  const cells = new Map();
-  const cellOf = (x, y) => Math.round(x / CELL_M) * 1e6 + Math.round(y / CELL_M);
-  if (kinds.length > 1) {
-    lines.forEach(({ x, y }, k) => {
-      for (let i = 0; i < x.length; i++) {
-        const cell = cellOf(x[i], y[i]);
-        const there = cells.get(cell);
-        if (there) there.push(k, i);
-        else cells.set(cell, [k, i]);
-      }
-    });
-  }
+  const { way, px, py, pdx, pdy, around } = bySquare(kinds.length > 1 ? lines : []);
 
+  // This part takes by far the longest, and the page stands still for it: it
+  // goes over all points of all ways, with those of the others around each.
+  const across = new Float64Array(ways.length); // (of each way how far it is from a point, squared, and by which point of it)
+  const at = new Int32Array(ways.length);
   const beside = lines.map((line, own) => {
     if (kinds.length < 2 || line.x.length < 2) return null;
     const { x, y, s, dx, dy } = line;
     const n = x.length;
-    // Of each other kind where it is found beside this way, and how far; and
-    // of each way beside it, by its rank, the step across to it.
+    // Of each kind where it is found beside this way, and how far that is; and
+    // of the way of it that has the first rank there the step across to it,
+    // and whether it runs the other way round.
     const found = kinds.map(() => new Uint8Array(n));
     const far = kinds.map(() => new Float64Array(n));
-    const steps = Array.from({ length: n }, () => null);
+    const first = kinds.map((_, kind) => (kind > kindOf[own] ? null : { is: new Uint8Array(n), x: new Float64Array(n), y: new Float64Array(n), turned: new Int8Array(n) }));
+    let looked = 0;
     for (let i = 0; i < n; i++) {
-      const by = new Map(); // way → [how far, x, y, same direction]
-      for (let cx = -1; cx <= 1; cx++) {
-        for (let cy = -1; cy <= 1; cy++) {
-          const there = cells.get(cellOf(x[i] + cx * CELL_M, y[i] + cy * CELL_M));
-          if (!there) continue;
-          for (let c = 0; c < there.length; c += 2) {
-            const k = there[c];
-            if (k === own) continue;
-            const { x: ox, y: oy, dx: odx, dy: ody } = lines[k];
-            const j = there[c + 1];
-            const same = dx[i] * odx[j] + dy[i] * ody[j];
-            if (Math.abs(same) < SHARED_TURN) continue;
-            const [rx, ry] = [ox[j] - x[i], oy[j] - y[i]];
-            const along = rx * odx[j] + ry * ody[j];
-            if (Math.abs(along) > 0.75 * STEP_M) continue;
-            const [ax, ay] = [rx - along * odx[j], ry - along * ody[j]];
-            const across = Math.hypot(ax, ay);
-            if (across > SHARED_M || across >= (by.get(k)?.[0] ?? Infinity)) continue;
-            by.set(k, [across, ax, ay, Math.sign(same)]);
-          }
+      if (i && i < n - 1 && s[i] - looked < LOOK_M) continue; // (as in a gap)
+      looked = s[i];
+      at.fill(-1);
+      let any = false;
+      const ranges = around(x[i], y[i]);
+      for (let r = 0; r < ranges.length; r += 2) {
+        for (let c = ranges[r]; c < ranges[r + 1]; c++) {
+          const rx = px[c] - x[i];
+          const ry = py[c] - y[i];
+          const along = rx * pdx[c] + ry * pdy[c];
+          if (along > 0.75 * STEP_M || along < -0.75 * STEP_M) continue;
+          const same = dx[i] * pdx[c] + dy[i] * pdy[c];
+          if (same < SHARED_TURN && same > -SHARED_TURN) continue;
+          const k = way[c];
+          const ax = rx - along * pdx[c];
+          const ay = ry - along * pdy[c];
+          const off = ax * ax + ay * ay;
+          if (k === own || off > SHARED_M * SHARED_M || (at[k] >= 0 && off >= across[k])) continue;
+          any = true;
+          across[k] = off;
+          at[k] = c;
         }
       }
-      for (const [k, [across]] of by) {
+      if (!any) continue;
+      for (const k of ranked) {
+        const c = at[k];
+        if (c < 0) continue;
         const kind = kindOf[k];
-        if (kind === kindOf[own] || (found[kind][i] && far[kind][i] <= across)) continue;
+        const off = Math.sqrt(across[k]);
+        if (!found[kind][i] || off < far[kind][i]) far[kind][i] = off;
         found[kind][i] = 1;
-        far[kind][i] = across;
+        if (rank[k] > rank[own] || first[kind].is[i]) continue;
+        const along = (px[c] - x[i]) * pdx[c] + (py[c] - y[i]) * pdy[c];
+        first[kind].is[i] = 1;
+        first[kind].x[i] = px[c] - x[i] - along * pdx[c];
+        first[kind].y[i] = py[c] - y[i] - along * pdy[c];
+        first[kind].turned[i] = dx[i] * pdx[c] + dy[i] * pdy[c] < 0 ? -1 : 1;
       }
-      if (by.size) steps[i] = by;
     }
     const others = [];
     const any = new Uint8Array(n);
@@ -237,16 +294,12 @@ export function layOut(ways, order) {
     const stepY = new Float64Array(n);
     const turned = new Float64Array(n);
     for (let i = 0; i < n; i++) {
-      if (!any[i] || !steps[i]) continue; // (in a gap: as before and after it)
-      let lead = own;
-      for (const k of steps[i].keys()) {
-        if (rank[k] < rank[lead] && (kindOf[k] === kindOf[own] || others.some(({ kind, is }) => kind === kindOf[k] && is[i]))) lead = k;
-      }
-      const [, ax, ay, same] = lead === own ? [0, 0, 0, 1] : steps[i].get(lead);
+      if (!any[i] || !found.some((is) => is[i])) continue; // (in a gap: as before and after it)
+      const lead = first.find((one, kind) => one?.is[i] && (kind === kindOf[own] || others.some((other) => other.kind === kind && other.is[i])));
       led[i] = 1;
-      stepX[i] = ax;
-      stepY[i] = ay;
-      turned[i] = same;
+      stepX[i] = lead ? lead.x[i] : 0;
+      stepY[i] = lead ? lead.y[i] : 0;
+      turned[i] = lead ? lead.turned[i] : 1;
     }
     const is = Float64Array.from(any);
     const over = (values) => eased(between(values, led, s).map((value, i) => value * is[i]), s);
@@ -254,7 +307,7 @@ export function layOut(ways, order) {
   });
 
   /** The way number k at a scale: see layOut(). */
-  function strand(k, scale) {
+  function strand(k, scale, size = 1) {
     const { x, y } = lines[k];
     const n = x.length;
     const by = beside[k];
@@ -272,12 +325,12 @@ export function layOut(ways, order) {
     let lastLane = 0;
     for (let i = 0; i < n; i++) {
       let lane = 0;
-      for (const { side, there, far } of by.others) if (there[i] > 0) lane += side * there[i] * together(far[i] * scale);
-      lane *= (APART_PX / 2) * (by.turned[i] < 0 ? -1 : 1);
-      const step = together(Math.hypot(by.stepX[i], by.stepY[i]) * scale);
+      for (const { side, there, far } of by.others) if (there[i] > 0) lane += side * there[i] * together((far[i] * scale) / size);
+      lane *= ((APART_PX * size) / 2) * (by.turned[i] < 0 ? -1 : 1);
+      const step = together((Math.hypot(by.stepX[i], by.stepY[i]) * scale) / size);
       const [px, py] = [(x[i] + by.stepX[i] * step) * scale, (y[i] + by.stepY[i] * step) * scale];
       const m = points.length;
-      const reach = lane || lastLane ? ROUGH_PX : 1;
+      const reach = lane || lastLane ? ROUGH_PX * size : 1;
       if (m && i < n - 1 && Math.hypot(px - points[m - 2], py - points[m - 1]) < reach) continue;
       points.push(px, py);
       lanes.push(lane);
@@ -299,9 +352,12 @@ export function layOut(ways, order) {
 }
 
 // The names of the lines on their ways. How far apart the places are that are
-// tried for one, and how much it keeps from what it must not cover, in pixels.
+// tried for one, how much it keeps from what it must not cover, and how much
+// from other names where there is room for that, in pixels: names in a heap
+// hide what they name.
 const PLACE_STEP_PX = 10;
 const CLEAR_PX = 3;
+const SPREAD_PX = 40;
 
 const lengths = new WeakMap(); // the points of a way → how long it is up to each of them
 function lengthsOf(points) {
@@ -317,7 +373,8 @@ function lengthsOf(points) {
 /**
  * Where the names of lines go on the map, each on its way: in the middle of
  * the longest part of it in sight, or as near to that as there is room, clear
- * of the other names and of what must not be covered. The first of them has
+ * of what must not be covered and well apart from the other names, or at least
+ * clear of them. The first of them has
  * the choice. One that has a place keeps it, as the map moves and as others
  * come, for as long as it is in sight and free.
  * @param labels [{ key, w, h, lines: [{ way, points }] }]: how large the name
@@ -333,7 +390,7 @@ export function placeLabels(labels, { x: x0, y: y0, turn }, { width, height, cov
   const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
   const placed = new Map();
   const names = [];
-  const free = (x, y, w, h, boxes) => boxes.every(([left, top, across, down]) => x + w / 2 + CLEAR_PX <= left || x - w / 2 - CLEAR_PX >= left + across || y + h / 2 + CLEAR_PX <= top || y - h / 2 - CLEAR_PX >= top + down);
+  const free = (x, y, w, h, boxes, apart = CLEAR_PX) => boxes.every(([left, top, across, down]) => x + w / 2 + apart <= left || x - w / 2 - apart >= left + across || y + h / 2 + apart <= top || y - h / 2 - apart >= top + down);
   const inView = (x, y, w, h) => x >= w / 2 + CLEAR_PX && x <= width - w / 2 - CLEAR_PX && y >= h / 2 + CLEAR_PX && y <= height - h / 2 - CLEAR_PX;
   /** The place on the screen so far along a way, between the points i - 1 and i. */
   const placeAt = (points, sums, far, i) => {
@@ -342,33 +399,35 @@ export function placeLabels(labels, { x: x0, y: y0, turn }, { width, height, cov
     const py = points[2 * i - 1] + t * (points[2 * i + 1] - points[2 * i - 1]);
     return { x: x0 + px * cos - py * sin, y: y0 + px * sin + py * cos };
   };
-  for (const { key, w, h, lines } of labels) {
-    const ways = lines.map(({ way, points }) => ({ way, points, sums: lengthsOf(points) })).filter(({ sums }) => sums.at(-1) >= w);
-    const clear = ({ x, y }) => free(x, y, w, h, taken) && free(x, y, w, h, names);
-    const put = ({ x, y }, way, share) => {
-      placed.set(key, { x, y, way, share });
-      names.push([x - w / 2, y - h / 2, w, h]);
-    };
+  const clear = ({ x, y }, { w, h }, apart = CLEAR_PX) => free(x, y, w, h, taken) && free(x, y, w, h, names, apart);
+  const put = ({ x, y }, { key, w, h }, way, share) => {
+    placed.set(key, { x, y, way, share });
+    names.push([x - w / 2, y - h / 2, w, h]);
+  };
+  const waysOf = ({ w, lines }) => lines.map(({ way, points }) => ({ way, points, sums: lengthsOf(points) })).filter(({ sums }) => sums.at(-1) >= w);
+  // (those that keep their place, before any other is put on it)
+  for (const label of labels) {
+    const { key, w, h } = label;
     const kept = before.get(key);
-    const same = kept && ways.find(({ way }) => way === kept.way);
-    if (same) {
-      const { points, sums } = same;
-      const far = kept.share * sums.at(-1);
-      let [low, high] = [1, sums.length - 1];
-      while (low < high) {
-        const middle = (low + high) >> 1;
-        if (sums[middle] < far) low = middle + 1;
-        else high = middle;
-      }
-      const place = placeAt(points, sums, far, low);
-      if (inView(place.x, place.y, w, h) && free(place.x, place.y, w, h, covered) && clear(place)) {
-        put(place, kept.way, kept.share);
-        continue;
-      }
+    const same = kept && waysOf(label).find(({ way }) => way === kept.way);
+    if (!same) continue;
+    const { points, sums } = same;
+    const far = kept.share * sums.at(-1);
+    let [low, high] = [1, sums.length - 1];
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (sums[middle] < far) low = middle + 1;
+      else high = middle;
     }
+    const place = placeAt(points, sums, far, low);
+    if (inView(place.x, place.y, w, h) && free(place.x, place.y, w, h, covered) && clear(place, label)) put(place, label, kept.way, kept.share);
+  }
+  for (const label of labels) {
+    const { key, w, h } = label;
+    if (placed.has(key)) continue;
     // (the parts of its ways where a name would be in sight, as places PLACE_STEP_PX apart)
     const runs = [];
-    for (const { way, points, sums } of ways) {
+    for (const { way, points, sums } of waysOf(label)) {
       let run = null;
       for (let i = 1; i < sums.length; i++) {
         const [a, b] = [placeAt(points, sums, sums[i - 1], i), placeAt(points, sums, sums[i], i)];
@@ -393,13 +452,12 @@ export function placeLabels(labels, { x: x0, y: y0, turn }, { width, height, cov
       }
     }
     runs.sort((a, b) => b.length - a.length);
-    for (const run of runs) {
+    const tried = runs.map((run) => {
       const middle = (run.length - 1) / 2;
-      const found = run.map((place, k) => ({ place, off: Math.abs(k - middle) })).sort((a, b) => a.off - b.off).find(({ place }) => clear(place));
-      if (!found) continue;
-      put(found.place, found.place.way, found.place.share);
-      break;
-    }
+      return run.map((place, k) => ({ place, off: Math.abs(k - middle) })).sort((a, b) => a.off - b.off).map(({ place }) => place);
+    }).flat();
+    const place = tried.find((one) => clear(one, label, SPREAD_PX)) ?? tried.find((one) => clear(one, label));
+    if (place) put(place, label, place.way, place.share);
   }
   return placed;
 }

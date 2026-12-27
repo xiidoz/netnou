@@ -62,6 +62,12 @@ test('two kinds in one street are 5 px apart, close and from afar, on the same s
   }
 });
 
+test('read from afar the strands are further apart, by as much as they are wider', () => {
+  const laid = layOut([way('tram', ...STREET), way('bus', ...STREET)], ORDER);
+  const pairs = (flat) => Array.from({ length: flat.length / 2 }, (_, i) => [flat[2 * i], flat[2 * i + 1]]);
+  for (const size of [1, 1.6]) near(apart(pairs(laid.strand(0, 0.1, size)), pairs(laid.strand(1, 0.1, size))), 5 * size);
+});
+
 test('three kinds are side by side, the second in the middle, and one that leaves makes room for the others', () => {
   const straight = [[0, 0], [6000, 0]];
   const ways = [way('tram', ...straight), way('subway', ...straight), way('bus', [0, 0], [3000, 0], [3000, 3000])];
@@ -125,16 +131,19 @@ test('where the sharing begins and ends, and at a short gap, a strand has no ste
   near([t.at(-1)[1] - t[0][1]], 0, 0.1);
 });
 
-test('a list of long ways is laid out in a moment', () => {
-  const long = (mode, y) => way(mode, ...Array.from({ length: 3000 }, (_, i) => [i * 100, y + 200 * Math.sin(i / 9)]));
-  const ways = Array.from({ length: 12 }, (_, k) => long(ORDER[k % 3 + 1], (k % 3) * 10));
-  const start = performance.now();
+test('a list of many long ways is laid out in a moment', () => {
+  const long = (mode, y) => way(mode, ...Array.from({ length: 6000 }, (_, i) => [i * 50, y + 200 * Math.sin(i / 18)]));
+  const ways = Array.from({ length: 20 }, (_, k) => long(ORDER[k % 3 + 1], (k % 5) * 10));
+  // (the time of the processor, which is the same while others are busy on the machine)
+  const spent = (since) => Math.round((process.cpuUsage(since).user) / 1000);
+  const start = process.cpuUsage();
   const laid = layOut(ways, ORDER);
-  const ready = performance.now();
+  const ready = spent(start);
+  const next = process.cpuUsage();
   for (let k = 0; k < ways.length; k++) laid.strand(k, 0.01);
-  const drawn = performance.now();
-  assert.ok(ready - start < 1500, `laid out in ${Math.round(ready - start)} ms`);
-  assert.ok(drawn - ready < 100, `strands in ${Math.round(drawn - ready)} ms`);
+  const drawn = spent(next);
+  assert.ok(ready < 1000, `laid out in ${ready} ms`);
+  assert.ok(drawn < 300, `strands in ${drawn} ms`);
 });
 
 test('ways of nothing, of one point, or of the same point twice do not matter', () => {
@@ -175,9 +184,28 @@ test('names are clear of each other, of what they must not cover, and of the edg
   for (const { x, y } of placed([label('a', [-100, 4, 2000, 4]), label('b', [3, -50, 3, 700])]).values()) assert.ok(x >= 20 && y >= 10, `${x} ${y}`);
 });
 
+test('names on one way are well apart where there is room, and closer only where there is not', () => {
+  const gaps = (places) => {
+    const at = [...places.values()].map(({ x }) => x).sort((a, b) => a - b);
+    return at.slice(1).map((x, i) => x - at[i] - 40);
+  };
+  const names = ['a', 'b', 'c'];
+  assert.ok(gaps(placed(names.map((key) => label(key, [100, 300, 900, 300])))).every((gap) => gap >= 40 && gap < 60));
+  const close = gaps(placed(names.map((key) => label(key, [400, 300, 580, 300]))));
+  assert.ok(close.length === 2 && close.every((gap) => gap >= 3), String(close));
+});
+
 test('there is no name where there is no room for it, or where the way is shorter than it is', () => {
   assert.deepEqual([...placed([label('a', [100, 100, 130, 100]), label('b', [2000, 0, 3000, 0]), label('c', []), label('d', [5, 5])])], []);
   assert.deepEqual([...placed([label('a', [100, 100, 300, 100])], { taken: [[90, 90, 220, 20]] })], []);
+});
+
+test('a name that comes does not take the place of one that has it, also where it is first in the list', () => {
+  const line = [100, 300, 900, 300];
+  const first = placed([label('b', line)]);
+  const both = placed([label('a', line), label('b', line)], {}, HERE, first);
+  assert.deepEqual(both.get('b'), first.get('b'));
+  assert.ok(!meet(boxOf(both.get('a')), boxOf(both.get('b'))));
 });
 
 test('a name stays at its place on the way while that is free, and goes to another only once it is not', () => {

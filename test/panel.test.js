@@ -477,6 +477,13 @@ test('the ways of all connections of a list are each there once, with their walk
   // (its lines, each once with the ways it takes here, in the order of the rows: with their kind where the list has a name in two, as its badges)
   const named = (line, mode, trip, more = {}) => ({ ...ride(trip), line, mode, ...more });
   const lines = (...rides) => waysShown({ from: start, to: goal }, rides.map((legs) => ({ legs })), (asked) => ({ rides: asked.split(',').map((one) => (one.startsWith('x') ? tram : train)), walks: Array(3).fill(null) })).lines.map(({ line, mode, both, ways }) => [line, mode, both, ways.map((way) => (way === tram ? 'tram' : 'train')).join()]);
+  // (on a board of which not all rows are in sight: as those say it, whose names are those of all)
+  const [tram4, bus4] = [{ legs: [named('4', 'tram', 'x_20261116')] }, { legs: [named('4', 'bus', 'y_20261116')] }];
+  const one = () => ({ rides: [tram], walks: [null, null] });
+  assert.deepEqual([waysShown({ from: start, to: goal }, [tram4], one).lines[0].both, waysShown({ from: start, to: goal }, [tram4], one, [tram4, bus4]).lines[0].both], [false, true]);
+  // (of each line the first connection that takes it, and of the first connection its ways)
+  assert.deepEqual(waysShown({ from: start, to: goal }, [tram4, bus4, tram4], one).lines.map(({ connection }) => connection), [tram4, bus4]);
+  assert.deepEqual([shown.next, waysShown({ from: start, to: goal }, list.slice(2), (rides) => known.get(rides)).next, waysShown({ from: start, to: goal }, [], one).next], [[tram, train], [], []]);
   assert.deepEqual(lines([named('4', 'tram', 'x_20261116'), named('RE1', 'regional', 'y_20261116')], [named('4', 'tram', 'y_20261117')], [named('4', 'tram', 'x_20261118')]), [['4', 'tram', false, 'tram,train'], ['RE1', 'regional', false, 'train']]);
   assert.deepEqual(lines([named('4', 'tram', 'x_20261116')], [named('4', 'bus', 'y_20261116')], [named('8', 'bus', 'x_20261116', { twoKinds: true })]), [['4', 'tram', true, 'tram'], ['4', 'bus', true, 'train'], ['8', 'bus', true, 'tram']]);
   // (from where the rider is their own walk to the first ride; from home, whose place the page does not know, none, and the walk after it from the stop)

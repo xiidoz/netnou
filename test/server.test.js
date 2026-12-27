@@ -757,11 +757,11 @@ test('the ways of several connections come in one answer, for a map that shows t
   const { rides: [{ path, stops }], connection: { legs: [{ mode }] } } = (await get(`/api/connection?rides=${rides[0]}&from=A&to=B`)).json;
   assert.deepEqual(json, { ways: [{ mode, path, stops: [stops[0], stops.at(-1)].map(({ station, lat, lon }) => ({ station, lat, lon })) }], connections: [{ rides: [0], walks: [null, null] }, null, { rides: [0], walks: [null, null] }] });
 
-  for (const list of [[], [''], ['x'], [rides[0], 'x'], Array(13).fill(rides[0])]) {
+  for (const list of [[], [''], ['x'], [rides[0], 'x'], Array(9).fill(rides[0])]) {
     const wrong = await ask(list);
     assert.deepEqual([wrong.status, wrong.json], [400, { error: 'rides are needed' }], list.join(' '));
   }
-  assert.equal((await ask(Array(12).fill(rides[0]))).status, 200);
+  assert.equal((await ask(Array(8).fill(rides[0]))).status, 200);
   assert.equal((await ask([rides[0]], 'from=A')).status, 400);
   assert.deepEqual([(await ask([rides[0]], 'from=A&to=nope')).status, (await ask([rides[0]], 'from=A&to=nope')).json], [404, { error: 'station not found' }]);
 });

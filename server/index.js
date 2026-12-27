@@ -1016,7 +1016,7 @@ describeArea();
 // How far ahead api/journeys may be asked from (#429).
 const SINCE_MAX_S = 366 * 86_400;
 // How many connections api/ways answers for at once, and how many vehicles api/vehicles is asked for by their trips (#438).
-const WAYS_MAX = 12;
+const WAYS_MAX = 8;
 const VEHICLES_MAX = 60;
 
 function handleApi(req, res, url) {

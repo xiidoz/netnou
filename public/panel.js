@@ -1315,29 +1315,34 @@ export function wholeWay({ from, to, place, connection, rides }) {
  * @param connections those of it that are on the map
  * @param known (rides) => { rides: [{ mode, path, stops }], walks }, the ways of a connection by its rides (ridesAsked), as api/ways
  *   has them; null where the server knows none, undefined where it has not been asked
- * @returns { ways, lines, walks: [{ points, from, to }], missing } – the ways
- *   of the rides, in the order of the list; its lines, each with its kind, its
- *   ways and what its badge says of its kind, { line, mode, both, ways }; the
+ * @param all the whole list, whose names in two kinds are those the badges of its rows say the kind of
+ * @returns { ways, next, lines, walks: [{ points, from, to }], missing } – the ways
+ *   of the rides, in the order of the list, and those of the first connection;
+ *   its lines, each with its kind, its ways, what its badge says of its kind
+ *   and the first connection that takes it, { line, mode, both, ways, connection }; the
  *   walks, with the stop of the list one begins or ends at; and the rides of
  *   the connections to be asked for
  */
-export function waysShown({ from, to, place }, connections, known) {
+export function waysShown({ from, to, place }, connections, known, all = connections) {
   const ways = new Set();
   const lines = new Map(); // (by kind and name)
-  const inTwo = namesInTwo(connections);
+  const inTwo = namesInTwo(all);
   const walks = new Map(); // (by their points)
   const missing = [];
-  for (const { legs } of connections) {
-    const asked = ridesAsked({ legs });
+  let next = [];
+  for (const connection of connections) {
+    const { legs } = connection;
+    const asked = ridesAsked(connection);
     const way = known(asked);
     if (way === undefined) missing.push(asked);
     if (!way) continue;
+    if (connection === connections[0]) next = way.rides;
     let ridden = 0;
     legs.forEach(({ kind, own, path, line, mode, twoKinds: two }) => {
       if (kind === 'ride') {
         ways.add(way.rides[ridden]);
         const name = `${mode} ${line}`;
-        if (!lines.has(name)) lines.set(name, { line, mode, both: Boolean(two) || inTwo.has(line), ways: new Set() });
+        if (!lines.has(name)) lines.set(name, { line, mode, both: Boolean(two) || inTwo.has(line), ways: new Set(), connection });
         lines.get(name).ways.add(way.rides[ridden]);
         ridden += 1;
         return;
@@ -1349,7 +1354,7 @@ export function waysShown({ from, to, place }, connections, known) {
       walks.set(JSON.stringify(points), { points, ...(begins && !own ? { from } : {}), ...(ends ? { to } : {}) });
     });
   }
-  return { ways: [...ways], lines: [...lines.values()].map((line) => ({ ...line, ways: [...line.ways] })), walks: [...walks.values()], missing };
+  return { ways: [...ways], next, lines: [...lines.values()].map((line) => ({ ...line, ways: [...line.ways] })), walks: [...walks.values()], missing };
 }
 
 /**

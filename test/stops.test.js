@@ -62,6 +62,19 @@ test('a name goes right of its stop, else left, else nowhere; none lies on anoth
   assert.deepEqual(placeNames([{ x: 100, y: 100, w: 20, width: 60 }, { x: 100, y: 117, w: 20, width: 60 }]), [115, 115]);
 });
 
+test('the name of an open stop goes to the left where the right side of it ends beyond the map or under what lies on it', () => {
+  const open = (x, y = 100) => [{ x, y, w: 20, width: 60, open: true }];
+  const view = { width: 400, height: 300, covered: [[340, 200, 40, 80]] };
+  assert.deepEqual(placeNames(open(100), [], view), [115]);
+  // (beyond the edge; under the buttons, at their height and above them)
+  assert.deepEqual([330, 350].map((x) => placeNames(open(x), [], view)[0]), [255, 275]);
+  assert.deepEqual([placeNames(open(280, 240), [], view), placeNames(open(280, 120), [], view)], [[205], [295]]);
+  // (where neither side is all in sight, on the right as ever)
+  assert.deepEqual(placeNames(open(40), [], { ...view, width: 80 }), [55]);
+  // (as tall as it is written)
+  assert.deepEqual([placeNames([{ ...open(280, 190)[0] }], [], view), placeNames([{ ...open(280, 190)[0], tall: 32 }], [], view)], [[295], [205]]);
+});
+
 test('filters of a style are told apart as MapLibre does: expressions, and the older form', () => {
   for (const filter of [true, ['==', ['get', 'class'], 'bus'], ['match', ['get', 'class'], ['bus'], true, false], ['all', ['>=', ['get', 'rank'], 1], ['<', ['get', 'rank'], 7]], ['has', 'name'], ['in', ['get', 'class'], ['literal', ['bus']]]]) {
     assert.ok(isExpressionFilter(filter), JSON.stringify(filter));

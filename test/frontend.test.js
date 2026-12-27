@@ -13,6 +13,7 @@ import en from '../public/locales/en.js';
 import { languageFound, languageOrder, nameAlone, nameIn, secondName } from '../public/languages.js';
 import { parseAddress, placeAsked } from '../public/address.js';
 import { metres as metresBetween } from '../public/favourites.js';
+import { placeNames } from '../public/stops.js';
 import * as panel from '../public/panel.js';
 import { PAGE_INLINE, PAGE_MODULES, languageFor } from '../server/lib/page.js';
 import { MODES } from '../server/lib/timetable.js';
@@ -744,7 +745,7 @@ test('a walk is drawn along its way, and at the two ends of the connection from 
   const part = (from, to) => app.slice(app.indexOf(from), app.indexOf(to, app.indexOf(from)));
   // (a stop's mark is between its platforms, or from zoom 15 at each of its places)
   const places = { start: null, goal: [{ lat: 49, lon: 12.1, modes: ['bus'] }, { lat: 49, lon: 12.9, modes: ['tram'] }] };
-  const { routeShown, walkLine } = vm.runInNewContext(`${part('function marksOf(', '/**\n * The line of a walk')}${part('function walkLine(', '/** The dashed lines')}${part('function routeShown(', '/**\n * The ring of the mark')}({ routeShown, walkLine });`, {
+  const { routeShown, walkLine } = vm.runInNewContext(`${part('function marksOf(', '/**\n * The line of a walk')}${part('function walkLine(', '/** What has been drawn of the ways')}${part('function routeShown(', '/**\n * The ring of the mark')}({ routeShown, walkLine });`, {
     PLACES_ZOOM: 15, MODES: ['tram', 'bus'], mergePlaces: (marks) => marks, openStop: ({ id }) => ({ id, modes: ['bus'], places: places[id] }),
     fromHere: ({ data }) => data, placeOf: ({ place }) => place ?? null, connectionWay: panel.connectionWay, pointsOf: panel.pointsOf, Set, Math,
   });
@@ -772,7 +773,7 @@ test('the ways of all connections of a list are on the map, those of a kind of t
   const selection = { type: 'journeys', data: { from: { id: 'a' }, to: { id: 'e' } }, onMap: { ways, walks } };
   const { parts, walks: drawn } = route(selection);
   // (the kind of the first way last, so on top where they cross)
-  assert.deepEqual(Array.from(parts, ({ mode, own, paths, stops }) => [mode, [...own], paths.length, Array.from(stops, ({ key }) => key).join('')]), [['bus', [1], 1, 'ac'], ['tram', [0, 2], 2, 'abbd']]);
+  assert.deepEqual(Array.from(parts, ({ mode, own, paths, stops }) => [mode, Array.from(own, (way) => ways.indexOf(way)), paths.length, Array.from(stops, ({ key }) => key).join('')]), [['bus', [1], 1, 'ac'], ['tram', [0, 2], 2, 'abbd']]);
   assert.deepEqual(['a', 'b', 'c', 'd', 'e'].map((id) => parts[1].calls({ id })), [true, true, false, true, false]);
   assert.deepEqual([...drawn], walks);
   // (and the walk all the way, where one gets there on foot as well; before the ways are there, that alone or nothing)
@@ -786,34 +787,100 @@ test('the lines of a list are named on their ways as in its rows, clear of the c
   const node = (box, hidden = false) => ({ hidden, getBoundingClientRect: () => box });
   const context = {
     // (as wide as 7 px a letter)
-    ctx: { measureText: (text) => ({ width: 7 * text.length }) }, map: { getContainer: () => ({ ...node(rect(500, 0, 900, 800)), querySelector: () => node(rect(500, 780, 300, 20)) }), getBearing: () => 90 }, viewSize: { x: 900, y: 800 },
+    ctx: { measureText: (text) => ({ width: 7 * text.length }) }, map: { getContainer: () => ({ ...node(rect(500, 0, 900, 800)), querySelector: () => node(rect(500, 780, 300, 20)) }), getBearing: () => 90, on() {} }, viewSize: { x: 900, y: 800 },
     badgeText: panel.badgeText, drawing: () => ({ t: (key) => ({ 'badge.kind.tram': 'Tram', 'badge.kind.bus': 'Bus' })[key] }), $: () => node(rect(512, 12, 420, 200)), panel: node(rect(0, 0, 0, 0), true), mapButtonBoxes: () => [rect(1350, 600, 40, 80)],
-    RING_GAP: 5, RING_WIDTH: 2.5, NAME_HEIGHT: 16, nameWidth: (name) => 6 * name.length, pointsAt: (onMap, k) => [k, 0, k, 9], Math, Map,
+    RING_GAP: 5, RING_WIDTH: 2.5, NAME_HEIGHT: 16, nameWidth: (name) => 6 * name.length, pointsAt: (onMap, { id }) => [id, 0, id, 9], Math, Map, state: { position: null }, placeNames,
     placeNamesOnWays: (labels, at, view, before) => { asked.push({ labels, at, view, before }); return new Map([['tram 4', { x: 100, y: 300 }]]); },
   };
-  const namesOnWays = vm.runInNewContext(`${part('const WAY_NAME = ', '\n/** Draws the names of lines')}\nnamesOnWays;`, context);
+  const { namesOnWays, coveredBoxes } = vm.runInNewContext(`${part('/** What lies on the map', '\n/** Draws the names of lines')}\n({ namesOnWays, coveredBoxes });`, context);
   const ways = [{ id: 0 }, { id: 1 }, { id: 2 }];
-  const onMap = { ways, laid: { anchor: [49, 11] }, lines: [{ line: '4', mode: 'tram', both: true, ways: [ways[2], ways[0]] }, { line: 'RE1', mode: 'regional', both: false, ways: [ways[1]] }] };
+  const onMap = { ways, laid: { anchor: [49, 11] }, lines: [{ line: '4', mode: 'tram', both: true, ways: [ways[2], ways[0]], connection: 'first' }, { line: 'RE1', mode: 'regional', both: false, ways: [ways[1]] }] };
   const open = [{ x: 200, y: 300, w: 30, h: 16, name: 'Start', open: true, space: 9 }], marks = [{ x: 400, y: 300, w: 20, h: 16, ringed: true }, { x: 500, y: 300, w: 20, h: 16 }];
-  const drawn = namesOnWays(onMap, 12, () => [40, 50], open, marks);
+  const covered = coveredBoxes();
+  const drawn = namesOnWays(onMap, 12, () => [40, 50], open, marks, covered);
   const plain = (value) => JSON.parse(JSON.stringify(value));
   const [{ labels, at, view, before }] = asked;
   assert.deepEqual(plain(labels.map(({ key, w, lines }) => [key, w, lines.map(({ way, points }) => [way.id, points[0]])])), [['tram 4', 6 * 7 + 14 + 4, [[2, 2], [0, 0]]], ['regional RE1', 21 + 14 + 4, [[1, 1]]]]);
   assert.deepEqual([at.x, at.y, at.turn], [40, 50, -Math.PI / 2]);
   // (the header card, the buttons and the credits, from where the map begins; details that are not there do not count)
-  assert.deepEqual(plain([view.width, view.height, view.covered]), [900, 800, [[12, 12, 420, 200], [850, 600, 40, 80], [0, 780, 300, 20]]]);
+  assert.deepEqual(plain([view.width, view.height, view.covered]), [900, 800, [[12, 12, 420, 200], [0, 780, 300, 20], [850, 600, 40, 80]]]);
   // (the mark of an open stop with its ring and its name, and that of a stop one changes at; not that of any other)
   assert.equal(view.taken.length, 3);
   assert.deepEqual(plain(view.taken[1]), [200 + 15 + 9 - 2, 292, 5 * 6 + 4, 16]);
   assert.equal(before, undefined);
-  assert.deepEqual(plain(drawn), [{ x: 100, y: 300, w: 60, h: 24, text: 'Tram 4', mode: 'tram' }]);
+  assert.deepEqual(plain(drawn), [{ x: 100, y: 300, w: 60, h: 24, text: 'Tram 4', mode: 'tram', connection: 'first' }]);
+  // (nor of where the visitor is; and where the name of an open stop goes to the left, of that)
+  context.state.position = { lat: 49, lon: 11 };
+  namesOnWays({ ...onMap, names: undefined }, 12, () => [840, 50], [{ ...open[0], x: 860 }], marks, covered);
+  assert.deepEqual(plain(asked.at(-1).view.taken.slice(0, 2)), [[840 - 20, 50 - 20, 40, 40], [860 - 15, 292, 30, 16]]);
+  assert.deepEqual(plain(asked.at(-1).view.taken[2]), [860 - 15 - 9 - 30 - 2, 292, 34, 16]);
+  context.state.position = null;
+  // (read from afar all of it larger)
+  namesOnWays({ ...onMap, size: 2 }, 12, () => [40, 50], open, marks, covered);
+  assert.deepEqual(plain(asked.at(-1).labels.map(({ w, h }) => [w, h])), [[6 * 7 + 28 + 8, 48], [21 + 28 + 8, 48]].map(([w, h], i) => [i ? Math.max(w, 60 + 8) : w, h]));
+  asked.splice(1);
   // (each frame from where they were in the one before; none before the ways are laid out)
-  namesOnWays(onMap, 12, () => [40, 50], open, marks);
+  namesOnWays(onMap, 12, () => [40, 50], open, marks, covered);
   assert.equal(asked[1].before.get('tram 4').x, 100);
-  assert.deepEqual(plain(namesOnWays({ ...onMap, laid: null }, 12, () => [0, 0], [], [])), []);
+  assert.deepEqual(plain(namesOnWays({ ...onMap, laid: null }, 12, () => [0, 0], [], [], [])), []);
   // (the names of stops give way to them, the faded vehicles lie under them, the others and the one a pointer rests on over them)
   const code = withoutComments(read('app.js'));
-  assert.match(code, /const wayNames = selection\?\.type === 'journeys' && selection\.onMap \? namesOnWays\(selection\.onMap, zoom, project, open, marks\) : \[\];[\s\S]*?placeNames\(stopNames, \[\.\.\.obstacles, \.\.\.wayNames\.map\([\s\S]*?for \(const v of state\.drawList\)[\s\S]*?if \(!labeled\) drawWayNames\(wayNames\);\s*for \(const \{ x, y, dot \} of chosenDots\)[\s\S]*?const standOut = \(\) => \{[^}]*?if \(labeled && faded\) drawWayNames\(wayNames\);\s*faded = false;/);
+  assert.match(code, /const wayNames = selection\?\.type === 'journeys' && selection\.onMap \? namesOnWays\(selection\.onMap, zoom, project, open, marks, covered\) : \[\];[\s\S]*?placeNames\(stopNames, \[\.\.\.obstacles, \.\.\.wayNames\.map\([\s\S]*?for \(const v of state\.drawList\)[\s\S]*?if \(!labeled\) drawWayNames\(wayNames\);\s*for \(const \{ x, y, dot \} of chosenDots\)[\s\S]*?const standOut = \(\) => \{[^}]*?if \(labeled && faded\) drawWayNames\(wayNames\);\s*faded = false;/);
+});
+
+test('the names of the lines come once the map is on the ways, spread out for where it stops, not for where it came from (#438)', () => {
+  const placed = [];
+  const page = { moving: true, asked: 0 };
+  const context = { map: { isMoving: () => page.moving, on: (event, run) => { page[event] = run; } }, state: { selection: null }, askDraw: () => { page.asked += 1; } };
+  const settled = vm.runInNewContext(`${part('/** Whether the names', '\n/**')}\nwaysSettled;`, context);
+  const onMap = { fitting: true, names: 'from there' };
+  assert.deepEqual([settled(onMap), onMap.names], [false, 'from there']);
+  // (as the map stops, one more frame)
+  context.state.selection = { onMap };
+  page.moveend();
+  page.moving = false;
+  assert.deepEqual([page.asked, settled(onMap), onMap.names, onMap.fitting], [1, true, undefined, false]);
+  // (and as the visitor moves the map they stay on their ways)
+  Object.assign(page, { moving: true });
+  onMap.names = 'here';
+  page.moveend();
+  assert.deepEqual([page.asked, settled(onMap), onMap.names, placed.length], [1, true, 'here', 0]);
+  const code = withoutComments(read('app.js'));
+  assert.match(code, /if \(!onMap\.laid \|\| !onMap\.lines\.length \|\| !waysSettled\(onMap\)\) return \[\];/);
+});
+
+test('of the ways of a list those of the next connection are the widest, and lie over the others (#438)', () => {
+  const strokesOf = vm.runInNewContext(`${part('function strokesOf(', '\n/**')}\nstrokesOf;`);
+  const [bus, tram, train, tram2] = ['bus', 'tram', 'regional', 'tram'].map((mode, id) => ({ id, mode }));
+  // (as routeShown has them: a part for each kind, that of the first connection last)
+  const parts = [{ mode: 'regional', own: [train] }, { mode: 'bus', own: [bus] }, { mode: 'tram', own: [tram, tram2] }];
+  const strokes = (next) => Array.from(strokesOf(parts, { next }), ({ mode, ways, width }) => [mode, Array.from(ways, ({ id }) => id).join(), width]);
+  assert.deepEqual(strokes([tram, bus]), [['regional', '2', 3], ['tram', '3', 3], ['bus', '0', 5], ['tram', '1', 5]]);
+  // (where all are of one connection, or that has none on the map, as the way of one that is open)
+  assert.deepEqual(strokes([bus, tram, train, tram2]), [['regional', '2', 4], ['bus', '0', 4], ['tram', '1,3', 4]]);
+  assert.deepEqual(strokes([]), [['regional', '2', 4], ['bus', '0', 4], ['tram', '1,3', 4]]);
+});
+
+test('the name of a line on the map opens the next connection with it, over the faded vehicles and under the others; on a board, where the rows are not tapped, nothing (#438)', () => {
+  const opened = [];
+  const context = { state: { covers: [], nameHits: [], hits: [], board: null }, onFreeMap: () => true, STOP_HIT_PX: 14, NAME_REACH_PX: 6, openConnection: (key) => { opened.push(key); }, connectionKey: ({ key }) => key, select: () => assert.fail(), onBoard: () => assert.fail() };
+  const { hitTest, openHit, hitKey } = vm.runInNewContext(`${part('function hiddenByBubble(', '\n/** Whether what is drawn')}\n${part('function hitTest(', '\nconst tooltip')}\n${part('function openHit(', '\n// ---------- the crosshair')}\n${part('const hitKey = ', '\n\n/**')}\n({ hitTest, openHit, hitKey });`, context);
+  const name = { x: 0, y: 0, r: 0, box: [-20, -12, 40, 24], line: 'S1', named: true, connection: { key: 'a' } };
+  const faded = { x: 0, y: 0, r: 12, vehicle: { id: 1 } }, own = { ...faded, over: true }, stop = { x: 0, y: 0, r: 14, station: { id: 's' } };
+  const found = (hits, point = { x: 0, y: 0 }, more) => { Object.assign(context.state, { hits, nameHits: [name] }); return hitTest(point, more); };
+  assert.deepEqual([found([faded, stop]), found([own]), found([], { x: 0, y: 20 }, { finger: true }), found([], { x: 0, y: 20 })], [name, own, name, null]);
+  // (over the bubble of faded ones as well)
+  context.state.covers = [[-50, -20, 100, 40, true]];
+  assert.equal(found([faded]), name);
+  assert.deepEqual([openHit(name), opened, hitKey(name)], [true, ['a'], 'line S1']);
+  context.state.board = 50;
+  assert.deepEqual([openHit(name), opened.length], [false, 1]);
+  const code = withoutComments(read('app.js'));
+  assert.match(code, /nameHits\.push\(\.\.\.wayNames\.map\(\(\{ x, y, w, h, text, connection \}\) => \(\{ x, y, r: 0, box: \[x - w \/ 2, y - h \/ 2, w, h\], line: text, connection, named: true \}\)\)\);/);
+  // (what a mouse can press on; what the keyboard hears of it is the connection it opens)
+  assert.match(code, /toggle\('clickable', !!hit && !\(hit\.line && state\.board !== null\)\);/);
+  assert.match(code, /if \(hit\.line\) return state\.board === null \? connectionTitleOf\(\{ \.\.\.state\.selection\.data, connection: hit\.connection \}, drawing\(\)\) : hit\.line;/);
+  assert.match(code, /cross\.opened = hit\.line \? null : \{/);
 });
 
 /** Runs what asks for the ways of the connections of a list (#438). */
@@ -822,8 +889,8 @@ function listWithWays(connections, more = {}) {
   const selection = { type: 'journeys', start: { lat: 49, lon: 10 }, goal: { lat: 49, lon: 12 }, data: { from: { id: 'a', lat: 49, lon: 10 }, to: { id: 'z', lat: 49, lon: 12 } } };
   const context = {
     MODES, URLSearchParams, Map, Set, Date: { now: () => page.time }, state: { selection, pace: 5, board: null }, waysShown: panel.waysShown, ridesAsked: panel.ridesAsked, tripsAsked: panel.tripsAsked, placeAsked,
-    fromHere: ({ data }) => data, pickedQuery: () => JSON.stringify(selection.onMap?.trips), pickedChanged: (before) => { if (before !== context.pickedQuery()) page.polls += 1; }, askDraw: () => { page.drawn += 1; }, fitList: () => { page.fits += 1; }, failingNow: () => page.lost, console: { warn() {} },
-    startStrands: async () => { context.setLayOut((ways) => { page.laid += 1; return { ways }; }); },
+    fromHere: ({ data }) => data, pickedQuery: () => JSON.stringify(selection.onMap?.trips), pickedChanged: (before) => { if (before !== context.pickedQuery()) page.polls += 1; }, askDraw: () => { page.drawn += 1; }, fitList: () => { page.fits += 1; }, connectionsShown: ({ connections = [] }) => connections, now: () => 0, heldShown: (one) => Boolean(one.failing), boardSize: () => 1, console: { warn() {} },
+    startStrands: async () => { page.scripts = (page.scripts ?? 0) + 1; if (!page.noScript) context.setLayOut((ways) => { page.laid += 1; return { ways }; }); },
     askServer: async (url) => {
       const { searchParams } = new URL(url, 'https://example.org/');
       const rides = searchParams.getAll('rides');
@@ -887,7 +954,7 @@ test('without an answer for the ways the list stays as it is, and they are asked
   }
   // (not where the connection is known to be lost; nor for a board without a map)
   const lost = listWithWays([ridden('a')]);
-  lost.lost = true;
+  lost.selection.failing = true;
   lost.show();
   const none = listWithWays([]);
   none.show();
@@ -900,6 +967,72 @@ test('without an answer for the ways the list stays as it is, and they are asked
   const { drawn, fits } = gone;
   await gone.settled();
   assert.deepEqual([gone.drawn, gone.fits, gone.waysKept.size], [drawn, fits, 1]);
+});
+
+test('the ways of a list are laid out again only where they are others, not where they come in another order (#438)', async () => {
+  // (each connection on a way of its own)
+  const way = (id) => ({ mode: 'bus', path: [49, 10, 49, id], stops: [{ station: 'a', lat: 49, lon: 10 }, { station: 'y', lat: 49, lon: id }] });
+  const page = listWithWays([], { askServer: async (url) => {
+    const rides = new URL(url, 'https://example.org/').searchParams.getAll('rides');
+    return { ok: true, json: async () => ({ ways: rides.map((one) => way(parseInt(one.slice(1), 10))), connections: rides.map((_, k) => ({ rides: [k], walks: [null, null] })) }) };
+  } });
+  const ids = () => page.selection.onMap.ways.map(({ path }) => path[3]).join();
+  const [a, b, c] = ['t11', 't12', 't13'].map(ridden);
+  page.show([a, b]);
+  await page.settled();
+  assert.deepEqual([ids(), page.laid], ['11,12', 1]);
+  page.show([b, a]);
+  assert.deepEqual([ids(), page.laid, page.selection.onMap.next[0].path[3]], ['12,11', 1, 12]);
+  assert.deepEqual(page.selection.onMap.laid.ways.map(({ path }) => path[3]).join(), '11,12');
+  page.show([b, c]);
+  await page.settled();
+  assert.equal(ids(), '12,13');
+  // (once without the way that has gone, and once with the one that has come)
+  assert.equal(page.laid, 3);
+  // (the points of each are those of its own place in what was laid out)
+  const pointsAt = vm.runInNewContext(`${part('/** What has been drawn of the ways', '\n/**\n * The strokes')}\npointsAt;`, { metresPerPixel: () => 1, Map });
+  const [one, other] = [{}, {}];
+  const onMap = { ways: [other, one], laidWays: [one, other], laid: { anchor: [49, 10], strand: (k) => [k] } };
+  assert.deepEqual([pointsAt(onMap, one, 9)[0], pointsAt(onMap, other, 9)[0]], [0, 1]);
+});
+
+test('the ways are asked for as soon as the list has its answer after a connection lost, and the script that lays them out again after it did not come (#438)', async () => {
+  // (the details' answer comes before the map's: that one alone still counts as lost)
+  const page = listWithWays([ridden('a')]);
+  page.answers = ['lost'];
+  page.show();
+  await page.settled();
+  const connected = vm.runInNewContext(`${part('function connected(', '\n/** An answer for the open details did not')}\nconnected;`, { now: () => 0, realtimeState: () => 'live', say() {}, markLost() {}, $: () => ({}) });
+  page.selection.failing = true;
+  page.show();
+  await page.settled();
+  assert.equal(page.asked.length, 1);
+  connected(page.selection);
+  page.show();
+  await page.settled();
+  assert.deepEqual([page.asked.length, page.selection.onMap.ways.length], [2, 1]);
+
+  const without = listWithWays([ridden('a')]);
+  without.noScript = true;
+  without.show();
+  await without.settled();
+  assert.deepEqual([without.scripts, without.selection.onMap.ways.length, without.selection.onMap.laid], [1, 1, null]);
+  without.noScript = false;
+  without.show();
+  await without.settled();
+  assert.deepEqual([without.asked.length, without.scripts, without.laid], [1, 2, 1]);
+  without.show();
+  await without.settled();
+  assert.equal(without.scripts, 2);
+});
+
+test('beside a board the names on the ways are as much larger as its type is (#438)', () => {
+  const sizeOf = (board, font) => vm.runInNewContext(`${part('/** How much larger', '\n/**')}\nboardSize();`, { state: { board }, panelBody: {}, getComputedStyle: () => ({ fontSize: `${font}px` }), Math });
+  // (a list; a phone and a laptop; Full HD, where they are 20 px high at least; and never huge)
+  assert.deepEqual([sizeOf(null, 16), sizeOf(40, 16), sizeOf(40, 23)], [1, 1, 1]);
+  assert.ok(sizeOf(50, 36.7) * 13 >= 20, String(sizeOf(50, 36.7) * 13));
+  assert.equal(sizeOf(50, 60), 2);
+  assert.match(withoutComments(read('app.js')), /selection\.onMap = \{ \.\.\.selection\.onMap, connections, trips: [^\n]*, size: boardSize\(\) \};/);
 });
 
 test('the map shows the ways of the connections the list shows, or of those a board beside it has room for (#438)', () => {
@@ -1914,7 +2047,7 @@ test('a finger finds what it means on every touch screen: vehicles, the names of
   assert.match(app, /fingerOnMap = event\.pointerType === 'touch';/);
   assert.match(app, /const hit = hitTest\(event\.point, \{ finger: fingerOnMap \}\);/);
   // a stop's name opens it: its letters after a vehicle drawn over them and after a stop's mark, a finger a little past them
-  assert.match(app, /nameHits\.push\(\{ x: mark\.x, y: mark\.y, r: 0, box: \[lefts\[i\] - 2, mark\.y - NAME_HEIGHT \/ 2, mark\.width \+ 4, NAME_HEIGHT\], station, named: true/);
+  assert.match(app, /nameHits\.push\(\{ x: mark\.x, y: mark\.y, r: 0, box: \[lefts\[i\] - 2, mark\.y - mark\.tall \/ 2, mark\.width \+ 4, mark\.tall\], station, named: true/);
   assert.match(app, /if \(dx === 0 && dy === 0\) score = layerOf\(hit\) \+ STOP_HIT_PX;\s*else if \(finger && dx <= NAME_REACH_PX && dy <= \(44 - h\) \/ 2\) score = 2000 \+ Math\.hypot\(dx, dy\);/);
   assert.match(read('stops.js'), /export const NAME_HEIGHT = 16;/);
   // the phone's one row of chips also on a touch screen as low as a phone on its side; the chips, the switch of the
@@ -4056,7 +4189,7 @@ function listOnMap({ board = null, follow = false, ...more } = {}) {
   const context = {
     state: { selection, board, follow }, wholeList: panel.wholeList, fromHere: (one) => one.data, glideNow: () => ({ glides: true }), showLocating: () => { page.located += 1; },
     panel: { classList: { contains: (name) => name === 'dragging' && page.dragging } }, inSight: (points) => !points.length || page.inSight.includes(points[0]), fitClear: (points, how) => page.put.push([points[0], how.glides ? 'glides' : how.duration]),
-    map: { on: (event, run) => { assert.equal(event, 'movestart'); page.move = run; } },
+    map: { on: (event, run) => { assert.equal(event, 'movestart'); page.move = run; } }, boardSize: () => 1,
   };
   const { fitList, letGo } = vm.runInNewContext(`${part('/**\n * The map on the ways of the connections of a list', '\n/** The open stop as the start')}\n({ fitList, letGo })`, context);
   return Object.assign(page, { selection, state: context.state, letGo, come: (ways, missing = []) => { Object.assign(selection.onMap, { ways, missing }); fitList(selection, ways); }, again: () => fitList(selection, []) });
@@ -4069,7 +4202,7 @@ test('the map goes to the ways of a list once the first of them are there, and l
   assert.deepEqual(page.put, []);
   page.come([way(49)], ['b']);
   page.again();
-  assert.deepEqual(page.put, [[49, 'glides']]);
+  assert.deepEqual([page.put, page.selection.onMap.fitting], [[[49, 'glides']], true]);
   // (of the next one some of it is in view, and of the one after that not)
   page.inSight = [50];
   page.come([way(50)]);

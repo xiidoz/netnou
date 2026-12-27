@@ -1165,89 +1165,144 @@ function walkLine({ points, from, to }, zoom, big, project) {
   return [...(from ? [markOf(from, line[0])] : []), ...line, ...(to ? [markOf(to, line.at(-1))] : [])];
 }
 
-/** What has been drawn of the ways of a list at a zoom, kept until there is another: the points of each, and a path for each kind of transport. */
+/** What has been drawn of the ways of a list at a zoom, kept until there is another: the points of each way, and the path of each stroke. */
 function strandsAt(onMap, zoom) {
-  if (onMap.strands?.zoom !== zoom || onMap.strands.laid !== onMap.laid) onMap.strands = { zoom, laid: onMap.laid, points: new Map(), paths: new Map() };
+  const { strands, laid, size } = onMap;
+  if (strands?.zoom !== zoom || strands.laid !== laid || strands.size !== size) onMap.strands = { zoom, laid, size, points: new Map(), paths: new Map() };
   return onMap.strands;
 }
 
-/** The points of way number k of a list at a zoom, in pixels from the anchor (strands.js). */
-function pointsAt(onMap, k, zoom) {
+/** The points of a way of a list at a zoom, in pixels from the anchor (strands.js). */
+function pointsAt(onMap, way, zoom) {
   const { points } = strandsAt(onMap, zoom);
-  if (!points.has(k)) points.set(k, onMap.laid.strand(k, 1 / metresPerPixel(onMap.laid.anchor[0], zoom)));
-  return points.get(k);
+  if (!points.has(way)) points.set(way, onMap.laid.strand(onMap.laidWays.indexOf(way), 1 / metresPerPixel(onMap.laid.anchor[0], zoom), onMap.size));
+  return points.get(way);
 }
 
 /**
- * The ways of one kind of transport among those of a list (onMap), as they lie
- * beside the others at a zoom (strands.js): a path in pixels from the anchor
- * they are laid out from, with north up. Kept while the map only moves.
+ * The strokes the ways of a list are drawn with, one for each kind of
+ * transport, so that where they lie on each other they are no darker; those
+ * of the next connection wider than the others and over them, as its vehicles
+ * have the ring, also while none of them is there yet.
+ * @param parts as routeShown has them
+ * @returns [{ mode, ways, width }], the lowest first; two that lie side by side leave a gap (APART_PX in strands.js)
  */
-function strandsOf(onMap, mode, ways, zoom) {
+function strokesOf(parts, { next }) {
+  const first = new Set(next);
+  if (!first.size || parts.every(({ own }) => own.every((way) => first.has(way)))) return parts.map(({ mode, own }) => ({ mode, ways: own, width: 4 }));
+  const those = (are, width) => parts.map(({ mode, own }) => ({ mode, ways: own.filter((way) => first.has(way) === are), width })).filter(({ ways }) => ways.length);
+  return [...those(false, 3), ...those(true, 5)];
+}
+
+/**
+ * Draws the ways of a list (onMap) as they lie beside each other at a zoom
+ * (strands.js): each stroke a path in pixels from the anchor they are laid out
+ * from, with north up, kept while the map only moves.
+ */
+function drawStrands(parts, onMap, zoom, project) {
   const { paths } = strandsAt(onMap, zoom);
-  if (!paths.has(mode)) {
-    const path = new Path2D();
-    for (const k of ways) {
-      const points = pointsAt(onMap, k, zoom);
-      for (let i = 0; i < points.length; i += 2) {
-        if (i) path.lineTo(points[i], points[i + 1]);
-        else path.moveTo(points[i], points[i + 1]);
+  ctx.save();
+  ctx.translate(...project(...onMap.laid.anchor));
+  ctx.rotate((-map.getBearing() * Math.PI) / 180);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.globalAlpha = 0.8;
+  for (const { mode, ways, width } of strokesOf(parts, onMap)) {
+    const name = `${mode} ${width}`;
+    let kept = paths.get(name);
+    if (kept?.ways.length !== ways.length || ways.some((way) => !kept.ways.includes(way))) {
+      kept = { ways, path: new Path2D() };
+      for (const way of ways) {
+        const points = pointsAt(onMap, way, zoom);
+        for (let i = 0; i < points.length; i += 2) {
+          if (i) kept.path.lineTo(points[i], points[i + 1]);
+          else kept.path.moveTo(points[i], points[i + 1]);
+        }
       }
+      paths.set(name, kept);
     }
-    paths.set(mode, path);
+    ctx.strokeStyle = colors.mode[mode] ?? colors.mode.other;
+    ctx.lineWidth = width * onMap.size;
+    ctx.stroke(kept.path);
   }
-  return paths.get(mode);
+  ctx.restore();
+}
+
+/** What lies on the map, as boxes [left, top, width, height] in px of it: the header card, the details, the credits and the map's buttons. */
+function coveredBoxes() {
+  const edges = map.getContainer().getBoundingClientRect();
+  const credits = map.getContainer().querySelector('.maplibregl-ctrl-attrib');
+  return [...[$('controls'), panel, credits].filter((card) => card && !card.hidden).map((card) => card.getBoundingClientRect()), ...mapButtonBoxes()]
+    .map(({ left, top, width, height }) => [left - edges.left, top - edges.top, width, height]);
 }
 
 // The names of the lines on the ways of a list (#438), as the badges of its
 // rows have them (style.css): their least width, the space beside the name,
 // their height, their corner, and the white edge around them, which parts them
 // from their way as it does a vehicle. That they are not round tells them from
-// those.
-const WAY_NAME = { least: 30, beside: 7, height: 20, corner: 6, edge: 2 };
+// those. A tap on one opens the next connection with that line (openHit).
+const WAY_NAME = { least: 30, beside: 7, height: 20, corner: 6, edge: 2, letters: 13 };
+const POSITION_REACH = 20; // how far the ring around the visitor's position is from it, in pixels (draw)
+
+/** How much larger the ways and their names are beside a board than beside a list, as its type is, which is read from afar (style.css). */
+function boardSize() {
+  return state.board === null ? 1 : Math.min(2, Math.max(1, parseFloat(getComputedStyle(panelBody).fontSize) / 23));
+}
+
+/** Whether the names have their places: not while the page brings the map to the ways (fitList); once it is there they are spread out for what is in sight. */
+function waysSettled(onMap) {
+  if (!onMap.fitting) return true;
+  if (map.isMoving()) return false;
+  onMap.fitting = false;
+  onMap.names = undefined;
+  return true;
+}
+map.on('moveend', () => {
+  if (state.selection?.onMap?.fitting) askDraw();
+});
 
 /**
  * Where the names of the lines of a list go on its ways at this frame, clear
  * of the cards, of the open stops with their names, and of those one changes
- * at (placeLabels in strands.js).
+ * at (placeLabels in strands.js), and of the visitor.
  * @param open, marks the marks of the open stops and of the others, as draw() has them
- * @returns [{ x, y, w, h, text, mode }], with their middle and their size
+ * @param covered what lies on the map (coveredBoxes)
+ * @returns [{ x, y, w, h, text, mode, connection }], with their middle, their size and the first connection with the line
  */
-function namesOnWays(onMap, zoom, project, open, marks) {
-  if (!onMap.laid || !onMap.lines.length) return [];
-  const { least, beside, height, edge } = WAY_NAME;
+function namesOnWays(onMap, zoom, project, open, marks, covered) {
+  if (!onMap.laid || !onMap.lines.length || !waysSettled(onMap)) return [];
+  const { size = 1 } = onMap;
+  const [least, beside, height, edge, letters] = [WAY_NAME.least, WAY_NAME.beside, WAY_NAME.height, WAY_NAME.edge, WAY_NAME.letters].map((px) => px * size);
   const context = drawing();
-  const boxes = open.filter((mark) => mark.open).map((mark) => [mark.x + mark.w / 2 + mark.space - 2, mark.y - NAME_HEIGHT / 2, nameWidth(mark.name) + 4, NAME_HEIGHT]);
-  ctx.font = '700 13px system-ui, sans-serif'; // (as drawWayNames)
-  const names = onMap.lines.map(({ line, mode, both, ways }) => {
+  const view = { width: viewSize.x, height: viewSize.y, covered };
+  const titled = open.filter((mark) => mark.open).map((mark) => ({ ...mark, width: nameWidth(mark.name) * size, tall: NAME_HEIGHT * size }));
+  const boxes = placeNames(titled, [], view).map((left, i) => [left - 2, titled[i].y - titled[i].tall / 2, titled[i].width + 4, titled[i].tall]);
+  ctx.font = `700 ${letters}px system-ui, sans-serif`; // (as drawWayNames)
+  const names = onMap.lines.map(({ line, mode, both, ways, connection }) => {
     const text = badgeText(line, mode, context, both);
-    return { key: `${mode} ${line}`, text, mode, w: Math.max(least, ctx.measureText(text).width + 2 * beside) + 2 * edge, h: height + 2 * edge, lines: ways.map((way) => ({ way, points: pointsAt(onMap, onMap.ways.indexOf(way), zoom) })) };
+    return { key: `${mode} ${line}`, text, mode, connection, w: Math.max(least, ctx.measureText(text).width + 2 * beside) + 2 * edge, h: height + 2 * edge, lines: ways.map((way) => ({ way, points: pointsAt(onMap, way, zoom) })) };
   });
-  const edges = map.getContainer().getBoundingClientRect();
-  const credits = map.getContainer().querySelector('.maplibregl-ctrl-attrib');
-  const covered = [$('controls'), panel, credits].filter((card) => card && !card.hidden).map((card) => card.getBoundingClientRect());
-  covered.splice(-1, 0, ...mapButtonBoxes());
+  const visitor = state.position ? [project(state.position.lat, state.position.lon)].map(([x, y]) => [x - POSITION_REACH, y - POSITION_REACH, 2 * POSITION_REACH, 2 * POSITION_REACH]) : [];
   const reach = (mark) => {
     const out = mark.ringed ? RING_GAP + RING_WIDTH : 0;
     return [mark.x - mark.w / 2 - out, mark.y - mark.h / 2 - out, mark.w + 2 * out, mark.h + 2 * out];
   };
   const [x, y] = project(...onMap.laid.anchor);
   onMap.names = placeNamesOnWays(names, { x, y, turn: (-map.getBearing() * Math.PI) / 180 }, {
-    width: viewSize.x, height: viewSize.y,
-    covered: covered.map(({ left, top, width, height: down }) => [left - edges.left, top - edges.top, width, down]),
-    taken: [...open.map(reach), ...boxes, ...marks.filter((mark) => mark.ringed).map(reach)],
+    ...view, taken: [...visitor, ...open.map(reach), ...boxes, ...marks.filter((mark) => mark.ringed).map(reach)],
   }, onMap.names);
-  return names.flatMap(({ key, text, mode, w, h }) => {
+  return names.flatMap(({ key, text, mode, connection, w, h }) => {
     const place = onMap.names.get(key);
-    return place ? [{ x: place.x, y: place.y, w, h, text, mode }] : [];
+    return place ? [{ x: place.x, y: place.y, w, h, text, mode, connection }] : [];
   });
 }
 
 /** Draws the names of lines where namesOnWays has them. */
 function drawWayNames(names) {
-  const { corner, edge } = WAY_NAME;
+  const { size = 1 } = state.selection?.onMap ?? {};
+  const [corner, edge, letters] = [WAY_NAME.corner * size, WAY_NAME.edge * size, WAY_NAME.letters * size];
   ctx.save();
-  ctx.font = '700 13px system-ui, sans-serif';
+  ctx.font = `700 ${letters}px system-ui, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   for (const { x, y, w, h, text, mode } of names) {
@@ -1329,7 +1384,7 @@ function stationShown(station, zoom) {
  * where its platforms are.
  * @param selection state.selection
  * @returns { parts: [{ paths, mode, stops: [{ lat, lon, key }], keyOf, calls, own }], walks: [{ points: [{ lat, lon }, …], from, to }] } or null; of a list
- *   `own` is which of its ways (onMap) are of the part
+ *   `own` are the ways (onMap) of the part
  */
 function routeShown(selection) {
   const parts = [];
@@ -1351,8 +1406,8 @@ function routeShown(selection) {
     walks.push(...between);
     // (where kinds cross, that of the first connection is on top)
     for (const mode of [...new Set(ways.map((way) => way.mode))].reverse()) {
-      const own = ways.flatMap((way, k) => (way.mode === mode ? [k] : []));
-      parts.push({ paths: own.map((k) => ways[k].path), mode, stops: own.flatMap((k) => ways[k].stops.map(({ lat, lon, station }) => ({ lat, lon, key: station }))), keyOf: (station) => station.id, own });
+      const own = ways.filter((way) => way.mode === mode);
+      parts.push({ paths: own.map(({ path }) => path), mode, stops: own.flatMap(({ stops }) => stops.map(({ lat, lon, station }) => ({ lat, lon, key: station }))), keyOf: (station) => station.id, own });
     }
   }
   else if (selection?.type === 'line' && selection.route) {
@@ -1472,17 +1527,14 @@ function draw() {
   // Of a connection each ride so, and its walks as the marks of a station are
   // joined (drawJoins).
   // Of a list of connections the ways of all, side by side where kinds of
-  // transport share them (strandsOf).
+  // transport share them (drawStrands).
   const route = routeShown(selection);
-  for (const { paths, mode, own: ways } of route?.parts ?? []) {
-    const strands = ways && selection.onMap.laid ? strandsOf(selection.onMap, mode, ways, zoom) : null;
+  const strands = selection?.type === 'journeys' && Boolean(selection.onMap?.laid);
+  if (strands && route) drawStrands(route.parts, selection.onMap, zoom, project);
+  for (const { paths, mode } of strands ? [] : route?.parts ?? []) {
     ctx.save();
-    if (strands) {
-      ctx.translate(...project(...selection.onMap.laid.anchor));
-      ctx.rotate((-map.getBearing() * Math.PI) / 180);
-    }
     ctx.beginPath();
-    for (const path of strands ? [] : paths) {
+    for (const path of paths) {
       for (let i = 0; i < path.length; i += 2) {
         const [x, y] = project(path[i], path[i + 1]);
         if (i) ctx.lineTo(x, y);
@@ -1494,8 +1546,7 @@ function draw() {
     ctx.strokeStyle = colors.mode[mode] ?? colors.mode.other;
     ctx.globalAlpha = 0.8;
     ctx.lineWidth = 4;
-    if (strands) ctx.stroke(strands);
-    else ctx.stroke();
+    ctx.stroke();
     ctx.restore();
   }
   const big = zoom >= 15; // (the marks of the stops)
@@ -1607,14 +1658,18 @@ function draw() {
   const stopNames = [...open, ...marks.filter((mark) => !openIds.has(mark.id) && hasName(mark)), ...lifted.filter(hasName)].sort(namePrecedence);
   // (the names of the lines on the ways of a list come first, and those of the stops go round them)
   ctx.font = '600 12px system-ui, sans-serif';
-  const wayNames = selection?.type === 'journeys' && selection.onMap ? namesOnWays(selection.onMap, zoom, project, open, marks) : [];
+  const covered = open.length || selection?.type === 'journeys' ? coveredBoxes() : [];
+  const wayNames = selection?.type === 'journeys' && selection.onMap ? namesOnWays(selection.onMap, zoom, project, open, marks, covered) : [];
+  nameHits.push(...wayNames.map(({ x, y, w, h, text, connection }) => ({ x, y, r: 0, box: [x - w / 2, y - h / 2, w, h], line: text, connection, named: true })));
+  // (those of the two ends as large as the names of the lines)
+  const openSize = (selection?.type === 'journeys' && selection.onMap?.size) || 1;
   // (the lifted ones get theirs after the vehicles, with them)
   const liftedNames = [];
   // (in a state of its own: the names of the lifted ones come after the
   // vehicles and before their bubbles, which write their lines centred)
   const writeName = (mark, left) => {
     ctx.save();
-    ctx.font = '600 12px system-ui, sans-serif';
+    ctx.font = `600 ${12 * (mark.size ?? 1)}px system-ui, sans-serif`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
@@ -1628,20 +1683,24 @@ function draw() {
   };
   if (stopNames.length) {
     ctx.font = '600 12px system-ui, sans-serif';
-    for (const mark of stopNames) mark.width = nameWidth(mark.name);
+    for (const mark of stopNames) {
+      mark.size = mark.open ? openSize : 1;
+      mark.width = nameWidth(mark.name) * mark.size;
+      mark.tall = NAME_HEIGHT * mark.size;
+    }
     // (clear of every mark, an open one with its ring)
     const obstacles = [...marks, ...open, ...lifted].map(({ x, y, w, h, ringed }) => {
       const out = ringed ? RING_GAP + RING_WIDTH : 0;
       return [x - w / 2 - out, y - h / 2 - out, w + 2 * out, h + 2 * out];
     });
-    const lefts = placeNames(stopNames, [...obstacles, ...wayNames.map(({ x, y, w, h }) => [x - w / 2, y - h / 2, w, h])]);
+    const lefts = placeNames(stopNames, [...obstacles, ...wayNames.map(({ x, y, w, h }) => [x - w / 2, y - h / 2, w, h])], { width: viewSize.x, height: viewSize.y, covered });
     const withNames = [];
     stopNames.forEach((mark, i) => {
       if (lefts[i] === null) return;
       // A tap on a stop's name opens the stop, as one on its mark, which a
       // vehicle may cover: the name's box as placeNames has it (hitTest).
       const station = mark.station ?? mark.hit?.station ?? state.stations.find((each) => each.id === mark.id);
-      if (station) nameHits.push({ x: mark.x, y: mark.y, r: 0, box: [lefts[i] - 2, mark.y - NAME_HEIGHT / 2, mark.width + 4, NAME_HEIGHT], station, named: true, ...(mark.lifted ? { above: true } : {}) });
+      if (station) nameHits.push({ x: mark.x, y: mark.y, r: 0, box: [lefts[i] - 2, mark.y - mark.tall / 2, mark.width + 4, mark.tall], station, named: true, ...(mark.lifted ? { above: true } : {}) });
       if (mark.lifted) liftedNames.push([mark, lefts[i]]);
       else {
         writeName(mark, lefts[i]);
@@ -2177,16 +2236,17 @@ function askDraw() {
 
 // ---------- interaction ----------
 
-/** Whether a bubble lies over something drawn on the map, at a point of it; one of faded vehicles does not over what lies above those (draw). */
+/** Whether a bubble lies over something drawn on the map, at a point of it; one of faded vehicles does not over what lies above those (draw), as the names of the lines of a list do. */
 function hiddenByBubble(hit, { x, y } = hit) {
-  return !hit.top && state.covers.some(([left, top, w, h, under]) => x >= left && x <= left + w && y >= top && y <= top + h && !(under && (hit.over || hit.above)));
+  return !hit.top && state.covers.some(([left, top, w, h, under]) => x >= left && x <= left + w && y >= top && y <= top + h && !(under && (hit.over || hit.above || hit.line)));
 }
 
 /**
  * Which of what is drawn at one spot a tap there takes, the lowest first: vehicles before the station they are standing
- * at, before them those that stand out while the others are faded, and before all a favourite drawn above the vehicles.
+ * at, before them the names of the lines of a list, then those that stand out while the others are faded, and before all a
+ * favourite drawn above the vehicles.
  */
-const layerOf = (hit) => (hit.above ? -2000 : hit.over ? -1000 : hit.station ? 1000 : 0);
+const layerOf = (hit) => (hit.above ? -2000 : hit.over ? -1000 : hit.line ? -500 : hit.station ? 1000 : 0);
 
 /** Whether what is drawn on the map is in sight: not under the card, the details, the map's buttons or a bubble. */
 function onFreeMap(hit) {
@@ -2256,7 +2316,7 @@ map.on('mousemove', (event) => {
   // (a display on a wall has nothing to point at: the map tells of the pointer all the same)
   if (FIXED) return;
   const hit = hitTest(event.point);
-  map.getContainer().classList.toggle('clickable', !!hit);
+  map.getContainer().classList.toggle('clickable', !!hit && !(hit.line && state.board !== null));
   peekAt(hovering.matches && map.getZoom() < LABEL_ZOOM ? hit?.vehicle?.id ?? null : null);
   tooltip.hidden = !hit || !hovering.matches || Boolean(hit.named);
   if (tooltip.hidden) return;
@@ -2316,8 +2376,14 @@ map.on('click', (event) => {
   else if (!state.asking) tapClose = { at: event.point, moves: state.moves, timer: setTimeout(settleTap, fingerOnMap ? DOUBLE_TAP_MS : DOUBLE_CLICK_MS, true) };
 });
 
-/** Opens what a tap or Enter at the crosshair hits (hitTest): the trip of a vehicle, the departures of a stop. */
+/** Opens what a tap or Enter at the crosshair hits (hitTest): the trip of a vehicle, the departures of a stop, the next connection with a line of a list. */
 function openHit(hit) {
+  if (hit.line) {
+    // (as its row, which on a board is read and not tapped)
+    if (state.board !== null) return false;
+    openConnection(connectionKey(hit.connection));
+    return true;
+  }
   if (hit.vehicle) {
     // (the vehicle of the trip open already, loaded: kept in sight again, its details as they are, scrolled where they are)
     const open = state.selection;
@@ -2384,7 +2450,7 @@ const cross = {
 const keysOnMap = () => !FIXED && document.activeElement === map.getCanvas() && map.getCanvas().matches(':focus-visible');
 
 /** What a hit is, the same from frame to frame. */
-const hitKey = (hit) => (!hit ? null : hit.vehicle ? `vehicle ${hit.vehicle.id}` : `stop ${hit.station.id ?? `${hit.station.name} ${hit.station.lat} ${hit.station.lon}`}`);
+const hitKey = (hit) => (!hit ? null : hit.line ? `line ${hit.line}` : hit.vehicle ? `vehicle ${hit.vehicle.id}` : `stop ${hit.station.id ?? `${hit.station.name} ${hit.station.lat} ${hit.station.lon}`}`);
 
 /**
  * The crosshair where the keyboard on the map has it, or gone with it; with
@@ -2678,7 +2744,7 @@ function showAim() {
   // (not while the map moves under it, not a stop whose name the map writes already where a tap there opens it anyway, and
   // not over the details where the window leaves no free map: said all the same)
   const unseen = aim?.named && hitKey(hitTest(cross.point)) !== hitKey(aim);
-  const text = cross.covered ? null : notice ?? (!aim || map.isMoving() || (aim.named && !unseen) ? null : aim.vehicle ? vehicleSummary(aim.vehicle) : aim.station.name);
+  const text = cross.covered ? null : notice ?? (!aim || map.isMoving() || aim.line || (aim.named && !unseen) ? null : aim.vehicle ? vehicleSummary(aim.vehicle) : aim.station.name);
   if (!text) {
     hideTooltip();
     return;
@@ -2741,8 +2807,9 @@ function sayOnMap(text, key) {
   });
 }
 
-/** What the crosshair aims at, in words: a stop, or a vehicle as a line's vehicles are named (panel.js). */
+/** What the crosshair aims at, in words: a stop, a vehicle as a line's vehicles are named (panel.js), or the connection that the name of a line opens. */
 function aimName(hit) {
+  if (hit.line) return state.board === null ? connectionTitleOf({ ...state.selection.data, connection: hit.connection }, drawing()) : hit.line;
   if (hit.station) return t('map.aimStop', { name: hit.station.name });
   const v = hit.vehicle;
   // (its delay only while the page has it as it is: not once the connection has been lost for a while, see "a connection lost")
@@ -2871,7 +2938,7 @@ map.getCanvas().addEventListener('keydown', (event) => {
     panel.focus({ preventScroll: true });
     return;
   }
-  cross.opened = { ...(hit.vehicle ? { vehicle: hit.vehicle.id } : { station: hit.station, at: markAt }), key: hitKey(hit) };
+  cross.opened = hit.line ? null : { ...(hit.vehicle ? { vehicle: hit.vehicle.id } : { station: hit.station, at: markAt }), key: hitKey(hit) };
   // (into the details, as from the search; they give it back to the map when they close, also where they took the place
   // of others: closePanel. A favourite without its stop loaded opens by its address: once it has, if the keyboard waited.)
   const intoDetails = () => {
@@ -6944,20 +7011,27 @@ const wayKey = ({ start, goal }, rides) => `${placeAsked(start)} ${placeAsked(go
 /** Has the map show the ways of these connections of a list, and the vehicles of their rides stand out (`onMap` of the selection). */
 function showWays(selection, connections) {
   const before = pickedQuery();
-  selection.onMap = { ...selection.onMap, connections, trips: connections.map((one) => tripsAsked(ridesAsked(one))) };
+  selection.onMap = { ...selection.onMap, connections, trips: connections.map((one) => tripsAsked(ridesAsked(one))), size: boardSize() };
   pickedChanged(before);
   takeWays(selection);
   askWays(selection);
+  // (the script that lays them out did not come with them: once more)
+  if (layOutWays || selection.askingWays || !selection.onMap.ways.length) return;
+  startStrands().then(() => {
+    if (state.selection === selection && !selection.left) takeWays(selection);
+  });
 }
 
 /** The ways of the connections on the map as far as they are there; laid out where they are others than before. */
 function takeWays(selection) {
   const { onMap } = selection;
-  const { ways, lines, walks, missing } = waysShown(fromHere(selection), onMap.connections, (rides) => waysKept.get(wayKey(selection, rides))?.way);
-  Object.assign(onMap, { walks, lines, missing });
+  const list = fromHere(selection);
+  const { ways, next, lines, walks, missing } = waysShown(list, onMap.connections, (rides) => waysKept.get(wayKey(selection, rides))?.way, connectionsShown(list, now()));
   const fresh = ways.filter((way) => !onMap.ways?.includes(way));
-  if (ways.length !== onMap.ways?.length || ways.some((way, k) => way !== onMap.ways[k]) || (!onMap.laid && layOutWays)) {
-    onMap.ways = ways;
+  const same = !fresh.length && ways.length === onMap.ways?.length;
+  Object.assign(onMap, { ways, next, walks, lines, missing });
+  if (!same || (!onMap.laid && layOutWays)) {
+    onMap.laidWays = ways;
     onMap.laid = layOutWays?.(ways, MODES) ?? null;
   }
   fitList(selection, fresh);
@@ -6967,7 +7041,8 @@ function takeWays(selection) {
 /** Asks for the ways of the connections on the map that are not there yet, or have been for long: one question at a time. */
 async function askWays(selection) {
   const { onMap } = selection;
-  if (selection.askingWays || failingNow() || Date.now() - selection.waysFailed < WAYS_AGAIN_MS) return;
+  // (once the details have an answer again: that of the map, which follows it, may still be to come)
+  if (selection.askingWays || heldShown(selection) || Date.now() - selection.waysFailed < WAYS_AGAIN_MS) return;
   const old = (kept) => !(Date.now() - kept?.at < WAYS_KEEP_MS);
   const asked = onMap.connections.map(ridesAsked).filter((rides) => old(waysKept.get(wayKey(selection, rides)))).slice(0, WAYS_ASKED);
   if (!asked.length) return;
@@ -8336,6 +8411,7 @@ function connected(selection, data) {
   selection.connecting = false;
   if (!selection.failing) return;
   selection.failing = false;
+  delete selection.waysFailed; // (at once, not only after WAYS_AGAIN_MS)
   $('panel-said').textContent = '';
   markLost();
 }
@@ -9839,6 +9915,7 @@ function fitList(selection, fresh) {
     state.follow = false;
     showLocating();
   }
+  onMap.fitting = true;
   // (beside a board at once, as large as the map is there now)
   fitClear(wholeList(fromHere(selection), onMap), fit && state.board !== null ? { duration: 0 } : glideNow());
 }

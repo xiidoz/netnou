@@ -1124,7 +1124,7 @@ the answer once. Of the timetable alone, so it is the same as long as that is.
 
 | Parameter | Meaning |
 | --- | --- |
-| `rides` | the rides of a connection as for [`/api/connection`](#get-apiconnection); given once for each connection, up to twelve |
+| `rides` | the rides of a connection as for [`/api/connection`](#get-apiconnection); given once for each connection, up to eight |
 | `from`, `to`, `pace` | as for `/api/connection` |
 
 ```json
@@ -1138,7 +1138,7 @@ the answer once. Of the timetable alone, so it is the same as long as that is.
 | `connections[].walks` | array | the ways of its walks, `[lat, lon, lat, lon, …]`: one entry for the walk before each ride and one for the walk after the last, `null` where there is none, or no way on the footpaths |
 | `ways` | array | `mode`, the [kind of transport](#modes); `path`, the way from where one gets on to where one gets off, `[lat, lon, lat, lon, …]`; and `stops`, the places of these two, each with the id of its station |
 
-400 `{ "error": "rides are needed" }` without any, with more than twelve, or
+400 `{ "error": "rides are needed" }` without any, with more than eight, or
 where one is not written so, and as `/api/journeys` for `from` and `to`; 404
 `{ "error": "station not found" }`. The server logs nothing of it.
 

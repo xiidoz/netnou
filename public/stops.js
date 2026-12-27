@@ -149,24 +149,25 @@ const overlaps = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[
  * Where the names go: beside their stop, on the right or else on the left,
  * clear of the marks of the stops and of the names placed before. Those
  * first in the list are placed first; an open stop gets its name wherever
- * it falls.
- * @param names [{ x, y, w, width, open, space }]: the middle and the width of
- *   the mark, the width of the name, whether the stop is open, and how far
- *   the name is from the mark if not NAME_SPACE
+ * it falls, on the left only where the right side ends out of sight and that
+ * one does not.
+ * @param names [{ x, y, w, width, tall, open, space }]: the middle and the width of
+ *   the mark, the width of the name, its height if not NAME_HEIGHT, whether
+ *   the stop is open, and how far the name is from the mark if not NAME_SPACE
  * @param obstacles the boxes of the marks: [left, top, width, height]
+ * @param view { width, height, covered }: the size of the map, and the boxes of what lies on it
  * @returns for each name the left edge of its text, or null where there is no room
  */
-export function placeNames(names, obstacles = []) {
+export function placeNames(names, obstacles = [], view = { width: Infinity, height: Infinity, covered: [] }) {
   const placed = [...obstacles];
-  return names.map(({ x, y, w, width, open = false, space = NAME_SPACE }) => {
+  return names.map(({ x, y, w, width, tall = NAME_HEIGHT, open = false, space = NAME_SPACE }) => {
     const sides = [x + w / 2 + space, x - w / 2 - space - width];
-    for (const left of sides) {
-      const box = [left - 2, y - NAME_HEIGHT / 2, width + 4, NAME_HEIGHT];
-      if (!open && placed.some((other) => overlaps(box, other))) continue;
-      placed.push(box);
-      return left;
-    }
-    return null;
+    const boxOf = (left) => [left - 2, y - tall / 2, width + 4, tall];
+    const inSight = (box) => box[0] >= 0 && box[0] + box[2] <= view.width && !view.covered.some((other) => overlaps(box, other));
+    const left = open ? sides.find((side) => inSight(boxOf(side))) ?? sides[0] : sides.find((side) => !placed.some((other) => overlaps(boxOf(side), other)));
+    if (left === undefined) return null;
+    placed.push(boxOf(left));
+    return left;
   });
 }
 
