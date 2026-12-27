@@ -1589,6 +1589,36 @@ test('the button of the board is in the corner of the details, between the heart
   assert.match(page, /<button type="button" class="board-toggle" id="panel-board" hidden aria-pressed="false" aria-label="Enlarge" data-i18n-aria-label="panel\.enlarge" title="Enlarge" data-i18n-title="panel\.enlarge" data-icon="mdiArrowExpand"><\/button>/);
 });
 
+// A board that fills the screen covers the card with its gear (#438): one of its own, before the button that makes it small.
+test('a board that fills the screen has a gear of its own, which opens the same settings below it', () => {
+  const page = read('index.html');
+  const css = read('style.css');
+  const app = withoutComments(read('app.js'));
+  const at = (id) => page.indexOf(`id="${id}"`);
+  assert.ok(at('panel-favourite') < at('panel-settings') && at('panel-settings') < at('panel-board'));
+  assert.match(page, /<button type="button" class="board-gear" id="panel-settings" aria-label="Settings" data-i18n-aria-label="settings\.title" title="Settings" data-i18n-title="settings\.title" aria-expanded="false" aria-controls="settings" data-icon="mdiCog"><\/button>/);
+  // (only there, and not on a screen on a wall or as one, where nothing is to be touched)
+  assert.match(css, /\n\.board-gear \{ display: none; \}/);
+  assert.match(css, /:root\[data-board="alone"\]:not\(\[data-display\]\) \.board-gear \{ display: grid; \}/);
+  assert.equal(css.match(/\.board-gear \{[^}]*display: grid/g).length, 1);
+  // (the box is out of sight with the card it hangs at: not here, where it is below this gear, also on a narrow phone, with its tip at it)
+  assert.match(css, /:root\[data-board="alone"\] \.bubble \{[^}]*position: fixed;[^}]*visibility: visible;/);
+  assert.match(css, /:root\[data-board="alone"\]:not\(\[data-display\]\) \.panel\.boardable \.board-head h2 \{ padding-inline-end: 166px; \}/);
+  // (on a screen on end the name is below the four of them, with all of the width, as beside them a phone has room for a word)
+  assert.match(css, /@media \(orientation: landscape\) \{ :root\[data-board="alone"\]:not\(\[data-display\]\) \.panel\.boardable \.board-head h2 \{ padding-inline-end: 166px; \} \}/);
+  assert.match(css, /:root\[data-board="alone"\]:not\(\[data-display="fixed"\]\) \.panel \.panel-head\.board-head:not\(\.columns\) \{ padding-top: max\(0\.6em, 46px\); \}\s*:root\[data-board="alone"\]:not\(\[data-display="fixed"\]\) \.panel\.boardable \.board-head h2 \{ padding-inline-end: 0; \}/);
+  // (the grip at the top of a phone's board keeps clear of it: 64 px wide, its end where a finger's room for the gear begins)
+  assert.match(css, /:root\[data-board="alone"\]:not\(\[data-display\]\) \.handle \{ inset-inline-start: min\(50% - 32px, 100% - 242px - var\(--safe-end\)\); \}/);
+  // (a second press on it closes them, a touch beside them as well; Escape and that bring the keyboard back to it)
+  assert.match(app, /const SETTINGS_LINKS = '[^']*, \.board-gear';/);
+  assert.match(app, /boardGear\.addEventListener\('click', \(event\) => \{\s*const open = settings\.hidden;\s*if \(open\) settingsFrom = '#panel-settings';\s*showSettings\(open\);/);
+  // (by the keyboard, into them: they are not after it in the page)
+  assert.match(app, /if \(open\) \(event\.detail === 0 \? languageOpen : settings\)\.focus\(\{ preventScroll: true \}\);/);
+  assert.match(page, /<div class="bubble" id="settings" role="group" tabindex="-1"/);
+  // (they hang at the one gear or the other: closed where the board begins or ends to fill the screen)
+  assert.match(/function setBoard\([\s\S]*?\n\}/.exec(app)[0], /if \(!settings\.hidden && \(was === 100\) !== \(share === 100\)\) showSettings\(false\);/);
+});
+
 test('where the connection is lost, the details say how old they are, and what did not load keeps the way back and is tried again', () => {
   const app = withoutComments(read('app.js'));
   // until a first answer has come, every try is the first: what failed to load opens as it would have, with its address

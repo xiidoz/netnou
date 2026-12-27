@@ -5195,7 +5195,8 @@ const settingsButton = $('settings-open');
 // (what a step by − or + has set, for a screen reader: they keep the focus, and say only what they do)
 const settingsSaid = $('settings-said');
 // (what in the details opens them at one of their rows, and which of it did, #428, #430: found anew, as the details are drawn anew)
-const SETTINGS_LINKS = '.arrival .least, .journey-facts .link';
+// (and the gear of a board that fills the screen, #438)
+const SETTINGS_LINKS = '.arrival .least, .journey-facts .link, .board-gear';
 let settingsFrom = null;
 
 function showSettings(open) {
@@ -5215,6 +5216,16 @@ function showSettings(open) {
   if (!open && UNDO) offerLanguage();
 }
 settingsButton.addEventListener('click', () => showSettings(settings.hidden));
+// Where a board fills the screen, the card and its gear are out of sight: the
+// board has a gear of its own, with the same settings below it (style.css).
+const boardGear = $('panel-settings');
+boardGear.addEventListener('click', (event) => {
+  const open = settings.hidden;
+  if (open) settingsFrom = '#panel-settings';
+  showSettings(open);
+  // (they are before it in the page: the next Tab would not lead to them)
+  if (open) (event.detail === 0 ? languageOpen : settings).focus({ preventScroll: true });
+});
 /**
  * The minutes to change of a list from a trip's arrival, and those of a list
  * of connections and its longest walk (#430, #449), open the settings with their
@@ -9993,6 +10004,8 @@ function setBoard(share, written = true) {
   const was = state.board;
   state.board = share;
   if (state.selection) state.selection.boardFilled = 0;
+  // (the settings hang at the gear of the card, or at that of a board that fills the screen)
+  if (!settings.hidden && (was === 100) !== (share === 100)) showSettings(false);
   const root = document.documentElement;
   if (share === null) {
     delete root.dataset.board;
