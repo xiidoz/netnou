@@ -11137,7 +11137,13 @@ function fitClear(points, how) {
   // (the map takes its new size a moment after the board has opened or gone)
   const view = map.getContainer();
   if (view.clientWidth !== viewSize.x || view.clientHeight !== viewSize.y) map.resize();
-  const padding = clearOfCards();
+  const { padding, fits } = freeMap();
+  // (between cards that leave too little room it only has a margin, and more of one on a side would put the places under the card
+  // across from that; beside a board there is one card at most)
+  if (!fits && state.board === null) {
+    fitPoints(points, { padding, ...how });
+    return;
+  }
   // (on a narrow map the credits lie across its foot until it is touched: no stop under them)
   const credits = map.getContainer().querySelector('.maplibregl-ctrl-attrib')?.getBoundingClientRect();
   const edges = view.getBoundingClientRect();

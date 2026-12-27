@@ -4282,11 +4282,27 @@ test('a stop that is not in the timetable: a wall says so on its board and asks 
   assert.match(app, /\} else if \(heldShown\(selection\) \|\| \(res\.status === 404 && \(selection\.type === 'journeys' \|\| state\.board !== null\)\)\) \{\s*if \(res\.status === 404\) \{\s*hideQuestion\(true\);\s*if \(selection\.type === 'journeys'\) visited\.delete\(selection\.path\);\s*state\.selection = null;\s*openAddress\(\);\s*return;/);
 });
 
+test('the ways of a list go clear of the map\'s buttons and its credits only where the cards leave room for that (#438)', () => {
+  const put = ({ fits, board = null }) => {
+    const box = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
+    let how;
+    const view = { clientWidth: 844, clientHeight: 390, getBoundingClientRect: () => box(0, 0, 844, 390), querySelector: () => ({ getBoundingClientRect: () => box(0, 350, 844, 40) }) };
+    const context = { map: { getContainer: () => view, resize: () => assert.fail() }, viewSize: { x: 844, y: 390 }, state: { board }, mapButtonBoxes: () => [box(452, 200, 32, 150)], fitPoints: (points, more) => { how = more; },
+      freeMap: () => ({ fits, padding: { top: 40, bottom: 40, left: 40, right: 40 } }) };
+    vm.runInNewContext(`${part('function fitClear(', '\n/**')}\nfitClear([], { duration: 0 });`, context);
+    return JSON.parse(JSON.stringify(how));
+  };
+  assert.deepEqual(put({ fits: true }), { padding: { top: 40, bottom: 48, left: 40, right: 412 }, duration: 0 });
+  // (a phone held sideways, with a card on either side: else they would go under the one across from the buttons)
+  assert.deepEqual(put({ fits: false }), { padding: { top: 40, bottom: 40, left: 40, right: 40 }, duration: 0 });
+  assert.equal(put({ fits: false, board: 50 }).padding.right, 412);
+});
+
 test('both ends of the connections come into view on the map as large as it is beside the board (#438)', () => {
   // (the map takes its new size a moment after the board has opened: fitted before that, on a phone neither end was in view)
   const show = /function fitClear\(points, how\) \{[\s\S]*?\n\}/.exec(withoutComments(read('app.js')))[0];
   assert.match(read('app.js'), /const showBoardPlaces = \(places\) => fitClear\(places\.flatMap\(\(\{ lat, lon \}\) => \[lat, lon\]\), \{ maxZoom: SEARCH_ZOOM, duration: 0 \}\);/);
-  assert.match(show, /clientWidth !== viewSize\.x \|\| \w+\.clientHeight !== viewSize\.y\) map\.resize\(\);[\s\S]*clearOfCards\(\)[\s\S]*fitPoints\(/);
+  assert.match(show, /clientWidth !== viewSize\.x \|\| \w+\.clientHeight !== viewSize\.y\) map\.resize\(\);[\s\S]*freeMap\(\)[\s\S]*fitPoints\(/);
   // (nor under the map's own buttons, whichever way the page reads)
   assert.match(show, /mapButtonBoxes\(\)[\s\S]*padding\.right = Math\.max\(padding\.right, [\s\S]*fitPoints\(points, \{ padding, \.\.\.how \}\);/);
   // (right to left the board is on the left of the map, and the card's edges are the screen's: counted from where the map begins)
