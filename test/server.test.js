@@ -753,7 +753,8 @@ test('a connection is asked for by its rides, and has an address (#430)', async 
 test('the ways of several connections come in one answer, for a map that shows them all (#438)', async () => {
   await until(async () => (await get('/api/departures?station=B')).json.departures, 'the timetable');
   const { connections } = (await get('/api/journeys?from=A&to=B')).json;
-  const rides = connections.map(({ legs: [leg] }) => `${leg.trip}.${leg.from.call}.${leg.until.call}`);
+  // (not one that leaves in this minute, which is in the list for as long: once it has left an open one no longer says how it got there)
+  const rides = connections.filter(({ departure }) => departure > Date.now() / 1000 + 30).map(({ legs: [leg] }) => `${leg.trip}.${leg.from.call}.${leg.until.call}`);
   assert.ok(rides.length > 1);
   const ask = (list, ends = 'from=A&to=B') => get(`/api/ways?${list.map((one) => `rides=${encodeURIComponent(one)}`).join('&')}&${ends}`);
   const { status, json } = await ask([rides[0], `nope_${today}.0.1`, rides[1]]);
