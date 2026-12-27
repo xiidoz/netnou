@@ -465,6 +465,7 @@ direction with its vehicles along them.
 ```json
 {
   "now": 1791287110,
+  "realtimeAt": 1791287081,
   "name": "U1",
   "mode": "subway",
   "agency": "VerkehrsAG Nürnberg",
@@ -480,6 +481,7 @@ direction with its vehicles along them.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
+| `realtimeAt` | time or null | timestamp of the realtime feed the answer was made with, as `realtime` of [`/api/vehicles`](#get-apivehicles); `null` where it was made with the timetable alone, as the first answers after the server has [paused](configuration.md#realtime-polling-and-traffic) fetching the feed: a delay that is `null` says nothing then (#462) |
 | `at` | `[lat, lon]` | the place of the line, the middle of its stations: what asks for it among those of its name |
 | `path` | string | its address, see [`/api/address`](#get-apiaddress) |
 | `listed` | object | only for a bus the timetable gives as another kind, see [Modes](#modes): `modes`, the kinds it gives (`tram`, `subway`), and `partly`, true where it gives only some of the line's trips so |
@@ -625,6 +627,7 @@ address where visits are counted ([Counting visits](configuration.md#counting-vi
 ```json
 {
   "now": 1791148705,
+  "realtimeAt": 1791148698,
   "id": "671753_20261004",
   "line": "10",
   "mode": "tram",
@@ -649,6 +652,7 @@ address where visits are counted ([Counting visits](configuration.md#counting-vi
 
 | Field | Type | Meaning |
 | --- | --- | --- |
+| `realtimeAt` | time or null | when the realtime data the answer was made with are of, as for [`/api/line`](#get-apiline) |
 | `line`, `mode` | | as for a vehicle |
 | `listedMode` | string | only for a bus the timetable gives as another kind, see [Modes](#modes): that kind |
 | `to` | string | where the trip sets out for: the destination at its first stop, which the title of its page has as well |
@@ -718,6 +722,7 @@ without a station.
 ```json
 {
   "now": 1791148705,
+  "realtimeAt": 1791148698,
   "id": "184578",
   "name": "Nürnberg Obere Turnstr.",
   "town": "Nürnberg",
@@ -733,6 +738,10 @@ without a station.
   ]
 }
 ```
+
+`realtimeAt` is when the realtime data the answer was made with are of, as
+for [`/api/line`](#get-apiline), or `null`: a `delay` that is `null` means that
+none is reported only where there are such data.
 
 The board covers the next two hours with at most 40 departures from all
 platforms of the station. Where those are fewer than ten, it goes on with
@@ -949,6 +958,7 @@ An answer, with the first of its five connections:
 ```json
 {
   "now": 1797840000,
+  "realtimeAt": 1797839968,
   "from": { "id": "93194", "name": "Nürnberg Plärrer", "town": "Nürnberg", "lat": 49.44809, "lon": 11.0648, "modes": ["subway", "tram", "bus"], "path": "stop/nuernberg-plaerrer" },
   "to": { "id": "332347", "name": "Erlangen", "town": "Erlangen", "lat": 49.59589, "lon": 11.00201, "modes": ["bus", "suburban", "regional", "longdistance"], "path": "stop/erlangen" },
   "path": "stop/nuernberg-plaerrer/to/erlangen",
@@ -993,6 +1003,7 @@ An answer, with the first of its five connections:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
+| `realtimeAt` | time or null | when the realtime data the search counted are of, as for [`/api/line`](#get-apiline) |
 | `from`, `to` | object | the two stations: `id`, `name`, `town` (`null` where none is known), `lat`, `lon`, `modes` as [`/api/stations`](#get-apistations) has them and `path`, the address of its page (#430) |
 | `path` | string | the address of the page with these connections, from where the instance is: `stop/nuernberg-plaerrer/to/erlangen` |
 | `connections` | array | the connections, in the order they leave; none where the 24 hours hold none |
@@ -1050,7 +1061,7 @@ How the connections are found:
   or more.
 - **Live data.** The times are those expected with the delays reported; a
   cancelled trip is not used, and at a stop a trip skips nobody gets on or
-  off. Answers are kept for 30 seconds, so delays can be that old.
+  off. Answers are kept for 30 seconds, so delays can be that old; one made without realtime data only until there are some.
 
 ## `GET /api/connection`
 
@@ -1066,6 +1077,7 @@ them. Keeps the fetching of the realtime feed going.
 ```json
 {
   "now": 1797840060,
+  "realtimeAt": 1797840028,
   "from": { "id": "93194", "name": "Nürnberg Plärrer", … },
   "to": { "id": "332347", "name": "Erlangen", … },
   "list": "stop/nuernberg-plaerrer/to/erlangen",
@@ -1081,6 +1093,7 @@ them. Keeps the fetching of the realtime feed going.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
+| `realtimeAt` | time or null | when the realtime data the answer was made with are of, as for [`/api/line`](#get-apiline) |
 | `from`, `to` | object | the two stations, as `/api/journeys` has them |
 | `list` | string | the address of the page with the connections between them |
 | `path` | string | the address of the page with this connection |

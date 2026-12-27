@@ -197,10 +197,10 @@ test('a stop asks for its departures after those listed now and then, keeps them
   assert.match(app, /const LATER_MS = 5 \* 60_000;/);
   assert.match(app, /return selection\.type === 'station' && !first && \(selection\.laterLines !== choiceValue\(lines\) \|\| !\(Date\.now\(\) - selection\.laterAt < LATER_MS\)\);/);
   // (not with the first question, which comes as small as before; right after its answer; of all lines where they can be shown)
-  assert.match(app, /const pause = selection\.busy \? [^;]* : selection\.failing && selection\.unanswered \? retryIn\(begun, \+\+detailTries\) : selection\.laterSoon \? LATER_FIRST_MS : selection\.type === 'journeys' \? JOURNEYS_REFRESH_MS : PANEL_REFRESH_MS;/);
+  assert.match(app, /const pause = selection\.busy \? [^;]* : selection\.failing && selection\.unanswered \? retryIn\(begun, \+\+detailTries\) : selection\.laterSoon \? LATER_FIRST_MS : delaysDue\(selection\) \? RETRY_NO_REALTIME_MS : selection\.type === 'journeys' \? JOURNEYS_REFRESH_MS : PANEL_REFRESH_MS;/);
   assert.match(app, /\(state\.view === 'lines' \|\| \(later && !FIXED\)\) && state\.board === null \? '&list=lines' : ''/);
   assert.match(app, /\$\{later \? '&later=1' : ''\}`;/);
-  assert.match(app, /connected\(selection\);\s*if \(selection\.type === 'station'\) keepLater\(selection, data\);/);
+  assert.match(app, /connected\(selection, data\);\s*if \(selection\.type === 'station'\) keepLater\(selection, data\);/);
   // (the further stops of a board likewise, each by its own time)
   assert.match(app, /const later = Boolean\(known\.departures\) && !\(Date\.now\(\) - known\.laterAt < LATER_MS\);/);
   assert.match(app, /if \(later\) \{\s*known\.laterAt = Date\.now\(\);\s*answer\.laterNow = answer\.now;\s*\} else if \(known\.departures\?\.later\) \{\s*answer\.later = known\.departures\.later;/);
@@ -694,7 +694,7 @@ test('the list of connections asks again by itself, with its own minutes, pace a
 
 test('a connection of the list opens at once as the list has it, at its address, and is asked for by its rides (#430)', () => {
   const app = withoutComments(read('app.js'));
-  assert.match(app, /select\('connection', ridesAsked\(connection\), \{ start: from, goal: to, mine: state\.selection\.mine, fit: true, from: sheetName\(\), answer: \{ now: at, from, to, list: data\.path, path: connection\.path, connection \} \}\);/);
+  assert.match(app, /select\('connection', ridesAsked\(connection\), \{ start: from, goal: to, mine: state\.selection\.mine, fit: true, from: sheetName\(\), answer: \{ now: at, realtimeAt: connection\.noRealtime \? null : data\.realtimeAt, from, to, list: data\.path, path: connection\.path, connection \} \}\);/);
   assert.match(app, /if \(type === 'connection'\) return `api\/connection\?\$\{new URLSearchParams\(\{ rides: id, from: placeAsked\(start\), to: placeAsked\(goal\), pace: state\.pace \}\)\}`;/);
   // (its trips gone with a new timetable: found again by its address)
   assert.match(app, /else if \(selection\.type === 'connection' && selection\.data && res\.status === 404\) \{\s*visited\.delete\(selection\.path\);\s*state\.selection = null;\s*openAddress\(\);\s*return;/);
@@ -1927,7 +1927,7 @@ test('long without an answer, the details show their delays grey for as long as 
   assert.match(app, /const time = formatWhen\(shownAt\(selection\), now\(\)\);/);
   assert.match(app, /const stale = staleness\(\) === 1 && showsDelays\(selection\);\s*if \(selection\.connecting\) return stale \? t\('panel\.connectingStale', \{ time \}\) : t\('panel\.connecting', \{ time \}\);\s*return stale \? t\('panel\.offlineStale', \{ time \}\) : t\('panel\.offline', \{ time \}\);/);
   assert.match(app, /return linesAt \? Math\.min\(selection\.answeredAt, linesAt\) : selection\.answeredAt;/);
-  assert.match(app, /data\.linesAt = selection\.data\.linesAt;\s*data\.linesDay = selection\.data\.linesDay;\s*\} else if \(data\.lines\) \{\s*data\.linesAt = selection\.answeredAt;\s*data\.linesDay = data\.today \? \{ date: data\.today\.date, last: data\.today\.last \} : null;\s*\}/);
+  assert.match(app, /data\.linesAt = selection\.data\.linesAt;\s*data\.linesDay = selection\.data\.linesDay;\s*\} else if \(data\.lines\) \{\s*data\.linesLive = givenLive\(data\);\s*data\.linesAt = selection\.answeredAt;\s*data\.linesDay = data\.today \? \{ date: data\.today\.date, last: data\.today\.last \} : null;\s*\}/);
   // the delays held are grey wherever they are drawn: a line's vehicles and the map's, flags and colours, and a vehicle's
   // name says none then; a departure without one keeps its question mark, as at the last answer
   assert.match(app, /colors\.delay\[delaysHeld \? 'none' : delayClass\(v\.delay\)\]/);
@@ -1935,7 +1935,7 @@ test('long without an answer, the details show their delays grey for as long as 
   assert.match(app, /delaysHeld = !state\.online && staleness\(\) === 1;/);
   assert.match(app, /delaysHeld = staleness\(\) === 1;/);
   assert.match(read('panel.js'), /stale \? null : delayText\(v\.delay\)/);
-  assert.match(app, /return heldShown\(selection\) && selection\.liveAt !== undefined \? selection\.liveAt : realtimeState\(\) === 'live';/);
+  assert.match(app, /return heldShown\(selection\) && selection\.liveAt !== undefined \? selection\.liveAt : realtimeState\(\) === 'live' && shownLive\(selection\);/);
   // a departure shown by its time of day goes once it has left, as one shown by its minutes
   assert.match(app, /\|\| goneSinceDrawn\(at\)\)\) \{/);
   // the note is never cut: it goes on in a second line, between its parts, with its dot
@@ -1958,6 +1958,110 @@ test('long without an answer, the details show their delays grey for as long as 
   // what did not load has the head its row knew of it
   assert.match(app, /hint: tripHint\(row\.dataset\.trip\)/);
   assert.match(app, /if \(type === 'trip' && hint\) return el\('div', \{ class: 'panel-head' \}, \[el\('h1', \{\}, \[badge\(hint\.line, hint\.mode\)/);
+});
+
+/**
+ * The parts of app.js that say whether delays come in, with open details of
+ * a stop: `map` and `details` take an answer for either, by when it and its
+ * realtime data are of.
+ */
+function delaysOnPage() {
+  const page = { now: 1000 };
+  const context = {
+    state: { realtimeAt: null, hadRealtime: false, askingSince: 0, saidOutage: false, selection: { type: 'station', data: null }, view: 'departures', board: null, extra: [] },
+    boardStopData: new Map(), now: () => page.now, Date: { now: () => page.now * 1000 }, givenLive: panel.givenLive, LIVE_MAX_AGE_S: panel.LIVE_MAX_AGE_S, REALTIME_GRACE_MS: 90_000, Boolean, Math,
+  };
+  const source = [part('function realtimeAge(', '/** The page begins to ask'), part('function heldShown(', '/** How long the open details are without'), part('/**\n * Whether what the open details show', '/** Whether the details say that the connection is lost')].join('\n');
+  const { delaysLive, delaysDue } = vm.runInNewContext(`${source}\n({ delaysLive, delaysDue })`, context);
+  const { state, boardStopData } = context;
+  return Object.assign(page, {
+    state, boardStopData,
+    map: (realtimeAt) => { state.realtimeAt = realtimeAt; state.hadRealtime ||= realtimeAt !== null; },
+    details: (realtimeAt, more = {}) => { state.selection.data = { now: page.now, realtimeAt, ...more }; },
+    // whether a departure without a delay has a question mark, and whether the details are asked for again at once
+    says: () => [delaysLive(), delaysDue(state.selection)],
+  });
+}
+
+// The server fetches the realtime feed only while somebody looks: the first
+// answers after a pause are without it, and the map's have it before the
+// details are due again (#462).
+test('a departure has a question mark only in an answer given with realtime data, and details given without are asked for again once there are some', () => {
+  const page = delaysOnPage();
+  // the first visitor after a pause: neither answer has realtime data, then the map's has
+  page.details(null);
+  page.map(null);
+  assert.deepEqual(page.says(), [false, false]);
+  page.now += 3;
+  page.map(1000);
+  assert.deepEqual(page.says(), [false, true]);
+  page.details(1000);
+  assert.deepEqual(page.says(), [true, false]);
+  // details that have it before the map: as before, a question mark only once the map knows of it, and nothing asked again
+  const other = delaysOnPage();
+  other.details(990);
+  assert.deepEqual(other.says(), [false, false]);
+  other.map(990);
+  assert.deepEqual(other.says(), [true, false]);
+  // back in a tab from the background, sooner than realtime data grow old and later than the server paused: the map's last
+  // answer is still held for current when the details' new one comes, without
+  other.now += 150;
+  other.details(null);
+  assert.deepEqual(other.says(), [false, true]);
+  // … or after longer; a feed that is renewed again: details given with the old data are asked for again as well
+  other.now += 600;
+  other.details(990);
+  assert.deepEqual(other.says(), [false, false]);
+  other.map(other.now - 20);
+  assert.deepEqual(other.says(), [false, true]);
+  // where the connection is lost they keep what they had, and ask when it is back
+  Object.assign(other.state.selection, { failing: true, liveAt: true });
+  assert.deepEqual(other.says(), [true, false]);
+  // connections whose search has no room wait for their turn; details the page held from before answers said it count as given with
+  const more = delaysOnPage();
+  more.map(990);
+  more.details(null);
+  more.state.selection.busy = 1;
+  assert.deepEqual(more.says(), [false, false]);
+  more.details(undefined);
+  assert.deepEqual(more.says(), [true, false]);
+});
+
+test('"Alle Linien" has question marks by the answer its lines came with, and a board by those of all its stops (#462)', () => {
+  const page = delaysOnPage();
+  page.map(990);
+  // (the lines of the first answer, which came without realtime data, kept with a later one)
+  page.details(990, { lines: [], linesLive: false });
+  assert.equal(page.says()[0], true);
+  page.state.view = 'lines';
+  assert.equal(page.says()[0], false);
+  page.details(990, { lines: [], linesLive: true });
+  assert.equal(page.says()[0], true);
+  page.state.view = 'departures';
+  page.state.board = 100;
+  page.state.extra = [{ path: 'b' }, { path: 'gone' }];
+  page.boardStopData.set('b', { departures: { now: 1000, realtimeAt: null } });
+  assert.equal(page.says()[0], false);
+  page.boardStopData.set('b', { departures: { now: 1000, realtimeAt: 990 } });
+  assert.equal(page.says()[0], true);
+  const app = withoutComments(read('app.js'));
+  assert.match(app, /data\.lines = selection\.data\.lines;\s*data\.linesLive = selection\.data\.linesLive;/);
+  assert.match(app, /\} else if \(data\.lines\) \{\s*data\.linesLive = givenLive\(data\);/);
+  // the departures after those listed, which came without it, are asked for again right after the first answer with it
+  assert.match(app, /if \(givenLive\(data\) && !givenLive\(before\)\) \{\s*delete selection\.laterAt;\s*selection\.laterSoon = true;\s*\}/);
+  assert.match(app, /if \(givenLive\(answer\) && !givenLive\(known\.departures\)\) delete known\.laterAt;/);
+});
+
+test('the map\'s answer that brings realtime data asks for the open details at once, one question at a time (#462)', () => {
+  const app = withoutComments(read('app.js'));
+  assert.match(app, /const back = !state\.online && !state\.addressPending && \(selection\?\.failing \|\| !selection\?\.loaded\);\s*const due = delaysDue\(selection\) && !selection\.left;\s*if \(selection && !selection\.asking && \(back \|\| due\)\) setTimeout\(loadSelection\);/);
+  // (a question under way then, whose answer comes without, is asked again as soon as the map asks for vehicles without a delay)
+  assert.match(app, /selection\.laterSoon \? LATER_FIRST_MS : delaysDue\(selection\) \? RETRY_NO_REALTIME_MS : selection\.type === 'journeys' \? JOURNEYS_REFRESH_MS : PANEL_REFRESH_MS;/);
+  // what an answer shows once the connection is lost: as it was given
+  assert.match(app, /selection\.liveAt = realtimeState\(\) === 'live' && givenLive\(data\);/);
+  assert.match(app, /if \(!heldShown\(state\.selection\)\) state\.selection\.liveAt = delaysLive\(\);/);
+  // a connection opened from its list, by the answer it came with
+  assert.match(app, /answer: \{ now: at, realtimeAt: connection\.noRealtime \? null : data\.realtimeAt, from, to, list: data\.path, path: connection\.path, connection \} \}\);/);
 });
 
 test('without a connection, a vehicle whose known way has ended leaves the map and a line, and an open line keeps its vehicles by its stops', () => {
@@ -2021,7 +2125,7 @@ test('a start without a connection opens what the page holds for its address, sa
   // (an error answer ends the waiting: an address gone says so)
   assert.match(app, /\} else if \(heldShown\(selection\)\) \{[^]*?\}\s*disconnected\(selection\);/);
   assert.match(app, /const lost = !connecting && \(lostNow \|\| connectionLost\(\) \|\| Boolean\(state\.selection\?\.failing\)\);\s*back\.selection\.connecting = connecting;/);
-  assert.match(app, /selection\.liveAt = realtimeState\(\) === 'live';\s*if \(selection\.connecting && !selection\.failing\) say\(''\);\s*selection\.connecting = false;/);
+  assert.match(app, /selection\.liveAt = realtimeState\(\) === 'live' && givenLive\(data\);\s*if \(selection\.connecting && !selection\.failing\) say\(''\);\s*selection\.connecting = false;/);
   assert.match(app, /selection\.failing = true;\s*selection\.connecting = false;/);
   // at the map, what was open last, where any of it lies ahead
   assert.match(app, /const fits = held && readBoard\(location\.search\) === null && \(atMap \|\| asked === choiceValue\(held\.lines \?\? \[\]\)\);\s*if \(fits && \(!atMap \|\| stillAhead\(held\)\)\) \{/);
