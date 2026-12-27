@@ -418,17 +418,15 @@ const alongOf = (points) => points.along ?? lengthsOf(points).map((sum, _, sums)
  * those that come first take the name where there is room on one. A name that
  * has a place keeps it, as the map moves and as others come, for as long as it
  * is in sight and free.
- * @param labels [{ key, w, h, least, lines: [{ way, points, first }] }]: how large
- *   the name is, and by how much smaller it may be where there is no room for
- *   that on the ways that come first (1 where it says nothing); and the ways of the line – what tells one from another, its
- *   points [x, y, …] as strand() has them, and whether it is one of those that
- *   come first
+ * @param labels [{ key, w, h, lines: [{ way, points, first }] }]: how large the
+ *   name is, and the ways of the line – what tells one from another, its points
+ *   [x, y, …] as strand() has them, and whether it is one of those that come first
  * @param at { x, y, turn }: where the anchor of those points is on the screen, and by which angle they are turned around it
  * @param view { width, height, covered, taken }: the size of the map, the
  *   boxes [left, top, width, height] of the cards that lie on it, and of what no name is to cover
  * @param before what this has returned for the frame before
- * @returns Map key → { x, y, way, along, size }: the middle of the name, how far
- *   along which way that is (alongOf), and by how much smaller it is; without those there is no room for
+ * @returns Map key → { x, y, way, along }: the middle of the name, and how far
+ *   along which way that is (alongOf); without those there is no room for
  */
 export function placeLabels(labels, { x: x0, y: y0, turn }, { width, height, covered, taken }, before = new Map()) {
   const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
@@ -444,16 +442,14 @@ export function placeLabels(labels, { x: x0, y: y0, turn }, { width, height, cov
     return { x: x0 + px * cos - py * sin, y: y0 + px * sin + py * cos };
   };
   const clear = ({ x, y }, { w, h }, apart = CLEAR_PX) => free(x, y, w, h, taken) && free(x, y, w, h, names, apart);
-  /** A name as large as it is to be, and smaller where it may be. */
-  const sizesOf = (label) => [1, ...(label.least ? [label.least] : [])].map((size) => ({ ...label, w: label.w * size, h: label.h * size, size }));
-  const put = ({ x, y, way, along }, { key, w, h, size }) => {
-    placed.set(key, { x, y, way, along, size });
+  const put = ({ x, y, way, along }, { key, w, h }) => {
+    placed.set(key, { x, y, way, along });
     names.push([x - w / 2, y - h / 2, w, h]);
   };
   const waysOf = ({ w, lines }) => lines.map(({ way, points, first = false }) => ({ way, points, first, sums: lengthsOf(points) })).filter(({ sums }) => sums.at(-1) >= w);
   /** The place a name has had, where it can keep it: { x, y, way, along, first }, or null. */
   const keptOf = (label) => {
-    const { key, w, h } = label; // (of a size)
+    const { key, w, h } = label;
     const kept = before.get(key);
     const same = kept && waysOf(label).find(({ way }) => way === kept.way);
     if (!same) return null;
@@ -471,12 +467,10 @@ export function placeLabels(labels, { x: x0, y: y0, turn }, { width, height, cov
   };
   // (those that keep their place, before any other is put on it; not on a way that comes after another of its own)
   for (const label of labels) {
-    for (const one of sizesOf(label)) {
-      const kept = placed.has(label.key) ? null : keptOf(one);
-      if (kept && (kept.first || !label.lines.some(({ first }) => first))) put(kept, one);
-    }
+    const kept = keptOf(label);
+    if (kept && (kept.first || !label.lines.some(({ first }) => first))) put(kept, label);
   }
-  /** The parts of its ways where a name of a size would be in sight, the longest first, as places PLACE_STEP_PX apart. */
+  /** The parts of its ways where a name would be in sight, the longest first, as places PLACE_STEP_PX apart. */
   const runsOf = (label) => {
     const { w, h } = label;
     const runs = [];
@@ -516,19 +510,10 @@ export function placeLabels(labels, { x: x0, y: y0, turn }, { width, height, cov
   };
   for (const label of labels) {
     if (placed.has(label.key)) continue;
-    const runs = new Map(); // (of the sizes that have been needed)
-    const runsOn = (one, ofFirst) => {
-      if (!runs.has(one)) runs.set(one, runsOf(one));
-      return runs.get(one).filter(({ first }) => first === ofFirst);
-    };
-    const sizes = sizesOf(label);
-    // (smaller on a way it is for rather than as large as ever on another)
-    for (const find of [(one) => placeIn(one, runsOn(one, true)), keptOf, (one) => placeIn(one, runsOn(one, false))]) {
-      for (const one of sizes) {
-        const place = placed.has(label.key) ? null : find(one);
-        if (place) put(place, one);
-      }
-    }
+    const runs = runsOf(label);
+    const placeOn = (ofFirst) => placeIn(label, runs.filter(({ first }) => first === ofFirst));
+    const place = placeOn(true) ?? keptOf(label) ?? placeOn(false);
+    if (place) put(place, label);
   }
   return placed;
 }
