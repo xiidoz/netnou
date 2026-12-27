@@ -15,7 +15,7 @@ import { FAVOURITE_NAME_ZOOM, HEART_MIDDLE, NAME_HEIGHT, PLACES_ZOOM, RAIL_MODES
 import { favouritesFrom, isFavourite, lineFavourite, metres, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from './favourites.js';
 import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choice.js';
 import { HELD, heldArea, heldDetails, heldLast, heldPaths, holdArea, holdDetails, holdLast } from './held.js';
-import { appendConnections, busyText, estimated, connectionArrives, connectionHead, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, connectionTitle as connectionTitleOf, connectionWay, fromPlace, outOfReach, ridesAsked, startFrom, tripsAsked, underWay, VAGUE_M, walksAsked, wholeWay, journeyLists, journeysHead, mergeConnections, whereBand, whereKeys, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, reachOf, WALK, walkOf, WALKS, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, leftFrom, lineLeftFrom, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, pointsOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
+import { appendConnections, busyText, estimated, connectionArrives, connectionHead, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, connectionTitle as connectionTitleOf, connectionWay, fromPlace, givenLive, outOfReach, ridesAsked, startFrom, tripsAsked, underWay, VAGUE_M, walksAsked, wholeWay, journeyLists, journeysHead, mergeConnections, whereBand, whereKeys, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, reachOf, WALK, walkOf, WALKS, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, LIVE_MAX_AGE_S, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, leftFrom, lineLeftFrom, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, pointsOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
 import { BOARD_MAX, BOARD_SHARE, BOARD_STOPS, boardBlocks, boardQuery, boardShare, displayQuery, ledBy, readBoard, readDisplay, readStops } from './display.js';
 import { mdiAppleKeyboardShift, mdiArrowCollapse, mdiArrowExpand, mdiArrowRight, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiCityVariantOutline, mdiCrosshairs, mdiFullscreen, mdiFullscreenExit, mdiHeart, mdiHeartOutline, mdiMagnify, mdiMinusCircleOutline, mdiNavigation, mdiPlus } from './vendor/material-design-icons/icons.js';
 import { AttributionControl, MapLibreMap, NavigationControl } from './vendor/maplibre-gl/maplibre-gl.mjs';
@@ -208,10 +208,7 @@ const SHEET_FLICK = 0.3;
 const NOTES_LINES = 4;
 const NOTES_SHARE = 0.25;
 // (and NOTE_CHARS in panel.js)
-// Realtime data older than this counts as timetable only. When its fetches
-// fail, the server keeps the last delays up to the same age (STALE_AFTER_S in
-// server/lib/realtime.js).
-const LIVE_MAX_AGE_S = 180;
+
 // Without any realtime data the page waits this long before it calls that an
 // outage: the server may be fetching the feed for the first time, or again
 // after a pause, and gives one fetch as long (FETCH_LIMIT_MS in
@@ -7319,8 +7316,9 @@ async function loadSelection(first = false) {
     }
   }
   // (a stop's departures for while the connection is lost soon after its first answer, which came without them; while
-  // no answer comes at all, sooner, #365)
-  const pause = selection.busy ? BUSY_MS[selection.busy - 1] ?? (selection.data ? JOURNEYS_REFRESH_MS : undefined) : selection.failing && selection.unanswered ? retryIn(begun, ++detailTries) : selection.laterSoon ? LATER_FIRST_MS : selection.type === 'journeys' ? JOURNEYS_REFRESH_MS : PANEL_REFRESH_MS;
+  // no answer comes at all, sooner, #365; one without the realtime data that the map's answers have meanwhile, as where it was
+  // asked for just before those came, sooner too, #462)
+  const pause = selection.busy ? BUSY_MS[selection.busy - 1] ?? (selection.data ? JOURNEYS_REFRESH_MS : undefined) : selection.failing && selection.unanswered ? retryIn(begun, ++detailTries) : selection.laterSoon ? LATER_FIRST_MS : delaysDue(selection) ? RETRY_NO_REALTIME_MS : selection.type === 'journeys' ? JOURNEYS_REFRESH_MS : PANEL_REFRESH_MS;
   if (state.selection === selection && selection.turn === turn && !document.hidden && pause !== undefined) panelTimer = setTimeout(loadSelection, pause);
   delete selection.laterSoon;
 }
@@ -7347,6 +7345,11 @@ function keepLater(selection, data) {
   } else if (before?.id === data.id && before.later && selection.laterLines === lines) {
     data.later = before.later;
     data.laterNow = before.laterNow;
+    // (those came without realtime data, which there are now: asked for again soon, after this answer, which is the smaller, #462)
+    if (givenLive(data) && !givenLive(before)) {
+      delete selection.laterAt;
+      selection.laterSoon = true;
+    }
   } else selection.laterSoon = !selection.data;
   if (data.lines && before?.id === data.id && before.lines) {
     const kept = new Map(before.lines.flatMap((line) => line.ways.map((way) => [`${line.path} ${way.to}`, way.later])));
@@ -7368,18 +7371,20 @@ function takeAnswer(selection, data, first, sentAt = null) {
   selection.loaded = true;
   delete selection.busy;
   delete selection.back;
-  connected(selection);
+  connected(selection, data);
   if (selection.type === 'station') keepLater(selection, data);
   if (selection.type === 'journeys') data = takeConnections(selection, data);
   if (sentAt !== null) selection.answeredAt = Math.min(selection.answeredAt, sentAt);
   // (the lines of the stop as they were last, until the next answer with them: to be shown at once on the switch; with
-  // the time they came, which their view says once the connection is lost, shownAt; and the service day they are of,
-  // which what they say of it holds for, lineLists, #375)
+  // the time they came, which their view says once the connection is lost, shownAt; the service day they are of,
+  // which what they say of it holds for, lineLists, #375; and whether they came with realtime data, shownLive, #462)
   if (selection.type === 'station' && !data.lines && selection.data?.id === data.id && selection.data.lines) {
     data.lines = selection.data.lines;
+    data.linesLive = selection.data.linesLive;
     data.linesAt = selection.data.linesAt;
     data.linesDay = selection.data.linesDay;
   } else if (data.lines) {
+    data.linesLive = givenLive(data);
     data.linesAt = selection.answeredAt;
     data.linesDay = data.today ? { date: data.today.date, last: data.today.last } : null;
   }
@@ -7595,7 +7600,7 @@ function openConnection(key) {
   const connection = [...data.connections, ...(data.also ?? [])].find((one) => connectionKey(one) === key);
   if (!connection) return;
   const { from, to, now: at } = data;
-  select('connection', ridesAsked(connection), { start: from, goal: to, mine: state.selection.mine, fit: true, from: sheetName(), answer: { now: at, from, to, list: data.path, path: connection.path, connection } });
+  select('connection', ridesAsked(connection), { start: from, goal: to, mine: state.selection.mine, fit: true, from: sheetName(), answer: { now: at, realtimeAt: connection.noRealtime ? null : data.realtimeAt, from, to, list: data.path, path: connection.path, connection } });
 }
 
 /** Opens the trip of a ride of the open connection, with the stop where one gets on chosen. */
@@ -7681,7 +7686,7 @@ function showSelection(first = false) {
   // come to be drawn anew then; see "a connection lost")
   const stage = staleness();
   // (whether delays come in as the details are drawn while they answer: what they keep once they do not, delaysLive)
-  if (!heldShown(state.selection)) state.selection.liveAt = realtimeState() === 'live';
+  if (!heldShown(state.selection)) state.selection.liveAt = delaysLive();
   if (stage > (state.selection.stage ?? 0)) say(lostSince());
   state.selection.stage = stage;
   state.selection.drawnAt = now();
@@ -8010,10 +8015,10 @@ function showWayBack() {
  */
 const connectionLost = () => !state.online && state.polled;
 
-/** An answer for the open details came. */
-function connected(selection) {
+/** An answer for the open details came: `data`. */
+function connected(selection, data) {
   selection.answeredAt = now();
-  selection.liveAt = realtimeState() === 'live';
+  selection.liveAt = realtimeState() === 'live' && givenLive(data);
   // (that it connects is not so any more)
   if (selection.connecting && !selection.failing) say('');
   selection.connecting = false;
@@ -8141,14 +8146,39 @@ function say(text) {
 }
 
 /**
- * Whether delays come in, for what the details show: while their answers do
- * not come, as at their last answer, not as the map's realtime data age (a
+ * Whether what the open details show was given with realtime data (#462): by
+ * their last answer; for "Alle Linien" kept from an earlier answer of the stop
+ * (takeAnswer), by that one, as shownAt; on a board by those of all its stops.
+ */
+function shownLive(selection) {
+  const data = selection?.data;
+  if (!data) return true;
+  if (state.board !== null) return [data, ...state.extra.map((stop) => boardStopData.get(stop.path)?.departures).filter(Boolean)].every(givenLive);
+  return selection.type === 'station' && state.view === 'lines' && data.lines ? data.linesLive !== false : givenLive(data);
+}
+
+/**
+ * Whether delays come in, for what the details show: the map's answers have
+ * realtime data, and so had the details' own, as only then a departure
+ * without a delay has none reported (#462: the first answers after a pause of
+ * the server come without, and the map's have it first). While their answers
+ * do not come, as at their last answer, not as the map's realtime data age (a
  * departure without a reported delay keeps its question mark beside those
  * that have one, grey).
  */
 function delaysLive() {
   const selection = state.selection;
-  return heldShown(selection) && selection.liveAt !== undefined ? selection.liveAt : realtimeState() === 'live';
+  return heldShown(selection) && selection.liveAt !== undefined ? selection.liveAt : realtimeState() === 'live' && shownLive(selection);
+}
+
+/**
+ * Whether the open details are to be asked for again at once: they were given
+ * without realtime data, or with old ones, and the map's last answer has
+ * current ones (#462). Not where the connection is lost, nor connections
+ * that wait for the search of the server to have room, which ask in their own time.
+ */
+function delaysDue(selection) {
+  return Boolean(selection?.data) && !selection.busy && !heldShown(selection) && realtimeState() === 'live' && !givenLive(selection.data);
 }
 
 /** Whether the details say that the connection is lost: the folded card does not say it as well then (style.css). */
@@ -10382,6 +10412,8 @@ async function loadBoardStop(stop) {
     } else if (known.departures?.later) {
       answer.later = known.departures.later;
       answer.laterNow = known.departures.laterNow;
+      // (as the open stop's, keepLater: those came without realtime data, which there are now)
+      if (givenLive(answer) && !givenLive(known.departures)) delete known.laterAt;
     }
     known.departures = answer;
     // (one added from the search had the address the page wrote for it: now its own, #288)
@@ -11045,9 +11077,12 @@ async function poll() {
       state.many = list.length > MANY[state.many ? 1 : 0];
       applyVehicles(list);
       // (back after a failure, or a hang the browser does not call offline: open details asked at once, unless they are
-      // being asked or an address is to open; see "a connection lost")
+      // being asked or an address is to open; see "a connection lost". So are those given without the realtime data that
+      // this answer has, #462)
       const selection = state.selection;
-      if (!state.online && !state.addressPending && selection && (selection.failing || !selection.loaded) && !selection.asking) setTimeout(loadSelection);
+      const back = !state.online && !state.addressPending && (selection?.failing || !selection?.loaded);
+      const due = delaysDue(selection) && !selection.left;
+      if (selection && !selection.asking && (back || due)) setTimeout(loadSelection);
       state.online = true;
       state.polled = true;
       // (a part of the map's setup that failed after the area came, as a style still on its way then at a start without a

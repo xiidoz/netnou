@@ -202,6 +202,20 @@ export function delayCell(delay, warnings, signed, context) {
 /** When a departure leaves, in epoch seconds: as planned, moved by the delay as it is shown. */
 export const leavesAt = (dep) => dep.planned + Math.round((dep.delay ?? 0) / 60) * 60;
 
+// Realtime data older than this counts as timetable only. When its fetches
+// fail, the server keeps the last delays up to the same age (STALE_AFTER_S in
+// server/lib/realtime.js).
+export const LIVE_MAX_AGE_S = 180;
+
+/**
+ * Whether the server gave an answer with current realtime data, by the times
+ * the answer has of both: only then has a departure in it that has no delay
+ * none reported (#462). The first answers after the server has paused come
+ * without (`realtimeAt` null). One the page held from before answers said so
+ * counts as given with them.
+ */
+export const givenLive = ({ now, realtimeAt }) => realtimeAt === undefined || (realtimeAt !== null && now - realtimeAt < LIVE_MAX_AGE_S);
+
 // How long a departure stays in a list once it has left: as long as the server
 // keeps it there (departures() in server/lib/timetable.js). Between two of its
 // answers, and where they stop coming, the page leaves it out by itself then.
@@ -684,7 +698,8 @@ function without(list, others) {
  * A list with the connections after its last ones, as asked for from its
  * `later` on; and with what an answer has beside them (`also`, for fromPlace).
  */
-export function appendConnections(data, more) {
+export function appendConnections(data, answer) {
+  const more = saidLive(answer);
   const connections = [...data.connections, ...without(more.connections, data.connections)];
   const also = data.also ?? [];
   return { ...data, connections, also: without([...also, ...without(more.also ?? [], also)], connections), later: more.later };
@@ -700,7 +715,19 @@ export function mergeConnections(shown, fresh) {
   if (!shown || fresh.later === null) return fresh;
   const after = (list = []) => list.filter((one) => one.departure >= fresh.later);
   const more = without(after(shown.connections), fresh.connections);
-  return more.length ? appendConnections(fresh, { connections: more, also: after(shown.also), later: shown.later }) : fresh;
+  return more.length ? appendConnections(fresh, { ...shown, connections: more, also: after(shown.also) }) : fresh;
+}
+
+/**
+ * Connections as they go into a list with those of other answers: each marked
+ * (`noRealtime`) where theirs was given without realtime data (givenLive), as
+ * the list says by its newest answer whether one without a delay has none
+ * reported.
+ */
+function saidLive(answer) {
+  if (givenLive(answer)) return answer;
+  const mark = (list) => list?.map((one) => ({ ...one, noRealtime: true }));
+  return { ...answer, connections: mark(answer.connections), also: mark(answer.also) };
 }
 
 // How near to where a ride leaves a rider is there already, in metres: a phone
@@ -900,7 +927,8 @@ function until(connection, { t, now }) {
  * sentence.
  */
 function journeyRow(connection, context) {
-  const { t, time, lang, live } = context;
+  const { t, time, lang } = context;
+  const live = context.live && !connection.noRealtime;
   const late = caughtOnlyLate(connection, context.now);
   const steps = connection.legs.map((leg, k) => {
     if (leg.kind === 'walk') return { shown: h('span', { class: 'walk' }, iconOf(mdiWalk), t('departures.minutes', { count: leg.minutes })), said: t('walk.said', { count: leg.minutes }) };

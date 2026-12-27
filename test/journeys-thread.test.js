@@ -148,6 +148,27 @@ test('new live data reaches the thread once, before the first question that has 
   }
 });
 
+// The first visitor after a pause asks before the server has the live data
+// again, and once more as soon as it has: the answer without them is still
+// kept then (#462).
+test('an answer searched without live data is not given once there are some, and each says when those it counts are of', async () => {
+  const timetable = load();
+  const { thread, seen } = watched(() => timetable);
+  try {
+    const snapshot = Object.assign(late(timetable, 4), { timestamp: at('07:59') });
+    const before = await thread.ask(question(timetable, '08:00'), null);
+    assert.deepEqual([before.realtimeAt, before.connections[0].departure], [null, at('08:00')]);
+    const after = await thread.ask(question(timetable, '08:00'), snapshot);
+    assert.deepEqual([after.realtimeAt, after.connections[0].departure], [at('07:59'), at('08:04')]);
+    assert.equal(seen.questions.length, 2);
+    // (a newer fetch meanwhile: the answer kept, which says that it is of the one before)
+    const again = await thread.ask(question(timetable, '08:00'), Object.assign(late(timetable, 5), { timestamp: at('08:00') }));
+    assert.deepEqual([again.realtimeAt, seen.questions.length], [at('07:59'), 2]);
+  } finally {
+    thread.reset();
+  }
+});
+
 test('at most 20 questions wait for the thread: one more is turned away at once, one already kept is still answered', async () => {
   const timetable = load();
   const { thread, seen } = watched(() => timetable);

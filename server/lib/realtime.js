@@ -15,7 +15,7 @@ const TRIP_CANCELED = 3;
 const MAX_PLAUSIBLE_DELAY_S = 6 * 3600;
 // When fetching fails the last delays are kept until they are this old. The
 // page calls realtime data "live" up to the same age (LIVE_MAX_AGE_S in
-// public/app.js).
+// public/panel.js).
 const STALE_AFTER_S = 180;
 
 function eventDelay(event, scheduled) {
@@ -252,7 +252,7 @@ export class RealtimePoller {
     this.getTimetable = getTimetable;
     this.log = log;
     this.userAgent = userAgent;
-    /** The realtime data in use: a Snapshot (snapshot.js), or null for the timetable alone. */
+    /** The realtime data in use: a Snapshot (snapshot.js) with the `timestamp` of its feed, or null for the timetable alone. */
     this.snapshot = null;
     // (fetches and failures count since the server started)
     this.status = { polling: false, fetchedAt: null, feedTimestamp: null, matchedTrips: 0, error: null, fetches: 0, failures: 0 };
@@ -353,7 +353,7 @@ export class RealtimePoller {
       const answer = await this.fetch(timetable);
       if (!current()) return;
       if (!answer.unchanged) {
-        this.snapshot = new Snapshot(answer.columns);
+        this.snapshot = Object.assign(new Snapshot(answer.columns), { timestamp: answer.timestamp });
         this.etag = answer.etag;
         this.status.feedTimestamp = answer.timestamp;
         this.status.matchedTrips = this.snapshot.matched;
