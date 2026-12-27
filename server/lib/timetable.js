@@ -1649,14 +1649,29 @@ export class Timetable extends Schedule {
     return { trip: `${this.tripId(t)}_${date}`, realtime: row >= 0, cancelled: row >= 0 && realtime.cancelled[row] === 1, path, stops };
   }
 
-  /** The run of trip number t on a service day between two of its calls: its row in the live data (-1 for none), its way as one line [lat, lon, …], and its stops. */
-  #runOf(t, date, realtime, first, last) {
-    const day = realtime ? realtime.day(date) : -1;
-    const row = day < 0 ? -1 : realtime.row(day, t);
-    const base = serviceDayStart(date);
+  /**
+   * The way of trip number t to one of its calls (#438), for a map that shows
+   * where the vehicle comes from that one gets on there. The same for all
+   * trips that run there alike.
+   * @returns { path, calls }: its way from where it begins as one line
+   *   [lat, lon, …], and of each call before that one [which point of the way
+   *   it is, how many seconds before it leaves that one it leaves here, below
+   *   0], by the timetable; null where it begins there
+   */
+  wayTo(t, call) {
+    if (call < 1) return null;
+    const { path, starts } = this.#pathOf(t, 0, call);
+    const leaves = this.schedDep(t, call);
+    return { path, calls: starts.map((point, p) => [point, this.schedDep(t, p) - leaves]) };
+  }
+
+  /** The way of trip number t between two of its calls as one line [lat, lon, …], and which point of it each of them but the last is. */
+  #pathOf(t, first, last) {
     const all = this.stopsOf(t);
     const path = [];
+    const starts = [];
     for (let p = first; p < last; p++) {
+      starts.push(path.length / 2);
       const s = this.segment(t, p);
       if (s >= 0) {
         const walk = this.walk.along(s);
@@ -1669,7 +1684,16 @@ export class Timetable extends Schedule {
         path.push(this.stops.lat[all[p]], this.stops.lon[all[p]], this.stops.lat[all[p + 1]], this.stops.lon[all[p + 1]]);
       }
     }
-    const stops = Array.from(all.subarray(first, last + 1), (s, k) => ({
+    return { path, starts };
+  }
+
+  /** The run of trip number t on a service day between two of its calls: its row in the live data (-1 for none), its way as one line [lat, lon, …], and its stops. */
+  #runOf(t, date, realtime, first, last) {
+    const day = realtime ? realtime.day(date) : -1;
+    const row = day < 0 ? -1 : realtime.row(day, t);
+    const base = serviceDayStart(date);
+    const { path } = this.#pathOf(t, first, last);
+    const stops = Array.from(this.stopsOf(t).subarray(first, last + 1), (s, k) => ({
       station: this.stops.id.get(this.stationOf[s]),
       name: this.stops.name[s],
       // (the kinds that call at its station, which the page draws it with as the map does)

@@ -33,6 +33,10 @@ const CELL_M = SHARED_M;
 // Whether others are beside a way is looked at about this often along it, in
 // metres; what is between is as before and after it.
 const LOOK_M = 100;
+// Of a way a vehicle still has to come, which may begin far away, the last part
+// around the ways one rides has a strand: as far from them as they reach
+// themselves, and this far at least, in metres.
+const AROUND_M = 3000;
 // Beside others, the points of a strand are no closer to each other than this,
 // in pixels: the way of closer ones is too rough to be beside it.
 const ROUGH_PX = 6;
@@ -46,23 +50,26 @@ function together(px) {
   return t >= 1 ? 1 : t <= 0 ? 0 : t * t * (3 - 2 * t);
 }
 
-/** A way in metres east and south of the anchor, with points no further apart than STEP_M: { x, y, s } and `dx`, `dy`, its direction at each. */
+/** A way in metres east and south of the anchor, with points no further apart than STEP_M: { x, y, s } and `dx`, `dy`, its direction at each; and how far along it each point it is given by is (`lengths`). */
 function measured(path, [lat0, lon0]) {
   const metres = (EQUATOR_M / 360) * Math.cos(lat0 * RAD);
   const north = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * RAD) / 2)) / RAD;
   const x = [];
   const y = [];
   const s = [];
+  const lengths = [];
   for (let i = 0; i < path.length; i += 2) {
     const px = (path[i + 1] - lon0) * metres;
     const py = (north(lat0) - north(path[i])) * metres;
     const n = x.length;
     if (!n) {
       x.push(px); y.push(py); s.push(0);
+      lengths.push(0);
       continue;
     }
     const [ax, ay, as] = [x[n - 1], y[n - 1], s[n - 1]];
     const length = Math.hypot(px - ax, py - ay);
+    lengths.push(as + length);
     if (!(length > 0)) continue;
     const steps = Math.ceil(length / STEP_M);
     for (let k = 1; k <= steps; k++) {
@@ -82,7 +89,28 @@ function measured(path, [lat0, lon0]) {
     dx[i] = (x[b] - x[a]) / length;
     dy[i] = (y[b] - y[a]) / length;
   }
-  return { x, y, s, dx, dy };
+  return { x, y, s, dx, dy, lengths };
+}
+
+/** Which point of each of these ways is the first of its last part around the ways one rides (AROUND_M). */
+function comingFrom(coming, ridden) {
+  let [south, west, north, east] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const { path } of ridden) {
+    for (let i = 0; i < path.length; i += 2) {
+      south = Math.min(south, path[i]);
+      north = Math.max(north, path[i]);
+      west = Math.min(west, path[i + 1]);
+      east = Math.max(east, path[i + 1]);
+    }
+  }
+  const narrow = Math.cos(((south + north) / 2) * RAD);
+  const reach = Math.max(north - south, (east - west) * narrow, (AROUND_M * 360) / EQUATOR_M);
+  const around = (lat, lon) => lat >= south - reach && lat <= north + reach && lon >= west - reach / narrow && lon <= east + reach / narrow;
+  return coming.map(({ path }) => {
+    let i = Math.max(0, path.length / 2 - 1);
+    while (i > 0 && around(path[2 * i - 2], path[2 * i - 1])) i--;
+    return i;
+  });
 }
 
 /** Of each point whether the kinds share their way there, by whether they were found to: with GAP_M, SHORT_M and END_M. */
@@ -195,15 +223,21 @@ function bySquare(lines) {
 /**
  * Ways laid out: where kinds of transport share their way, side by side.
  * Worked out once for all zooms, and drawn at one with strand().
- * @param ways [{ mode, path }]: the kind and the way [lat, lon, …]
+ * @param ridden [{ mode, path }]: the kind and the way [lat, lon, …] of what one rides
  * @param order the kinds in the order they lie in beside each other, seen in the direction of the way from the left
- * @returns { anchor, strand } – the place [lat, lon] the strands are drawn
- *   from; and strand(k, scale, size), the way number k as [x, y, …] in pixels
+ * @param coming the same of the ways vehicles still have to come to where one gets on, which lie beside those and each other as well
+ * @returns { anchor, strand, coming } – the place [lat, lon] the strands are drawn
+ *   from; strand(k, scale, size), the way number k as [x, y, …] in pixels
  *   east and south of it, with `scale` pixels to a metre there, and strands
- *   `size` times as wide and as far apart as on a page one sits before
+ *   `size` times as wide and as far apart as on a page one sits before, those
+ *   of `coming` after those one rides; and of each of `coming` which point
+ *   of it is the first of its strand, and how far along that each point is
+ *   from there on, in metres: { first, lengths }
  */
-export function layOut(ways, order) {
-  const drawn = ways.filter(({ path }) => path.length);
+export function layOut(ridden, order, coming = []) {
+  const firsts = comingFrom(coming, ridden);
+  const ways = [...ridden, ...coming.map(({ mode, path }, k) => ({ mode, path: path.slice(2 * firsts[k]) }))];
+  const drawn = ridden.filter(({ path }) => path.length);
   const anchor = drawn.length ? [0, 1].map((k) => {
     const all = drawn.flatMap(({ path }) => [path[k], path.at(k - 2)]);
     return (Math.min(...all) + Math.max(...all)) / 2;
@@ -351,7 +385,7 @@ export function layOut(ways, order) {
     }
     return Object.assign(out, { along });
   }
-  return { anchor, strand };
+  return { anchor, strand, coming: firsts.map((first, k) => ({ first, lengths: lines[ridden.length + k].lengths })) };
 }
 
 // The names of the lines on their ways. How far apart the places are that are
@@ -384,16 +418,17 @@ const alongOf = (points) => points.along ?? lengthsOf(points).map((sum, _, sums)
  * those that come first take the name where there is room on one. A name that
  * has a place keeps it, as the map moves and as others come, for as long as it
  * is in sight and free.
- * @param labels [{ key, w, h, lines: [{ way, points, first }] }]: how large
- *   the name is, and the ways of the line – what tells one from another, its
+ * @param labels [{ key, w, h, least, lines: [{ way, points, first }] }]: how large
+ *   the name is, and by how much smaller it may be where there is no room for
+ *   that on the ways that come first (1 where it says nothing); and the ways of the line – what tells one from another, its
  *   points [x, y, …] as strand() has them, and whether it is one of those that
  *   come first
  * @param at { x, y, turn }: where the anchor of those points is on the screen, and by which angle they are turned around it
  * @param view { width, height, covered, taken }: the size of the map, the
  *   boxes [left, top, width, height] of the cards that lie on it, and of what no name is to cover
  * @param before what this has returned for the frame before
- * @returns Map key → { x, y, way, along }: the middle of the name, and how far
- *   along which way that is (alongOf); without those there is no room for
+ * @returns Map key → { x, y, way, along, size }: the middle of the name, how far
+ *   along which way that is (alongOf), and by how much smaller it is; without those there is no room for
  */
 export function placeLabels(labels, { x: x0, y: y0, turn }, { width, height, covered, taken }, before = new Map()) {
   const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
@@ -409,14 +444,16 @@ export function placeLabels(labels, { x: x0, y: y0, turn }, { width, height, cov
     return { x: x0 + px * cos - py * sin, y: y0 + px * sin + py * cos };
   };
   const clear = ({ x, y }, { w, h }, apart = CLEAR_PX) => free(x, y, w, h, taken) && free(x, y, w, h, names, apart);
-  const put = ({ x, y, way, along }, { key, w, h }) => {
-    placed.set(key, { x, y, way, along });
+  /** A name as large as it is to be, and smaller where it may be. */
+  const sizesOf = (label) => [1, ...(label.least ? [label.least] : [])].map((size) => ({ ...label, w: label.w * size, h: label.h * size, size }));
+  const put = ({ x, y, way, along }, { key, w, h, size }) => {
+    placed.set(key, { x, y, way, along, size });
     names.push([x - w / 2, y - h / 2, w, h]);
   };
   const waysOf = ({ w, lines }) => lines.map(({ way, points, first = false }) => ({ way, points, first, sums: lengthsOf(points) })).filter(({ sums }) => sums.at(-1) >= w);
   /** The place a name has had, where it can keep it: { x, y, way, along, first }, or null. */
   const keptOf = (label) => {
-    const { key, w, h } = label;
+    const { key, w, h } = label; // (of a size)
     const kept = before.get(key);
     const same = kept && waysOf(label).find(({ way }) => way === kept.way);
     if (!same) return null;
@@ -434,13 +471,14 @@ export function placeLabels(labels, { x: x0, y: y0, turn }, { width, height, cov
   };
   // (those that keep their place, before any other is put on it; not on a way that comes after another of its own)
   for (const label of labels) {
-    const kept = keptOf(label);
-    if (kept && (kept.first || !label.lines.some(({ first }) => first))) put(kept, label);
+    for (const one of sizesOf(label)) {
+      const kept = placed.has(label.key) ? null : keptOf(one);
+      if (kept && (kept.first || !label.lines.some(({ first }) => first))) put(kept, one);
+    }
   }
-  for (const label of labels) {
-    const { key, w, h } = label;
-    if (placed.has(key)) continue;
-    // (the parts of its ways where a name would be in sight, as places PLACE_STEP_PX apart)
+  /** The parts of its ways where a name of a size would be in sight, the longest first, as places PLACE_STEP_PX apart. */
+  const runsOf = (label) => {
+    const { w, h } = label;
     const runs = [];
     for (const { way, points, sums, first } of waysOf(label)) {
       const along = alongOf(points);
@@ -467,16 +505,30 @@ export function placeLabels(labels, { x: x0, y: y0, turn }, { width, height, cov
         }
       }
     }
-    runs.sort((a, b) => b.length - a.length);
-    const placeIn = (those) => {
-      const tried = those.map((run) => {
-        const middle = (run.length - 1) / 2;
-        return run.map((place, k) => ({ place, off: Math.abs(k - middle) })).sort((a, b) => a.off - b.off).map(({ place }) => place);
-      }).flat();
-      return tried.find((one) => clear(one, label, SPREAD_PX)) ?? tried.find((one) => clear(one, label));
+    return runs.sort((a, b) => b.length - a.length);
+  };
+  const placeIn = (label, those) => {
+    const tried = those.map((run) => {
+      const middle = (run.length - 1) / 2;
+      return run.map((place, k) => ({ place, off: Math.abs(k - middle) })).sort((a, b) => a.off - b.off).map(({ place }) => place);
+    }).flat();
+    return tried.find((one) => clear(one, label, SPREAD_PX)) ?? tried.find((one) => clear(one, label));
+  };
+  for (const label of labels) {
+    if (placed.has(label.key)) continue;
+    const runs = new Map(); // (of the sizes that have been needed)
+    const runsOn = (one, ofFirst) => {
+      if (!runs.has(one)) runs.set(one, runsOf(one));
+      return runs.get(one).filter(({ first }) => first === ofFirst);
     };
-    const place = placeIn(runs.filter(({ first }) => first)) ?? keptOf(label) ?? placeIn(runs.filter(({ first }) => !first));
-    if (place) put(place, label);
+    const sizes = sizesOf(label);
+    // (smaller on a way it is for rather than as large as ever on another)
+    for (const find of [(one) => placeIn(one, runsOn(one, true)), keptOf, (one) => placeIn(one, runsOn(one, false))]) {
+      for (const one of sizes) {
+        const place = placed.has(label.key) ? null : find(one);
+        if (place) put(place, one);
+      }
+    }
   }
   return placed;
 }

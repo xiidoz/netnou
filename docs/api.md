@@ -1085,7 +1085,7 @@ them. Keeps the fetching of the realtime feed going.
   "path": "stop/nuernberg-plaerrer/to/erlangen/2026-12-21/0904-u1/nuernberg-plaerrer/nuernberg-hbf/0920-063/nuernberg-zob/regensburg-hbf",
   "connection": { "departure": 1797840240, "arrival": 1797843000, "changes": 1, "path": "…", "legs": [ … ] },
   "rides": [
-    { "trip": "2716400051_20261221", "realtime": true, "cancelled": false, "path": [49.44809, 11.0648, …], "stops": [ … ] },
+    { "trip": "2716400051_20261221", "realtime": true, "cancelled": false, "path": [49.44809, 11.0648, …], "stops": [ … ], "before": { "path": [49.44201, 10.94879, …], "calls": [[0, -1140], [9, -1020], …] } },
     …
   ],
   "vehicles": [{ "id": "2716400051_20261221", "from": 1797840240, "until": 1797840480 }, …]
@@ -1099,7 +1099,7 @@ them. Keeps the fetching of the realtime feed going.
 | `list` | string | the address of the page with the connections between them |
 | `path` | string | the address of the page with this connection |
 | `connection` | object | the connection, as one of `/api/journeys`; a walk of it has its way as `path` as well, `[lat, lon, lat, lon, …]`, from the platform where the ride before it ends to the one the next ride leaves from (#449). No `path` where there is no way on the footpaths: the walk is then reckoned from the straight line |
-| `rides` | array | what [`/api/trip`](#get-apitrip) says of each ride, in their order, from where one gets on to where one gets off: `realtime`, `cancelled` and `stops` as there, and `path`, the way between them |
+| `rides` | array | what [`/api/trip`](#get-apitrip) says of each ride, in their order, from where one gets on to where one gets off: `realtime`, `cancelled` and `stops` as there, and `path`, the way between them; `before`, how its vehicle gets to where one gets on, as in [`/api/ways`](#get-apiways), `null` where its trip begins there and once it has left |
 | `vehicles` | array | the vehicles under way on the lines of its rides, in either direction, as far as they are or come between the stops where one gets on and off: `id` as in [`/api/vehicles`](#get-apivehicles), and `from` and `until`, the times it is there, so that a map can make it stand out for as long. One that is there twice is in the list twice |
 
 Nothing is searched for: where a ride is late, `change` of the one after it
@@ -1128,7 +1128,7 @@ the answer once. Of the timetable alone, so it is the same as long as that is.
 | `from`, `to`, `pace` | as for `/api/connection` |
 
 ```json
-{ "connections": [{ "rides": [0, 1], "walks": [null, null, [49.59601, 11.0019, …]] }, null], "ways": [{ "mode": "subway", "path": [49.44809, 11.0648, …], "stops": [{ "station": "544129", "lat": 49.44809, "lon": 11.0648 }, …] }, …] }
+{ "connections": [{ "rides": [0, 1], "walks": [null, null, [49.59601, 11.0019, …]], "before": [0, null] }, null], "ways": [{ "mode": "subway", "path": [49.44809, 11.0648, …], "stops": [{ "station": "544129", "lat": 49.44809, "lon": 11.0648 }, …] }, …], "before": [{ "path": [49.44201, 10.94879, …], "calls": [[0, -1140], [9, -1020], …] }] }
 ```
 
 | Field | Type | Meaning |
@@ -1136,7 +1136,9 @@ the answer once. Of the timetable alone, so it is the same as long as that is.
 | `connections` | array | one entry for each `rides`, in their order; `null` for one the timetable does not have |
 | `connections[].rides` | array | for each of its rides the index of its way in `ways` |
 | `connections[].walks` | array | the ways of its walks, `[lat, lon, lat, lon, …]`: one entry for the walk before each ride and one for the walk after the last, `null` where there is none, or no way on the footpaths |
+| `connections[].before` | array | for each of its rides the index in `before` of how its vehicle gets to where one gets on, `null` where its trip begins there |
 | `ways` | array | `mode`, the [kind of transport](#modes); `path`, the way from where one gets on to where one gets off, `[lat, lon, lat, lon, …]`; and `stops`, the places of these two, each with the id of its station |
+| `before` | array | the ways of the vehicles to where one gets on, once for all trips that run there alike: `path`, from where the trip begins to there, `[lat, lon, lat, lon, …]`, and `calls`, for each stop before that one which point of `path` it is, from 0, and the seconds from when the vehicle leaves there to when it leaves this stop by the timetable, below 0 |
 
 400 `{ "error": "rides are needed" }` without any, with more than eight, or
 where one is not written so, and as `/api/journeys` for `from` and `to`; 404

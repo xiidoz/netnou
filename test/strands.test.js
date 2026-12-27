@@ -131,6 +131,39 @@ test('where the sharing begins and ends, and at a short gap, a strand has no ste
   near([t.at(-1)[1] - t[0][1]], 0, 0.1);
 });
 
+test('the way a vehicle still has to come lies beside the ways one rides, and ends where that of its ride begins', () => {
+  // (the S-Bahn is taken from halfway: until there it comes on the tracks of a train one rides all the way)
+  const [there, on] = [STREET.slice(0, 3), STREET.slice(2)];
+  const ridden = [way('regional', ...STREET), way('suburban', ...on)];
+  const laid = layOut(ridden, ORDER, [way('suburban', ...there)]);
+  const line = (k, scale) => { const flat = laid.strand(k, scale); return Array.from({ length: flat.length / 2 }, (_, i) => [flat[2 * i], flat[2 * i + 1]]); };
+  for (const scale of [0.05, 0.3, 1.3]) {
+    const [train, ride, coming] = [0, 1, 2].map((k) => line(k, scale));
+    near(apart(coming, train), 5);
+    near([Math.hypot(coming.at(-1)[0] - ride[0][0], coming.at(-1)[1] - ride[0][1])], 0, 1.5);
+  }
+  // (two that come by the same street, in which nobody rides, lie beside each other as well)
+  const two = layOut([way('regional', [2000, 300], [4000, 300])], ORDER, [way('tram', ...there), way('bus', ...there)]);
+  const [tram, bus] = [1, 2].map((k) => { const flat = two.strand(k, 0.1); return Array.from({ length: flat.length / 2 }, (_, i) => [flat[2 * i], flat[2 * i + 1]]); });
+  near(apart(tram, bus), 5);
+});
+
+test('of a way that comes from far off only the last part, around the ways one rides, is laid out', () => {
+  const ridden = [way('regional', [0, 0], [4000, 0])];
+  // (it comes by here once on its way there, and again to where one gets on)
+  const far = [[-200_000, 0], [-100_000, 0], [1000, 0], [1000, 50_000], [-1000, 50_000], [-1000, 0], [-1000, 0], [0, 0]];
+  const laid = layOut(ridden, ORDER, [way('bus', ...far), way('bus', [0, 0])]);
+  assert.deepEqual(laid.anchor.map((one, k) => Math.abs(one - layOut(ridden, ORDER).anchor[k]) < 1e-9), [true, true]);
+  // (which of its points is the first there, and how far along the strand each is from that one on)
+  const [{ first, lengths }, one] = laid.coming;
+  assert.equal(first, 5);
+  near(Array.from(lengths).map((length, i) => length - [0, 0, 1000][i]), 0, 1);
+  assert.deepEqual([one.first, Array.from(one.lengths)], [0, [0]]);
+  const { along } = laid.strand(1, 0.1);
+  near([along[0], along.at(-1) - 1000], 0, 1);
+  assert.deepEqual(layOut(ridden, ORDER).coming, []);
+});
+
 test('a list of many long ways is laid out in a moment', () => {
   const long = (mode, y) => way(mode, ...Array.from({ length: 6000 }, (_, i) => [i * 50, y + 200 * Math.sin(i / 18)]));
   const ways = Array.from({ length: 20 }, (_, k) => long(ORDER[k % 3 + 1], (k % 5) * 10));
@@ -217,6 +250,25 @@ test('a name stays at one place of its street while the map zooms, however its w
     return { scale, east: (before.get('a').x - 500) / scale };
   });
   near(zoomed.map(({ scale, east }) => (east - zoomed[0].east) * scale), 0, 1.5);
+});
+
+test('a name that may be smaller is, where there is no other room for it on the way it is for, and grows again once there is', () => {
+  const [short, long] = [[100, 100, 138, 100], [100, 300, 900, 300]];
+  const one = (more = {}) => ({ ...label('a'), lines: [{ way: 'short', points: short, first: true }, { way: 'long', points: long, first: false }], ...more });
+  // (rather than as large as ever on the way of a later connection)
+  const [large, small] = [one(), one({ least: 0.8 })].map((a) => placed([a]).get('a'));
+  assert.deepEqual([large.way, large.size, small.way, small.size], ['long', 1, 'short', 0.8]);
+  assert.deepEqual([placed([{ ...label('a', long), least: 0.8 }]).get('a').size, [...placed([{ ...label('a', [100, 100, 120, 100]), least: 0.8 }])].length], [1, 0]);
+  // (others are clear of it as large as it is; it stays at its place, and there it grows)
+  const room = { taken: [[100, 80, 40, 9], [100, 111, 40, 9]] };
+  const line = [0, 100, 400, 100];
+  const tight = { ...room, covered: [[0, 0, 98, 600], [142, 0, 900, 600]] };
+  const before = placed([{ ...label('a', line), least: 0.6 }], tight);
+  assert.equal(before.get('a').size, 0.6);
+  const same = placed([{ ...label('a', line), least: 0.6 }], tight, HERE, before);
+  assert.deepEqual(same.get('a'), before.get('a'));
+  const after = placed([{ ...label('a', line), least: 0.6 }], {}, HERE, before);
+  assert.deepEqual([after.get('a').size, after.get('a').x], [1, before.get('a').x]);
 });
 
 test('there is no name where there is no room for it, or where the way is shorter than it is', () => {

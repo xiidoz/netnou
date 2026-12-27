@@ -502,7 +502,8 @@ function journeysAnswer(answer, from, to, now) {
 /**
  * What api/connection answers (#430): one connection as it is now, as
  * api/journeys has it, the way of each of its walks as `path`, the two stops
- * it is between, and each ride's stops and way (Timetable.ride); when the vehicles of the lines it takes are on the way
+ * it is between, and each ride's stops and way (Timetable.ride), with how its vehicle gets to where one gets on, until it has
+ * left there (`before`, Timetable.wayTo); when the vehicles of the lines it takes are on the way
  * one rides (alongRides); its address, and that of the list it is of. Null
  * where the timetable does not have it.
  * @param rides as readRides() has them
@@ -521,7 +522,7 @@ function connectionAnswer(rides, from, to, pace, now) {
     list,
     path: given.path,
     connection: given,
-    rides: ridden.map(({ t, date, board, alight }) => timetable.ride(t, date, board, alight, realtime.snapshot)),
+    rides: connection.legs.flatMap(({ ride }) => (ride ? [{ ...timetable.ride(ride.t, ride.date, ride.board, ride.alight, realtime.snapshot), before: ride.dep > now ? timetable.wayTo(ride.t, ride.board) : null }] : [])),
     vehicles: alongRides(timetable, ridden, vehicles().all),
   };
 }

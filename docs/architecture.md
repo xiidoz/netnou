@@ -1174,13 +1174,14 @@ otherwise a server would load a file written by older code:
   has a strand of its own beside the others, as wide on the screen at any zoom;
   two ways count as together up to 250 m apart, and closer in each goes over to
   its own tracks (`layOut` in `strands.js`, worked out for a list, and again
-  only as other ways come in; `strand` for a zoom). The ways of the next
-  connection are the widest and lie on top (`strokesOf`). Each line has its
+  only as other ways come in; `strand` for a zoom). All are equally wide, and
+  those of the next connection lie on top (`strokesOf`). Each line has its
   name on its way once, in the badge of the rows, which is square where a
   vehicle is round; one that has no room clear of the cards, the open stops,
   the visitor's position and the other names is left out until there is some,
   and one that has a place keeps it while the map moves (`placeLabels`). Those
-  of the next connection are the largest, and on its way where there is room.
+  of the next connection are the largest, as far as there is room for that on
+  its way, before they go to another.
   The names appear once the page has put the map on the ways, well apart from
   each other where the ways are long enough. A tap on one, or on the way itself
   (`wayHit`), opens the next connection that takes this line there, and a
@@ -1198,7 +1199,15 @@ otherwise a server would load a file written by older code:
   board the ways, the walks and the names are larger, as far as its rows are
   (`boardSize`), as it is read from as far away. The vehicles of the next
   connection have the ring, those of the others are at full strength, all else
-  is faded, as beside one open connection. The map goes to the ways as the list
+  is faded, as beside one open connection. A vehicle that is still to come to
+  where one gets on with it has a thin line from it to that stop, here and with
+  one open connection, so that it does not stand out beside no line: how it
+  gets there comes with the ways (`before`), and which part of that it has
+  still to go say the timetable, its delay and where it is (`drawComing`,
+  `wayThere`). Around the ways one rides these lines are laid out with them,
+  so that each lies beside the others there as well (`coming` of `layOut`,
+  `comingLine`). The map is not put on these lines, only on what one rides and
+  walks: that of a vehicle outside it leads to its edge. The map goes to the ways as the list
   or the board opens, as the edge of the board is let go, and when a new way is
   out of sight (`fitList`), beside the header card or below it, whichever shows
   them larger (`fitClear`). Once the rider has moved the map or had it follow
@@ -1216,7 +1225,8 @@ otherwise a server would load a file written by older code:
   said in its place. The map draws all its rides, and its walks along the
   footpaths, rings each of its
   vehicles, and is put once on all of it (`wholeWay`), as on a line. There the
-  vehicles it rides with stand out, and of the others of its lines each for as
+  vehicles it rides with stand out, each until one has got off it (`gotOff`),
+  and of the others of its lines each for as
   long as it is on a stretch one rides, in either direction (`standingOut`):
   the server says from when until when that is, by the stops of its trip
   (`alongRides`, `vehicles` in `/api/connection`), and keeps them where it

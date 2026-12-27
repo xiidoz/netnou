@@ -730,7 +730,7 @@ test('the map draws every ride and walk of an open connection, rings its vehicle
   // (and once more at a start without a connection, when the map is there: as held, not as a trip)
   assert.match(app, /else if \(!selection\.kept\) \{\s*selection\.fit = true;\s*if \(selection\.type === 'connection'\) fitConnection\(selection\.data\);\s*else fitTrip\(\{ \.\.\.selection\.data, now: now\(\) \}\);/);
   // (each of its vehicles is in the answer, as far off as it is)
-  const { state, pickedQuery } = vm.runInNewContext(`${part('const chosenTrips = ', '\n\n/**')}\n${part('function pickedQuery(', '\n/**')}\n({ state, pickedQuery })`, { state: {}, tripsAsked: panel.tripsAsked, VEHICLES_ASKED: 3, URLSearchParams });
+  const { state, pickedQuery } = vm.runInNewContext(`${part('const gotOff = ', '\n\n/**')}\n${part('const chosenTrips = ', '\n\n/**')}\n${part('function pickedQuery(', '\n/**')}\n({ state, pickedQuery })`, { state: {}, tripsAsked: panel.tripsAsked, now: () => 0, GONE_S: 30, VEHICLES_ASKED: 3, URLSearchParams });
   state.selection = { type: 'connection', id: 'a_20261116.0.1,b,c_20261116.2.3' };
   assert.equal(pickedQuery(), '&vehicle=a_20261116&vehicle=b%2Cc_20261116&lines=1');
   // (and of a list those of all its connections, as far as the server takes them, not the others of their lines, #438)
@@ -791,7 +791,7 @@ test('the lines of a list are named on their ways as in its rows, clear of the c
     badgeText: panel.badgeText, drawing: () => ({ t: (key) => ({ 'badge.kind.tram': 'Tram', 'badge.kind.bus': 'Bus' })[key] }), $: () => node(rect(512, 12, 420, 200)), panel: node(rect(0, 0, 0, 0), true), mapButtonBoxes: () => [rect(1350, 600, 40, 80)],
     RING_GAP: 5, RING_WIDTH: 2.5, NAME_HEIGHT: 16, nameWidth: (name) => 6 * name.length, pointsAt: (onMap, { id }) => [id, 0, id, 9], Math, Map, state: { position: null },
     placeStopsOnWays: (names, points, at, view, before) => { stops.push({ names, points, at, view, before }); return placeStopNames(names, points, at, view, before); },
-    placeNamesOnWays: (labels, at, view, before) => { asked.push({ labels, at, view, before }); return new Map([['tram 4', { x: 100, y: 300, way: ways[0] }]]); },
+    placeNamesOnWays: (labels, at, view, before) => { asked.push({ labels, at, view, before }); return new Map([['tram 4', { x: 100, y: 300, way: ways[0], size: 1 }]]); },
   };
   const ways = [{ id: 0 }, { id: 1 }, { id: 2 }];
   const { namesOnWays, coveredBoxes } = vm.runInNewContext(`${part('/** What lies on the map', '\n/** Draws the names of lines')}\n({ namesOnWays, coveredBoxes });`, context);
@@ -842,6 +842,13 @@ test('the lines of a list are named on their ways as in its rows, clear of the c
   assert.deepEqual(sized(['second', 'third'], ['first']), [[24 * 0.85, [false, false]], [24, [true]]]);
   assert.deepEqual(sized(['first', 'first'], ['first']).map(([h]) => h), [24, 24]);
   assert.deepEqual(sized(['second', 'third'], ['third']).map(([h]) => h), [24, 24]);
+  // (as small as those where it has no other room)
+  sized(['second', 'first'], ['second']);
+  assert.deepEqual(plain(asked.at(-1).labels.map(({ least }) => least ?? null)), [0.85, null]);
+  const { placeNamesOnWays } = context;
+  context.placeNamesOnWays = () => new Map([['tram 4', { x: 100, y: 300, way: ways[0], size: 0.85 }]]);
+  assert.deepEqual(plain(namesOnWays(onMap, 12, () => [40, 50], { open, marks, dots: [] }, covered).lines.map(({ w, h, size }) => [w, h, size])), [[60 * 0.85, 24 * 0.85, 0.85]]);
+  context.placeNamesOnWays = placeNamesOnWays;
   asked.splice(1);
   // (each frame from where they were in the one before; none before the ways are laid out)
   namesOnWays(onMap, 12, () => [40, 50], { open, marks, dots: [] }, covered);
@@ -943,9 +950,15 @@ test('the names of the lines come once the map is on the ways, spread out for wh
   assert.match(code, /const settled = waysSettled\(onMap\);[\s\S]*?if \(!settled\) \{/);
 });
 
-test('where one changes on the ways of a list has its ring at any zoom, on another route from close by (#438)', () => {
+test('where one gets on and changes has its ring at any zoom, every other stop of a route from close by (#438)', () => {
+  const stopsSeen = vm.runInNewContext(`${part('/** The parts of a route with those of its stops', '\n}')}\n}\nstopsSeen;`, { ROUTE_STOPS_ZOOM: 11 });
+  const parts = [{ mode: 'bus', stops: ['a', 'b', 'c'] }, { mode: 'tram', stops: ['d', 'e'] }];
+  const seen = (type, zoom) => Array.from(stopsSeen({ parts }, { type }, zoom), ({ stops }) => stops.join(''));
+  assert.deepEqual(['journeys', 'connection', 'trip', 'line'].map((type) => seen(type, 11)), Array(4).fill(['abc', 'de']));
+  assert.deepEqual(['journeys', 'connection', 'trip', 'line'].map((type) => seen(type, 10.9)), [['abc', 'de'], ['ac', 'de'], [], []]);
+  assert.equal(stopsSeen(null, null, 12).length, 0);
   const code = withoutComments(read('app.js'));
-  assert.match(code, /const routeParts = zoom >= ROUTE_STOPS_ZOOM \|\| selection\?\.type === 'journeys' \? route\?\.parts \?\? \[\] : \[\];/);
+  assert.match(code, /const routeParts = stopsSeen\(route, selection, zoom\);/);
   assert.match(code, /dots\.push\(\{ x, y, [^}]*key: stop\.key/);
   // (with a name, a stop to tap on as any other, which needs no mark on the map for that)
   assert.match(code, /const station = mark\.station \?\? mark\.hit\?\.station \?\? /);
@@ -995,16 +1008,143 @@ test('a tap on a way of a list opens the next connection that takes it, as the n
   assert.match(code, /state\.waysDrawn = strands \? \{ onMap: selection\.onMap, zoom, at: [^}]*\} : null;/);
 });
 
-test('of the ways of a list those of the next connection are the widest, and lie over the others (#438)', () => {
-  const strokesOf = vm.runInNewContext(`${part('function strokesOf(', '\n/**')}\nstrokesOf;`);
+test('the ways of a list are all as wide as that of an open trip, and those of the next connection lie over the others (#438)', () => {
+  const drawn = [];
+  const ctx = { save() {}, restore() {}, translate() {}, rotate() {}, stroke({ at }) { drawn.push([ctx.strokeStyle, ctx.lineWidth, at.length]); } };
+  const Path2D = class { at = []; moveTo(...to) { this.at.push(to); } lineTo(...to) { this.at.push(to); } };
+  const { strokesOf, drawStrands } = vm.runInNewContext(`${part('/** What has been drawn of the ways', '\n/** What lies on the map')}\n({ strokesOf, drawStrands });`, { ctx, Path2D, map: { getBearing: () => 0 }, colors: { mode: { bus: 'purple', tram: 'red', regional: 'grey' } }, metresPerPixel: () => 1, RIDE_PX: 4, COMING_PX: 2, COMING_EASE_PX: 40, comingRides: panel.comingRides, Map, Set });
   const [bus, tram, train, tram2] = ['bus', 'tram', 'regional', 'tram'].map((mode, id) => ({ id, mode }));
   // (as routeShown has them: a part for each kind, that of the first connection last)
   const parts = [{ mode: 'regional', own: [train] }, { mode: 'bus', own: [bus] }, { mode: 'tram', own: [tram, tram2] }];
-  const strokes = (next) => Array.from(strokesOf(parts, { next }), ({ mode, ways, width }) => [mode, Array.from(ways, ({ id }) => id).join(), width]);
-  assert.deepEqual(strokes([tram, bus]), [['regional', '2', 3], ['tram', '3', 3], ['bus', '0', 5], ['tram', '1', 5]]);
-  // (where all are of one connection, or that has none on the map, as the way of one that is open)
-  assert.deepEqual(strokes([bus, tram, train, tram2]), [['regional', '2', 4], ['bus', '0', 4], ['tram', '1,3', 4]]);
-  assert.deepEqual(strokes([]), [['regional', '2', 4], ['bus', '0', 4], ['tram', '1,3', 4]]);
+  const strokes = (next) => Array.from(strokesOf(parts, { next }), ({ mode, ways }) => [mode, Array.from(ways, ({ id }) => id).join()]);
+  assert.deepEqual(strokes([tram, bus]), [['regional', '2'], ['tram', '3'], ['bus', '0'], ['tram', '1']]);
+  // (where all are of one connection, or that has none on the map)
+  assert.deepEqual(strokes([bus, tram, train, tram2]), [['regional', '2'], ['bus', '0'], ['tram', '1,3']]);
+  assert.deepEqual(strokes([]), [['regional', '2'], ['bus', '0'], ['tram', '1,3']]);
+  // (larger beside a board; the two of a kind are two strokes, also in the next frame, which has them kept: here a way has as many points as its number and two)
+  const ways = [bus, tram, train, tram2];
+  const onMap = { next: [tram, bus], size: 1.5, laidWays: ways, laid: { anchor: [49, 11], strand: (k) => Array(2 * (k + 2)).fill(k) } };
+  for (let frame = 0; frame < 2; frame++) drawStrands(parts, onMap, 12, () => [0, 0]);
+  assert.deepEqual(drawn, [...Array(2)].flatMap(() => [['grey', 6, 4], ['red', 6, 5], ['purple', 6, 2], ['red', 6, 3]]));
+  const code = withoutComments(read('app.js'));
+  assert.match(code, /const RIDE_PX = 4;/);
+  assert.match(code, /ctx\.globalAlpha = 0\.8;\s*ctx\.lineWidth = RIDE_PX;\s*ctx\.stroke\(\);/);
+});
+
+test('a vehicle that is still to come to where one gets on has a thin line from it to there (#438)', () => {
+  const { wayThere } = vm.runInNewContext(`${part('/** What has been drawn of the ways', '\n/** What lies on the map')}\n({ wayThere });`, { RIDE_PX: 4, COMING_PX: 2, COMING_EASE_PX: 40, comingRides: panel.comingRides, Map, Set });
+  // (from a by b into a street to c and back out of it by b to d, and on to where one gets on)
+  const [a, b, c, d, on] = [[49, 11], [49, 11.1], [49.1, 11.1], [49, 11.2], [49, 11.3]];
+  const before = { path: [a, b, b, c, c, b, b, d, d, on].flat(), calls: [[0, -600], [2, -480], [4, -360], [6, -240], [8, -120]] };
+  const there = (at, since) => { const way = wayThere(before, { lat: at[0], lon: at[1] }, since); return way && Array.from({ length: way.length / 2 }, (_, i) => [way[2 * i], way[2 * i + 1]]).filter((point, i, all) => !i || String(point) !== String(all[i - 1])); };
+  // (from where it is, though that is off its way a little)
+  assert.deepEqual(there([49.001, 11.05], -540), [[49.001, 11.05], b, c, b, d, on]);
+  // (in the street on its way in, and out: which one says the timetable)
+  assert.deepEqual(there([49.05, 11.1], -420), [[49.05, 11.1], c, b, d, on]);
+  assert.deepEqual(there([49.05, 11.1], -300), [[49.05, 11.1], b, d, on]);
+  assert.deepEqual(there([49, 11.25], -30), [[49, 11.25], on]);
+  // (where its delay has just changed: by where it is, as far as the stop before and after)
+  assert.deepEqual([there([49, 11.15], -300), there([49, 11.15], -100)], [[[49, 11.15], d, on], [[49, 11.15], d, on]]);
+  // (not begun yet, at the stop, and once it has left there)
+  assert.deepEqual(there(a, -660), [a, b, c, b, d, on]);
+  assert.deepEqual(there(on, -5), [on]);
+  assert.deepEqual([there(on, 0), there([49, 11.35], 60)], [null, null]);
+  // (round and round, as on a ring: not from the round before)
+  const ring = [[49, 11], [49.1, 11.1], [49, 11.2], [48.9, 11.1]];
+  const rounds = { path: [...ring, ...ring, ring[0]].flat(), calls: Array.from({ length: 8 }, (_, k) => [k, 60 * (k - 8)]) };
+  assert.deepEqual([-470, -230].map((since) => wayThere(rounds, { lat: 49.01, lon: 11.01 }, since).length / 2), [9, 5]);
+});
+
+test('which vehicles still come to where one gets on: of the connections of a list, or of an open one, each to the first stop it is taken from (#438)', async () => {
+  const ride = (trip, call) => ({ kind: 'ride', trip: `${trip}_20261116`, from: { call, dep: 1000 + call }, until: { call: call + 2 } });
+  const way = (id) => ({ mode: 'bus', path: [49, 10, 49, id], stops: [{ station: 'a', lat: 49, lon: 10 }, { station: 'y', lat: 49, lon: id }] });
+  // (each ride has a way of its own, and a way to it but where its trip begins there)
+  const page = listWithWays([], { askServer: async (url) => {
+    const lists = new URL(url, 'https://example.org/').searchParams.getAll('rides').map((one) => one.split(','));
+    const all = [...new Set(lists.flat())];
+    const calls = all.filter((one) => !one.includes('.0.'));
+    return { ok: true, json: async () => ({ ways: all.map((_, k) => way(11 + k)), before: calls.map((one) => ({ path: [one], calls: [] })), connections: lists.map((rides) => ({ rides: rides.map((one) => all.indexOf(one)), walks: Array(rides.length + 1).fill(null), before: rides.map((one) => (one.includes('.0.') ? null : calls.indexOf(one))) })) }) };
+  } });
+  page.show([{ legs: [ride('a', 0), ride('b', 7)] }, { legs: [ride('b', 4)] }, { legs: [ride('a', 3), { kind: 'walk' }, ride('c', 2)] }]);
+  await page.settled();
+  const { coming, ways } = page.selection.onMap;
+  // (b is taken from its call 4 before its call 7; a begins where the first of them gets on)
+  assert.deepEqual(Array.from(coming, ({ trip, dep, before, way: to }) => [trip, dep, before.path[0], ways.includes(to)]), [['b_20261116', 1004, 'b_20261116.4.6', true], ['c_20261116', 1002, 'c_20261116.2.4', true]]);
+  const { comingOf } = vm.runInNewContext(`${part('/** What has been drawn of the ways', '\n/** What lies on the map')}\n({ comingOf });`, { RIDE_PX: 4, COMING_PX: 2, COMING_EASE_PX: 40, comingRides: panel.comingRides, Map, Set });
+  assert.equal(comingOf(page.selection), coming);
+  // (an open one once its answer has come, which says it with each of its rides)
+  const legs = [{ kind: 'walk' }, { ...ride('d', 5), mode: 'tram' }, { ...ride('e', 0), mode: 'bus' }];
+  const open = { type: 'connection', data: { connection: { legs } } };
+  assert.equal(comingOf(open).length, 0);
+  open.data.rides = [{ before: { path: ['d'], calls: [] } }, { before: null }];
+  assert.deepEqual(Array.from(comingOf(open), ({ trip, dep, mode, before }) => [trip, dep, mode, before.path[0]]), [['d_20261116', 1005, 'tram', 'd']]);
+  assert.deepEqual([comingOf(null), comingOf({ type: 'trip', data: {} }), comingOf({ type: 'journeys' })].map((none) => none.length), [0, 0, 0]);
+});
+
+test('the thin line goes from where the vehicle is drawn over to the way as it lies beside others, under all of them, and only while the vehicle is on the map (#438)', () => {
+  const drawn = [];
+  const ctx = { save() {}, restore() {}, stroke({ at }) { drawn.push([ctx.strokeStyle, ctx.lineWidth, at]); } };
+  const Path2D = class { at = []; moveTo(...to) { this.at.push(to.map(Math.round)); } lineTo(...to) { this.at.push(to.map(Math.round)); } };
+  const vehicles = new Map([['a', { lat: 0, lon: 100, delay: 60 }], ['b', { lat: 0, lon: 50, delay: null }], ['new', { lat: null, lon: null }], ['away', { lat: 0, lon: 0 }]]);
+  const { drawComing } = vm.runInNewContext(`${part('/** What has been drawn of the ways', '\n/** What lies on the map')}\n({ drawComing });`, {
+    ctx, Path2D, state: { vehicles }, placeNow: (v) => (v === vehicles.get('away') ? null : v), colors: { mode: { bus: 'purple', tram: 'red' } }, metresPerPixel: () => 1, anchorOn: () => ({ x: 0, y: 0, turn: 0 }), RIDE_PX: 4, COMING_PX: 2, COMING_EASE_PX: 40, comingRides: panel.comingRides, Map, Set,
+  });
+  const project = (lat, lon) => [lon, lat];
+  const before = { path: [0, 0, 0, 180, 0, 200], calls: [[0, -100]] };
+  const [bus, tram] = [{ mode: 'bus' }, { mode: 'tram' }];
+  const coming = [['a', bus], ['b', tram], ['new', bus], ['away', bus], ['none', bus]].map(([trip, way]) => ({ trip, dep: 1000, before, mode: way.mode, way }));
+  // (the way of the bus lies ten pixels beside its street, that of the tram on it: the line goes over to it in the last forty)
+  const onMap = { coming, size: 2, laidWays: [bus, tram], laid: { anchor: [49, 11], strand: (k) => (k ? [200, 0, 300, 0] : [200, 10, 300, 10]) } };
+  drawComing({ type: 'journeys', onMap }, 12, project, 1030);
+  assert.deepEqual(drawn.splice(0), [['purple', 4, [[100, 0], [180, 5], [200, 10]]], ['red', 4, []]].slice(0, 1));
+  // (where the lines lie on each other that of the first connection is on top; that of the tram has left by now without a delay, that of the bus is a minute late)
+  drawComing({ type: 'journeys', onMap }, 12, project, 990);
+  assert.deepEqual(drawn.splice(0).map(([color, , at]) => [color, at[0]]), [['red', [50, 0]], ['purple', [100, 0]]]);
+  // (where others share its street it lies beside them all along, as laid out: from the vehicle on, here 80 m before the third point of the way, whose strand begins at the second)
+  const beside = Object.assign([110, 7, 130, 7, 170, 7, 200, 10], { along: [0, 20, 60, 90] });
+  const laid = { anchor: [49, 11], coming: [{ first: 1, lengths: [0, 90] }], strand: (k) => (k === 2 ? beside : [200, 10, 300, 10]) };
+  const street = { path: [0, 0, 0, 110, 0, 200], calls: [[0, -100]] };
+  const lying = (lon) => {
+    vehicles.set('a', { lat: 0, lon, delay: 0 });
+    drawComing({ type: 'journeys', onMap: { coming: [{ ...coming[0], before: street }], size: 1, laidWays: [bus, tram], laidComing: [street], laid } }, 12, project, 960);
+    return drawn.splice(0)[0][2];
+  };
+  assert.deepEqual(lying(120), [[120, 0], [130, 7], [170, 7], [200, 10]]);
+  // (before its strand begins as it is)
+  assert.deepEqual(lying(50), [[50, 0], [110, 7], [130, 7], [170, 7], [200, 10]]);
+  vehicles.set('a', { lat: 0, lon: 100, delay: 60 });
+  // (with one connection open, or before the ways are laid out, on its street and as wide as beside a list)
+  const legs = [{ kind: 'ride', trip: 'a', mode: 'bus', from: { call: 1, dep: 1000 } }];
+  drawComing({ type: 'connection', data: { connection: { legs }, rides: [{ before }] } }, 12, project, 1030);
+  assert.deepEqual(drawn.splice(0), [['purple', 2, [[100, 0], [180, 0], [200, 0]]]]);
+  const code = withoutComments(read('app.js'));
+  assert.match(code, /const COMING_PX = 2;/);
+  assert.match(code, /drawComing\(selection, zoom, project, time\);\s*if \(strands && route\) drawStrands\(/);
+  assert.match(code, /const target = placeNow\(v, time\);\s*if \(!target\) continue;/);
+});
+
+test('the map is put on what one rides and walks, from the start to the goal, and not on where the vehicles come from (#438)', () => {
+  const from = { lat: 49, lon: 10 }, to = { lat: 49, lon: 12 };
+  const far = { path: [40, 1, 49, 10.5], calls: [[0, -600]] };
+  const ride = { path: [49, 10.5, 49, 11.5], stops: [{ lat: 49, lon: 10.5 }, { lat: 49, lon: 11.5 }] };
+  const whole = panel.wholeWay({ from, to, connection: { legs: [{ kind: 'walk' }, { kind: 'ride' }] }, rides: [{ ...ride, before: far }] });
+  assert.ok(!whole.includes(40) && whole.includes(11.5));
+  const shown = panel.waysShown({ from: { id: 'a', ...from }, to: { id: 'z', ...to } }, [{ legs: [{ kind: 'ride', trip: 't_20261116', line: '1', mode: 'bus', from: { call: 4, station: 'b' }, until: { call: 5, station: 'c' } }] }], () => ({ rides: [{ mode: 'bus', ...ride }], walks: [null, null], before: [far] }));
+  assert.ok(!panel.wholeList({ from, to }, shown).includes(40));
+});
+
+test('a vehicle one has got off stands out no longer, nor has it the ring (#438)', () => {
+  const page = { time: 0 };
+  const { chosenTrips, standingOut } = vm.runInNewContext(`${part('const gotOff = ', '\n\n/**')}\n${part('const chosenTrips = ', '\n\n/**')}\n${part('function standingOut(', '\n/**')}\n({ chosenTrips, standingOut });`, { tripsAsked: panel.tripsAsked, now: () => page.time, GONE_S: 30, Set });
+  const legs = [{ kind: 'ride', until: { arr: 1000, arrDelay: 60 } }, { kind: 'walk' }, { kind: 'ride', until: { arr: 2000, arrDelay: null } }];
+  const selection = { type: 'connection', id: 'a_20261116.0.2,b_20261116.3.5', data: { connection: { legs } }, along: [{ id: 'a_20261116', from: 0, until: 1060 }, { id: 'other', from: 0, until: 5000 }] };
+  const at = (time) => { page.time = time; return [Array.from(chosenTrips(selection)), [...standingOut(selection, time)].toSorted()]; };
+  const [a, b] = ['a_20261116', 'b_20261116'];
+  assert.deepEqual(at(1080), [[a, b], [a, b, 'other']]);
+  assert.deepEqual(at(1100), [[b], [b, 'other']]);
+  assert.deepEqual(at(2040), [[], ['other']]);
+  // (until its answer has come nothing is known of that)
+  assert.deepEqual(Array.from(chosenTrips({ type: 'connection', id: selection.id })), [a, b]);
 });
 
 test('the name of a line on the map opens the next connection with it, over the faded vehicles and under the others; on a board, where the rows are not tapped, nothing (#438)', () => {
@@ -1035,7 +1175,7 @@ function listWithWays(connections, more = {}) {
   const context = {
     MODES, URLSearchParams, Map, Set, Date: { now: () => page.time }, state: { selection, pace: 5, board: null }, waysShown: panel.waysShown, ridesAsked: panel.ridesAsked, tripsAsked: panel.tripsAsked, placeAsked,
     fromHere: ({ data }) => data, pickedQuery: () => JSON.stringify(selection.onMap?.trips), pickedChanged: (before) => { if (before !== context.pickedQuery()) page.polls += 1; }, askDraw: () => { page.drawn += 1; }, fitList: () => { page.fits += 1; }, connectionsShown: ({ connections = [] }) => connections, now: () => 0, heldShown: (one) => Boolean(one.failing), boardSize: () => 1, console: { warn() {} },
-    startStrands: async () => { page.scripts = (page.scripts ?? 0) + 1; if (!page.noScript) context.setLayOut((ways) => { page.laid += 1; return { ways }; }); },
+    startStrands: async () => { page.scripts = (page.scripts ?? 0) + 1; if (!page.noScript) context.setLayOut((ways, order, coming) => { page.laid += 1; return { ways, coming }; }); },
     askServer: async (url) => {
       const { searchParams } = new URL(url, 'https://example.org/');
       const rides = searchParams.getAll('rides');
@@ -1051,7 +1191,7 @@ function listWithWays(connections, more = {}) {
   context.setLayOut = run.setLayOut;
   return Object.assign(page, { selection, context, waysKept: run.waysKept, show: (list = connections) => run.showWays(selection, list), settled: () => new Promise((done) => setTimeout(done, 5)) });
 }
-const ridden = (trip) => ({ legs: [{ kind: 'ride', trip: `${trip}_20261116`, from: { call: 0 }, until: { call: 2 } }, { kind: 'walk' }] });
+const ridden = (trip) => ({ legs: [{ kind: 'ride', mode: 'bus', trip: `${trip}_20261116`, from: { call: 0 }, until: { call: 2 } }, { kind: 'walk' }] });
 
 test('the ways of the connections of a list are asked for once, eight at a time, and only those the page has not had (#438)', async () => {
   const list = Array.from({ length: 10 }, (_, k) => ridden(`t${k}`));
@@ -1134,11 +1274,21 @@ test('the ways of a list are laid out again only where they are others, not wher
   assert.equal(ids(), '12,13');
   // (once without the way that has gone, and once with the one that has come)
   assert.equal(page.laid, 3);
+  // (with those that vehicles still have to come, each once; not again as one of them has come)
+  const [x, y] = [{ path: ['x'], calls: [] }, { path: ['y'], calls: [] }];
+  const kept = [...page.waysKept.values()];
+  kept.forEach(({ way: one }, k) => { one.before = [[x], [y], [y]][k]; });
+  page.show([a, b, c]);
+  assert.deepEqual([page.laid, page.selection.onMap.laidComing.map(({ path }) => path[0]).join(), page.selection.onMap.laid.coming.map(({ mode, path }) => `${mode} ${path}`).join()], [4, 'x,y', 'bus x,bus y']);
+  kept[0].way.before = [null];
+  page.show([a, b, c]);
+  assert.deepEqual([page.laid, page.selection.onMap.coming.length], [4, 2]);
   // (the points of each are those of its own place in what was laid out)
   const pointsAt = vm.runInNewContext(`${part('/** What has been drawn of the ways', '\n/**\n * The strokes')}\npointsAt;`, { metresPerPixel: () => 1, Map });
   const [one, other] = [{}, {}];
   const onMap = { ways: [other, one], laidWays: [one, other], laid: { anchor: [49, 10], strand: (k) => [k] } };
   assert.deepEqual([pointsAt(onMap, one, 9)[0], pointsAt(onMap, other, 9)[0]], [0, 1]);
+  assert.equal(pointsAt({ ...onMap, strands: undefined, laidComing: [x, y] }, y, 9)[0], 3);
 });
 
 test('the ways are asked for as soon as the list has its answer after a connection lost, and the script that lays them out again after it did not come (#438)', async () => {
@@ -1227,7 +1377,7 @@ test('beside an open connection the map fades all vehicles but those it rides wi
   assert.equal(standingOut({ type: 'line', ids }, 0), ids);
   assert.deepEqual([standingOut(null, 0), standingOut({ type: 'trip' }, 0), standingOut({ type: 'connection' }, 0)], [null, null, null]);
   // (of a list the vehicles of all its connections, #438, once it has some; the ring is for those of the next one alone)
-  const { list, chosen } = vm.runInNewContext(`${part('const chosenTrips = ', '\n\n/**')}\n${part('function standingOut(', '\n/**')}\n({ list: standingOut, chosen: chosenTrips });`, { tripsAsked: panel.tripsAsked });
+  const { list, chosen } = vm.runInNewContext(`${part('const gotOff = ', '\n\n/**')}\n${part('const chosenTrips = ', '\n\n/**')}\n${part('function standingOut(', '\n/**')}\n({ list: standingOut, chosen: chosenTrips });`, { tripsAsked: panel.tripsAsked });
   const trips = [['a', 'b'], ['a', 'c']];
   assert.deepEqual([[...list({ type: 'journeys', onMap: { trips } }, 0)], [...chosen({ type: 'journeys', onMap: { trips } })]], [['a', 'b', 'c'], ['a', 'b']]);
   assert.deepEqual([list({ type: 'journeys', onMap: { trips: [] } }, 0), list({ type: 'journeys' }, 0), [...chosen({ type: 'journeys' })]], [null, null, []]);
@@ -2544,7 +2694,7 @@ test('the map\'s answer that brings realtime data asks for the open details at o
 
 test('without a connection, a vehicle whose known way has ended leaves the map and a line, and an open line keeps its vehicles by its stops', () => {
   const app = withoutComments(read('app.js'));
-  assert.match(app, /const beyond = !state\.online && time > v\.knots\[v\.knots\.length - 3\];\s*const target = beyond \? openPlace\(v\.id, time\) : positionAt\(v\.knots, time\);\s*if \(!target\) continue;/);
+  assert.match(app, /const placeNow = \(v, time\) => \(beyondKnown\(v, time\) \? openPlace\(v\.id, time\) : positionAt\(v\.knots, time\)\);\s*const beyondKnown = \(v, time\) => !state\.online && time > v\.knots\[v\.knots\.length - 3\];[\s\S]*?const target = placeNow\(v, time\);\s*if \(!target\) continue;/);
   assert.match(app, /const ended = node\.dataset\.track !== undefined && at > track\[track\.length - 3\];\s*if \(ended && node === document\.activeElement\) panel\.focus\(\{ preventScroll: true \}\);\s*node\.hidden = ended;/);
   assert.match(app, /\} else if \(selection\.type === 'line'\) \{/);
   // drawn anew when a day begins, or the service day of what is shown ends (#375); the screen reader's line not left with an

@@ -112,15 +112,25 @@ export function connectionOf(timetable, realtime, rides, { from, to, pace }) {
  * @param connections their rides, as connectionOf() takes them
  * @param asked { from, to, pace } as it takes them
  * @param walkWays WalkWays (walks.js)
- * @returns { ways: [{ mode, path, stops }], connections } – the kind of a
- *   ride, its way [lat, lon, …] and the places where one gets on and off; and
- *   for each connection which of the ways its rides are, and the ways of its
- *   walks: before each ride, and after the last, null for none. Null for a
- *   connection the timetable does not have.
+ * @returns { ways: [{ mode, path, stops }], before, connections } – the kind of a
+ *   ride, its way [lat, lon, …] and the places where one gets on and off; how
+ *   the vehicles get to where one gets on (Timetable.wayTo); and for each
+ *   connection which of the ways its rides are, the ways of its walks: before
+ *   each ride, and after the last, null for none, and which of `before` is
+ *   that of each ride, null where its trip begins there. Null for a connection
+ *   the timetable does not have.
  */
 export function waysOf(timetable, connections, asked, walkWays) {
   const ways = [];
+  const before = [];
   const known = new Map(); // a way as text → its index
+  const beforeOf = ({ t, board }) => {
+    const way = timetable.wayTo(t, board);
+    if (!way) return null;
+    const key = JSON.stringify(way);
+    if (!known.has(key)) known.set(key, before.push(way) - 1);
+    return known.get(key);
+  };
   const wayOf = ({ t, date, board, alight }) => {
     const { path, stops } = timetable.ride(t, date, board, alight, null);
     const { mode } = timetable.lines[timetable.tripLine[t]];
@@ -138,9 +148,10 @@ export function waysOf(timetable, connections, asked, walkWays) {
         if (connection.legs[k].ride) ridden += 1;
         else walks[ridden] = path;
       });
-      return { rides: rides.map(wayOf), walks };
+      return { rides: rides.map(wayOf), walks, before: rides.map(beforeOf) };
     }),
     ways,
+    before,
   };
 }
 

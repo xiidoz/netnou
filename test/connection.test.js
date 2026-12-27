@@ -90,7 +90,24 @@ test('of several connections each way is once, and each walk beside the ride it 
   assert.deepEqual(ways[0].stops, [{ station: 'A', lat: 49.4, lon: 11 }, { station: 'B', lat: 49.42, lon: 11 }]);
   // (a place for the walk before each ride and for the one after the last: here none)
   const walks = [[timetable.metresBetween(from, timetable.stopIndex.get('A'))], [timetable.metresBetween(timetable.stopIndex.get('B'), timetable.stopIndex.get('Z'))], null];
-  assert.deepEqual(connections, [{ rides: [0, 1], walks }, { rides: [0, 1], walks }, null, { rides: [2, 1], walks }]);
+  assert.deepEqual(connections, [{ rides: [0, 1], walks, before: [null, null] }, { rides: [0, 1], walks, before: [null, null] }, null, { rides: [2, 1], walks, before: [null, null] }]);
+});
+
+test('with the ways comes how a vehicle gets to where one gets on, once for all trips that run there alike (#438)', async () => {
+  const timetable = await network({
+    stops: { A: 49.40, B: 49.42, C: 49.44, D: 49.46 },
+    trips: [['4', 'a1', ['A 08:00', 'B 08:10/08:11', 'C 08:19/08:20', 'D 08:30']], ['4', 'a2', ['A 08:20', 'B 08:30/08:31', 'C 08:39/08:40', 'D 08:50']], ['4', 'slow', ['A 09:00', 'B 09:15', 'C 09:30', 'D 09:40']]],
+  });
+  const [from, to] = ['C', 'D'].map((id) => timetable.stopIndex.get(id));
+  const { ways, before, connections } = waysOf(timetable, ['a1', 'a2', 'slow'].map((trip) => [ride(timetable, trip, 2, 3)]), { from, to, pace: 5 }, { way: () => null });
+  const path = [49.4, 11, 49.42, 11, 49.42, 11, 49.44, 11];
+  // (of each stop before, which point of the way it is, and how long before it leaves there it leaves here, by the timetable)
+  assert.deepEqual(before, [{ path, calls: [[0, -1200], [2, -540]] }, { path, calls: [[0, -1800], [2, -900]] }]);
+  assert.deepEqual(connections.map((one) => one.before), [[0], [0], [1]]);
+  assert.equal(ways.length, 1);
+  // (none where it begins there)
+  const t = timetable.tripIndex.get('a1');
+  assert.deepEqual([timetable.wayTo(t, 0), timetable.wayTo(t, 1)], [null, { path: path.slice(0, 4), calls: [[0, -660]] }]);
 });
 
 test('a connection stays the one it is when its first ride gets later than the next one leaves: the minutes to change go below none', async () => {

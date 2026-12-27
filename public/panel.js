@@ -1320,6 +1320,22 @@ export function wholeWay({ from, to, place, connection, rides }) {
 }
 
 /**
+ * The rides whose vehicles come from elsewhere to where one gets on, for the
+ * map (#438): a trip that several connections take once, to the first stop
+ * it is taken from, as from there on it is on a way one rides.
+ * @param rides [{ leg, before, way }]: each as api/journeys has it, how its vehicle gets there as api/ways has it, none where its
+ *   trip begins there, and the way of the ride on the map
+ * @returns [{ trip, call, dep, mode, before, way }], `dep` by the timetable
+ */
+export function comingRides(rides) {
+  const first = new Map(); // (by their trips)
+  for (const { leg: { trip, mode, from: { call, dep } }, before, way } of rides) {
+    if (!(first.get(trip)?.call <= call)) first.set(trip, { trip, call, dep, mode, before, way });
+  }
+  return [...first.values()].filter(({ before }) => before);
+}
+
+/**
  * The ways of all connections a list shows, for the map (#438): a ride that
  * several take is there once, and so is a walk. The walk from where the rider
  * is (fromPlace) begins at that place; the one from home (fromHome) is not
@@ -1331,13 +1347,14 @@ export function wholeWay({ from, to, place, connection, rides }) {
  * @param all the whole list, whose names in two kinds are those the badges of its rows say the kind of
  * @returns { ways, next, changes: [{ station, name, mode, lat, lon }], lines, walks: [{ points, from, to }], missing } – the
  *   ways of the rides, in the order of the list, and those of the first
- *   connection; the stops where one gets on, changes and gets off with that, but for the two ends of the list; its lines, each with its kind, what its badge says of that, its ways, and
+ *   connection; the rides whose vehicles come from elsewhere (comingRides); the stops where one gets on, changes and gets off with that, but for the two ends of the list; its lines, each with its kind, what its badge says of that, its ways, and
  *   of each of these the first connection that takes it there, { line, mode, both, ways, connections }; the
  *   walks, with the stop of the list one begins or ends at; and the rides of
  *   the connections to be asked for
  */
 export function waysShown({ from, to, place }, connections, known, all = connections) {
   const ways = new Set();
+  const taken = [];
   const lines = new Map(); // (by kind and name)
   const inTwo = namesInTwo(all);
   const walks = new Map(); // (by their points)
@@ -1364,6 +1381,7 @@ export function waysShown({ from, to, place }, connections, known, all = connect
           }
         }
         ways.add(way.rides[ridden]);
+        taken.push({ leg: legs[k], before: way.before?.[ridden], way: way.rides[ridden] });
         const name = `${mode} ${line}`;
         if (!lines.has(name)) lines.set(name, { line, mode, both: Boolean(two) || inTwo.has(line), takers: new Map() });
         const { takers } = lines.get(name);
@@ -1378,7 +1396,7 @@ export function waysShown({ from, to, place }, connections, known, all = connect
       walks.set(JSON.stringify(points), { points, ...(begins && !own ? { from } : {}), ...(ends ? { to } : {}) });
     });
   }
-  return { ways: [...ways], next, changes: [...changes.values()], lines: [...lines.values()].map(({ takers, ...line }) => ({ ...line, ways: [...takers.keys()], connections: [...takers.values()] })), walks: [...walks.values()], missing };
+  return { ways: [...ways], next, coming: comingRides(taken), changes: [...changes.values()], lines: [...lines.values()].map(({ takers, ...line }) => ({ ...line, ways: [...takers.keys()], connections: [...takers.values()] })), walks: [...walks.values()], missing };
 }
 
 /**

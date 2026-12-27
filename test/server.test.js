@@ -684,7 +684,12 @@ test('a connection is asked for by its rides, and has an address (#430)', async 
   // (as the list has it, with the two ends, and each ride's stops and way as the details of its trip have them)
   assert.deepEqual([json.connection, json.from, json.to, json.list], [first, list.from, list.to, list.path]);
   const trip = (await get(`/api/trip?id=${leg.trip}`)).json;
-  assert.deepEqual(json.rides, [{ trip: leg.trip, realtime: trip.realtime, cancelled: false, path: [49.4, 11, 49.5, 11], stops: trip.stops.slice(leg.from.call, leg.until.call + 1) }]);
+  const [{ before, ...ridden }] = json.rides;
+  assert.deepEqual([json.rides.length, ridden], [1, { trip: leg.trip, realtime: trip.realtime, cancelled: false, path: [49.4, 11, 49.5, 11], stops: trip.stops.slice(leg.from.call, leg.until.call + 1) }]);
+  // (and how its vehicle gets to where one gets on, from half an hour to half an hour of its way there and back, until it has left there, #438)
+  assert.deepEqual(before?.calls ?? [], Array.from({ length: leg.from.call }, (_, call) => [2 * call, 1800 * (call - leg.from.call)]));
+  const dayBefore = new Date(Date.parse(`${leg.trip.slice(-8, -4)}-${leg.trip.slice(-4, -2)}-${leg.trip.slice(-2)}`) - 2 * 86_400_000).toISOString().slice(0, 10).replaceAll('-', '');
+  assert.deepEqual((await get(`/api/connection?rides=T1_${dayBefore}.2.3&from=A&to=B`)).json.rides.map((one) => one.before), [null]);
   assert.ok(json.now >= now);
   // (and the vehicles of the lines of its rides, whatever trip they run, with the time they are on the stretch one rides: the page fades all others)
   const { vehicles } = (await get('/api/vehicles')).json;
@@ -754,8 +759,14 @@ test('the ways of several connections come in one answer, for a map that shows t
   const { status, json } = await ask([rides[0], `nope_${today}.0.1`, rides[1]]);
   assert.equal(status, 200);
   // (the way as one open connection has it, once; what the timetable does not have is none)
-  const { rides: [{ path, stops }], connection: { legs: [{ mode }] } } = (await get(`/api/connection?rides=${rides[0]}&from=A&to=B`)).json;
-  assert.deepEqual(json, { ways: [{ mode, path, stops: [stops[0], stops.at(-1)].map(({ station, lat, lon }) => ({ station, lat, lon })) }], connections: [{ rides: [0], walks: [null, null] }, null, { rides: [0], walks: [null, null] }] });
+  const open = await Promise.all([rides[0], rides[1]].map(async (one) => (await get(`/api/connection?rides=${one}&from=A&to=B`)).json));
+  const { rides: [{ path, stops }], connection: { legs: [{ mode }] } } = open[0];
+  // (and as that has it, how its vehicle gets to where one gets on; not where it begins there, as at midnight)
+  const ways = open.map((one) => one.rides[0].before);
+  const before = ways.filter(Boolean);
+  for (const way of before) assert.deepEqual(way.path.slice(-2), path.slice(0, 2));
+  assert.ok(before.length);
+  assert.deepEqual(json, { ways: [{ mode, path, stops: [stops[0], stops.at(-1)].map(({ station, lat, lon }) => ({ station, lat, lon })) }], before, connections: [{ rides: [0], walks: [null, null], before: [ways[0] && 0] }, null, { rides: [0], walks: [null, null], before: [ways[1] && before.length - 1] }] });
 
   for (const list of [[], [''], ['x'], [rides[0], 'x'], Array(9).fill(rides[0])]) {
     const wrong = await ask(list);
