@@ -771,12 +771,12 @@ const boardRow = (one, more, drawn) => boardOf(journeysBoard(answer([one].flat()
 test('a row of the board: the way, the times with how long it takes, in how many minutes it leaves, and below in small print the changes and what is to be known of it', () => {
   assert.deepEqual(boardRow(BUS_THEN_S1), {
     way: ['Bus 10', '1 min', 'S1+8⚠'], between: ['1 min'], times: '13:47 – 14:15', long: '28 min · 1 change', minutes: '⚠in 10 min',
-    small: '1 change · you only make it because of the delay', first: null, plan: null, why: 'you only make it because of the delay',
+    small: '1 change\u00a0· you only make it because of the delay', first: null, plan: null, why: 'you only make it because of the delay',
   });
   // (with a walk to another stop first: when the walk begins, from where and when the train leaves, and when to go)
   assert.deepEqual(boardRow(WALK_THEN_S1), {
     way: ['10 min', 'S1'], between: [], times: '13:52 – 14:26', long: '34 min · direct', minutes: 'leave in 15 min',
-    small: 'from Ab 14:02 · direct', first: 'from Ab 14:02', plan: null, why: null,
+    small: 'from Ab 14:02\u00a0· direct', first: 'from Ab 14:02', plan: null, why: null,
   });
   assert.deepEqual(boardRow(DIRECT), { way: ['RE 29?'], between: [], times: '14:10 – 14:25', long: '15 min · direct', minutes: 'in 33 min', small: 'direct', first: null, plan: null, why: null });
 });
@@ -792,11 +792,11 @@ test('a row of the board is said as one sentence, and what is seen is not: it is
 
 test('a train five minutes late or more has its planned time: beside the stop it leaves from, or by itself', () => {
   const late = (minutes, ...before) => boardRow(connection(...before, ride('S1', 'suburban', '14:02', '14:26', { late: minutes })));
-  assert.deepEqual([late(8).small, late(8).plan], ['direct · planned 14:02', 'planned 14:02']);
+  assert.deepEqual([late(8).small, late(8).plan], ['direct\u00a0· planned 14:02', 'planned 14:02']);
   // (on a narrow board, whose times stand below the way, after how long it takes)
   assert.deepEqual([late(8).long, late(8, walk(10)).long], ['24 min · direct · planned 14:02', '34 min · direct']);
   assert.deepEqual([late(5).plan, late(4).plan, late(-2).plan, late(null).plan], ['planned 14:02', null, null, null]);
-  assert.deepEqual([late(8, walk(10)).small, late(8, walk(10)).first, late(8, walk(10)).plan], ['from Ab 14:10 (planned 14:02) · direct', 'from Ab 14:10 (planned 14:02)', ' (planned 14:02)']);
+  assert.deepEqual([late(8, walk(10)).small, late(8, walk(10)).first, late(8, walk(10)).plan], ['from Ab 14:10 (planned 14:02)\u00a0· direct', 'from Ab 14:10 (planned 14:02)', ' (planned 14:02)']);
 });
 
 test('beyond an hour a board says in hours and minutes how long it still is, in every language', async () => {
@@ -815,8 +815,8 @@ test('beyond an hour a board says in hours and minutes how long it still is, in 
 
 test('the head of the board: where to, from where, and the walk to the stop where the list starts at the rider', () => {
   const head = (more, drawn) => journeysBoardHead(answer([], more), drawing(drawn));
-  assert.equal(html(head()), '<div class="panel-head board-head journeys"><h2>To Erlangen</h2><p class="sub">from Nürnberg Plärrer</p></div>');
-  assert.equal(html(head({ to: { name: 'Rathaus', town: 'Fürth' }, home: 0 })), '<div class="panel-head board-head journeys"><h2>To Rathaus, Fürth</h2><p class="sub">from Nürnberg Plärrer</p></div>');
+  assert.equal(html(head()), '<div class="panel-head board-head journeys"><div class="title-line"><h2>To Erlangen</h2><p class="sub">from Nürnberg Plärrer</p></div></div>');
+  assert.equal(html(head({ to: { name: 'Rathaus', town: 'Fürth' }, home: 0 })), '<div class="panel-head board-head journeys"><div class="title-line"><h2>To Rathaus, Fürth</h2><p class="sub">from Nürnberg Plärrer</p></div></div>');
   assert.equal(textOf(head({ home: 9 })), 'To Erlangenfrom Nürnberg Plärrer · 9 min walk');
   assert.equal(saidOf(head({ home: 9 })), 'from Nürnberg Plärrer, 9 minutes\' walk');
   assert.ok(html(journeysBoardHead(answer([]), drawing(), { tag: 'p', attrs: { class: 'board-clock' }, children: ['13:37'] })).endsWith('<p class="board-clock">13:37</p></div>'));

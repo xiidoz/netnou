@@ -96,7 +96,8 @@ export function displayQuery({ fixed, language, board = null, stops = [], lines 
 }
 
 // The board of a stop (#81): its details enlarged, beside the map or below
-// it. Where one is open, the address of the stop says so, also on the page
+// it; and that of the connections from a stop to another (#438), which has
+// neither further stops nor lines. Where one is open, the address says so, also on the page
 // with its controls, so that it opens the same again:
 //   board=<share>   the share of the screen the board takes, in percent;
 //                   100 is all of it, without the map
@@ -108,6 +109,9 @@ export const BOARD_MAX = 75;
 export const BOARD_SHARE = 50;
 // (from this share on, a board is taken to be asked for all of the screen)
 const ALONE_FROM = 90;
+
+/** Whether details of this kind (`type` of state.selection in app.js) can be a board: a stop, and the connections from one to another. */
+export const canBeBoard = (type) => type === 'station' || type === 'journeys';
 
 /** The share a board takes, in percent, of one that is asked for: 100 for all of the screen. */
 export function boardShare(asked) {
@@ -137,6 +141,17 @@ export function boardQuery(search, share, stops = [], lines = []) {
   if (share !== null) kept.push(`board=${share}`, ...stopsQuery(stops));
   if (lines.length) kept.push(`lines=${choiceValue(lines)}`);
   return kept.length ? `?${kept.join('&')}` : '';
+}
+
+/**
+ * The query of an address with what of it the thing it names can have: a stop
+ * its board, the further stops on it and the lines chosen; connections their
+ * board alone; anything else none of these.
+ * @param type what the address names, as api/address says it
+ */
+export function queryOf(type, search) {
+  if (type === 'stop') return search;
+  return boardQuery(search, type === 'journeys' ? readBoard(search) : null);
 }
 
 // A board shows up to BOARD_STOPS stops (#163): the one the address is of,

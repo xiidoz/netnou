@@ -1050,10 +1050,12 @@ export function journeysBoardHead({ from, to, home }, context, ...more) {
   const { t, lang } = context;
   const said = ({ name, town }) => (townToShow(name, town) ? t('address.stopWithTown', { stop: name, town: townToShow(name, town) }) : name);
   const start = t('board.from', { stop: said(from) });
-  return h('div', { class: 'panel-head board-head journeys' }, h('h2', {}, t('journeys.to', { stop: said(to) })),
-    h('p', { class: 'sub' }, home > 0
-      ? [h('span', { 'aria-hidden': 'true' }, `${start} · `, h('span', { class: 'walk' }, t('walk.minutes', { count: home }))), h('span', { class: 'spoken' }, [start, t('walk.said', { count: home })].join(commaOf(lang)))]
-      : start),
+  // (the two in one line where there is room: on a wall, style.css)
+  return h('div', { class: 'panel-head board-head journeys' },
+    h('div', { class: 'title-line' }, h('h2', {}, t('journeys.to', { stop: said(to) })),
+      h('p', { class: 'sub' }, home > 0
+        ? [h('span', { 'aria-hidden': 'true' }, `${start} · `, h('span', { class: 'walk' }, t('walk.minutes', { count: home }))), h('span', { class: 'spoken' }, [start, t('walk.said', { count: home })].join(commaOf(lang)))]
+        : start)),
     ...more);
 }
 
@@ -1088,7 +1090,7 @@ function boardConnection(connection, data, context) {
     h('span', { class: 'times', 'aria-hidden': 'true' }, times),
     h('span', { class: 'long', 'aria-hidden': 'true' }, long, h('span', { class: 'beside' }, ` · ${changes}`, planned && !board ? h('span', { class: 'plan' }, ` · ${planned}`) : null)),
     h('span', { class: when.kind ? `minutes ${when.kind}` : 'minutes', 'aria-hidden': 'true' }, late.size ? iconOf(mdiAlert, { class: 'icon sign' }) : null, when.shown),
-    h('span', { class: 'small', 'aria-hidden': 'true' }, small.flatMap((part, k) => (k ? [h('span', { class: 'dot' }, ' · '), part] : [part]))),
+    h('span', { class: 'small', 'aria-hidden': 'true' }, small.flatMap((part, k) => (k ? [h('span', { class: 'dot' }, '\u00a0· '), part] : [part]))),
     h('span', { class: 'spoken' }, sentence));
 }
 

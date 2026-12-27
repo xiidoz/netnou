@@ -866,7 +866,7 @@ test('while the server has too many questions for connections, the page asks aga
 test('what a search for connections comes to is heard, once: that it takes a while, the first of them, that there are none (#430)', () => {
   const app = withoutComments(read('app.js'));
   // (where there is only the walk to there, that and that there are none)
-  assert.match(app, /const heard = \['\.row\.journey > \.spoken', '\.panel-empty\.none'\]\.map\(\(part\) => panelBody\.querySelector\(part\)\?\.textContent\)\.filter\(Boolean\)\.join\(' '\);/);
+  assert.match(app, /const heard = \[':is\(\.row\.journey, \.conn\) > \.spoken', '\.panel-empty\.none'\]\.map\(\(part\) => panelBody\.querySelector\(part\)\?\.textContent\)\.filter\(Boolean\)\.join\(' '\);/);
   // (before it, where the list is in place of a shared one that has run, that; and that the nearest stop is further than their longest walk, #449)
   // (the first the visitor can reach from where they are, once it is there: the next ones may all leave before)
   assert.match(app, /if \(first \|\| \(selection\.unheard && heard\)\) say\(\[\.\.\.\['\.ran', '\.farther'\]\.map\(\(line\) => panelHead\.querySelector\(line\)\?\.textContent\), heard\]\.filter\(Boolean\)\.join\(' '\)\);\s*selection\.unheard = !heard;/);
@@ -3497,4 +3497,60 @@ test('the cone is drawn anew only where it shows', () => {
   page.tell('movestart', { originalEvent: {} });
   page.centre = [12, 49];
   assert.equal(draws(0), 0);
+});
+
+// ---------- the connections as a board (#438) ----------
+
+test('the connections to a stop have the button of the board as a stop has, and one of them that is open has not (#438)', () => {
+  const app = withoutComments(read('app.js'));
+  // (wherever the buttons of the details are shown: with their first answer, and as the page holds them)
+  assert.match(app, /if \(first && ofJourney\(selection\)\) \{\s*showAddress\([^;]*\);\s*shareable\(true, canBeBoard\(selection\.type\)\);/);
+  assert.match(app, /shareable\(true, canBeBoard\(type\)\);\s*markLost\(\);/);
+  // opened from its address it keeps the board it has there, and the map shows both its ends
+  assert.match(app, /const search = queryOf\(found\.type, location\.search\);/);
+  assert.match(app, /if \(found\.type === 'journeys'\) \{\s*const board = readBoard\(location\.search\);\s*const kept = loaded && state\.viewAsked;\s*if \(board !== state\.board\) setBoard\(board\);\s*if \(board !== null && !kept\) showBoardPlaces\(\[found\.from, found\.to\]\);/);
+  // opened from the page it is small, also where the board of the stop it is opened from is open
+  assert.match(app, /if \(state\.board !== null && !\(type === 'station' \|\| \(type === 'journeys' && more\.addressed\)\)\) setBoard\(null, false\);/);
+  // made a board, it brings both ends into view
+  assert.match(app, /if \(share !== null && state\.selection\?\.type === 'journeys' && at\) showBoardPlaces\(\[at\.from, at\.to\]\);/);
+});
+
+test('while the connections of a board load, are too many to search for or do not come, its head stays and the word stands alone, without a button (#438)', () => {
+  const app = withoutComments(read('app.js'));
+  assert.match(app, /if \(type === 'journeys' && state\.board !== null\) return journeysBoardHeadNow\(\{ from: start, to: goal,[^}]*\}\);/);
+  for (const [name, text] of [['waitForList', "''"], ['showBusy', 'text, '], ['lostLoad', "t\\('panel\\.loadFailed'\\)"]]) {
+    const body = new RegExp(`function ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n\\}`).exec(app)[0];
+    assert.match(body, new RegExp(`boardMessage\\(${text}`), name);
+  }
+});
+
+test('the rows of a board of connections: narrow, the times stand below the way; too long, the walks between rides go, never a ride (#438)', () => {
+  const css = read('style.css');
+  const narrow = /@container rows \(max-width: 25\.2em\) \{\n([\s\S]*?)\n\}/.exec(css)?.[1] ?? '';
+  assert.match(narrow, /\.board-rows\.conns \{ grid-template-columns: auto minmax\(0, 1fr\) auto; \}/);
+  assert.match(narrow, /\.conns \.beside \{ display: inline; \}/);
+  // (its delays grey with the rest, once they are old)
+  assert.match(css, /#panel\.stale :is\(\.row\.journey, \.conns\) \.flag \{ background: var\(--delay-none\); \}/);
+  const app = withoutComments(read('app.js'));
+  const fit = /function fitWays\(rows\) \{[\s\S]*?\n\}/.exec(app)[0];
+  assert.match(fit, /parts\(row, '\.between'\)\) walk\.hidden = true/);
+  assert.doesNotMatch(fit, /\.ride/);
+  // (when a late train was planned goes only where that saves a line, not wherever there are two: counted with it and without it)
+  assert.match(fit, /const counted = [^;]*lines\(plan\)[^;]*;\s*for \(const plan of plans\) leave\(plan, true\);\s*const room = [^;]*lines\(plan\) === counted\.get\(plan\)/);
+  // (a dot with nothing after it on its line is not seen; the next of what is to be seen, as a narrow board leaves some out)
+  // (nor does it break the stop and the time it belongs to)
+  assert.match(fit, /const lines = \(plan\) => linesOf\(boxes\(plan\.closest\('\.long, \.small'\)\)\) \+ linesOf\(\[\.\.\.plan\.parentElement\.getClientRects\(\)\]\);/);
+  assert.match(css, /\.conns \.plan \{ white-space: nowrap; \}/);
+  assert.match(fit, /dot\.style\.visibility = 'hidden'/);
+  assert.match(fit, /getClientRects\(\)\.length/);
+});
+
+test('both ends of the connections come into view on the map as large as it is beside the board (#438)', () => {
+  // (the map takes its new size a moment after the board has opened: fitted before that, on a phone neither end was in view)
+  const show = /function showBoardPlaces\(places\) \{[\s\S]*?\n\}/.exec(withoutComments(read('app.js')))[0];
+  assert.match(show, /clientWidth !== viewSize\.x \|\| \w+\.clientHeight !== viewSize\.y\) map\.resize\(\);[\s\S]*clearOfCards\(\)[\s\S]*fitMap\(/);
+  // (nor under the map's own buttons, whichever way the page reads)
+  assert.match(show, /mapButtonBoxes\(\)[\s\S]*padding\.right = Math\.max\(padding\.right, [\s\S]*fitMap\(/);
+  // (right to left the board is on the left of the map, and the card's edges are the screen's: counted from where the map begins)
+  assert.match(/function freeMap\(sheetHeight\) \{[\s\S]*?\n\}/.exec(withoutComments(read('app.js')))[0], /const pastCard = \(mirrored \? viewSize\.x - \(card\.left - begins\) : card\.right - begins\) \+ margin;/);
 });

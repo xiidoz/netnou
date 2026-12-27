@@ -1375,7 +1375,7 @@ summary.days-head .icon { align-self: center; width: 20px; height: 20px; color: 
 .row.journey .flag[data-delay="ok"] { background: var(--delay-ok); }
 .row.journey .flag[data-delay="major"] { background: var(--delay-major); }
 .row.journey .flag[data-delay="severe"] { background: var(--delay-severe); }
-#panel.stale .row.journey .flag { background: var(--delay-none); }
+#panel.stale :is(.row.journey, .conns) .flag { background: var(--delay-none); }
 .row.journey .walk { display: inline-flex; align-items: center; padding: 0 4px 0 2px; border: 1px dashed var(--text-muted); border-radius: 5px; font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .row.journey .when { grid-row: 2; grid-column: 1; color: var(--text); font-size: 14px; font-variant-numeric: tabular-nums; }
 .row.journey .minutes { grid-row: 1 / 3; grid-column: 2; align-self: center; text-align: end; }
@@ -2504,6 +2504,64 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
 /* (while the search adds a stop to a board that takes all of the screen, its card shows over the board) */
 :root[data-board="alone"][data-adding] .controls { visibility: visible; }
 
+/* The connections from a stop to another as a board (#438): the way with its lines and walks, as in their list, when one
+   leaves and arrives, how long it takes and in how many minutes it leaves, at the same place in each row; below in small
+   print the stop its first ride leaves from, how often one changes, and what is to be known of it. */
+.board-head .title-line { display: contents; }
+.board-rows.conns { grid-template-columns: minmax(0, 1fr) auto auto auto; column-gap: 0; padding-top: 0; }
+.conns > li.conn { row-gap: 0.1em; padding: 0.35em 0 0.25em; }
+.conns > li.conn + li.conn { border-top: 1px solid var(--border); }
+/* (while those for other settings are on their way) */
+.conns.waiting { opacity: 0.55; }
+.conns .way { align-self: center; display: flex; flex-wrap: wrap; align-items: center; gap: 0.35em 0.15em; min-width: 0; }
+.conns .step { display: inline-flex; align-items: center; gap: 0.16em; }
+.conns .badge { min-width: 0; padding: 0.12em 0.5em; }
+.conns .ride { position: relative; display: inline-flex; }
+/* (the flag at the badge's shoulder: over the arrow after it, with room of its own where a sign or nothing follows) */
+.conns .step:is(:has(.sign), :last-child) .ride:has(.flag) { margin-inline-end: 0.72em; }
+.conns .flag { position: absolute; top: -0.62em; inset-inline-start: calc(100% - 0.45em); padding: 0 0.26em; border: 0.06em solid var(--letters); border-radius: 0.3em; background: var(--delay-none); color: var(--letters); font-size: 0.5em; font-weight: 700; line-height: 1.35; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.conns .flag[data-delay="early"] { background: var(--delay-early); }
+.conns .flag[data-delay="ok"] { background: var(--delay-ok); }
+.conns .flag[data-delay="major"] { background: var(--delay-major); }
+.conns .flag[data-delay="severe"] { background: var(--delay-severe); }
+.conns .way .walk { display: inline-flex; align-items: center; padding-block: 0.06em; padding-inline: 0.12em 0.3em; border: max(1px, 0.05em) dashed var(--text-muted); border-radius: 0.3em; font-size: 0.62em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.conns .walk .icon { width: 1.3em; height: 1.3em; }
+.conns .then { width: 0.5em; height: 0.5em; color: var(--text-muted); }
+.conns .way .sign { width: 0.72em; height: 0.72em; margin: 0; vertical-align: 0; }
+.conns .times { justify-self: end; margin-inline-start: 0.5em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.conns .long { margin-inline-start: 0.5em; color: var(--text-muted); font-size: 0.66em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.conns .beside { display: none; }
+.conns .minutes { min-width: 4.4em; margin-inline-start: 0.5em; text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.conns .minutes .in { color: var(--text-muted); font-size: 0.7em; font-weight: 400; }
+.conns .minutes .sign { width: 0.8em; height: 0.8em; margin-inline: 0 0.3em; vertical-align: -0.06em; }
+.conns .minutes.tight { color: var(--delay-severe-text); }
+.conns .small { grid-column: 1 / -1; color: var(--text-muted); font-size: 0.58em; line-height: 1.42; font-variant-numeric: tabular-nums; }
+/* (from where and when the first ride leaves is what one goes by: larger and dark) */
+.conns .first { color: var(--text); font-size: 1.29em; line-height: 1.1; }
+.conns .plan { white-space: nowrap; }
+.conns .why { display: inline-block; max-width: 100%; color: var(--delay-major-text); line-height: 1.3; }
+.conns > li.walk-only { display: flex; align-items: center; gap: 0.3em; }
+.conns > li.walk-only .icon { width: 1.1em; height: 1.1em; }
+/* On a narrow board the times stand below the way, and beside them how long it takes and how often one changes. */
+@container rows (max-width: 25.2em) {
+  .board-rows.conns { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .conns .way { grid-column: 1 / 3; grid-row: 1; }
+  .conns .minutes { grid-column: 3; grid-row: 1; min-width: 0; }
+  .conns .times { grid-column: 1; grid-row: 2; justify-self: start; margin-inline-start: 0; line-height: 1.25; }
+  .conns .long { grid-column: 2 / -1; grid-row: 2; margin-inline-start: 0.9em; font-size: 0.58em; white-space: normal; }
+  .conns .beside { display: inline; }
+  .conns .small { line-height: 1.35; }
+  .conns .small:not(:has(> :is(.first, .why))),
+  .conns .small > :is(.changes, .plan),
+  .conns .small > :is(.changes, .plan) + .dot,
+  .conns .small > .dot:has(+ :last-child:is(.changes, .plan)) { display: none; }
+}
+/* (on a wall, without the buttons, where to and from where in one line, or the second below the first where there is no room) */
+:root[data-display="fixed"] .panel .panel-head.board-head.journeys { grid-template-areas: "title clock" "notes notes"; }
+:root[data-display="fixed"] .panel .panel-head.board-head.journeys:not(:has(> .notes)) { grid-template-areas: "title clock"; }
+:root[data-display="fixed"] .board-head .title-line { grid-area: title; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1em 0.9em; min-width: 0; line-height: 1.15; }
+:root[data-display="fixed"] .board-head .title-line .sub { margin: 0; font-size: 0.8em; }
+
 /* (the credits of the data, at its foot where the map with its own is not there) */
 .board-credits { flex: none; margin: 0; padding: 0.5em 0 0.7em; color: var(--text-muted); font-size: max(11px, 0.36em); }
 .board-credits a { color: inherit; }
@@ -2516,7 +2574,7 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
 
 /* The signs that point go the way the page reads; those that do not (gear, lens, heart, share, cross) stay. */
 :root[dir="rtl"] .where-foot .icon { transform: scaleX(-1); }
-:root[dir="rtl"] :is(.row.journey .then, .connection .ride > .icon, .language-arrow, .chips-more span, .panel-back .icon, .to-line .icon) { transform: scaleX(-1); }
+:root[dir="rtl"] :is(.row.journey .then, .conns .then, .connection .ride > .icon, .language-arrow, .chips-more span, .panel-back .icon, .to-line .icon) { transform: scaleX(-1); }
 /* (a note keeps the direction it is written in, asWritten in app.js: its arrow goes by that) */
 .note .icon:dir(rtl) { transform: scaleX(-1); }
 
@@ -2524,6 +2582,7 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
 :root[dir="rtl"] .delay { direction: ltr; unicode-bidi: isolate; }
 /* (which turns its own sides about as well: at the shoulder on the left, where the room for it is) */
 :root[dir="rtl"] .row.journey .flag { direction: ltr; unicode-bidi: isolate; inset-inline-start: auto; inset-inline-end: calc(100% - 6px); }
+:root[dir="rtl"] .conns .flag { direction: ltr; unicode-bidi: isolate; inset-inline-start: auto; inset-inline-end: calc(100% - 0.45em); }
 /* (a time by its own first letter: "1:36 PM" stays so in Urdu, "1:36 م" reads from the right in Arabic) */
 :root[dir="rtl"] :is(.row .time, .row .minutes, .board-rows .at, .board-rows .minutes, .board-clock, .platform, .hour-lines .hh) { unicode-bidi: plaintext; }
 :root[dir="rtl"] :is(.row .time, .row .minutes, .platform) { text-align: right; }

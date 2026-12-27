@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BOARD_MAX, BOARD_MIN, BOARD_SHARE, BOARD_STOPS, boardBlocks, boardQuery, boardShare, displayQuery, ledBy, readBoard, readDisplay, readStops } from '../public/display.js';
+import { BOARD_MAX, BOARD_MIN, BOARD_SHARE, BOARD_STOPS, boardBlocks, boardQuery, boardShare, canBeBoard, displayQuery, ledBy, queryOf, readBoard, readDisplay, readStops } from '../public/display.js';
 
 const MODES = ['subway', 'tram', 'bus', 'suburban', 'regional', 'longdistance'];
 
@@ -195,4 +195,18 @@ test('the address of a stop keeps the lines chosen of it, and loses them with an
   assert.equal(boardQuery('?lines=bus/36', null, [], []), '');
   const settings = { view: { lat: 49.4481, lon: 11.0648, zoom: 15 }, theme: 'auto', colorBy: 'mode', flags: true, hiddenModes: [], times: 'both', clock: true };
   assert.equal(displayQuery({ fixed: true, language: 'de', board: 100, lines: ['subway/u1~nuernberg-weisser-turm'], settings }, []), '?display=fixed&view=49.4481,11.0648,15.0&lang=de&board=100&lines=subway/u1~nuernberg-weisser-turm');
+});
+
+test('a stop and the connections from one to another can be a board, a line, a trip and one open connection cannot (#438)', () => {
+  assert.deepEqual(['station', 'journeys', 'connection', 'line', 'trip', undefined].map(canBeBoard), [true, true, false, false, false, false]);
+});
+
+test('an address keeps of a board what the thing it names can have: a stop all of it, connections their share of the screen, a line nothing (#438)', () => {
+  const search = `?lang=de&lines=bus/36&board=60&with=${ROSENAU}&block=${GOSTENHOF}`;
+  assert.equal(queryOf('stop', search), search);
+  assert.equal(queryOf('journeys', search), '?lang=de&board=60');
+  assert.equal(queryOf('journeys', '?lang=de&lines=bus/36'), '?lang=de');
+  for (const type of ['connection', 'line', 'trip']) assert.equal(queryOf(type, search), '?lang=de', type);
+  // (of a display what it is set to stays)
+  assert.equal(queryOf('journeys', '?display=fixed&lang=de&change=3&home=9&board=100'), '?display=fixed&lang=de&change=3&home=9&board=100');
 });
