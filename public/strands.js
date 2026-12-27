@@ -532,7 +532,7 @@ function partsNear(points, { x: x0, y: y0, turn }, { x, y }, reach) {
  * @param ways the points of each as strand() has them
  * @param at where they are on the screen, as for placeLabels
  * @param same how much further than the nearest one is that counts as near as it: more for a finger, which covers several
- * @returns { k, x, y, far }: its number, the place on it and how far that is; or null
+ * @returns { k, x, y, far }: its number, the place on it, and how far the nearest of them all is; or null
  */
 export function nearestWay(ways, at, { x, y }, reach, same = SAME_PX) {
   const found = ways.flatMap((points, k) => {
@@ -547,7 +547,8 @@ export function nearestWay(ways, at, { x, y }, reach, same = SAME_PX) {
     return nearest ? [nearest] : [];
   });
   const least = Math.min(...found.map(({ far }) => far));
-  return found.find(({ far }) => far <= least + same) ?? null;
+  const first = found.find(({ far }) => far <= least + same);
+  return first ? { ...first, far: least } : null;
 }
 
 /** How much of a part of a way, [ax, ay, bx, by], is in a box [left, top, width, height]. */

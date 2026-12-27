@@ -314,7 +314,7 @@ test('the way nearest to a place is found as far as a tap reaches, on a turned m
   assert.equal(nearestWay([[0, 0, 100, 0], [0, 0.4, 100, 0.4]], CORNER, { x: 50, y: 3 }, 8).k, 0);
   // (nor for a finger, which covers several: the first of those it is on, not of all within reach)
   const three = [[0, 0, 100, 0], [0, 10, 100, 10], [0, 20, 100, 20]];
-  assert.deepEqual([nearestWay(three, CORNER, { x: 50, y: 14 }, 22).k, nearestWay(three, CORNER, { x: 50, y: 8 }, 22, 10).k, nearestWay(three, CORNER, { x: 50, y: 19 }, 22, 10)], [1, 0, { k: 1, x: 50, y: 10, far: 9 }]);
+  assert.deepEqual([nearestWay(three, CORNER, { x: 50, y: 14 }, 22).k, nearestWay(three, CORNER, { x: 50, y: 8 }, 22, 10).k, nearestWay(three, CORNER, { x: 50, y: 19 }, 22, 10)], [1, 0, { k: 1, x: 50, y: 10, far: 1 }]);
   const turned = nearestWay(ways, { x: 200, y: 200, turn: Math.PI / 2 }, { x: 203, y: 250 }, 8);
   assert.deepEqual([turned.k, Math.round(turned.x), Math.round(turned.y), Math.round(turned.far)], [0, 200, 250, 3]);
 });

@@ -796,7 +796,7 @@ test('the lines of a list are named on their ways as in its rows, clear of the c
   const ways = [{ id: 0 }, { id: 1 }, { id: 2 }];
   const { namesOnWays, coveredBoxes } = vm.runInNewContext(`${part('/** What lies on the map', '\n/** Draws the names of lines')}\n({ namesOnWays, coveredBoxes });`, context);
   const onMap = { ways, laidWays: ways, next: [], changes: [], connections: ['first', 'second', 'third'], laid: { anchor: [49, 11] }, lines: [{ line: '4', mode: 'tram', both: true, ways: [ways[2], ways[0]], connections: ['second', 'third'] }, { line: 'RE1', mode: 'regional', both: false, ways: [ways[1]], connections: ['third'] }] };
-  const open = [{ id: 's', x: 200, y: 300, w: 30, h: 16, name: 'Start', open: true, space: 9 }], marks = [{ id: 'm', name: 'Mitte', x: 400, y: 300, w: 20, h: 16, ringed: true, space: 9 }, { id: 'o', x: 500, y: 300, w: 20, h: 16 }];
+  const open = [{ id: 's', x: 200, y: 300, w: 30, h: 16, name: 'Start', open: true, space: 9 }], marks = [{ id: 'm', name: 'Mitte', x: 400, y: 300, w: 20, h: 16, ringed: true, space: 9, hit: {} }, { id: 'o', x: 500, y: 300, w: 20, h: 16 }];
   const covered = coveredBoxes();
   const { lines: drawn, stops: beside } = namesOnWays(onMap, 12, () => [40, 50], { open, marks, dots: [] }, covered);
   const plain = (value) => JSON.parse(JSON.stringify(value));
@@ -815,6 +815,11 @@ test('the lines of a list are named on their ways as in its rows, clear of the c
   assert.deepEqual(plain([...beside].map(([mark, { left, y: middle }]) => [mark.id, left, middle])), [['s', 224, 300]]);
   // (with the connection that takes the way it is on, not another of the line)
   assert.deepEqual(plain(drawn), [{ x: 100, y: 300, w: 60, h: 24, text: 'Tram 4', mode: 'tram', connection: 'third', size: 1 }]);
+  // (the names of the two ends keep clear of the vehicles of the next connection, which lie over them; not those of the lines, which would move with them)
+  const riding = [[205, 280, 34, 34]];
+  assert.equal([...namesOnWays({ ...onMap, sides: undefined }, 12, () => [40, 50], { open, marks, dots: [], riding }, covered).stops.values()][0].side, 'left');
+  assert.deepEqual([stops.at(-2).view.taken.some(([x]) => x === 205), asked.at(-1).view.taken.some(([x]) => x === 205)], [true, false]);
+  asked.splice(1);
   // (nor of where the visitor is; and where the name of an open stop goes to the left, of that)
   context.state.position = { lat: 49, lon: 11 };
   namesOnWays({ ...onMap, names: undefined }, 12, () => [840, 50], { open: [{ ...open[0], x: 860 }], marks, dots: [] }, covered);
@@ -844,13 +849,21 @@ test('the lines of a list are named on their ways as in its rows, clear of the c
   const none = namesOnWays({ ...onMap, laid: null }, 12, () => [0, 0], { open: [], marks: [], dots: [] }, []);
   assert.deepEqual([plain(none.lines), none.stops.size], [[], 0]);
   // (where one changes with the next connection: on its mark, or on the dot where the map has none, at any zoom, but only where there is room beside the names of the lines, the dots and the other marks)
-  const dots = [{ key: 'd', x: 600, y: 500, w: 9, h: 9, space: 5, out: 0, ringed: true }, { key: 'd', x: 604, y: 500, w: 9, h: 9, space: 5, out: 0, ringed: true }];
+  const dots = [{ key: 'd', x: 600, y: 500, w: 9, h: 9, space: 5, out: 0, ringed: true }, { key: 'beside', x: 604, y: 500, w: 9, h: 9, space: 5, out: 0, ringed: true }];
   const changing = (more = {}) => namesOnWays({ ...onMap, sides: undefined, changes: [{ station: 'm', name: 'Mitte' }, { station: 'd', name: 'Dorf' }, { station: 'far', name: 'Fern' }], ...more }, 12, () => [40, 50], { open, marks, dots }, covered).stops;
   assert.deepEqual([...changing()].map(([mark]) => [mark.id ?? mark.key, mark.name]), [['s', 'Start'], ['m', 'Mitte'], ['d', 'Dorf']]);
   const { names, view: room } = stops.at(-1);
   assert.deepEqual(plain(names.map(({ key, must }) => [key, must])), [['m', false], ['d', false]]);
-  // (the open stop, its name, the marks and dots, and the name of the line)
-  assert.equal(room.taken.length, 1 + 1 + 2 + 2 + 1);
+  // (the open stop, its name, the marks, the dots, of which two that lie on each other are one, also of two stations, and the name of the line)
+  assert.equal(room.taken.length, 1 + 1 + 2 + 1 + 1);
+  assert.deepEqual(plain(room.taken[4]), [600 - 4.5, 500 - 4.5, 13, 9]);
+  assert.deepEqual([names[1].x, names[1].w], [602, 13]);
+  // (so that there is room for its name right beside them, on either side; one further off is one of its own)
+  assert.deepEqual(plain([...changing()].at(-1)[1].left), 602 + 6.5 + 5);
+  dots[1].x = 612;
+  changing();
+  assert.deepEqual([stops.at(-1).names[1].x, stops.at(-1).view.taken.length], [600, 1 + 1 + 2 + 2 + 1]);
+  dots[1].x = 604;
   assert.equal(room.taken[1][3], 16);
   // (and the names of the lines keep clear of the dots as well)
   assert.equal(asked.at(-1).view.taken.length, 1 + 1 + 1 + 2);
@@ -859,7 +872,7 @@ test('the lines of a list are named on their ways as in its rows, clear of the c
   assert.deepEqual([...changing({ fitting: true })].map(([mark]) => mark.id), ['s']);
   // (the names of stops give way to them, the faded vehicles lie under them, the others and the one a pointer rests on over them)
   const code = withoutComments(read('app.js'));
-  assert.match(code, /const \{ lines: wayNames, stops: beside \} = selection\?\.type === 'journeys' && selection\.onMap \? namesOnWays\(selection\.onMap, zoom, project, \{ open, marks, dots \}, covered\) : \{ lines: \[\], stops: new Map\(\) \};[\s\S]*?placeNames\(around, \[\.\.\.obstacles, \.\.\.wayNames\.map\([\s\S]*?for \(const v of state\.drawList\)[\s\S]*?if \(!labeled\) overFaded\(\);\s*for \(const \{ x, y, dot \} of chosenDots\)[\s\S]*?const standOut = \(\) => \{[^}]*?overFaded\(\);\s*faded = false;/);
+  assert.match(code, /const \{ lines: wayNames, stops: beside \} = selection\?\.type === 'journeys' && selection\.onMap \? namesOnWays\(selection\.onMap, zoom, project, \{ open, marks, dots, riding \}, covered\) : \{ lines: \[\], stops: new Map\(\) \};[\s\S]*?placeNames\(around, \[\.\.\.obstacles, \.\.\.wayNames\.map\([\s\S]*?for \(const v of state\.drawList\)[\s\S]*?if \(!labeled\) overFaded\(\);\s*for \(const \{ x, y, dot \} of chosenDots\)[\s\S]*?const standOut = \(\) => \{[^}]*?overFaded\(\);\s*faded = false;/);
 });
 
 test('where one gets on, changes and gets off lies over the faded vehicles, with its name, as the names of the lines do, and under those that stand out (#438)', () => {
@@ -903,8 +916,9 @@ test('a pointer that rests on the name of a line is told which connection it ope
   const code = withoutComments(read('app.js'));
   assert.match(code, /const opens = Boolean\(hit\) && !\(hit\.line && state\.board !== null\);\s*map\.getContainer\(\)\.classList\.toggle\('clickable', opens\);/);
   assert.match(code, /tooltip\.hidden = !opens \|\| !hovering\.matches \|\| Boolean\(hit\.named && !hit\.line\);\s*if \(tooltip\.hidden\) return;\s*tooltip\.textContent = hit\.line \? aimName\(hit\) : hit\.vehicle \? vehicleSummary\(hit\.vehicle\) : hit\.station\.name;/);
-  // (on two lines where it takes several, as when it arrives comes last; the crosshair's own is on one, as ever)
-  assert.deepEqual(code.match(/tooltip\.style\.whiteSpace = [^;]*;/g), ["tooltip.style.whiteSpace = hit.line ? 'normal' : '';", "tooltip.style.whiteSpace = '';"]);
+  // (on two lines where it takes several, as when it arrives comes last; beside the crosshair as well)
+  assert.deepEqual(code.match(/tooltip\.style\.whiteSpace = [^;]*;/g), ["tooltip.style.whiteSpace = hit.line ? 'normal' : '';", "tooltip.style.whiteSpace = aim?.line ? 'normal' : '';"]);
+  assert.match(code, /aim\.line \? \(state\.board === null \? aimName\(aim\) : null\) : aim\.named && !unseen \? null/);
 });
 
 test('the names of the lines come once the map is on the ways, spread out for where it stops, not for where it came from (#438)', () => {
@@ -963,6 +977,13 @@ test('a tap on a way of a list opens the next connection that takes it, as the n
   context.pointsAt = (map, way) => (way === tram ? [0, 0, 100, 0] : [0, 8, 100, 8]);
   assert.deepEqual([found(60, 19), found(60, 19, { finger: true })].map((hit) => hit.connection), ['first', 'second']);
   context.pointsAt = pointsAt;
+  // (before a faded vehicle that is a dot, which most lie on the ways: a finger means one only where that is nearer, and
+  // not right beside the way; a mouse, which is told what it opens, and one drawn with its line take it as it is)
+  const dotAt = (y) => ({ x: 60, y, r: 10, ring: 22, dot: true, vehicle: {} });
+  const tapped = (y, at, finger = true) => (found(60, y, { hits: [dotAt(at)], finger }).line ? 'way' : 'dot');
+  assert.deepEqual([tapped(12, 11), tapped(17, 18), tapped(19, 28.6), tapped(20, 22), tapped(20, 29), tapped(12, 11, false)], ['way', 'way', 'way', 'dot', 'dot', 'dot']);
+  assert.equal(found(60, 12, { hits: [{ ...dotAt(11), dot: false }], finger: true }).r, 10);
+  assert.equal(found(60, 12, { hits: [{ ...dotAt(11), over: true }], finger: true }).over, true);
   // (nor under a bubble, also one of faded vehicles, which lies over the ways)
   assert.equal(found(60, 12, { covers: [[0, 0, 200, 40, true]] }), null);
   context.state.waysDrawn = null;

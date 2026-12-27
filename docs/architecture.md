@@ -1184,25 +1184,26 @@ otherwise a server would load a file written by older code:
   The names appear once the page has put the map on the ways, well apart from
   each other where the ways are long enough. A tap on one, or on the way itself
   (`wayHit`), opens the next connection that takes this line there, and a
-  finger that covers several side by side the first of them; a mouse is told
-  which one (`connectionInShort`). Beside a board, whose rows open nothing
-  either, it does nothing. The names of the two ends go beside the ways, not
-  across them: to whichever side of their sign is in sight, clear of where one
-  changes, and covers the least of the ways, and of those of the next
-  connection least of all (`placeStopNames`). Where one gets on, changes and
-  gets off with the connections has its ring at any zoom, and with the next of
-  them its name as well where there is room. It lies over the faded vehicles,
-  here and with one open connection, as the names of the lines do, and under
-  those that stand out (`overFaded` in `draw`). Beside a board the ways, the
-  walks and the names are larger, as far as its rows are (`boardSize`), as it
-  is read from as far away. The vehicles of the next connection have the ring,
-  those of the others are at full strength, all else is faded, as beside one
-  open connection. The map goes to the ways as the list or the board opens, as
-  the edge of the board is let go, and when a new way is out of sight
-  (`fitList`), beside the header card or below it, whichever shows them larger
-  (`fitClear`). Once the rider has moved the map or had it follow their
-  position, it stays where it is (`keepMap`) until the list or the board is
-  opened anew.
+  finger that covers several side by side the first of them, also where faded
+  vehicles are drawn as dots along it; a mouse and the crosshair are told which
+  one (`connectionInShort`). Beside a board, whose rows open nothing either, it
+  does nothing. The names of the two ends go beside the ways, not across them:
+  to whichever side of their sign is in sight, clear of where one changes and
+  of the vehicles of the next connection, and covers the least of the ways, and
+  of those of the next connection least of all (`placeStopNames`). Where one
+  gets on, changes and gets off with the connections has its ring at any zoom,
+  and with the next of them its name as well where there is room. It lies over
+  the faded vehicles, here and with one open connection, as the names of the
+  lines do, and under those that stand out (`overFaded` in `draw`). Beside a
+  board the ways, the walks and the names are larger, as far as its rows are
+  (`boardSize`), as it is read from as far away. The vehicles of the next
+  connection have the ring, those of the others are at full strength, all else
+  is faded, as beside one open connection. The map goes to the ways as the list
+  or the board opens, as the edge of the board is let go, and when a new way is
+  out of sight (`fitList`), beside the header card or below it, whichever shows
+  them larger (`fitClear`). Once the rider has moved the map or had it follow
+  their position, it stays where it is (`keepMap`) until the list or the board
+  is opened anew.
 - **An open connection** ([#430](https://github.com/xiidoz/netnou/issues/430)).
   A connection of the list opens with all its rides, as details at an address
   of their own (`connectionHead`, `connectionTimeline`): the stops where one

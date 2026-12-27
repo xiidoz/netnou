@@ -1282,11 +1282,12 @@ function anchorOn(onMap, project) {
  * where there is room then those of the stops where one gets on, changes and
  * gets off with the next connection, at any zoom.
  * @param open, marks, dots the marks of the open stops and of the others, and the dots where the map has none, as draw() has them
+ * @param riding the boxes of the vehicles of the next connection with their rings, which lie over the names of the two ends
  * @param covered what lies on the map (coveredBoxes)
  * @returns { lines: [{ x, y, w, h, text, mode, connection, size }], stops }: of the lines their middle, how large they are, and the first
  *   connection that takes the line there; of the stops a Map from the mark to { left, y, box }
  */
-function namesOnWays(onMap, zoom, project, { open, marks, dots }, covered) {
+function namesOnWays(onMap, zoom, project, { open, marks, dots, riding = [] }, covered) {
   if (!onMap.laid) return { lines: [], stops: new Map() };
   const { size: grown = 1 } = onMap;
   const { least, beside, height, edge, letters } = WAY_NAME;
@@ -1299,30 +1300,36 @@ function namesOnWays(onMap, zoom, project, { open, marks, dots }, covered) {
     const out = mark.ringed ? mark.out ?? RING_GAP + RING_WIDTH : 0;
     return [mark.x - mark.w / 2 - out, mark.y - mark.h / 2 - out, mark.w + 2 * out, mark.h + 2 * out];
   };
+  const sizeOf = ({ x, y, w, h }) => ({ x, y, w, h });
   const visitor = state.position ? [project(state.position.lat, state.position.lon)].map(([x, y]) => [x - POSITION_REACH, y - POSITION_REACH, 2 * POSITION_REACH, 2 * POSITION_REACH]) : [];
   const taken = [...visitor, ...open.map(reach)];
   const changing = [...marks.filter((mark) => mark.ringed), ...dots].map(reach);
-  // (each stop once, on its mark or on the first dot of it)
+  // (each stop once, on its mark or on the first dot of it; dots that lie on each other, as those of the S-Bahn and the U-Bahn at one place, are one to go round)
   const settled = waysSettled(onMap);
   const changes = (settled ? onMap.changes : []).flatMap((change) => {
     const mark = marks.find(({ id, ringed }) => ringed && id === change.station) ?? dots.find(({ key }) => key === change.station);
-    if (mark && !mark.hit) Object.assign(mark, { name: change.name, modes: [change.mode], station: { id: change.station, name: change.name, lat: change.lat, lon: change.lon, modes: [change.mode] } });
-    return mark ? [[change.station, mark]] : [];
+    if (!mark) return [];
+    if (mark.hit) return [{ key: change.station, mark, of: [mark], ...sizeOf(mark) }];
+    Object.assign(mark, { name: change.name, modes: [change.mode], station: { id: change.station, name: change.name, lat: change.lat, lon: change.lon, modes: [change.mode] } });
+    const of = dots.filter(({ x, y, w, h }) => Math.abs(x - mark.x) < w && Math.abs(y - mark.y) < h);
+    const [left, top, right, bottom] = [Math.min(...of.map(({ x, w }) => x - w / 2)), Math.min(...of.map(({ y, h }) => y - h / 2)), Math.max(...of.map(({ x, w }) => x + w / 2)), Math.max(...of.map(({ y, h }) => y + h / 2))];
+    return [{ key: change.station, mark, of, x: (left + right) / 2, y: (top + bottom) / 2, w: right - left, h: bottom - top }];
   });
+  const joined = new Set(changes.flatMap(({ of }) => of));
   const stops = new Map();
   const placeStops = (named, must, boxes) => {
-    const names = named.map(([key, { x, y, w, h, space, name }]) => ({ key, x, y, w, h, space, width: nameWidth(name) * grown, tall: NAME_HEIGHT * grown, must }));
+    const names = named.map(({ key, mark: { space, name }, x, y, w, h }) => ({ key, x, y, w, h, space, width: nameWidth(name) * grown, tall: NAME_HEIGHT * grown, must }));
     const placed = placeStopsOnWays(names, ways, at, { ...view, taken: boxes, first: next }, onMap.sides);
-    for (const [key, mark] of named) if (placed.has(key)) stops.set(mark, placed.get(key));
+    for (const { key, mark } of named) if (placed.has(key)) stops.set(mark, placed.get(key));
     return placed;
   };
-  const ends = placeStops(open.filter((mark) => mark.open).map((mark) => [mark.id, mark]), true, [...taken, ...changing]);
+  const ends = placeStops(open.filter((mark) => mark.open).map((mark) => ({ key: mark.id, mark, ...sizeOf(mark) })), true, [...taken, ...changing, ...riding]);
   const written = [...ends.values()].map(({ box }) => box);
   if (!settled) {
     onMap.sides = ends;
     return { lines: [], stops };
   }
-  for (const [, { name }] of changes) nameWidth(name); // (measured in the font of the stops)
+  for (const { mark: { name } } of changes) nameWidth(name); // (measured in the font of the stops)
   ctx.font = `700 ${letters}px system-ui, sans-serif`; // (as drawWayNames)
   const [first] = onMap.connections;
   const isNext = ({ connections }) => connections.includes(first);
@@ -1343,7 +1350,7 @@ function namesOnWays(onMap, zoom, project, { open, marks, dots }, covered) {
     const place = onMap.names.get(key);
     return place ? [{ x: place.x, y: place.y, w, h, text, mode, connection: takes.get(place.way), size }] : [];
   });
-  onMap.sides = new Map([...ends, ...placeStops(changes, false, [...taken, ...written, ...marks.map(reach), ...dots.map(reach), ...lines.map(({ x, y, w, h }) => [x - w / 2, y - h / 2, w, h])])]);
+  onMap.sides = new Map([...ends, ...placeStops(changes, false, [...taken, ...written, ...marks.map(reach), ...dots.filter((dot) => !joined.has(dot)).map(reach), ...changes.filter(({ mark }) => !mark.hit).map(reach), ...lines.map(({ x, y, w, h }) => [x - w / 2, y - h / 2, w, h])])]);
   return { lines, stops };
 }
 
@@ -1663,7 +1670,7 @@ function draw() {
       if (marked.has(stop.key) || ends.includes(stop.key)) continue;
       const [x, y] = project(stop.lat, stop.lon);
       if (!onScreen(x, y)) continue;
-      dots.push({ x, y, w: DOT_PX * larger, h: DOT_PX * larger, space: DOT_PX / 2, ringed: true, out: 0, key: stop.key });
+      dots.push({ x, y, w: DOT_PX * larger, h: DOT_PX * larger, space: (DOT_PX / 2) * larger, ringed: true, out: 0, key: stop.key });
       paint(() => stopDot(x, y, ride.mode, larger));
     }
   }
@@ -1745,7 +1752,13 @@ function draw() {
   // where one changes with the next connection: `beside`)
   ctx.font = '600 12px system-ui, sans-serif';
   const covered = open.length || selection?.type === 'journeys' ? coveredBoxes() : [];
-  const { lines: wayNames, stops: beside } = selection?.type === 'journeys' && selection.onMap ? namesOnWays(selection.onMap, zoom, project, { open, marks, dots }, covered) : { lines: [], stops: new Map() };
+  // (where the vehicles of the next connection were a frame ago, each in its ring)
+  const riding = selection?.type === 'journeys' ? chosenTrips(selection).map((id) => state.vehicles.get(id)).filter((v) => v && v.lat !== null).map((v) => {
+    const [x, y] = project(v.lat, v.lon);
+    const out = LABEL_R + RING_GAP + RING_WIDTH;
+    return [x - out, y - out, 2 * out, 2 * out];
+  }) : [];
+  const { lines: wayNames, stops: beside } = selection?.type === 'journeys' && selection.onMap ? namesOnWays(selection.onMap, zoom, project, { open, marks, dots, riding }, covered) : { lines: [], stops: new Map() };
   // (each end of a list has its name once, also where the map has several marks of it)
   const stopNames = [...open.filter((mark) => mark.open || selection?.type !== 'journeys'), ...marks.filter((mark) => !openIds.has(mark.id) && (hasName(mark) || beside.has(mark))), ...dots.filter((dot) => beside.has(dot)), ...lifted.filter(hasName)].sort(namePrecedence);
   state.waysDrawn = strands ? { onMap: selection.onMap, zoom, at: anchorOn(selection.onMap, project) } : null;
@@ -1941,7 +1954,7 @@ function draw() {
         peeked = { v, x, y, a: headingAt(v, target) };
         continue;
       }
-      hits.push({ x, y, r: 10, ring: VEHICLE_RING_PX, vehicle: v });
+      hits.push({ x, y, r: 10, ring: VEHICLE_RING_PX, vehicle: v, dot: true });
       // (the chosen one after the loop)
       if (isChosen(v)) chosenDots.push(chosen = { x, y, dot: v });
       else drawDisc(x, y, DOT_R, v, false);
@@ -2359,7 +2372,7 @@ function wayHit(point, finger) {
     .sort((a, b) => onMap.connections.indexOf(a.connection) - onMap.connections.indexOf(b.connection))[0];
   if (!takes) return null;
   const { line, mode, both } = takes.line;
-  return { x: found.x, y: found.y, r: 0, line: badgeText(line, mode, drawing(), both), connection: takes.connection };
+  return { x: found.x, y: found.y, r: 0, line: badgeText(line, mode, drawing(), both), connection: takes.connection, far: found.far };
 }
 
 function hitTest(point, { finger = false } = {}) {
@@ -2394,7 +2407,10 @@ function hitTest(point, { finger = false } = {}) {
     }
   }
   // (a way of a list after what is drawn on it, and before what a finger is only near, but for a vehicle that stands out)
-  return bestScore < 2000 || best?.over ? best : wayHit(point, finger) ?? best;
+  if (best?.over || (bestScore < 2000 && !(finger && best.dot))) return best;
+  const way = wayHit(point, finger);
+  // (faded vehicles that are dots are all along the ways: a finger means one only where it is the nearer, and not right beside the way)
+  return !way || (bestScore < 2000 && way.far > Math.max(WAY_REACH_PX, bestScore)) ? best : way;
 }
 
 const tooltip = $('tooltip');
@@ -2849,10 +2865,10 @@ function showAim() {
     hideTooltip();
     return;
   }
-  // (not while the map moves under it, not a stop whose name the map writes already where a tap there opens it anyway, and
-  // not over the details where the window leaves no free map: said all the same)
+  // (not while the map moves under it, not a stop whose name the map writes already where a tap there opens it anyway, nor
+  // a line of a list beside a board, where it opens nothing, and not over the details where the window leaves no free map: said all the same)
   const unseen = aim?.named && hitKey(hitTest(cross.point)) !== hitKey(aim);
-  const text = cross.covered ? null : notice ?? (!aim || map.isMoving() || aim.line || (aim.named && !unseen) ? null : aim.vehicle ? vehicleSummary(aim.vehicle) : aim.station.name);
+  const text = cross.covered ? null : notice ?? (!aim || map.isMoving() ? null : aim.line ? (state.board === null ? aimName(aim) : null) : aim.named && !unseen ? null : aim.vehicle ? vehicleSummary(aim.vehicle) : aim.station.name);
   if (!text) {
     hideTooltip();
     return;
@@ -2865,7 +2881,7 @@ function showAim() {
   // it where neither side has the room, as on a phone; inside the free map's own edges)
   const at = cross.point;
   const { top, bottom, left, right } = cross.edges;
-  tooltip.style.whiteSpace = '';
+  tooltip.style.whiteSpace = aim?.line ? 'normal' : '';
   tooltip.style.maxWidth = `${Math.max(0, Math.min(320, right - left))}px`;
   const width = tooltip.offsetWidth;
   const height = tooltip.offsetHeight;
