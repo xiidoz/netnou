@@ -243,6 +243,16 @@ test('/api/status', async () => {
   assert.deepEqual(json.view, BBOX);
 });
 
+// The first visitor after a pause gets answers without delays, and those with
+// them soon after: by this the page tells a departure the feed says nothing of
+// from one it was asked about too early (#462).
+test('what the details show says when the realtime data it was made with are of: none before the feed has been fetched', async () => {
+  assert.equal((await get('/api/status')).json.realtime.fetches, 0);
+  // (the page of an address first, which does not have the feed fetched)
+  assert.equal(sentOf((await request('/stop/alpha')).body.toString()).answer.realtimeAt, null);
+  assert.equal((await get('/api/departures?station=A')).json.realtimeAt, null);
+});
+
 test('/api/vehicles: all of them reduced, a map section in full', async () => {
   // Asking for vehicles starts the realtime polling; wait for the first answer.
   const { status, json: all } = await until(async () => {
@@ -329,7 +339,7 @@ test('/api/search: all stations and lines as columns, sent again only when they 
 test('/api/line: the vehicles of one line that are under way, and its stops with them', async () => {
   const { status, json } = await get('/api/line?name=U1&mode=subway&agency=Testbetrieb');
   assert.equal(status, 200);
-  assert.deepEqual(Object.keys(json).sort(), ['agency', 'at', 'facts', 'mode', 'name', 'now', 'path', 'vehicles', 'ways']);
+  assert.deepEqual(Object.keys(json).sort(), ['agency', 'at', 'facts', 'mode', 'name', 'now', 'path', 'realtimeAt', 'vehicles', 'ways']);
   assert.deepEqual([json.name, json.mode, json.agency], ['U1', 'subway', 'Testbetrieb']);
   // what the timetable says of it beyond the minute (#289, lib/facts.js): its one trip a day, which starts at midnight;
   // the coming week as far as the timetable goes (today and three more days) by kind of day, each its one trip; its way from end to end
@@ -391,7 +401,8 @@ test('/api/line: the vehicles of one line that are under way, and its stops with
 test('/api/trip', async () => {
   const { status, json } = await get(`/api/trip?id=T1_${today}`);
   assert.equal(status, 200);
-  const { now, path: line, stops, ...trip } = json;
+  const { now, realtimeAt, path: line, stops, ...trip } = json;
+  assert.ok(Number.isInteger(realtimeAt));
   assert.deepEqual(trip, {
     id: `T1_${today}`,
     line: 'U1',
@@ -445,7 +456,8 @@ test('/api/departures: a station by its place, as /api/search lists it', async (
 test('/api/departures', async () => {
   const { status, json } = await get('/api/departures?station=A');
   assert.equal(status, 200);
-  const { now, departures, today: day, ...board } = json;
+  const { now, realtimeAt, departures, today: day, ...board } = json;
+  assert.ok(Number.isInteger(realtimeAt));
   // (with its address, which the page writes into its own, #288)
   assert.deepEqual(board, { id: 'A', name: 'Alpha', town: null, lat: 49.4, lon: 11, notes: [{ title: 'Aufzug gestört', text: 'Aufzug außer Betrieb', severity: 'info' }], path: 'stop/alpha' });
   // and what leaves it on the service day (#289): one line, every hour of the day
@@ -561,6 +573,16 @@ test('the address of the connections between two stops (#430): what it names, it
     assert.deepEqual([sent.status, sent.headers.location], [301, to], asked);
   }
   assert.equal((await request('/stop/alpha/to/nirgends')).status, 404);
+});
+
+test('what the details show says when the realtime data it was made with are of, as the vehicles do (#462)', async () => {
+  const { realtime } = (await get('/api/vehicles')).json;
+  assert.ok(Number.isInteger(realtime));
+  const list = (await get('/api/journeys?from=A&to=B')).json;
+  const rides = list.connections[0].legs.filter(({ kind }) => kind === 'ride').map(({ trip, from, until }) => `${trip}.${from.call}.${until.call}`);
+  for (const pathname of ['/api/departures?station=A', '/api/line?name=U1&mode=subway&agency=Testbetrieb', `/api/trip?id=T1_${today}`, '/api/journeys?from=A&to=B', `/api/connection?rides=${rides}&from=A&to=B`]) assert.equal((await get(pathname)).json.realtimeAt, realtime, pathname);
+  const { address } = (await get(`/api/trip?id=T1_${today}`)).json;
+  for (const page of ['stop/alpha', 'line/testbetrieb/subway/u1', address]) assert.equal(sentOf((await request(`/${page}`)).body.toString()).answer.realtimeAt, realtime, page);
 });
 
 test('/api/journeys: the connections between two stations (#429)', async () => {

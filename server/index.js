@@ -422,6 +422,7 @@ function departuresAnswer(stationId, now, { chosen = [], directions = false, lin
   const known = near.length ? facts(timetable).stops([timetable.stopIndex.get(board.id), ...near], now) : stopFacts(board.id, now);
   return {
     now,
+    realtimeAt: realtimeAt(),
     ...board,
     today: { ...todayOf(known), ...(near.length ? { nearby: true } : {}) },
     path: stopAddress(timetable.stopIndex.get(board.id)),
@@ -495,7 +496,7 @@ function journeysAnswer(answer, from, to, now) {
   const { list, ...given } = connectionsAnswer(answer, ends, now);
   const path = given.walk && walkWays.way(timetable.platformsOf(from), timetable.platformsOf(to), given.walk.metres);
   if (path) given.walk.path = path;
-  return { ...given, ...ends, path: list };
+  return { ...given, realtimeAt: answer.realtimeAt, ...ends, path: list };
 }
 
 /**
@@ -515,6 +516,7 @@ function connectionAnswer(rides, from, to, pace, now) {
   waysOnFoot(timetable, connection.legs, walkWays).forEach((path, k) => path && (given.legs[k].path = path));
   return {
     now,
+    realtimeAt: realtimeAt(),
     ...ends,
     list,
     path: given.path,
@@ -632,18 +634,19 @@ function serveAddress(req, res, url) {
           });
         }
       } else if (named.type === 'line') {
-        const line = { ...timetable.lineVehicles(found, vehicles().all, stopAddress), facts: facts(timetable).line(found, at.now) };
+        const { realtime: feedTime, all } = vehicles();
+        const line = { ...timetable.lineVehicles(found, all, stopAddress), facts: facts(timetable).line(found, at.now) };
         address.panel = panelHtml('line', line, at);
-        answer = { now: at.now, ...line, path: named.path };
+        answer = { now: at.now, realtimeAt: feedTime, ...line, path: named.path };
       } else if (named.type === 'journeys' || named.type === 'connection') {
         // (the connections are searched for once the page asks, and one is told at the visitor's pace; the visit is one of the stop they start from, reportedAs)
         address.visitedTitle = addressTitle(addressesNow().stationWords(found.from.found, language, words).title, config.siteName);
       } else {
         const trip = timetable.trip(timetable.tripId(found.trip), found.date, realtime.snapshot);
-        if (trip) answer = { now: at.now, ...trip, address: named.path };
+        if (trip) answer = { now: at.now, realtimeAt: realtimeAt(), ...trip, address: named.path };
       }
       // (with the time of the realtime data, as api/vehicles says it: whether the delays are current, which the details show by it)
-      if (answer) address.sent = { timeZone: at.timeZone, realtime: realtime.snapshot ? realtime.status.feedTimestamp : null, found: addressAnswer(named), answer, ...(further?.length ? { further } : {}) };
+      if (answer) address.sent = { timeZone: at.timeZone, realtime: realtimeAt(), found: addressAnswer(named), answer, ...(further?.length ? { further } : {}) };
     }
   }
   const body = pageBody(language, askedLanguage, address);
@@ -846,13 +849,16 @@ function serveStatic(req, res, pathname, url = null) {
 // them at most once a second; each request then picks its map section.
 let vehicleCache = null;
 
+/** When the realtime data in use are of, by the timestamp of their feed; null without any: what each answer with delays says of itself (#462). */
+const realtimeAt = () => realtime.snapshot?.timestamp ?? null;
+
 function vehicles() {
   const now = Math.floor(Date.now() / 1000);
   if (!vehicleCache || vehicleCache.now !== now) {
     const all = timetable.vehicles(now, realtime.snapshot);
     const counts = {};
     for (const v of all) counts[v.mode] = (counts[v.mode] ?? 0) + 1;
-    vehicleCache = { now, realtime: realtime.snapshot ? realtime.status.feedTimestamp : null, counts, all, thinned: new Map() };
+    vehicleCache = { now, realtime: realtimeAt(), counts, all, thinned: new Map() };
   }
   return vehicleCache;
 }
@@ -1115,7 +1121,7 @@ function handleApi(req, res, url) {
       const line = { name: url.searchParams.get('name') ?? '', mode: url.searchParams.get('mode') ?? '', agency: url.searchParams.get('agency') ?? '' };
       const index = timetable.lineNumber(line, parsePlace(url.searchParams.get('at')));
       if (index === undefined) return sendJson(req, res, 404, { error: 'line not found' });
-      const { now: at, all } = vehicles();
+      const { now: at, realtime: feedTime, all } = vehicles();
       realtime.touch();
       // (where it runs, asked for once: when the page opens the line, #148)
       const route = url.searchParams.get('route') === '1' ? { route: timetable.lineRoute(index, at) } : {};
@@ -1125,7 +1131,7 @@ function handleApi(req, res, url) {
       const path = addressesNow().linePath(index);
       visitOpened(req, res, url, path, (language, words) => addressesNow().lineWords(index, language, words).title);
       // (and what the timetable says of it beyond the minute, #289)
-      return sendJson(req, res, 200, { now: at, ...timetable.lineVehicles(index, all, stopAddress), facts: facts(timetable).line(index, at), path, ...route, ...way });
+      return sendJson(req, res, 200, { now: at, realtimeAt: feedTime, ...timetable.lineVehicles(index, all, stopAddress), facts: facts(timetable).line(index, at), path, ...route, ...way });
     }
 
     case '/api/trip': {
@@ -1139,7 +1145,7 @@ function handleApi(req, res, url) {
       const number = timetable.tripIndex.get(match[1]);
       const address = addressesNow().tripPath(number, match[2]);
       visitOpened(req, res, url, address, (language, words) => addressesNow().tripWords(number, match[2], language, words).title);
-      return sendJson(req, res, 200, { now, ...trip, address });
+      return sendJson(req, res, 200, { now, realtimeAt: realtimeAt(), ...trip, address });
     }
 
     case '/api/address': {

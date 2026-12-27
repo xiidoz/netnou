@@ -1,6 +1,6 @@
 {
   "name": "netnou",
-  "version": "0.35.1",
+  "version": "0.35.2",
   "description": "Live public-transport map: vehicle positions computed from GTFS and GTFS-Realtime feeds, routes between stops from OpenStreetMap. No runtime dependencies.",
   "keywords": [
     "gtfs",
@@ -44,7 +44,7 @@
     "@commitlint/config-conventional": "^21.2.3",
     "@eslint/js": "^10.0.1",
     "eslint": "^10.17.0",
-    "globals": "^17.15.0",
+    "globals": "^17.15.1",
     "husky": "^9.1.7"
   }
 }

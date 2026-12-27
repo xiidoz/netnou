@@ -112,6 +112,24 @@ test('the connections of a board after the next ones, asked for again from one o
   assert.equal(renewConnections(answer([a, b], { later: null }), answer([b, c], { later: T('14:01') }), b.departure).later, T('14:01'));
 });
 
+// The later ones stay in the list as they came (#430): where the server had no
+// realtime data yet, they say nothing of a delay, also once the others do (#462).
+test('later connections given without realtime data have no question mark in a list given with them', () => {
+  const [a, b, c, d] = ['13:40', '13:50', '14:00', '14:10'].map((hhmm) => connection(ride('U1', 'subway', hhmm, '15:00', { late: null })));
+  const without = { realtimeAt: null };
+  const live = { realtimeAt: T('13:36') };
+  const marks = (data) => html(journeyLists(data, drawing())).split('class="row journey"').slice(1).map((row) => row.includes('>?<'));
+  assert.deepEqual(marks(answer([a, b], live)), [true, true]);
+  const more = appendConnections(answer([a, b], { ...without, later: T('13:51') }), answer([c, d], { ...without, later: T('14:11') }));
+  const again = mergeConnections(more, answer([a, b], { ...live, later: T('13:51') }));
+  assert.deepEqual([again.connections.length, again.realtimeAt, marks(again)], [4, T('13:36'), [true, true, false, false]]);
+  // (and so for as long as they are those that came then; one the new answer has as well is that answer's)
+  assert.deepEqual(marks(mergeConnections(again, answer([a, b], { ...live, later: T('13:51') }))), [true, true, false, false]);
+  assert.deepEqual(marks(mergeConnections(again, answer([a, b, c], { ...live, later: T('14:01') }))), [true, true, true, false]);
+  // (asked for with realtime data, they have it as the others)
+  assert.deepEqual(marks(appendConnections(answer([a, b], live), answer([c], live))), [true, true, true]);
+});
+
 test('what an answer has beside its connections goes along with them, and is not listed as one of them (#449)', () => {
   const at = (hhmm, line = 'U1') => connection(ride(line, 'subway', hhmm, '15:00'));
   const [a, b, c, d] = ['13:40', '13:50', '14:00', '14:10'].map((hhmm) => at(hhmm));

@@ -98,10 +98,11 @@ export class JourneyThread {
    * @param question { from, to: indexes of stations; since: epoch seconds;
    *   change: seconds; pace: km/h; longest: minutes } as connections() in
    *   journeys.js takes them
-   * @param snapshot the live data to count (Snapshot), or null
+   * @param snapshot the live data to count (Snapshot, with its `timestamp`), or null
    * @returns a promise of the answer of connections(), with the timetable it
-   *   was searched in; rejected where that timetable is no longer in use, or
-   *   where MOST_WAITING questions wait already
+   *   was searched in and when the live data it counts are of (`realtimeAt`,
+   *   null without any); rejected where that timetable is no longer in use,
+   *   or where MOST_WAITING questions wait already
    */
   ask(question, snapshot) {
     try {
@@ -112,7 +113,8 @@ export class JourneyThread {
       const thread = this.thread;
       // (a question is the same within its minute: departures are by the minute)
       const since = Math.floor(question.since / 60) * 60;
-      const key = `${question.from} ${question.to} ${question.change} ${question.pace} ${question.longest} ${since}`;
+      // (and another one once there are live data: the first rider after a pause, who got the answer without, asks again for them, #462)
+      const key = `${question.from} ${question.to} ${question.change} ${question.pace} ${question.longest} ${since} ${snapshot ? 'live' : 'planned'}`;
       const now = Date.now();
       // (kept in the order they were asked: the oldest go first)
       for (const [old, kept] of thread.kept) {
@@ -154,7 +156,7 @@ export class JourneyThread {
       if (this.getTimetable() !== timetable) return this.#end(thread, new Error('the timetable was replaced'));
       thread.asking = null;
       if (error) asking.reject(new Error(error));
-      else asking.resolve({ ...answer, timetable });
+      else asking.resolve({ ...answer, timetable, realtimeAt: asking.snapshot?.timestamp ?? null });
       this.#next(thread);
     });
     // A thread that fails or ends is not used again: the next question starts another.

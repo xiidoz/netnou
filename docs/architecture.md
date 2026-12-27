@@ -688,7 +688,8 @@ be changed without a dependency. `get` has one limit for the whole request,
 `/api/journeys` searches in a thread of its own (`lib/journeys-worker.js`),
 started at the first question for a timetable, over the same shared memory;
 one question at a time, at most 20 waiting (one more is answered 503 at
-once), answers kept for 30 seconds (`lib/journeys-thread.js`).
+once), answers kept for 30 seconds, one made without realtime data only until
+there are some (`lib/journeys-thread.js`).
 
 `/api/connection` searches for nothing
 ([#430](https://github.com/xiidoz/netnou/issues/430)): it is asked for by the
@@ -828,6 +829,12 @@ otherwise a server would load a file written by older code:
   Moving the map beyond what is loaded asks again at once, and so do
   switching a kind and zooming while vehicles are left out. A tab in the
   background stops asking, which lets the server pause the realtime feed.
+  The first answers after such a pause are without delays: the page asks for
+  the vehicles again every 3 seconds then, and for the open details at once
+  when the vehicles have them. Each answer says when its realtime data are of
+  (`realtimeAt`), and only one that has some says with a question mark that a
+  departure has no delay reported
+  ([#462](https://github.com/xiidoz/netnou/issues/462)).
 - **Animation.** Vehicles are placed along their knots against the server's
   clock, and eased towards a new position when a changed delay moves them.
 - **Several at one place.** Markers that would hide each other are drawn as
