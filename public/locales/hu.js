@@ -160,7 +160,7 @@ export default {
   'about.useDepartureMouse': 'Kattintás egy indulásra:',
   'about.useDepartureText': 'egyenesen a járművéhez a térképen, hogy látszódjon, hol jár éppen.',
   'about.useSearch': 'Keresés:',
-  'about.useSearchText': 'település, megálló vagy vonal. Egy vonal ekkor kiemeli a saját járműveit.',
+  'about.useSearchText': 'település, megálló vagy vonal. Egy vonal ekkor csak a saját járműveit mutatja.',
   'about.useFavourite': 'Koppintás a szívre:',
   'about.useFavouriteMouse': 'Kattintás a szívre:',
   'about.useFavouriteText': 'kedvencnek jelöl egy megállót vagy vonalat. A kedvencek a keresésben legfelül állnak, már gépelés előtt.',
