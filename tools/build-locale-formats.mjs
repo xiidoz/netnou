@@ -37,6 +37,7 @@ function formatsOf(code) {
   const hour = new Intl.DateTimeFormat(code, { hour: 'numeric', ...zone });
   const date = new Intl.DateTimeFormat(code, { day: 'numeric', month: 'long', ...zone });
   const days = (weekday) => Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(code, { weekday, ...zone }).format(at(12, 22 + i))); // (22 November 2026 is a Sunday)
+  const monthYear = new Intl.DateTimeFormat(code, { month: 'long', year: 'numeric', ...zone });
   const list = new Intl.ListFormat(code, { type: 'conjunction' });
   const between = (words) => list.formatToParts(words).filter(({ type }) => type === 'literal').map(({ value }) => value);
   const number = new Intl.NumberFormat(code);
@@ -51,6 +52,9 @@ function formatsOf(code) {
     days: days('short'),
     months: Array.from({ length: 12 }, (_, month) => part(date.formatToParts(at(12, 23, month)), 'month')),
     shortMonths: Array.from({ length: 12 }, (_, month) => new Intl.DateTimeFormat(code, { month: 'short', ...zone }).format(at(12, 23, month))),
+    // (a month by itself has another form than in a date in some languages: "студзень 2027", "6 студзеня")
+    monthYear: monthYear.formatToParts(at(12)).map(({ type, value }) => ({ year: '{y}', month: '{month}' })[type] ?? value).join(''),
+    monthsAlone: Array.from({ length: 12 }, (_, month) => part(monthYear.formatToParts(at(12, 23, month)), 'month')),
     list: [between(['A', 'B'])[0], between(['A', 'B', 'C']).at(-1)],
     number: { group: part(big, 'group'), decimal: part(big, 'decimal'), from: part(number.formatToParts(1234), 'group') ? 4 : 5, minus: part(number.formatToParts(-5), 'minusSign') },
     names: Object.fromEntries(LANGUAGES.map(([other]) => [other, names.of(other)]).filter(([, name]) => name)),

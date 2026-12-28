@@ -1172,7 +1172,10 @@ otherwise a server would load a file written by older code:
   once, and the list behind it is asked for once the choices pause. The day
   folds a calendar out under its field (`renderCalendar`): every day of the
   timetable from today on, up to a year, in weeks that run on across the
-  months, so that there is nothing to turn over; more than six weeks scroll.
+  months, so that the days around the end of one stand together. More than six
+  weeks scroll, below the name of the month at their top and an arrow to the
+  one before and the one after it (`leaveMonths`, `showMonth`): how far a
+  timetable goes is up to the feed of the installation.
   A week begins as in the visitor's region (`weekStart`). The time
   is kept with the open list and in its address
   (`?leave=2026-12-29T18:00`, by the clocks of the area, whatever zone the
@@ -1187,7 +1190,8 @@ otherwise a server would load a file written by older code:
   one, it says "by the timetable" once (`delaysKnown`). An open connection
   that leaves in more than an hour does so too, and is without the other
   vehicles of its lines, as where these are now says nothing of then
-  (`hoursAhead`). The board of a list keeps the time, a wall is always from
+  (`hoursAhead`); a list for another time that has no connections has no
+  vehicles on the map at all, for the same reason. The board of a list keeps the time, a wall is always from
   now on.
 - **The ways of a list** ([#438](https://github.com/xiidoz/netnou/issues/438)).
   The map shows the ways of all connections of a list, or of those a board

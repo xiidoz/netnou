@@ -195,6 +195,7 @@ let dateFormat;
 let dayDateFormat;
 let wholeDateFormat;
 let monthFormat;
+let monthYearFormat;
 let partsFormat;
 let listFormat;
 // What the language's file brings for a browser without formats of that language (see formatsFrom), or null.
@@ -236,6 +237,7 @@ export function formatsFrom(data, zone) {
     dayDate: { format: (ms) => `${data.days[dayOfWeek(at(ms))]} ${dayAndMonth(at(ms))}` },
     wholeDate: { format: (ms) => `${data.weekdays[dayOfWeek(at(ms))]}, ${dayAndMonth(at(ms))}` },
     month: { format: (ms) => data.shortMonths[at(ms).month - 1] },
+    monthYear: { format: (ms) => data.monthYear.replace('{y}', at(ms).year).replace('{month}', data.monthsAlone[at(ms).month - 1]) },
     list: {
       format(items) {
         const words = [...items];
@@ -279,6 +281,7 @@ function setFormats() {
   dayDateFormat = own?.dayDate ?? new Intl.DateTimeFormat(digits, { weekday: 'short', day: 'numeric', month: 'short', timeZone });
   wholeDateFormat = own?.wholeDate ?? new Intl.DateTimeFormat(digits, { weekday: 'long', day: 'numeric', month: 'long', timeZone });
   monthFormat = own?.month ?? new Intl.DateTimeFormat(digits, { month: 'short', timeZone });
+  monthYearFormat = own?.monthYear ?? new Intl.DateTimeFormat(digits, { month: 'long', year: 'numeric', timeZone });
   partsFormat = new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
   listFormat = own?.list ?? new Intl.ListFormat(locale, { type: 'conjunction' });
 }
@@ -548,6 +551,9 @@ export const formatWholeDate = (epoch) => wholeDateFormat.format(epoch * 1000);
 
 /** The month of a moment, short: "Dez", "Jan". */
 export const formatMonth = (epoch) => monthFormat.format(epoch * 1000);
+
+/** The month of a moment with its year, as a heading: "Juni 2027". */
+export const formatMonthYear = (epoch) => monthYearFormat.format(epoch * 1000);
 
 /**
  * The day a week begins with where the visitor's language is at home, 1

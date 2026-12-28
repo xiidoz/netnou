@@ -344,6 +344,7 @@ test('a language a browser has no formats for brings them in its file, and they 
       fullWeekday: new Intl.DateTimeFormat(code, { weekday: 'long', timeZone }),
       date: new Intl.DateTimeFormat(code, { day: 'numeric', month: 'long', timeZone }),
       month: new Intl.DateTimeFormat(code, { month: 'short', timeZone }),
+      monthYear: new Intl.DateTimeFormat(code, { month: 'long', year: 'numeric', timeZone }),
     };
     for (const [kind, format] of Object.entries(intl)) for (const ms of moments) assert.equal(own[kind].format(ms), format.format(ms), `${code} ${kind} ${new Date(ms).toISOString()}`);
     const number = new Intl.NumberFormat(code);
@@ -1534,7 +1535,8 @@ test('the walking pace is a spin button of five steps after the minutes to chang
 });
 
 test('what index.html hides from screen readers is no stop for the keyboard either', () => {
-  const hidden = read('index.html').match(/<[a-z][^>]*\saria-hidden="true"[^>]*>/g) ?? [];
+  // (the weekdays above the calendar of a time to leave are words alone, which every day of it says as well, #470)
+  const hidden = (read('index.html').match(/<[a-z][^>]*\saria-hidden="true"[^>]*>/g) ?? []).filter((tag) => tag !== '<div class="names" id="leave-weekdays" aria-hidden="true">');
   // the arrows of the row of filters on a phone
   assert.equal(hidden.length, 2);
   for (const tag of hidden) {

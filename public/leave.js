@@ -12,6 +12,8 @@ import { dayOf, epochOf, localOf } from './i18n.js';
 const DAYS_AHEAD = 365;
 // And where nothing says how far the timetable goes: as far as most do.
 const DAYS_UNKNOWN = 28;
+/** How many weeks the calendar has room for; one of more scrolls, and has its months to go to (leaveMonths). */
+export const WEEKS_SHOWN = 6;
 
 const minuteOf = (epoch) => Math.floor(epoch / 60);
 
@@ -74,13 +76,32 @@ const intoWeek = (day, first) => (new Date(`${day}T00:00:00Z`).getUTCDay() - fir
 /**
  * The calendar of these days: whole weeks, one after the other across the
  * months, from that of the first to that of the last, seven days each. The
- * days around them, which fill the first and the last week, are `off`.
+ * days around them, which fill the first and the last week, are `off`. One of
+ * more than WEEKS_SHOWN goes on for so many from where its last month begins,
+ * so that this can be scrolled to its top as well.
  * @param first the day weeks begin with, 1 (Monday) to 7 (Sunday)
  */
 export function leaveWeeks(days, first) {
   const begin = dayAfter(days[0], -intoWeek(days[0], first));
-  const weeks = Math.ceil((days.length + intoWeek(days[0], first)) / 7);
-  return Array.from({ length: weeks }, (_, week) => Array.from({ length: 7 }, (__, k) => dayAfter(begin, week * 7 + k)).map((day) => ({ day, off: day < days[0] || day > days.at(-1) })));
+  const weeks = (count) => Array.from({ length: count }, (_, week) => Array.from({ length: 7 }, (__, k) => dayAfter(begin, week * 7 + k)).map((day) => ({ day, off: day < days[0] || day > days.at(-1) })));
+  const needed = weeks(Math.ceil((days.length + intoWeek(days[0], first)) / 7));
+  return needed.length > WEEKS_SHOWN ? weeks(Math.max(needed.length, leaveMonths(needed).at(-1).week + WEEKS_SHOWN)) : needed;
+}
+
+/**
+ * The months of a calendar that has more weeks than are in sight, each with
+ * the week to go to for it (its index): the first whose last day is of that
+ * month, which is the one with its first day. None where all are in sight.
+ * @returns [{ month: YYYY-MM, week }]
+ */
+export function leaveMonths(weeks) {
+  const months = [];
+  if (weeks.length <= WEEKS_SHOWN) return months;
+  weeks.forEach((days, week) => {
+    const month = days.findLast(({ off }) => !off)?.day.slice(0, 7);
+    if (month && month !== months.at(-1)?.month) months.push({ month, week });
+  });
+  return months;
 }
 
 /**

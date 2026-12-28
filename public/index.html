@@ -344,7 +344,16 @@
         <label for="leave-time" data-i18n="leave.time">Time</label>
         <span class="leave-field"><input type="time" id="leave-time"></span>
       </div>
-      <div class="calendar" id="leave-days" role="grid" aria-labelledby="leave-day-name" hidden></div>
+      <!-- (the arrows are named after the months they go to: app.js, nameMonth) -->
+      <div class="calendar" id="leave-days" hidden>
+        <div class="months" id="leave-months" hidden>
+          <button type="button" id="month-back" data-icon="mdiChevronLeft"></button>
+          <b id="month-name" aria-live="polite"></b>
+          <button type="button" id="month-on" data-icon="mdiChevronRight"></button>
+        </div>
+        <div class="names" id="leave-weekdays" aria-hidden="true"></div>
+        <div class="weeks" id="leave-weeks" role="grid" aria-labelledby="leave-day-name"></div>
+      </div>
       <button type="button" class="leave-show" id="leave-show" data-i18n="leave.show" hidden>Show connections</button>
     </div>
   </dialog>

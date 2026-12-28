@@ -2122,11 +2122,19 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
    month stands under its first day, so that the weeks run on from one into the next; a circle grows with a long name
    of one ("Tháng 10"). */
 .calendar { margin-top: 10px; padding: 10px 8px 6px; border: 1px solid var(--border); border-radius: 10px; font-variant-numeric: tabular-nums; }
-.calendar :is(.names, [role="row"]) { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.calendar :is(.months, .names, [role="row"]) { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .calendar .names { margin-bottom: 2px; font-size: 12px; color: var(--text-muted); text-align: center; }
-/* (more than have room: they scroll, half a week showing at the foot that there are more, and in five and a half weeks there is always one with its month) */
+/* The month above them where there are more weeks than have room, between the arrows to the ones beside it, over the first and the last weekday. */
+.calendar .months { align-items: center; margin-bottom: 4px; }
+.calendar .months[hidden] { display: none; }
+.months b { grid-column: 2 / 7; font-size: 15px; font-weight: 600; text-align: center; }
+.months button { display: grid; place-items: center; height: 44px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--text); cursor: pointer; }
+.months button:hover { background: var(--bg-subtle); }
+.months button[aria-disabled="true"] { background: none; color: var(--text-muted); opacity: 0.4; cursor: default; }
+.months .icon { display: block; width: 24px; height: 24px; }
+/* (half a week showing at the foot that there are more) */
 .calendar .weeks.more { max-height: calc(5.5 * 44px); margin-inline: -8px; padding-inline: 8px; overflow-y: auto; }
-.calendar [role="gridcell"] { position: relative; display: grid; place-items: center; height: 44px; margin: 0; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 15px; scroll-margin-block: 44px; cursor: pointer; }
+.calendar [role="gridcell"] { position: relative; display: grid; place-items: center; height: 44px; margin: 0; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 15px; scroll-margin-block: 3px; cursor: pointer; }
 .calendar .mark { display: grid; place-content: center; justify-items: center; box-sizing: border-box; min-width: 38px; height: 38px; padding-inline: 3px; border: 1.5px solid transparent; border-radius: 19px; line-height: 1.1; white-space: nowrap; }
 .calendar .month { font-size: 10px; font-weight: 600; line-height: 1; color: var(--text-muted); }
 .calendar [role="gridcell"]:hover .mark { background: var(--bg-subtle); }
@@ -2671,7 +2679,7 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
 
 /* The signs that point go the way the page reads; those that do not (gear, lens, heart, share, cross) stay. */
 :root[dir="rtl"] .where-foot .icon { transform: scaleX(-1); }
-:root[dir="rtl"] :is(.row.journey .then, .conns .then, .connection .ride > .icon, .language-arrow, .chips-more span, .panel-back .icon, .to-line .icon) { transform: scaleX(-1); }
+:root[dir="rtl"] :is(.row.journey .then, .conns .then, .connection .ride > .icon, .language-arrow, .chips-more span, .panel-back .icon, .to-line .icon, .months .icon) { transform: scaleX(-1); }
 /* (a note keeps the direction it is written in, asWritten in app.js: its arrow goes by that) */
 .note .icon:dir(rtl) { transform: scaleX(-1); }
 

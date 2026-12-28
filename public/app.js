@@ -9,12 +9,12 @@
 // lines, stops and operators, and the notes of the feed.
 
 import { parseAddress, placeAsked, stopPathAt, wordsOf } from './address.js';
-import { APP_NAME, browserLanguage, chooseLanguage, commaOf, dayOf, dayStartOf, epochOf, formatDayAhead, formatDayNear, formatHour, formatKm, formatList, formatMonth, formatNumber, formatTime, formatWeekday, formatWhen, formatWholeDate, fromAddress, isolatedEach, keepLanguage, LANGUAGES, languageToOffer, loadLanguage, localOf, pageTexts, primaryCode, READMES, rightToLeft, sentInAnother, setTimeZone, storageWorks, storedLanguage, t, textDirection, textsOf, towards, translatePage, weekStart, withoutIsolates, withPlainMarks } from './i18n.js';
+import { APP_NAME, browserLanguage, chooseLanguage, commaOf, dayOf, dayStartOf, epochOf, formatDayAhead, formatDayNear, formatHour, formatKm, formatList, formatMonth, formatMonthYear, formatNumber, formatTime, formatWeekday, formatWhen, formatWholeDate, fromAddress, isolatedEach, keepLanguage, LANGUAGES, languageToOffer, loadLanguage, localOf, pageTexts, primaryCode, READMES, rightToLeft, sentInAnother, setTimeZone, storageWorks, storedLanguage, t, textDirection, textsOf, towards, translatePage, weekStart, withoutIsolates, withPlainMarks } from './i18n.js';
 import { languageFound, languageOrder, nameAlone, nameIn, secondName } from './languages.js';
 import { FAVOURITE_NAME_ZOOM, HEART_MIDDLE, NAME_HEIGHT, PLACES_ZOOM, RAIL_MODES, heartMark, joiningLines, mergePlaces, namePrecedence, namedAt, placeNames, stopMark, townToShow, townsAlong, withoutStyleStops } from './stops.js';
 import { favouritesFrom, isFavourite, lineFavourite, metres, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from './favourites.js';
 import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choice.js';
-import { dayTowards, firstLeave, isOver, leaveAt, leaveDays, leaveOn, leaveWeeks, readLeave } from './leave.js';
+import { dayTowards, firstLeave, isOver, leaveAt, leaveDays, leaveMonths, leaveOn, leaveWeeks, readLeave } from './leave.js';
 import { HELD, heldArea, heldDetails, heldLast, heldPaths, holdArea, holdDetails, holdLast } from './held.js';
 import { appendConnections, busyText, comingRides, estimated, connectionArrives, connectionHead, connectionInShort, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, connectionTitle as connectionTitleOf, connectionWay, fromHome, fromPlace, givenLive, homeStart, outOfReach, ridesAsked, startFrom, tripsAsked, underWay, VAGUE_M, walksAsked, waysShown, wholeList, wholeWay, journeyLists, journeysBoard, journeysBoardHead, journeysHead, mergeConnections, renewConnections, whereBand, whereKeys, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, reachOf, WALK, walkOf, WALKS, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, LIVE_MAX_AGE_S, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, badgeText, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, firstUp, leftFrom, lineLeftFrom, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, pointsOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
 import { BOARD_MAX, BOARD_SHARE, BOARD_STOPS, boardBlocks, boardQuery, boardShare, canBeBoard, displayQuery, ledBy, queryOf, readBoard, readDisplay, readStops } from './display.js';
@@ -647,7 +647,8 @@ const hoursAhead = ({ data }) => Boolean(data) && connectionLeaves(data.connecti
 function standingOut(selection, time, alone) {
   // (until the first answer: opened from the whole map all stay until then)
   if (selection?.opening && !selection.data && (selection.type === 'line' || ofJourney(selection))) return alone ? new Set() : null;
-  if (selection?.type === 'journeys') return selection.onMap?.trips.length ? new Set(selection.onMap.trips.flat()) : null;
+  // (one without connections has them all, unless it is for another time: where they are now is not where they are then, #470)
+  if (selection?.type === 'journeys') return selection.onMap?.trips.length ? new Set(selection.onMap.trips.flat()) : selection.leave ? new Set() : null;
   if (selection?.type !== 'connection') return selection?.ids ?? null;
   if (!selection.data) return null;
   return new Set([...chosenTrips(selection), ...(hoursAhead(selection) ? [] : selection.along ?? []).filter(({ from, until }) => from <= time && time <= until).map(({ id }) => id)]);
@@ -10409,10 +10410,13 @@ function renderLeave() {
 }
 
 // The calendar the day is chosen in, folded out under its field: every day of
-// the timetable from today on, week after week, so that there are no months to
-// turn over. Where there are more weeks than have room they scroll.
-const WEEKS_SHOWN = 6;
+// the timetable from today on, week after week, also from one month into the
+// next. Where there are more weeks than have room they scroll, with the month
+// at their top named above them between two arrows.
+const [monthLine, monthBack, monthName, monthOn, weekdayNames, weekRows] = ['leave-months', 'month-back', 'month-name', 'month-on', 'leave-weekdays', 'leave-weeks'].map($);
 let calendarDays = [];
+let calendarMonths = [];
+let monthShown = 0; // which of them
 
 /** Folds the calendar out, or away. */
 function unfoldCalendar(shown) {
@@ -10428,6 +10432,7 @@ function renderCalendar() {
   // (the one the keyboard begins at: the last where an address asks for one beyond the timetable, the first where the window was left open over midnight)
   const held = calendarDays.findLast((day) => day <= chosen) ?? calendarDays[0];
   const weeks = leaveWeeks(calendarDays, weekStart());
+  calendarMonths = leaveMonths(weeks);
   const noon = (day) => epochOf(`${day}T12:00`);
   const cell = ({ day, off }) => {
     const number = el('span', { text: String(Number(day.slice(-2))) });
@@ -10440,13 +10445,41 @@ function renderCalendar() {
   };
   // (not for a screen reader, which hears the weekday with every day)
   const weekdays = (letters) => weeks[0].map(({ day }) => el('span', { text: formatWeekday(noon(day), letters) }));
-  const names = el('div', { class: 'names', 'aria-hidden': 'true' }, weekdays(false));
-  calendar.replaceChildren(
-    names,
-    el('div', { class: `weeks${weeks.length > WEEKS_SHOWN ? ' more' : ''}`, role: 'rowgroup' }, weeks.map((week) => el('div', { role: 'row' }, week.map(cell)))),
-  );
+  weekdayNames.replaceChildren(...weekdays(false));
   // (some languages have whole words for the short names, wider than a column on a narrow phone)
-  if ([...names.children].some((name) => name.scrollWidth > name.clientWidth)) names.replaceChildren(...weekdays(true));
+  if ([...weekdayNames.children].some((name) => name.scrollWidth > name.clientWidth)) weekdayNames.replaceChildren(...weekdays(true));
+  weekRows.replaceChildren(...weeks.map((week) => el('div', { role: 'row' }, week.map(cell))));
+  monthLine.hidden = !calendarMonths.length;
+  weekRows.classList.toggle('more', calendarMonths.length > 0);
+  if (calendarMonths.length) showMonth(calendarMonths.findLastIndex(({ week }) => weeks[week][0].day <= held));
+}
+
+const weekHeight = () => weekRows.scrollHeight / weekRows.children.length;
+
+/** Brings a month of the calendar to its top. */
+function showMonth(which) {
+  weekRows.scrollTop = calendarMonths[which].week * weekHeight();
+  nameMonth(which);
+}
+
+/** Names the month at the top of the calendar, and its arrows after the months they go to: grey where there is none. */
+function nameMonth(which) {
+  const name = ({ month }) => firstUp(formatMonthYear(epochOf(`${month}-15T12:00`)), language);
+  monthShown = which;
+  monthName.textContent = name(calendarMonths[which]);
+  for (const [arrow, to] of [[monthBack, which - 1], [monthOn, which + 1]]) {
+    // (not `disabled`: the keyboard stays on it as it gets to the last one)
+    arrow.setAttribute('aria-disabled', String(!calendarMonths[to]));
+    arrow.setAttribute('aria-label', name(calendarMonths[to] ?? calendarMonths[which]));
+  }
+}
+
+/** Puts a day of the calendar in the order of Tab, in place of the one there: one of them is, that where the keyboard is or goes to. */
+function holdDay(day) {
+  calendar.querySelector('[tabindex="0"]').setAttribute('tabindex', '-1');
+  const held = calendar.querySelector(`[data-day="${day}"]`);
+  held.setAttribute('tabindex', '0');
+  return held;
 }
 
 /** Another time chosen in the window. */
@@ -10486,11 +10519,21 @@ calendar.addEventListener('keydown', (event) => {
   const day = dayTowards(from.dataset.day, event.key, calendarDays, weekStart(), rightToLeft());
   if (day === null) return;
   event.preventDefault();
-  // (one of them is in the order of Tab: that where the keyboard is)
-  calendar.querySelector('[tabindex="0"]').setAttribute('tabindex', '-1');
-  const to = calendar.querySelector(`[data-day="${day}"]`);
-  to.setAttribute('tabindex', '0');
-  to.focus();
+  holdDay(day).focus();
+});
+for (const [arrow, by] of [[monthBack, -1], [monthOn, 1]]) {
+  arrow.addEventListener('click', () => {
+    const to = calendarMonths[monthShown + by];
+    if (!to) return;
+    showMonth(monthShown + by);
+    holdDay(calendarDays.find((day) => day.startsWith(to.month)));
+  });
+}
+weekRows.addEventListener('scroll', () => {
+  // (the week that is mostly at the top)
+  const top = Math.ceil(weekRows.scrollTop / weekHeight() - 0.5);
+  const which = calendarMonths.findLastIndex(({ week }) => week <= top);
+  if (which >= 0 && which !== monthShown) nameMonth(which);
 });
 // (Escape, and Back on an Android phone, shut what was opened last: the calendar before the window)
 leaveDialog.addEventListener('cancel', (event) => {
