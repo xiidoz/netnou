@@ -219,7 +219,7 @@ const HOUR_S = 3600;
 // around the clock (#436). In the feed of all of Germany few stops pause for
 // between one hour and two: those with buses all night pause for less, those
 // that are quiet at night for more.
-const AROUND_THE_CLOCK_S = 2 * HOUR_S;
+export const AROUND_THE_CLOCK_S = 2 * HOUR_S;
 
 /** The times of a service day by the clock, in seconds from 0:00: each once, in order. */
 const byTheClock = (times) => [...new Set(times.map((time) => ((time % 86400) + 86400) % 86400))].sort((a, b) => a - b);

@@ -21,8 +21,8 @@ const buses = (times, more = {}, line = '4', [from, to] = ['A', 'B']) => times.m
 });
 
 /** An answer in short: its connections as "08:00-08:10", and what else it says with its times by the clock. */
-function asked(timetable, journeys, { from = 'A', to = 'B', since, arriveBy = null, before = null, change = 60, pace = 5, longest = 10, ...more }) {
-  const answer = journeys.connections({ from: timetable.stopIndex.get(from), to: timetable.stopIndex.get(to), since: time(since), arriveBy: time(arriveBy), before: time(before), change, pace, longest, ...more });
+function asked(timetable, journeys, { from = 'A', to = 'B', since, arriveBy = null, before = null, night = null, change = 60, pace = 5, longest = 10, ...more }) {
+  const answer = journeys.connections({ from: timetable.stopIndex.get(from), to: timetable.stopIndex.get(to), since: time(since), arriveBy: time(arriveBy), before: time(before), night, change, pace, longest, ...more });
   const short = (list) => list.map(({ departure, arrival }) => `${clock(departure)}-${clock(arrival)}`);
   return { ...answer, list: short(answer.connections), beside: short(answer.also), earlier: clock(answer.earlier), later: clock(answer.later) };
 }
@@ -105,6 +105,184 @@ test('beside those in time that begin with a walk, the ones without (#449)', asy
   assert.deepEqual(answer.beside, ['08:00-08:10']);
   const near = asked(timetable, journeys, { from: 'S', to: 'G', since: '07:00', arriveBy: '08:40' });
   assert.deepEqual([near.list, near.beside], [['08:00-08:10', '08:12-08:30'], []]);
+});
+
+const hourly = (from, to) => Array.from({ length: to - from + 1 }, (_, k) => `${two(from + k)}:00`);
+const MON = '20261116';
+const lastOf = ({ last }) => (last.until === undefined ? last.after === undefined ? last : { after: clock(last.after) } : { until: clock(last.until) });
+
+test('the last ones of a night: before its longest pause, and when the next one leaves', async () => {
+  const timetable = await network({ stops: LINE, trips: buses([...hourly(5, 23), '24:30']) });
+  const journeys = new Journeys(timetable);
+  const answer = asked(timetable, journeys, { since: '14:20', night: MON });
+  assert.deepEqual([answer.list, lastOf(answer), answer.earlier, answer.later], [['22:00-22:10', '23:00-23:10', '00:30-00:40'], { until: '05:00' }, '22:00', '00:31']);
+  // (asked after midnight, when it has not left yet: only those from then on)
+  const late = asked(timetable, journeys, { since: '+1 00:10', night: MON });
+  assert.deepEqual([late.list, late.earlier], [['00:30-00:40'], null]);
+  // (of a night further off, as of tonight)
+  assert.deepEqual(asked(timetable, journeys, { since: '14:20', night: '20261118' }).connections.at(-1).departure, at('+3 00:30'));
+});
+
+test('the last one of a night is there that night: one that waits on the way for the morning is a later one', async () => {
+  // (from A to B every hour until 1:00, and on to C until 23:15 and from 5:15 on)
+  const timetable = await network({
+    stops: LINE,
+    trips: [...buses([...hourly(5, 23), '24:00', '25:00'], {}, '4', ['A', 'B']), ...buses(hourly(5, 23).map((time) => time.replace(':00', ':15')), {}, 'S', ['B', 'C'])],
+  });
+  const journeys = new Journeys(timetable);
+  const answer = asked(timetable, journeys, { to: 'C', since: '14:20', night: MON });
+  assert.deepEqual([answer.list, lastOf(answer)], [['21:00-21:25', '22:00-22:25', '23:00-23:25'], { until: '05:00' }]);
+  // (where the first train goes before the first bus, the last bus is one of those that wait for it: they arrive after 4:00)
+  const early = await network({
+    stops: LINE,
+    trips: [...buses([...hourly(6, 23), '24:00', '25:00'], {}, '4', ['A', 'B']), ...buses(['04:50', ...hourly(6, 23).map((time) => time.replace(':00', ':15'))], {}, 'S', ['B', 'C'])],
+  });
+  const waits = asked(early, new Journeys(early), { to: 'C', since: '14:20', night: MON });
+  assert.deepEqual([waits.list, lastOf(waits), waits.later], [['21:00-21:25', '22:00-22:25', '23:00-23:25'], { after: '04:00' }, '23:01']);
+  assert.equal(asked(early, new Journeys(early), { to: 'C', since: at('23:01') }).list[0], '01:00-05:00');
+  // (and so where the one that waits leaves only hours later)
+  const later = await network({
+    stops: LINE,
+    trips: [...buses([...hourly(6, 23), '26:30'], {}, '4', ['A', 'B']), ...buses(['04:50', ...hourly(6, 23).map((time) => time.replace(':00', ':15'))], {}, 'S', ['B', 'C'])],
+  });
+  assert.deepEqual(lastOf(asked(later, new Journeys(later), { to: 'C', since: '14:20', night: MON })), { after: '04:00' });
+});
+
+test('the last one of a long way leaves in the afternoon to be there that night', async () => {
+  // (three hours and a half on the way)
+  const far = (leaves, k) => ['R', `R${k}`, [`A ${leaves}`, `D ${two(+leaves.slice(0, 2) + 3)}:30`]];
+  const timetable = await network({ stops: LINE, trips: ['08:00', '14:00', '19:00', '22:00', '29:00'].map(far) });
+  const answer = asked(timetable, new Journeys(timetable), { to: 'D', since: '10:00', night: MON });
+  assert.deepEqual([answer.list, lastOf(answer)], [['14:00-17:30', '19:00-22:30', '22:00-01:30'], { until: '05:00' }]);
+});
+
+test('a night ends in the afternoon where nothing leaves later; a long pause at noon does not end one', async () => {
+  const timetable = await network({ stops: LINE, trips: buses(['06:12', '07:12', '15:10', '18:10']) });
+  const journeys = new Journeys(timetable);
+  const answer = asked(timetable, journeys, { since: '05:00', night: MON });
+  assert.deepEqual([answer.list, lastOf(answer)], [['07:12-07:22', '15:10-15:20', '18:10-18:20'], { until: '06:12' }]);
+  // (none within a day after the last one of a Friday: then no time is said)
+  assert.deepEqual(lastOf(asked(timetable, journeys, { since: '05:00', night: '20261120' })), { until: null });
+  // (nothing goes on a Saturday)
+  const none = asked(timetable, journeys, { since: '05:00', night: '20261121' });
+  assert.deepEqual([none.list, lastOf(none)], [[], { until: null }]);
+  // (nor on a Sunday, though the first one of the Monday is there at 5)
+  const early = await network({ stops: LINE, trips: buses(['04:50', '18:10']) });
+  assert.deepEqual([asked(early, new Journeys(early), { since: '05:00', night: '20261122' })].map(({ list, last }) => [list, last]), [[[], { until: null }]]);
+});
+
+test('the last one of a night has left: that it has, and those from now on', async () => {
+  const timetable = await network({ stops: LINE, trips: buses([...hourly(5, 23), '24:30']) });
+  const journeys = new Journeys(timetable);
+  const gone = asked(timetable, journeys, { since: '+1 00:50', night: MON });
+  assert.deepEqual([gone.last, gone.list[0]], [{ gone: true }, '05:00-05:10']);
+  // (one of two pauses is over: the last one is the one before the other)
+  const two = await network({ stops: LINE, trips: buses([...hourly(5, 20), '23:50', '24:50']) });
+  const later = asked(two, new Journeys(two), { since: '21:00', night: MON });
+  assert.deepEqual([later.list, lastOf(later)], [['23:50-00:00', '00:50-01:00'], { until: '05:00' }]);
+});
+
+test('a night with no pause of over two hours has no last one: those from midnight on, or from now', async () => {
+  const timetable = await network({ stops: LINE, trips: buses([...hourly(5, 23), '24:40', '26:30', '28:20']) });
+  const journeys = new Journeys(timetable);
+  const all = asked(timetable, journeys, { since: '14:20', night: MON });
+  assert.deepEqual([all.last, all.list.slice(0, 3), all.earlier], [{ allNight: true }, ['00:40-00:50', '02:30-02:40', '04:20-04:30'], '00:00']);
+  const now = asked(timetable, journeys, { since: '+1 01:00', night: MON });
+  assert.deepEqual([now.last, now.list[0], now.earlier], [{ allNight: true }, '02:30-02:40', null]);
+});
+
+/** For each connection of an answer, what missing each of its changes leaves: "until 04:45", "nothing", "there 05:25" where something goes but is there no sooner, or "-" for something that night. */
+const missed = ({ connections }) => connections.map(({ legs }) => legs.flatMap(({ ride }, k) => (k && ride ? [!ride.stranded ? '-' : ride.stranded.arrival ? `there ${clock(ride.stranded.arrival)}` : ride.stranded.until === null ? 'nothing' : `until ${clock(ride.stranded.until)}`] : [])).join(' '));
+
+test('where a missed change leaves nothing more that night, it says until when; and only there', async () => {
+  // (from A to B the bus 4, and on to C the train S: its last one at 23:15)
+  const timetable = await network({
+    stops: LINE,
+    trips: [...buses(['21:00', '22:00', '23:00'], {}, '4', ['A', 'B']), ...buses(['21:15', '22:15', '23:15', '04:45'], {}, 'S', ['B', 'C'])],
+  });
+  const journeys = new Journeys(timetable);
+  const answer = asked(timetable, journeys, { to: 'C', since: '20:50' });
+  assert.deepEqual([answer.list.slice(0, 3), missed(answer).slice(0, 3)], [['21:00-21:25', '22:00-22:25', '23:00-23:25'], ['-', '-', 'until 04:45']]);
+  // (a direct one has nothing to miss)
+  assert.deepEqual(missed(asked(timetable, journeys, { from: 'B', to: 'C', since: '22:50' }))[0], '');
+  // (and so where one asks for the last one, or to be there by a time)
+  assert.deepEqual(missed(asked(timetable, journeys, { to: 'C', since: '20:50', night: MON })), ['-', '-', 'until 04:45']);
+  assert.deepEqual(missed(asked(timetable, journeys, { to: 'C', since: '20:50', arriveBy: '23:30' })), ['-', '-', 'until 04:45']);
+});
+
+test('a missed change: any other way that night counts, with less time to change and a longer walk than the rider has set', async () => {
+  const last = [...buses(['23:00'], {}, '4', ['A', 'B']), ...buses(['23:15'], {}, 'S', ['B', 'C']), ...buses(['05:00'], {}, 'S', ['B', 'C'])];
+  const strands = async (stops, more) => {
+    const timetable = await network({ stops: { ...LINE, ...stops }, trips: [...last, ...more] });
+    return missed(asked(timetable, new Journeys(timetable), { to: 'C', since: '22:50', change: 300, longest: 5 }))[0];
+  };
+  assert.equal(await strands({}, []), 'until 05:00');
+  // (a night bus the same way, two hours after at the most)
+  assert.equal(await strands({}, buses(['25:10'], {}, 'N1', ['B', 'C'])), '-');
+  assert.equal(await strands({}, buses(['26:30'], {}, 'N1', ['B', 'C'])), 'until 02:30');
+  // (by a stop on the way, with two minutes to change there)
+  assert.equal(await strands({}, [...buses(['23:40'], {}, 'N1', ['B', 'D']), ...buses(['23:52'], {}, 'N2', ['D', 'C'])]), '-');
+  // (from a stop some 20 minutes away on foot)
+  assert.equal(await strands({ E: 49.4320 }, buses(['23:58'], {}, 'N1', ['E', 'C'])), '-');
+  // (from a stop that one walks from: where one got off counts as well)
+  const walks = await network({
+    stops: { ...LINE, P: 49.4236 },
+    trips: [...buses(['23:00'], {}, '4', ['A', 'B']), ...buses(['23:25', '29:00'], {}, 'S', ['P', 'C']), ...buses(['23:40'], {}, 'N1', ['B', 'C'])],
+  });
+  assert.equal(missed(asked(walks, new Journeys(walks), { to: 'C', since: '22:50' }))[0], '-');
+});
+
+test('"nothing until" counts a slower one with fewer changes that leaves sooner in the morning', async () => {
+  // (from B at 5:00 straight to C, there at 6:00; or at 5:20 by D, there at 5:50)
+  const timetable = await network({
+    stops: LINE,
+    trips: [...buses(['23:00'], {}, '4', ['A', 'B']), ...buses(['23:15'], {}, 'S', ['B', 'C']), ['S', 'slow', ['B 29:00', 'C 30:00']], ...buses(['29:20'], {}, '7', ['B', 'D']), ...buses(['29:40'], {}, '8', ['D', 'C'])],
+  });
+  assert.equal(missed(asked(timetable, new Journeys(timetable), { to: 'C', since: '22:50' }))[0], 'until 05:00');
+});
+
+test('a missed change after which something still leaves, but waits on the way for the morning: when one is there', async () => {
+  // (from B still a night bus to D at 23:40, and from D the first one at 5:15; from B itself only at 6:00)
+  const timetable = await network({
+    stops: LINE,
+    trips: [...buses(['23:00'], {}, '4', ['A', 'B']), ...buses(['23:15', '30:00'], {}, 'S', ['B', 'C']), ...buses(['23:40'], {}, 'N1', ['B', 'D']), ...buses(['29:15'], {}, '7', ['D', 'C'])],
+  });
+  assert.equal(missed(asked(timetable, new Journeys(timetable), { to: 'C', since: '22:50' }))[0], 'there 05:25');
+  // (nor is the bus at 1:40 one to wait for)
+  const late = await network({
+    stops: LINE,
+    trips: [...buses(['23:00'], {}, '4', ['A', 'B']), ...buses(['23:15', '30:00'], {}, 'S', ['B', 'C']), ...buses(['25:40'], {}, 'N1', ['B', 'D']), ...buses(['29:15'], {}, '7', ['D', 'C'])],
+  });
+  assert.equal(missed(asked(late, new Journeys(late), { to: 'C', since: '22:50' }))[0], 'there 05:25');
+});
+
+test('a missed change where one can walk the rest leaves nobody; nor does one before a long pause of the day', async () => {
+  // (E is some 15 minutes from B)
+  const near = await network({ stops: { ...LINE, E: 49.4290 }, trips: [...buses(['23:00'], {}, '4', ['A', 'B']), ...buses(['23:15', '29:00'], {}, 'S', ['B', 'E'])] });
+  assert.equal(missed(asked(near, new Journeys(near), { to: 'E', since: '22:50' }))[0], '-');
+  const noon = await network({ stops: LINE, trips: [...buses(['09:00', '17:30'], {}, '4', ['A', 'B']), ...buses(['09:15', '13:15', '17:45'], {}, 'S', ['B', 'C'])] });
+  assert.deepEqual(missed(asked(noon, new Journeys(noon), { to: 'C', since: '08:50' })).slice(0, 2), ['-', 'until 09:15']);
+  // (the last one of a Friday: nothing within a day)
+  assert.equal(missed(asked(noon, new Journeys(noon), { to: 'C', since: '+4 17:00' }))[0], 'nothing');
+});
+
+test('live data: a missed change counts from when the train really leaves, and a cancelled next one does not go', async () => {
+  const timetable = await network({
+    stops: LINE,
+    trips: [...buses(['22:00'], {}, '4', ['A', 'B']), ...buses(['22:15', '23:15', '29:00'], {}, 'S', ['B', 'C'])],
+  });
+  const journeys = new Journeys(timetable);
+  const answer = (trips) => missed(asked(timetable, journeys, { to: 'C', since: '21:50', realtime: trips && live(timetable, trips) }))[0];
+  assert.equal(answer(null), '-');
+  assert.equal(answer({ 'S-23:15': { cancelled: true } }), 'until 05:00');
+});
+
+test('of one connection as it is open: what missing each of its changes leaves', async () => {
+  const timetable = await network({ stops: LINE, trips: [...buses(['23:00'], {}, '4', ['A', 'B']), ...buses(['23:15', '29:00'], {}, 'S', ['B', 'C'])] });
+  const journeys = new Journeys(timetable);
+  const [a, b, c] = ['A', 'B', 'C'].map((id) => timetable.stopIndex.get(id));
+  const change = { from: b, off: b, since: at('23:00'), arrived: at('23:10'), dep: at('23:15'), arrival: at('23:25') };
+  assert.deepEqual(journeys.missed({ from: a, to: c, pace: 5, changes: [change, { ...change, dep: at('+1 05:00'), arrival: at('+1 05:10') }] }), [{ until: at('+1 05:00') }, null]);
 });
 
 /** The same numbers in a row for the same seed (mulberry32). */
