@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
-import { ATTRIBUTES, commaOf, dayOf, dayStartOf, formatDayAhead, formatDayNear, formatKm, formatNumber, formatsFrom, formatTime, formatWhen, isolatedEach, LANGUAGES, languageToOffer, listedIn, loadLanguage, pageTexts, pickLanguage, plainLocale, READMES, RIGHT_TO_LEFT_CODES, sentInAnother, setTimeZone, t, textDirection, textsIn, textsOf, timeRange, withoutIsolates, withPlainMarks } from '../public/i18n.js';
+import { ATTRIBUTES, commaOf, dayOf, dayStartOf, formatDayAhead, formatMonthName, formatDayNear, formatKm, formatNumber, formatsFrom, formatTime, formatWhen, isolatedEach, LANGUAGES, languageToOffer, listedIn, loadLanguage, pageTexts, pickLanguage, plainLocale, READMES, RIGHT_TO_LEFT_CODES, sentInAnother, setTimeZone, t, textDirection, textsIn, textsOf, timeRange, withoutIsolates, withPlainMarks } from '../public/i18n.js';
 import { serviceDayStart, setTimeZone as setServerZone } from '../server/lib/time.js';
 import en from '../public/locales/en.js';
 import { languageFound, languageOrder, nameAlone, nameIn, secondName } from '../public/languages.js';
@@ -345,6 +345,7 @@ test('a language a browser has no formats for brings them in its file, and they 
       date: new Intl.DateTimeFormat(code, { day: 'numeric', month: 'long', timeZone }),
       month: new Intl.DateTimeFormat(code, { month: 'short', timeZone }),
       monthYear: new Intl.DateTimeFormat(code, { month: 'long', year: 'numeric', timeZone }),
+      monthName: new Intl.DateTimeFormat(code, { month: 'long', timeZone }),
     };
     for (const [kind, format] of Object.entries(intl)) for (const ms of moments) assert.equal(own[kind].format(ms), format.format(ms), `${code} ${kind} ${new Date(ms).toISOString()}`);
     const number = new Intl.NumberFormat(code);
@@ -2076,6 +2077,15 @@ test('what the page is called and says about itself, with and without the name o
   assert.equal(pageTexts('', undefined, 'Bus & Bahn live').title, 'Live map of public transport – Bus & Bahn live');
   assert.equal(t('page.title', {}, de), 'ÖPNV-Live-Karte');
   assert.equal(t('page.title'), 'Live map of public transport');
+});
+
+test('the name of a month alone is the one it has beside its year', async () => {
+  const february = Date.UTC(2027, 1, 15, 12) / 1000;
+  const names = [];
+  // (alone Intl has the Greek one as in "15 of February"; and those that are numbers beside the year are written as months)
+  for (const code of ['de', 'el', 'cs', 'fr', 'ja', 'zh', 'ko', 'ku']) { await loadLanguage(code, [code]); names.push(formatMonthName(february)); }
+  await loadLanguage(null, ['en-US']);
+  assert.deepEqual(names, ['Februar', 'Φεβρουάριος', 'únor', 'février', '2月', '2月', '2월', 'sibat']);
 });
 
 test('texts with placeholders and plural forms, numbers and times in the language', async () => {

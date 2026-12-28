@@ -367,6 +367,8 @@ export default {
   'leave.day': 'Lá',
   'leave.time': 'Am',
   'leave.show': 'Taispeáin turais',
+  'leave.until': 'Téann an t-amchlár go dtí {day} faoi láthair.',
+  'leave.dayOver': 'Tá an lá seo thart.',
   'leave.planned': 'de réir an amchláir',
   'leave.none': 'Níor aimsíodh aon turas go {stop} don am seo.',
   'leave.over': 'Tá an t-am a roghnaíodh ({time}) thart. Turais as seo amach:',

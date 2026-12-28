@@ -348,11 +348,14 @@
       <div class="calendar" id="leave-days" hidden>
         <div class="months" id="leave-months" hidden>
           <button type="button" id="month-back" data-icon="mdiChevronLeft"></button>
-          <b id="month-name" aria-live="polite"></b>
+          <button type="button" class="name" id="month-name" aria-expanded="false" aria-controls="leave-all"><b id="month-name-text"></b><span class="down" data-icon="mdiChevronDown"></span></button>
           <button type="button" id="month-on" data-icon="mdiChevronRight"></button>
         </div>
+        <p class="spoken" id="month-said" role="status"></p>
         <div class="names" id="leave-weekdays" aria-hidden="true"></div>
         <div class="weeks" id="leave-weeks" role="grid" aria-labelledby="leave-day-name"></div>
+        <div class="all-months" id="leave-all" role="group" aria-labelledby="leave-day-name" hidden></div>
+        <p class="why-grey" id="leave-why" role="status" hidden></p>
       </div>
       <button type="button" class="leave-show" id="leave-show" data-i18n="leave.show" hidden>Show connections</button>
     </div>

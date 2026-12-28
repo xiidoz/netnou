@@ -368,6 +368,8 @@ export default {
   'leave.day': '日付',
   'leave.time': '時刻',
   'leave.show': '経路を表示',
+  'leave.until': '時刻表は現在、{day}までです。',
+  'leave.dayOver': 'この日は過ぎました。',
   'leave.planned': '時刻表による',
   'leave.none': 'この時刻の{stop}への経路は見つかりませんでした。',
   'leave.over': '選択した時刻（{time}）を過ぎました。今からの経路：',

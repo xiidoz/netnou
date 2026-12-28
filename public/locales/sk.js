@@ -368,6 +368,8 @@ export default {
   'leave.day': 'Deň',
   'leave.time': 'Čas',
   'leave.show': 'Zobraziť spojenia',
+  'leave.until': 'Cestovný poriadok zatiaľ siaha do {day}.',
+  'leave.dayOver': 'Tento deň už uplynul.',
   'leave.planned': 'podľa cestovného poriadku',
   'leave.none': 'Na tento čas sa nenašlo žiadne spojenie do {stop}.',
   'leave.over': 'Zvolený čas ({time}) už uplynul. Spojenia odteraz:',

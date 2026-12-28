@@ -368,6 +368,8 @@ export default {
   'leave.day': 'Dagur',
   'leave.time': 'Tími',
   'leave.show': 'Sýna ferðir',
+  'leave.until': 'Tímataflan nær sem stendur til {day}.',
+  'leave.dayOver': 'Þessi dagur er liðinn.',
   'leave.planned': 'samkvæmt tímatöflu',
   'leave.none': 'Engar ferðir til {stop} fundust á þessum tíma.',
   'leave.over': 'Valinn tími ({time}) er liðinn. Ferðir frá núna:',

@@ -367,6 +367,8 @@ export default {
   'leave.day': 'Siku',
   'leave.time': 'Saa',
   'leave.show': 'Onyesha safari',
+  'leave.until': 'Ratiba kwa sasa inafika hadi {day}.',
+  'leave.dayOver': 'Siku hii imepita.',
   'leave.planned': 'kwa ratiba',
   'leave.none': 'Hakuna safari kwenda {stop} iliyopatikana kwa wakati huu.',
   'leave.over': 'Wakati uliochaguliwa ({time}) umepita. Safari kuanzia sasa:',

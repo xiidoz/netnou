@@ -367,6 +367,8 @@ export default {
   'leave.day': 'Jum',
   'leave.time': 'Ħin',
   'leave.show': 'Uri l-konnessjonijiet',
+  'leave.until': 'L-orarju bħalissa jasal sa {day}.',
+  'leave.dayOver': 'Dan il-jum għadda.',
   'leave.planned': 'skont l-orarju',
   'leave.none': 'Ma nstabet l-ebda konnessjoni lejn {stop} għal dan il-ħin.',
   'leave.over': 'Il-ħin magħżul ({time}) għadda. Konnessjonijiet minn issa:',

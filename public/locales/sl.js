@@ -368,6 +368,8 @@ export default {
   'leave.day': 'Dan',
   'leave.time': 'Ura',
   'leave.show': 'Prikaži povezave',
+  'leave.until': 'Vozni red trenutno sega do {day}.',
+  'leave.dayOver': 'Ta dan je minil.',
   'leave.planned': 'po voznem redu',
   'leave.none': 'Za ta čas ni najdenih povezav do {stop}.',
   'leave.over': 'Izbrani čas ({time}) je minil. Povezave od zdaj:',

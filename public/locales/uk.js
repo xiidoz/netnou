@@ -368,6 +368,8 @@ export default {
   'leave.day': 'День',
   'leave.time': 'Час',
   'leave.show': 'Показати маршрути',
+  'leave.until': 'Розклад наразі доступний до {day}.',
+  'leave.dayOver': 'Цей день уже минув.',
   'leave.planned': 'за розкладом',
   'leave.none': 'На цей час маршрутів до {stop} не знайдено.',
   'leave.over': 'Вибраний час ({time}) уже минув. Маршрути від цього моменту:',

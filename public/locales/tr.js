@@ -367,6 +367,8 @@ export default {
   'leave.day': 'Gün',
   'leave.time': 'Saat',
   'leave.show': 'Bağlantıları göster',
+  'leave.until': 'Tarife şu anda {day} tarihine kadar.',
+  'leave.dayOver': 'Bu tarih geçti.',
   'leave.planned': 'tarifeye göre',
   'leave.none': 'Bu saatte {stop} için bağlantı bulunamadı.',
   'leave.over': 'Seçilen saat ({time}) geçti. Şimdiden itibaren bağlantılar:',

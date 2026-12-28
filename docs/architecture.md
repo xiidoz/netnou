@@ -1175,7 +1175,11 @@ otherwise a server would load a file written by older code:
   months, so that the days around the end of one stand together. More than six
   weeks scroll, below the name of the month at their top and an arrow to the
   one before and the one after it (`leaveMonths`, `showMonth`): how far a
-  timetable goes is up to the feed of the installation.
+  timetable goes is up to the feed of the installation. That name opens all
+  months it has in place of the weeks (`openMonths`). A day that cannot be
+  chosen says why once it is pressed, or where the arrow keys end: the
+  timetable ends before it, or it is over (`explainGrey`); of days beyond the
+  year the calendar has at most it says nothing.
   A week begins as in the visitor's region (`weekStart`). The time
   is kept with the open list and in its address
   (`?leave=2026-12-29T18:00`, by the clocks of the area, whatever zone the

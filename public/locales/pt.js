@@ -367,6 +367,8 @@ export default {
   'leave.day': 'Dia',
   'leave.time': 'Hora',
   'leave.show': 'Mostrar ligações',
+  'leave.until': 'De momento, o horário vai até {day}.',
+  'leave.dayOver': 'Este dia já passou.',
   'leave.planned': 'segundo o horário',
   'leave.none': 'Não foram encontradas ligações para {stop} a esta hora.',
   'leave.over': 'A hora escolhida ({time}) já passou. Ligações a partir de agora:',

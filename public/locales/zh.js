@@ -368,6 +368,8 @@ export default {
   'leave.day': '日期',
   'leave.time': '时间',
   'leave.show': '显示路线',
+  'leave.until': '时刻表目前到{day}为止。',
+  'leave.dayOver': '这一天已经过去。',
   'leave.planned': '按时刻表',
   'leave.none': '没有找到该时间前往{stop}的路线。',
   'leave.over': '所选时间（{time}）已过。从现在起的路线：',

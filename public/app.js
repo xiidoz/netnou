@@ -9,12 +9,12 @@
 // lines, stops and operators, and the notes of the feed.
 
 import { parseAddress, placeAsked, stopPathAt, wordsOf } from './address.js';
-import { APP_NAME, browserLanguage, chooseLanguage, commaOf, dayOf, dayStartOf, epochOf, formatDayAhead, formatDayNear, formatHour, formatKm, formatList, formatMonth, formatMonthYear, formatNumber, formatTime, formatWeekday, formatWhen, formatWholeDate, fromAddress, isolatedEach, keepLanguage, LANGUAGES, languageToOffer, loadLanguage, localOf, pageTexts, primaryCode, READMES, rightToLeft, sentInAnother, setTimeZone, storageWorks, storedLanguage, t, textDirection, textsOf, towards, translatePage, weekStart, withoutIsolates, withPlainMarks } from './i18n.js';
+import { APP_NAME, browserLanguage, chooseLanguage, commaOf, dayOf, dayStartOf, epochOf, formatDayAhead, formatDayDate, formatDayNear, formatHour, formatKm, formatList, formatMonth, formatMonthName, formatMonthYear, formatNumber, formatTime, formatWeekday, formatWhen, formatWholeDate, fromAddress, isolatedEach, keepLanguage, LANGUAGES, languageToOffer, loadLanguage, localOf, pageTexts, primaryCode, READMES, rightToLeft, sentInAnother, setTimeZone, storageWorks, storedLanguage, t, textDirection, textsOf, towards, translatePage, weekStart, withoutIsolates, withPlainMarks } from './i18n.js';
 import { languageFound, languageOrder, nameAlone, nameIn, secondName } from './languages.js';
 import { FAVOURITE_NAME_ZOOM, HEART_MIDDLE, NAME_HEIGHT, PLACES_ZOOM, RAIL_MODES, heartMark, joiningLines, mergePlaces, namePrecedence, namedAt, placeNames, stopMark, townToShow, townsAlong, withoutStyleStops } from './stops.js';
 import { favouritesFrom, isFavourite, lineFavourite, metres, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from './favourites.js';
 import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choice.js';
-import { dayTowards, firstLeave, isOver, leaveAt, leaveDays, leaveMonths, leaveOn, leaveWeeks, readLeave } from './leave.js';
+import { dayMissing, dayTowards, firstLeave, isOver, leaveAt, leaveDays, leaveMonths, leaveOn, leaveWeeks, monthTowards, readLeave } from './leave.js';
 import { HELD, heldArea, heldDetails, heldLast, heldPaths, holdArea, holdDetails, holdLast } from './held.js';
 import { appendConnections, busyText, comingRides, estimated, connectionArrives, connectionHead, connectionInShort, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, connectionTitle as connectionTitleOf, connectionWay, fromHome, fromPlace, givenLive, homeStart, outOfReach, ridesAsked, startFrom, tripsAsked, underWay, VAGUE_M, walksAsked, waysShown, wholeList, wholeWay, journeyLists, journeysBoard, journeysBoardHead, journeysHead, mergeConnections, renewConnections, whereBand, whereKeys, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, reachOf, WALK, walkOf, WALKS, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, LIVE_MAX_AGE_S, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, badgeText, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, firstUp, leftFrom, lineLeftFrom, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, pointsOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
 import { BOARD_MAX, BOARD_SHARE, BOARD_STOPS, boardBlocks, boardQuery, boardShare, canBeBoard, displayQuery, ledBy, queryOf, readBoard, readDisplay, readStops } from './display.js';
@@ -10402,30 +10402,44 @@ function renderLeave() {
   leaveFields.hidden = leave === null;
   leaveShow.hidden = leave === null;
   if (leave === null) return;
-  const time = localOf(leave).slice(-5);
   leaveDayText.textContent = firstUp(formatDayNear(leave, now()) ?? t('facts.todayMark'), language);
   if (!calendar.hidden) renderCalendar();
-  // (left alone while it is typed into: the same time put in anew would begin its digits again)
+  renderLeaveTime();
+}
+
+/** Puts the time that is set into its field: left alone while that is typed into, as the same time put in anew would begin its digits again. */
+function renderLeaveTime() {
+  const time = localOf(state.selection.leave).slice(-5);
   if (leaveTime.value !== time) leaveTime.value = time;
 }
 
 // The calendar the day is chosen in, folded out under its field: every day of
 // the timetable from today on, week after week, also from one month into the
 // next. Where there are more weeks than have room they scroll, with the month
-// at their top named above them between two arrows.
-const [monthLine, monthBack, monthName, monthOn, weekdayNames, weekRows] = ['leave-months', 'month-back', 'month-name', 'month-on', 'leave-weekdays', 'leave-weeks'].map($);
+// at their top named above them between two arrows; its name opens all months
+// in place of the weeks. A day that is grey says why, once it is pressed.
+const [monthLine, monthBack, monthName, monthNameText, monthOn, monthSaid, weekdayNames, weekRows, allMonths, whyGrey] = ['leave-months', 'month-back', 'month-name', 'month-name-text', 'month-on', 'month-said', 'leave-weekdays', 'leave-weeks', 'leave-all', 'leave-why'].map($);
 let calendarDays = [];
 let calendarMonths = [];
 let monthShown = 0; // which of them
+let greyAsked = null; // the day of the calendar the note is about (explainGrey)
+let greyTimer = null;
+const GREY_SHOWN = 5000; // ms
+const noonOf = (day) => epochOf(`${day}T12:00`);
+const monthOf = ({ month }) => noonOf(`${month}-15`);
 
 /** Folds the calendar out, or away. */
 function unfoldCalendar(shown) {
+  forgetGrey();
+  openMonths(false);
   calendar.hidden = !shown;
   leaveDay.setAttribute('aria-expanded', String(shown));
 }
 
 /** Fills the calendar, with the day that is set chosen in it. */
 function renderCalendar() {
+  forgetGrey();
+  openMonths(false);
   const chosen = dayOf(state.selection.leave);
   const today = dayOf(now());
   calendarDays = leaveDays(now(), state.validUntil);
@@ -10433,18 +10447,17 @@ function renderCalendar() {
   const held = calendarDays.findLast((day) => day <= chosen) ?? calendarDays[0];
   const weeks = leaveWeeks(calendarDays, weekStart());
   calendarMonths = leaveMonths(weeks);
-  const noon = (day) => epochOf(`${day}T12:00`);
   const cell = ({ day, off }) => {
     const number = el('span', { text: String(Number(day.slice(-2))) });
-    // (those that only fill the first and the last week)
-    if (off) return el('button', { type: 'button', role: 'gridcell', disabled: '' }, [el('span', { class: 'mark' }, [number])]);
+    // (those that only fill the first and the last week: not `disabled`, as a tap on one is answered)
+    if (off) return el('button', { type: 'button', role: 'gridcell', tabindex: '-1', 'aria-disabled': 'true', 'aria-label': formatWholeDate(noonOf(day)), data: { grey: day } }, [el('span', { class: 'mark' }, [number])]);
     const begins = day === calendarDays[0] || day.endsWith('-01');
     return el('button', {
-      type: 'button', role: 'gridcell', tabindex: day === held ? '0' : '-1', 'aria-selected': String(day === chosen), 'aria-label': formatWholeDate(noon(day)), ...(day === today ? { 'aria-current': 'date' } : {}), data: { day },
-    }, [el('span', { class: 'mark' }, begins ? [number, el('span', { class: 'month', text: formatMonth(noon(day)).replace(/\.$/, '') })] : [number])]);
+      type: 'button', role: 'gridcell', tabindex: day === held ? '0' : '-1', 'aria-selected': String(day === chosen), 'aria-label': formatWholeDate(noonOf(day)), ...(day === today ? { 'aria-current': 'date' } : {}), data: { day },
+    }, [el('span', { class: 'mark' }, begins ? [number, el('span', { class: 'month', text: formatMonth(noonOf(day)).replace(/\.$/, '') })] : [number])]);
   };
   // (not for a screen reader, which hears the weekday with every day)
-  const weekdays = (letters) => weeks[0].map(({ day }) => el('span', { text: formatWeekday(noon(day), letters) }));
+  const weekdays = (letters) => weeks[0].map(({ day }) => el('span', { text: formatWeekday(noonOf(day), letters) }));
   weekdayNames.replaceChildren(...weekdays(false));
   // (some languages have whole words for the short names, wider than a column on a narrow phone)
   if ([...weekdayNames.children].some((name) => name.scrollWidth > name.clientWidth)) weekdayNames.replaceChildren(...weekdays(true));
@@ -10464,9 +10477,9 @@ function showMonth(which) {
 
 /** Names the month at the top of the calendar, and its arrows after the months they go to: grey where there is none. */
 function nameMonth(which) {
-  const name = ({ month }) => firstUp(formatMonthYear(epochOf(`${month}-15T12:00`)), language);
+  const name = (one) => firstUp(formatMonthYear(monthOf(one)), language);
   monthShown = which;
-  monthName.textContent = name(calendarMonths[which]);
+  monthNameText.textContent = name(calendarMonths[which]);
   for (const [arrow, to] of [[monthBack, which - 1], [monthOn, which + 1]]) {
     // (not `disabled`: the keyboard stays on it as it gets to the last one)
     arrow.setAttribute('aria-disabled', String(!calendarMonths[to]));
@@ -10474,9 +10487,67 @@ function nameMonth(which) {
   }
 }
 
+/** Shows all months in place of the weeks, which keep their place and their room beneath them, or the weeks again. */
+function openMonths(open) {
+  allMonths.hidden = !open;
+  calendar.classList.toggle('all', open);
+  monthName.setAttribute('aria-expanded', String(open));
+  if (!open) return;
+  allMonths.replaceChildren(...calendarMonths.map((one, which) => {
+    const begins = which === 0 || one.month.endsWith('-01');
+    return el('button', {
+      type: 'button', tabindex: which === monthShown ? '0' : '-1', 'aria-label': firstUp(formatMonthYear(monthOf(one)), language), ...(which === monthShown ? { 'aria-current': 'true' } : {}), data: { month: one.month },
+    }, [el('span', { text: firstUp(formatMonthName(monthOf(one)), language) }), ...(begins ? [el('small', { text: one.month.slice(0, 4) })] : [])]);
+  }));
+}
+
+/** Goes to a month of all of them: the weeks again, with it at their top and its first day in the order of Tab. */
+function goToMonth(which) {
+  openMonths(false);
+  showMonth(which);
+  return holdDay(calendarDays.find((day) => day.startsWith(calendarMonths[which].month)));
+}
+
+/** Why a day cannot be chosen; null where nothing sure can be said, as of days beyond the year the calendar has at most. */
+function whyNot(day) {
+  const { validUntil } = state;
+  if (day < calendarDays[0]) return t('leave.dayOver');
+  if (!validUntil || validUntil > calendarDays.at(-1).replaceAll('-', '')) return null;
+  // (in many languages the date ends with a full stop itself)
+  return t('leave.until', { day: formatDayDate(noonOf(validUntil.replace(/^(\d{4})(\d\d)/, '$1-$2-'))) }).replace(/\.\.$/, '.');
+}
+
+/**
+ * Says for a moment why a day cannot be chosen, above the day that was
+ * pressed, or that where the keyboard stays, over the others: nothing moves.
+ * @param cell the day it is about
+ * @param day the one that cannot be chosen
+ */
+function explainGrey(cell, day) {
+  forgetGrey();
+  const why = whyNot(day);
+  if (why === null) return;
+  whyGrey.textContent = why;
+  whyGrey.hidden = false;
+  const [box, at] = [calendar.getBoundingClientRect(), cell.getBoundingClientRect()];
+  const room = box.width - whyGrey.offsetWidth;
+  whyGrey.style.left = `${Math.max(6, Math.min(room - 6, at.left - box.left + at.width / 2 - whyGrey.offsetWidth / 2)) - calendar.clientLeft}px`;
+  whyGrey.style.top = `${at.top - box.top - whyGrey.offsetHeight - calendar.clientTop}px`;
+  cell.setAttribute('aria-describedby', 'leave-why');
+  greyAsked = cell;
+  greyTimer = setTimeout(forgetGrey, GREY_SHOWN);
+}
+
+function forgetGrey() {
+  clearTimeout(greyTimer);
+  whyGrey.hidden = true;
+  greyAsked?.removeAttribute('aria-describedby');
+  greyAsked = null;
+}
+
 /** Puts a day of the calendar in the order of Tab, in place of the one there: one of them is, that where the keyboard is or goes to. */
 function holdDay(day) {
-  calendar.querySelector('[tabindex="0"]').setAttribute('tabindex', '-1');
+  calendar.querySelector('.weeks [tabindex="0"]').setAttribute('tabindex', '-1');
   const held = calendar.querySelector(`[data-day="${day}"]`);
   held.setAttribute('tabindex', '0');
   return held;
@@ -10501,11 +10572,17 @@ leaveDay.addEventListener('click', () => {
   unfoldCalendar(calendar.hidden);
   if (calendar.hidden) return;
   renderCalendar();
-  calendar.querySelector('[tabindex="0"]').focus();
+  calendar.querySelector('.weeks [tabindex="0"]').focus();
   // (on a low screen the window scrolls: all of the calendar, not that day alone)
   calendar.scrollIntoView({ block: 'nearest' });
 });
+// (before what the tap itself does: a note goes with any)
+leaveDialog.addEventListener('click', forgetGrey, true);
 calendar.addEventListener('click', (event) => {
+  const grey = event.target.closest('[data-grey]');
+  if (grey) explainGrey(grey, grey.dataset.grey);
+  const month = event.target.closest('[data-month]')?.dataset.month;
+  if (month) goToMonth(calendarMonths.findIndex((one) => one.month === month)).focus({ preventScroll: true });
   const day = event.target.closest('[data-day]')?.dataset.day;
   if (!day) return;
   leaveDayMeant = day;
@@ -10514,39 +10591,72 @@ calendar.addEventListener('click', (event) => {
   leaveDay.focus();
 });
 calendar.addEventListener('keydown', (event) => {
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  const month = event.target.closest('[data-month]');
+  if (month) {
+    const all = [...allMonths.children];
+    const to = monthTowards(all.indexOf(month), event.key, all.length, rightToLeft());
+    if (to === null) return;
+    event.preventDefault();
+    month.setAttribute('tabindex', '-1');
+    all[to].setAttribute('tabindex', '0');
+    all[to].focus();
+    return;
+  }
   const from = event.target.closest('[data-day]');
-  if (!from || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (!from) return;
   const day = dayTowards(from.dataset.day, event.key, calendarDays, weekStart(), rightToLeft());
   if (day === null) return;
   event.preventDefault();
+  forgetGrey();
   holdDay(day).focus();
+  const missing = day === from.dataset.day ? dayMissing(day, event.key, calendarDays, rightToLeft()) : null;
+  if (missing) explainGrey(from, missing);
+});
+monthName.addEventListener('click', () => {
+  openMonths(allMonths.hidden);
+  if (!allMonths.hidden) allMonths.children[monthShown].focus();
 });
 for (const [arrow, by] of [[monthBack, -1], [monthOn, 1]]) {
   arrow.addEventListener('click', () => {
-    const to = calendarMonths[monthShown + by];
-    if (!to) return;
-    showMonth(monthShown + by);
-    holdDay(calendarDays.find((day) => day.startsWith(to.month)));
+    if (!calendarMonths[monthShown + by]) return;
+    goToMonth(monthShown + by);
+    monthSaid.textContent = monthNameText.textContent;
   });
 }
 weekRows.addEventListener('scroll', () => {
+  forgetGrey();
   // (the week that is mostly at the top)
   const top = Math.ceil(weekRows.scrollTop / weekHeight() - 0.5);
   const which = calendarMonths.findLastIndex(({ week }) => week <= top);
   if (which >= 0 && which !== monthShown) nameMonth(which);
 });
-// (Escape, and Back on an Android phone, shut what was opened last: the calendar before the window)
+
+/** Shuts what was opened last in the window: all months before the calendar. Says whether there was any of it, before the window itself. */
+function shutLast() {
+  if (calendar.hidden) return false;
+  const months = !allMonths.hidden;
+  if (months) openMonths(false);
+  else unfoldCalendar(false);
+  (months ? monthName : leaveDay).focus();
+  return true;
+}
+// (Back on an Android phone comes as `cancel`, and so would Escape; but the browser holds the window open only once for a
+// page until something else is pressed, and Escape twice shuts two of them)
+leaveDialog.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && shutLast()) event.preventDefault();
+});
 leaveDialog.addEventListener('cancel', (event) => {
-  if (calendar.hidden) return;
-  event.preventDefault();
-  unfoldCalendar(false);
-  leaveDay.focus();
+  if (shutLast()) event.preventDefault();
 });
 leaveTime.addEventListener('input', () => {
   // (a field that is emptied, or not whole yet, is no time: what was set stays)
   if (leaveTime.value) chooseLeave(leaveAt(leaveDayMeant, leaveTime.value, now()));
 });
-leaveTime.addEventListener('blur', () => renderLeave());
+// (the field alone: days built anew as a finger comes down on one would lose its tap)
+leaveTime.addEventListener('blur', () => {
+  if (state.selection?.leave) renderLeaveTime();
+});
 leaveTime.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') leaveDialog.close();
 });

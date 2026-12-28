@@ -519,6 +519,9 @@ export default {
   'leave.day': 'Day',
   'leave.time': 'Time',
   'leave.show': 'Show connections',
+  // why a day of the calendar cannot be chosen, on a tap on it: it is after the last one of the timetable, {day}, "Mon 25 Jan", or before today
+  'leave.until': 'The timetable currently ends on {day}.',
+  'leave.dayOver': 'This day is over.',
   // above a list for a chosen time while nothing is known of its delays
   'leave.planned': 'by the timetable',
   'leave.none': 'No connections to {stop} found for this time.',

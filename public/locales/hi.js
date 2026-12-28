@@ -368,6 +368,8 @@ export default {
   'leave.day': 'दिन',
   'leave.time': 'समय',
   'leave.show': 'रास्ते दिखाएँ',
+  'leave.until': 'समय-सारणी फ़िलहाल {day} तक है।',
+  'leave.dayOver': 'यह दिन बीत चुका है।',
   'leave.planned': 'समय-सारणी के अनुसार',
   'leave.none': 'इस समय के लिए {stop} तक कोई रास्ता नहीं मिला।',
   'leave.over': 'चुना गया समय ({time}) बीत चुका है। अभी से रास्ते:',

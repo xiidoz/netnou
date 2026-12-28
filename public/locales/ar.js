@@ -367,6 +367,8 @@ export default {
   'leave.day': 'التاريخ',
   'leave.time': 'الوقت',
   'leave.show': 'عرض الرحلات',
+  'leave.until': 'يمتد جدول المواعيد حاليًا حتى {day}.',
+  'leave.dayOver': 'لقد مضى هذا اليوم.',
   'leave.planned': 'حسب جدول المواعيد',
   'leave.none': 'لا توجد رحلات إلى {stop} في هذا الوقت.',
   'leave.over': 'لقد مرّ الوقت المحدد ({time}). رحلات من الآن:',

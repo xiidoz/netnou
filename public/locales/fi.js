@@ -368,6 +368,8 @@ export default {
   'leave.day': 'Päivä',
   'leave.time': 'Kellonaika',
   'leave.show': 'Näytä yhteydet',
+  'leave.until': 'Aikataulu päättyy tällä hetkellä {day}.',
+  'leave.dayOver': 'Tämä päivä on mennyt.',
   'leave.planned': 'aikataulun mukaan',
   'leave.none': 'Tälle ajalle ei löytynyt yhteyksiä määränpäähän {stop}.',
   'leave.over': 'Valittu aika ({time}) on mennyt. Yhteydet nyt alkaen:',

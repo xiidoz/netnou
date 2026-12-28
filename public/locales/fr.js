@@ -367,6 +367,8 @@ export default {
   'leave.day': 'Jour',
   'leave.time': 'Heure',
   'leave.show': 'Afficher les itinéraires',
+  'leave.until': 'L’horaire va pour l’instant jusqu’au {day}.',
+  'leave.dayOver': 'Ce jour est passé.',
   'leave.planned': 'selon l’horaire',
   'leave.none': 'Aucun itinéraire vers {stop} trouvé à cette heure.',
   'leave.over': 'L’heure choisie ({time}) est passée. Itinéraires à partir de maintenant :',

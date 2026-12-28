@@ -195,6 +195,7 @@ let dateFormat;
 let dayDateFormat;
 let wholeDateFormat;
 let monthFormat;
+let monthNameFormat;
 let monthYearFormat;
 let partsFormat;
 let listFormat;
@@ -237,6 +238,7 @@ export function formatsFrom(data, zone) {
     dayDate: { format: (ms) => `${data.days[dayOfWeek(at(ms))]} ${dayAndMonth(at(ms))}` },
     wholeDate: { format: (ms) => `${data.weekdays[dayOfWeek(at(ms))]}, ${dayAndMonth(at(ms))}` },
     month: { format: (ms) => data.shortMonths[at(ms).month - 1] },
+    monthName: { format: (ms) => data.monthsAlone[at(ms).month - 1] },
     monthYear: { format: (ms) => data.monthYear.replace('{y}', at(ms).year).replace('{month}', data.monthsAlone[at(ms).month - 1]) },
     list: {
       format(items) {
@@ -282,6 +284,13 @@ function setFormats() {
   wholeDateFormat = own?.wholeDate ?? new Intl.DateTimeFormat(digits, { weekday: 'long', day: 'numeric', month: 'long', timeZone });
   monthFormat = own?.month ?? new Intl.DateTimeFormat(digits, { month: 'short', timeZone });
   monthYearFormat = own?.monthYear ?? new Intl.DateTimeFormat(digits, { month: 'long', year: 'numeric', timeZone });
+  // (as beside its year: by itself Intl has the Greek one as in "15 of February"; in Chinese and Japanese it is a mere number there)
+  monthNameFormat = own?.monthName ?? {
+    format(ms) {
+      const name = monthYearFormat.formatToParts(ms).find(({ type }) => type === 'month').value;
+      return /\p{L}/u.test(name) ? name : monthFormat.format(ms);
+    },
+  };
   partsFormat = new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
   listFormat = own?.list ?? new Intl.ListFormat(locale, { type: 'conjunction' });
 }
@@ -543,14 +552,20 @@ export function formatDayAhead(epoch, now) {
 export function formatDayNear(epoch, now) {
   const days = daysBetween(now, epoch);
   if (days === 0) return null;
-  return days === 1 ? t('departures.tomorrow') : dayDateFormat.format(epoch * 1000);
+  return days === 1 ? t('departures.tomorrow') : formatDayDate(epoch);
 }
+
+/** The weekday and the date of a moment, short: "Mo., 25. Jan." */
+export const formatDayDate = (epoch) => dayDateFormat.format(epoch * 1000);
 
 /** The date of a moment in full, as a screen reader says a day in a calendar: "Samstag, 2. Januar". */
 export const formatWholeDate = (epoch) => wholeDateFormat.format(epoch * 1000);
 
 /** The month of a moment, short: "Dez", "Jan". */
 export const formatMonth = (epoch) => monthFormat.format(epoch * 1000);
+
+/** The month of a moment, by its name alone: "Juni". */
+export const formatMonthName = (epoch) => monthNameFormat.format(epoch * 1000);
 
 /** The month of a moment with its year, as a heading: "Juni 2027". */
 export const formatMonthYear = (epoch) => monthYearFormat.format(epoch * 1000);

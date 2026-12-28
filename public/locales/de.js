@@ -373,6 +373,8 @@ export default {
   'leave.day': 'Tag',
   'leave.time': 'Uhrzeit',
   'leave.show': 'Verbindungen zeigen',
+  'leave.until': 'Der Fahrplan reicht zurzeit bis {day}.',
+  'leave.dayOver': 'Dieser Tag ist vorbei.',
   'leave.planned': 'nach Fahrplan',
   'leave.none': 'Für diese Zeit keine Verbindungen nach {stop} gefunden.',
   'leave.over': '{time} ist vorbei. Verbindungen ab jetzt:',

@@ -367,6 +367,8 @@ export default {
   'leave.day': 'Ziua',
   'leave.time': 'Ora',
   'leave.show': 'Arată legăturile',
+  'leave.until': 'Orarul ajunge deocamdată până {day}.',
+  'leave.dayOver': 'Această zi a trecut.',
   'leave.planned': 'conform orarului',
   'leave.none': 'Nu s-au găsit legături spre {stop} pentru această oră.',
   'leave.over': 'Ora aleasă ({time}) a trecut. Legături de acum:',

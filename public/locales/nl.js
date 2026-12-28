@@ -367,6 +367,8 @@ export default {
   'leave.day': 'Dag',
   'leave.time': 'Tijd',
   'leave.show': 'Verbindingen tonen',
+  'leave.until': 'De dienstregeling loopt nu tot en met {day}.',
+  'leave.dayOver': 'Deze dag is voorbij.',
   'leave.planned': 'volgens dienstregeling',
   'leave.none': 'Geen verbindingen naar {stop} gevonden voor dit tijdstip.',
   'leave.over': '{time} is voorbij. Verbindingen vanaf nu:',

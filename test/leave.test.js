@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import vm from 'node:vm';
 import { boardQuery, displayQuery } from '../public/display.js';
-import { dayOf, epochOf, formatDayNear, formatMonth, formatMonthYear, formatWeekday, formatWholeDate, localOf, setTimeZone, weekStart } from '../public/i18n.js';
-import { dayTowards, firstLeave, isOver, leaveAt, leaveDays, leaveMonths, leaveOn, leaveWeeks, readLeave } from '../public/leave.js';
+import { dayOf, epochOf, formatDayDate, formatDayNear, formatMonth, formatMonthName, formatMonthYear, formatWeekday, formatWholeDate, localOf, setTimeZone, weekStart } from '../public/i18n.js';
+import { dayMissing, dayTowards, firstLeave, isOver, leaveAt, leaveDays, leaveMonths, leaveOn, leaveWeeks, monthTowards, readLeave } from '../public/leave.js';
 import * as panel from '../public/panel.js';
 
 // (whatever the zone of the machine: the area's counts)
@@ -146,6 +146,23 @@ test('the keys move through the calendar: by days, weeks and four weeks, to the 
   assert.deepEqual(['Enter', ' ', 'Tab', 'a'].map((key) => dayTowards('2027-01-06', key, days, 1, false)), [null, null, null, null]);
 });
 
+test('a key that would go to a day before the first or after the last one says which', () => {
+  const days = leaveDays(at('2026-12-28T16:37'), '20270125');
+  const missing = (day, key, rtl = false) => dayMissing(day, key, days, rtl);
+  assert.deepEqual([missing('2027-01-25', 'ArrowRight'), missing('2027-01-20', 'ArrowDown'), missing('2026-12-28', 'ArrowLeft'), missing('2027-01-25', 'PageDown')], ['2027-01-26', '2027-01-27', '2026-12-27', '2027-02-22']);
+  assert.deepEqual([missing('2027-01-25', 'ArrowLeft', true), missing('2027-01-25', 'ArrowRight', true)], ['2027-01-26', null]);
+  // (where there is one, and for the keys that stay in their week, or do nothing)
+  assert.deepEqual(['ArrowLeft', 'Home', 'End', 'Enter'].map((key) => missing('2027-01-25', key)), [null, null, null, null]);
+});
+
+test('the keys move through the months, three in a row, and stay within those there are', () => {
+  const to = (which, key, rtl = false) => monthTowards(which, key, 12, rtl);
+  assert.deepEqual(['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End'].map((key) => to(4, key)), [5, 3, 7, 1, 0, 11]);
+  assert.deepEqual([to(4, 'ArrowRight', true), to(4, 'ArrowLeft', true)], [3, 5]);
+  assert.deepEqual([to(0, 'ArrowLeft'), to(1, 'ArrowUp'), to(11, 'ArrowRight'), to(9, 'ArrowDown')], [0, 1, 11, 9]);
+  assert.deepEqual(['Enter', ' ', 'Tab', 'PageDown'].map((key) => to(4, key)), [null, null, null, null]);
+});
+
 test('a week begins as where the language of the visitor is at home, else with Monday', () => {
   assert.deepEqual(['de', 'de-DE', 'en-GB', 'en-US', 'he', 'fa', 'pt-BR', 'ru'].map((tag) => weekStart(tag)), [1, 1, 1, 7, 7, 6, 7, 1]);
   // (English chosen on a device in another language is of no country)
@@ -160,6 +177,8 @@ test('a day in the calendar is said with its weekday and month, and the month st
   assert.equal(formatWholeDate(at('2027-01-02T12:00')), 'Saturday, January 2');
   assert.equal(formatMonth(at('2027-01-02T12:00')), 'Jan');
   assert.equal(formatMonthYear(at('2027-06-15T12:00')), 'June 2027');
+  assert.equal(formatMonthName(at('2027-06-15T12:00')), 'June');
+  assert.equal(formatDayDate(at('2027-01-25T12:00')), 'Mon, Jan 25');
 });
 
 test('the day of a time to come, short: none for today, tomorrow, else the weekday with the date', () => {
@@ -379,40 +398,55 @@ function leaveWindow({ leave = null, until = '20270131', type = 'journeys', firs
   const page = { now: NOW, asked: 0, drawn: 0, focused: null };
   const element = (more = {}) => ({
     hidden: false, handlers: {}, attributes: {}, dataset: {}, className: '', value: '', children: [],
-    addEventListener(kind, run) { this.handlers[kind] = run; }, setAttribute(name, value) { this.attributes[name] = String(value); }, replaceChildren(...children) { this.children = children; },
-    focus() { page.focused = this.dataset.day ?? this.name; }, scrollIntoView() { page.inSight = this.name; },
+    addEventListener(kind, run) { this.handlers[kind] = run; }, setAttribute(name, value) { this.attributes[name] = String(value); }, removeAttribute(name) { delete this.attributes[name]; }, replaceChildren(...children) { this.children = children; },
+    focus() { page.focused = this.dataset.day ?? this.dataset.month ?? this.name; }, scrollIntoView() { page.inSight = this.name; },
     // (8 px a letter)
+    style: {}, offsetWidth: 200, offsetHeight: 30, clientTop: 1, clientLeft: 1, getBoundingClientRect: () => ({ left: 0, top: 0, width: 344, height: 260 }),
     clientWidth: column, get scrollWidth() { return Math.max(column, this.textContent.length * 8); }, ...more,
   });
   const all = (node) => [node, ...node.children.flatMap((child) => all(child))];
   const build = (tag, { class: name = '', text = '', data = {}, ...attributes } = {}, children = []) => element({ tag, className: name, textContent: text, dataset: data, attributes: Object.fromEntries(Object.entries(attributes).map(([key, value]) => [key, String(value)])), children });
-  const nodes = Object.fromEntries(['leave', 'leave-close', 'leave-now', 'leave-later', 'leave-fields', 'leave-day', 'leave-day-text', 'leave-days', 'leave-months', 'month-back', 'month-name', 'month-on', 'leave-weekdays', 'leave-weeks', 'leave-time', 'leave-show'].map((name) => [name, element({ name })]));
+  const nodes = Object.fromEntries(['leave', 'leave-close', 'leave-now', 'leave-later', 'leave-fields', 'leave-day', 'leave-day-text', 'leave-days', 'leave-months', 'month-back', 'month-name', 'month-name-text', 'month-on', 'month-said', 'leave-weekdays', 'leave-weeks', 'leave-all', 'leave-why', 'leave-time', 'leave-show'].map((name) => [name, element({ name })]));
   // (as index.html has it)
   nodes['leave-days'].hidden = true;
-  nodes['leave-days'].children = ['leave-months', 'leave-weekdays', 'leave-weeks'].map((name) => nodes[name]);
+  nodes['leave-all'].hidden = true;
+  nodes['leave-why'].hidden = true;
+  nodes['leave-days'].children = ['leave-months', 'leave-weekdays', 'leave-weeks', 'leave-all'].map((name) => nodes[name]);
+  nodes['leave-days'].classList = { toggle(name, on) { nodes['leave-days'].className = on ? name : ''; } };
   const box = Object.assign(nodes['leave-weeks'], { scrollTop: 0, classList: { toggle(name, on) { box.className = on ? name : ''; } } });
   Object.defineProperty(box, 'scrollHeight', { get: () => box.children.length * 44 });
   nodes['leave-day'].attributes['aria-expanded'] = 'false';
-  nodes['leave-days'].querySelector = (which) => all(nodes['leave-days']).find(({ dataset, attributes }) => (which === '[tabindex="0"]' ? attributes.tabindex === '0' : which === `[data-day="${dataset.day}"]`)) ?? null;
+  nodes['leave-days'].querySelector = (which) => all(nodes['leave-days']).find(({ dataset, attributes }) => (which === '.weeks [tabindex="0"]' ? attributes.tabindex === '0' && dataset.day : which === `[data-day="${dataset.day}"]`)) ?? null;
   const dialog = Object.assign(nodes.leave, { open: false, showModal() { this.open = true; }, close() { if (this.open) { this.open = false; this.handlers.close?.(); } } });
   const context = {
     $: (id) => nodes[id], state: { selection: { type, leave }, validUntil: until }, now: () => page.now, closesByClick: (one, button) => { button.handlers.click = () => one.close(); },
-    localOf, dayOf, epochOf, firstLeave, leaveAt, leaveDays, leaveMonths, leaveOn, leaveWeeks, dayTowards, isOver, formatMonthYear, formatDayNear, formatMonth, formatWeekday, formatWholeDate, weekStart: () => first, rightToLeft: () => false, firstUp: (text) => text[0].toUpperCase() + text.slice(1), language: 'en', t: (key) => ({ 'facts.todayMark': 'today', 'departures.tomorrow': 'tomorrow' })[key], el: build,
+    setTimeout: (run) => { page.later = run; return 1; }, clearTimeout: () => { page.later = null; },
+    localOf, dayOf, epochOf, firstLeave, leaveAt, leaveDays, leaveMonths, leaveOn, leaveWeeks, dayMissing, dayTowards, monthTowards, isOver, formatMonthName, formatMonthYear, formatDayDate, formatDayNear, formatMonth, formatWeekday, formatWholeDate, weekStart: () => first, rightToLeft: () => false, firstUp: (text) => text[0].toUpperCase() + text.slice(1), language: 'en', t: (key, { day } = {}) => ({ 'facts.todayMark': 'today', 'departures.tomorrow': 'tomorrow', 'leave.until': `until ${day}.`, 'leave.dayOver': 'over' })[key], el: build,
     setLeave: (value) => { context.state.selection.leave = value; page.asked += 1; }, askNow: () => { page.now_ = true; }, showSelection: () => { page.drawn += 1; }, panel: { contains: () => false, focus: () => { page.focused = 'panel'; } }, panelHead: { querySelector: () => element({ name: 'when' }) }, document: {},
   };
   vm.runInNewContext(`${part('const leaveDialog = ', '// ---------- the details as a sheet')}\nObject.assign(page, { openLeave, closeLeave });`, Object.assign(context, { page }));
+  // (what the page finds from what is pressed: the nearest one that has it)
+  const near = (one) => ({ closest: (which) => (which === '[data-day]' ? one.dataset.day : which === '[data-month]' ? one.dataset.month : one.dataset.grey) === undefined ? null : one });
+  const tap = (one) => { dialog.handlers.click?.({}); nodes['leave-days'].handlers.click({ target: near(one) }); };
   return Object.assign(page, {
     dialog, state: context.state,
     set: () => (context.state.selection.leave ? localOf(context.state.selection.leave) : null),
-    press: (id) => nodes[id].handlers.click({}), key: (id, key) => nodes[id].handlers.keydown({ key, preventDefault() {} }),
+    press: (id) => { dialog.handlers.click?.({}); nodes[id].handlers.click({}); }, key: (id, key) => nodes[id].handlers.keydown({ key, preventDefault() {} }),
     type: (value) => { nodes['leave-time'].value = value; nodes['leave-time'].handlers.input({}); }, blur: () => nodes['leave-time'].handlers.blur({}),
     // (the calendar: a tap on a day, a key pressed on the one that has the focus, and what it shows)
-    pick(day) { if (nodes['leave-days'].hidden) this.press('leave-day'); nodes['leave-days'].handlers.click({ target: { closest: () => ({ dataset: { day } }) } }); },
-    move(key, more = {}) { const event = { key, target: { closest: () => ({ dataset: { day: page.focused } }) }, preventDefault() { event.kept = true; }, ...more }; nodes['leave-days'].handlers.keydown(event); return [page.focused, Boolean(event.kept)]; },
-    escape: () => { const event = { preventDefault() { event.kept = true; } }; dialog.handlers.cancel(event); if (!event.kept) dialog.close(); },
+    pick(day) { if (nodes['leave-days'].hidden) this.press('leave-day'); tap({ dataset: { day } }); },
+    move(key, more = {}) { const event = { key, target: near(all(nodes['leave-days']).find(({ dataset }) => page.focused && [dataset.day, dataset.month].includes(page.focused))), preventDefault() { event.kept = true; }, ...more }; nodes['leave-days'].handlers.keydown(event); return [page.focused, Boolean(event.kept)]; },
+    // (the key; and Back on an Android phone, which comes as `cancel` alone. Chrome holds a dialog open against that once only, until something else is pressed)
+    escape() { const event = { key: 'Escape', preventDefault() { event.kept = true; } }; dialog.handlers.keydown(event); if (!event.kept) this.back(false); },
+    back(holds = true) { const event = { preventDefault() { event.kept = holds; } }; dialog.handlers.cancel(event); if (!event.kept) dialog.close(); },
     calendar: () => !nodes['leave-days'].hidden, expanded: () => nodes['leave-day'].attributes['aria-expanded'], cells: () => all(nodes['leave-days']).filter(({ attributes }) => attributes.role === 'gridcell'), rows: () => all(nodes['leave-days']), weekdays: () => nodes['leave-weekdays'].children.map(({ textContent }) => textContent),
     // (the months above it: which it is at, those the arrows go to, null for none, and the first day at its top)
-    months: () => [nodes['leave-months'].hidden ? null : nodes['month-name'].textContent, ...['month-back', 'month-on'].map((name) => (nodes[name].attributes['aria-disabled'] === 'true' ? null : nodes[name].attributes['aria-label'])), box.children[Math.round(box.scrollTop / 44)].children.map((cell) => cell.children[0].children[0].textContent)[0]],
+    months: () => [nodes['leave-months'].hidden ? null : nodes['month-name-text'].textContent, ...['month-back', 'month-on'].map((name) => (nodes[name].attributes['aria-disabled'] === 'true' ? null : nodes[name].attributes['aria-label'])), box.children[Math.round(box.scrollTop / 44)].children.map((cell) => cell.children[0].children[0].textContent)[0]],
+    // (all of them in place of the weeks: whether they are open, as they stand there, the one that is shown, and a tap on one)
+    allMonths: () => ({ open: !nodes['leave-all'].hidden, expanded: nodes['month-name'].attributes['aria-expanded'], instead: nodes['leave-days'].className, written: nodes['leave-all'].children.map((one) => one.children.map(({ textContent }) => textContent).join(' ')), shown: nodes['leave-all'].children.filter(({ attributes }) => attributes['aria-current']).map(({ dataset }) => dataset.month), tab: nodes['leave-all'].children.filter(({ attributes }) => attributes.tabindex === '0').map(({ dataset }) => dataset.month), names: nodes['leave-all'].children.map(({ attributes }) => attributes['aria-label']) }),
+    pickMonth: (month) => tap(nodes['leave-all'].children.find(({ dataset }) => dataset.month === month)), said: () => nodes['month-said'].textContent,
+    // (a tap on a grey day, and what is said of it)
+    pickGrey: (day) => tap(all(box).find(({ dataset }) => dataset.grey === day)), why: () => (nodes['leave-why'].hidden ? null : nodes['leave-why'].textContent), asked_: () => all(box).filter(({ attributes }) => attributes['aria-describedby'] === 'leave-why').map(({ dataset }) => dataset.day ?? dataset.grey),
     scroll: (px) => { box.scrollTop = px; box.handlers.scroll({}); }, held: () => all(box).find(({ attributes }) => attributes.tabindex === '0').dataset.day,
     shows: () => ({ now: nodes['leave-now'].attributes['aria-pressed'], later: nodes['leave-later'].attributes['aria-pressed'], fields: !nodes['leave-fields'].hidden && !nodes['leave-show'].hidden, day: nodes['leave-day-text'].textContent, time: nodes['leave-time'].value }),
   });
@@ -463,8 +497,8 @@ test('the day opens a calendar of all days the timetable has; one pressed is cho
   const which = (name, value) => cells.filter(({ attributes }) => attributes[name] === value).map(({ dataset }) => dataset.day);
   assert.equal(cells.length, 35);
   assert.deepEqual([which('aria-selected', 'true'), which('aria-current', 'date'), which('tabindex', '0')], [['2027-01-02'], ['2026-12-28'], ['2027-01-02']]);
-  // (what is said of a day; and those beyond the timetable are there to fill the week, not to be pressed)
-  assert.deepEqual([cells[5].attributes['aria-label'], cells[5].attributes.disabled, cells[28].attributes.disabled, cells[29].attributes.disabled, cells[29].dataset.day], ['Saturday, January 2', undefined, undefined, '', undefined]);
+  // (what is said of a day; and those beyond the timetable are there to fill the week, not to be chosen)
+  assert.deepEqual([5, 28, 29].map((k) => [cells[k].attributes['aria-label'], cells[k].attributes['aria-disabled'], cells[k].dataset.day]), [['Saturday, January 2', undefined, '2027-01-02'], ['Monday, January 25', undefined, '2027-01-25'], ['Tuesday, January 26', 'true', undefined]]);
   // (its number, and the month under the first day there is of each)
   const written = (cell) => cell.children.flatMap((one) => one.children).map(({ textContent }) => textContent).join(' ');
   assert.deepEqual([0, 1, 4, 5, 28, 29].map((k) => written(cells[k])), ['28 Dec', '29', '1 Jan', '2', '25', '26']);
@@ -496,6 +530,13 @@ test('the calendar goes by the keys, one day in the order of Tab, and Escape shu
   page.escape();
   assert.deepEqual([page.calendar(), page.dialog.open, page.focused], [false, true, 'leave-day']);
   page.escape();
+  assert.equal(page.dialog.open, false);
+  // (as Back does)
+  page.openLeave();
+  page.press('leave-day');
+  page.back();
+  assert.deepEqual([page.calendar(), page.dialog.open, page.focused], [false, true, 'leave-day']);
+  page.back();
   assert.equal(page.dialog.open, false);
   // (left open, it is shut the next time)
   page.openLeave();
@@ -564,6 +605,119 @@ test('the calendar opens at the month of the day that is chosen, and goes there 
   page.press('month-on');
   page.type('08:00');
   assert.deepEqual([page.set(), page.months()[0]], ['2027-06-12T08:00', 'June 2027']);
+});
+
+test('the name of the month opens all months the timetable has, in place of the weeks; one pressed is gone to', () => {
+  const page = leaveWindow({ leave: EVENING, until: '20271211' });
+  page.openLeave();
+  page.press('leave-day');
+  assert.deepEqual([page.allMonths().open, page.allMonths().expanded, page.allMonths().instead], [false, 'false', '']);
+  page.press('month-name');
+  const { open, expanded, instead, written, shown, tab, names } = page.allMonths();
+  assert.deepEqual([open, expanded, instead, page.focused], [true, 'true', 'all', '2027-01']);
+  // (the year under the first one; the whole name is what a screen reader hears)
+  assert.deepEqual(written, ['January 2027', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']);
+  assert.deepEqual([shown, tab, names[11]], [['2027-01'], ['2027-01'], 'December 2027']);
+  // two taps to December: the weeks are back, with its first day the one the keyboard goes on from; nothing is chosen
+  page.pickMonth('2027-12');
+  assert.deepEqual([page.allMonths().open, page.allMonths().expanded, page.allMonths().instead, page.months(), page.focused, page.held(), page.calendar(), page.set()], [false, 'false', '', ['December 2027', 'November 2027', null, '29'], '2027-12-01', '2027-12-01', true, '2026-12-28T18:00']);
+  // (opened again: the month it is at; and the name pressed once more, or Escape, goes back to the weeks as they were)
+  page.press('month-name');
+  assert.deepEqual(page.allMonths().shown, ['2027-12']);
+  page.press('month-name');
+  assert.deepEqual([page.allMonths().open, page.months()[0], page.calendar()], [false, 'December 2027', true]);
+  page.press('month-name');
+  page.back();
+  assert.deepEqual([page.allMonths().open, page.focused, page.calendar(), page.dialog.open], [false, 'month-name', true, true]);
+  page.press('month-name');
+  page.escape();
+  assert.deepEqual([page.allMonths().open, page.focused, page.calendar(), page.dialog.open], [false, 'month-name', true, true]);
+  page.escape();
+  assert.deepEqual([page.calendar(), page.dialog.open], [false, true]);
+  // (left open, the weeks are there the next time)
+  page.press('leave-day');
+  page.press('month-name');
+  page.dialog.close();
+  page.openLeave();
+  page.press('leave-day');
+  assert.equal(page.allMonths().open, false);
+});
+
+test('all months: the year under every January, the keys, and a time typed meanwhile', () => {
+  const page = leaveWindow({ leave: at('2027-07-01T16:00'), until: '20280630' });
+  page.now = at('2027-07-01T11:00');
+  page.openLeave();
+  page.press('leave-day');
+  page.press('month-name');
+  assert.deepEqual([page.allMonths().written.length, page.allMonths().written[0], page.allMonths().written[5], page.allMonths().written[6]], [12, 'July 2027', 'December', 'January 2028']);
+  assert.deepEqual([page.move('ArrowDown'), page.move('ArrowDown'), page.move('ArrowLeft'), page.move('ArrowUp'), page.move('End'), page.move('ArrowRight')], [['2027-10', true], ['2028-01', true], ['2027-12', true], ['2027-09', true], ['2028-06', true], ['2028-06', true]]);
+  assert.deepEqual([page.allMonths().tab, page.move('Enter')], [['2028-06'], ['2028-06', false]]);
+  // (the day it is for may be another one now: back to the weeks with it)
+  page.type('08:00');
+  assert.deepEqual([page.set(), page.allMonths().open, page.months()[0]], ['2027-07-02T08:00', false, 'July 2027']);
+});
+
+test('a screen reader hears the month an arrow went to, and none that is only scrolled past', () => {
+  const page = leaveWindow({ leave: EVENING, until: '20270401' });
+  page.openLeave();
+  page.press('leave-day');
+  page.press('month-on');
+  assert.equal(page.said(), 'February 2027');
+  page.scroll(9 * 44);
+  assert.deepEqual([page.months()[0], page.said()], ['March 2027', 'February 2027']);
+});
+
+test('a grey day says why it is one: the timetable ends before it, or it is over', () => {
+  const page = leaveWindow({ leave: EVENING, until: '20270125', first: 7 });
+  page.openLeave();
+  page.press('leave-day');
+  assert.equal(page.why(), null);
+  page.pickGrey('2027-01-27');
+  // (one full stop, where the date ends with one as well; nothing is chosen, and the calendar stays)
+  assert.deepEqual([page.why(), page.asked_(), page.set(), page.calendar()], ['until Mon, Jan 25.', ['2027-01-27'], '2026-12-28T18:00', true]);
+  page.pickGrey('2026-12-27');
+  assert.deepEqual([page.why(), page.asked_()], ['over', ['2026-12-27']]);
+  // it goes by itself, with the next tap anywhere, and as the weeks move
+  page.later();
+  assert.deepEqual([page.why(), page.asked_()], [null, []]);
+  page.pickGrey('2026-12-27');
+  page.dialog.handlers.click({});
+  assert.equal(page.why(), null);
+  page.pickGrey('2026-12-27');
+  page.scroll(0);
+  assert.equal(page.why(), null);
+  page.pickGrey('2026-12-27');
+  page.pick('2027-01-04');
+  assert.deepEqual([page.why(), page.set()], [null, '2027-01-04T18:00']);
+});
+
+test('nothing untrue of a grey day: where the timetable goes further than the calendar, or its last day is not known, nothing', () => {
+  const why = (until, grey) => { const page = leaveWindow({ leave: EVENING, until }); page.openLeave(); page.press('leave-day'); page.pickGrey(grey); return page.why(); };
+  assert.deepEqual([why('20280630', '2027-12-29'), why(null, '2027-01-26'), why('20271228', '2027-12-29')], [null, null, 'until Tue, Dec 28.']);
+  // (a timetable that has run out)
+  assert.equal(why('20261220', '2026-12-29'), 'until Sun, Dec 20.');
+});
+
+test('the keys say it as well where there is no day to go to', () => {
+  const page = leaveWindow({ leave: EVENING, until: '20270125' });
+  page.openLeave();
+  page.press('leave-day');
+  assert.deepEqual([page.move('ArrowLeft'), page.why(), page.asked_()], [['2026-12-28', true], 'over', ['2026-12-28']]);
+  assert.deepEqual([page.move('PageDown'), page.why()], [['2027-01-25', true], null]);
+  assert.deepEqual([page.move('ArrowRight'), page.why()], [['2027-01-25', true], 'until Mon, Jan 25.']);
+  // (Home on a Monday stays as well, but nothing is missing there)
+  assert.deepEqual([page.move('Home'), page.why()], [['2027-01-25', true], null]);
+});
+
+test('the time field left for a day keeps the days as they are: one pressed the moment before would be another by the time it is let go of', () => {
+  const page = leaveWindow({ leave: EVENING, until: '20271211' });
+  page.openLeave();
+  page.press('leave-day');
+  page.press('month-on');
+  const cell = page.cells()[9];
+  page.blur();
+  assert.equal(page.cells()[9], cell);
+  assert.equal(page.months()[0], 'February 2027');
 });
 
 test('a time typed digit by digit keeps the day it was typed for, though it was over on the way; one that stays over is tomorrow\'s', () => {

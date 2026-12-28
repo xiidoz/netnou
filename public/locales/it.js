@@ -367,6 +367,8 @@ export default {
   'leave.day': 'Giorno',
   'leave.time': 'Ora',
   'leave.show': 'Mostra i collegamenti',
+  'leave.until': 'Per ora l’orario arriva fino a {day}.',
+  'leave.dayOver': 'Questo giorno è passato.',
   'leave.planned': 'secondo l’orario',
   'leave.none': 'Nessun collegamento per {stop} trovato per quest’ora.',
   'leave.over': 'L’ora scelta ({time}) è passata. Collegamenti da adesso:',

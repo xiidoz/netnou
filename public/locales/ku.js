@@ -368,6 +368,8 @@ export default {
   'leave.day': 'Roj',
   'leave.time': 'Dem',
   'leave.show': 'Girêdanan nîşan bide',
+  'leave.until': 'Demname niha heta {day} ye.',
+  'leave.dayOver': 'Ev roj derbas bû.',
   'leave.planned': 'li gorî demnameyê',
   'leave.none': 'Ji bo vê demê girêdan ber bi {stop} nehat dîtin.',
   'leave.over': 'Dema hilbijartî ({time}) derbas bû. Girêdan ji niha ve:',

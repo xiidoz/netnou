@@ -367,6 +367,8 @@ export default {
   'leave.day': 'Dia',
   'leave.time': 'Hora',
   'leave.show': 'Mostra els trajectes',
+  'leave.until': 'De moment, l’horari arriba fins al {day}.',
+  'leave.dayOver': 'Aquest dia ja ha passat.',
   'leave.planned': 'segons l’horari',
   'leave.none': 'No s’han trobat trajectes a {stop} per a aquesta hora.',
   'leave.over': 'L’hora triada ({time}) ja ha passat. Trajectes des d’ara:',

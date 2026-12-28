@@ -367,6 +367,8 @@ export default {
   'leave.day': 'יום',
   'leave.time': 'שעה',
   'leave.show': 'הצגת מסלולים',
+  'leave.until': 'לוח הזמנים מגיע כרגע עד {day}.',
+  'leave.dayOver': 'היום הזה כבר עבר.',
   'leave.planned': 'לפי לוח הזמנים',
   'leave.none': 'לא נמצאו מסלולים אל {stop} לשעה זו.',
   'leave.over': 'השעה שנבחרה ({time}) עברה. מסלולים מעכשיו:',

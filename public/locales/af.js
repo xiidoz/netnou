@@ -367,6 +367,8 @@ export default {
   'leave.day': 'Dag',
   'leave.time': 'Tyd',
   'leave.show': 'Wys verbindings',
+  'leave.until': 'Die rooster strek tans tot {day}.',
+  'leave.dayOver': 'Hierdie dag is verby.',
   'leave.planned': 'volgens rooster',
   'leave.none': 'Geen verbindings na {stop} vir hierdie tyd gevind nie.',
   'leave.over': '{time} is verby. Verbindings van nou af:',

@@ -367,6 +367,8 @@ export default {
   'leave.day': 'Dita',
   'leave.time': 'Ora',
   'leave.show': 'Shfaq lidhjet',
+  'leave.until': 'Orari për momentin shkon deri më {day}.',
+  'leave.dayOver': 'Kjo ditë ka kaluar.',
   'leave.planned': 'sipas orarit',
   'leave.none': 'Nuk u gjetën lidhje për në {stop} në këtë orë.',
   'leave.over': 'Ora e zgjedhur ({time}) ka kaluar. Lidhjet nga tani:',

@@ -368,6 +368,8 @@ export default {
   'leave.day': 'Päev',
   'leave.time': 'Kellaaeg',
   'leave.show': 'Näita marsruute',
+  'leave.until': 'Sõiduplaan ulatub praegu kuni {day}.',
+  'leave.dayOver': 'See päev on möödas.',
   'leave.planned': 'sõiduplaani järgi',
   'leave.none': 'Selleks ajaks ei leitud ühtegi marsruuti sihtkohta {stop}.',
   'leave.over': 'Valitud aeg ({time}) on möödas. Marsruudid alates praegusest:',

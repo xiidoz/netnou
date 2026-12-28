@@ -368,6 +368,8 @@ export default {
   'leave.day': '날짜',
   'leave.time': '시각',
   'leave.show': '경로 보기',
+  'leave.until': '시간표는 현재 {day}까지예요.',
+  'leave.dayOver': '이미 지난 날이에요.',
   'leave.planned': '시간표 기준',
   'leave.none': '이 시각에는 {stop}까지 가는 경로를 찾지 못했어요.',
   'leave.over': '선택한 시각({time})이 지났어요. 지금부터의 경로:',

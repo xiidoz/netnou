@@ -367,6 +367,8 @@ export default {
   'leave.day': 'Rana',
   'leave.time': 'Lokaci',
   'leave.show': 'Nuna hanyoyi',
+  'leave.until': 'Jadawalin a yanzu ya kai har zuwa {day}.',
+  'leave.dayOver': 'Wannan rana ta wuce.',
   'leave.planned': 'bisa jadawali',
   'leave.none': 'Ba a sami hanyar tafiya zuwa {stop} a wannan lokacin ba.',
   'leave.over': 'Lokacin da aka zaɓa ({time}) ya wuce. Hanyoyi daga yanzu:',

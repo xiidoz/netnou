@@ -104,6 +104,9 @@ export function leaveMonths(weeks) {
   return months;
 }
 
+/** How many days an arrow goes on in the calendar, by a day or a week, and Page Up and Down, by four weeks; back is less than none, undefined any other key. */
+const daysOn = (key, rtl) => ({ ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1, ArrowDown: 7, ArrowUp: -7, PageDown: 28, PageUp: -28 })[key];
+
 /**
  * The day a key goes to from one in the calendar: the arrows by a day and by
  * a week, Page Up and Down by four weeks, Home and End to the ends of the
@@ -114,11 +117,32 @@ export function leaveMonths(weeks) {
  * @returns null for any other key
  */
 export function dayTowards(day, key, days, first, rtl) {
-  const ahead = rtl ? -1 : 1;
-  const by = { ArrowRight: ahead, ArrowLeft: -ahead, ArrowDown: 7, ArrowUp: -7 }[key];
-  if (by) return days.includes(dayAfter(day, by)) ? dayAfter(day, by) : day;
-  const far = { PageDown: 28, PageUp: -28, Home: -intoWeek(day, first), End: 6 - intoWeek(day, first) }[key];
-  if (far === undefined) return null;
-  const to = dayAfter(day, far);
-  return to < days[0] ? days[0] : to > days.at(-1) ? days.at(-1) : to;
+  const by = daysOn(key, rtl) ?? { Home: -intoWeek(day, first), End: 6 - intoWeek(day, first) }[key];
+  if (by === undefined) return null;
+  const to = dayAfter(day, by);
+  if (days.includes(to)) return to;
+  if (key.startsWith('Arrow')) return day;
+  return to < days[0] ? days[0] : days.at(-1);
+}
+
+/** The day an arrow, or Page Up or Down, would go to from one in the calendar, where that is none of these days: before the first of them, or after the last. Null where there is one, and for any other key. */
+export function dayMissing(day, key, days, rtl) {
+  const by = daysOn(key, rtl);
+  const to = by && dayAfter(day, by);
+  return !to || days.includes(to) ? null : to;
+}
+
+/** How many months stand side by side where all of them are shown (style.css has as many). */
+const MONTHS_IN_ROW = 3;
+
+/**
+ * The month a key goes to from one of all of them (its index): the arrows to
+ * the ones around it, Home and End to the first and the last. Where there is
+ * none it stays.
+ * @returns null for any other key
+ */
+export function monthTowards(which, key, count, rtl) {
+  const to = { ArrowRight: which + (rtl ? -1 : 1), ArrowLeft: which + (rtl ? 1 : -1), ArrowDown: which + MONTHS_IN_ROW, ArrowUp: which - MONTHS_IN_ROW, Home: 0, End: count - 1 }[key];
+  if (to === undefined) return null;
+  return to >= 0 && to < count ? to : which;
 }

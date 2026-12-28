@@ -368,6 +368,8 @@ export default {
   'leave.day': 'Dag',
   'leave.time': 'Tid',
   'leave.show': 'Visa resor',
+  'leave.until': 'Tidtabellen går för närvarande till {day}.',
+  'leave.dayOver': 'Den här dagen har passerat.',
   'leave.planned': 'enligt tidtabellen',
   'leave.none': 'Inga resor till {stop} hittades för den här tiden.',
   'leave.over': 'Den valda tiden ({time}) har passerat. Resor från nu:',

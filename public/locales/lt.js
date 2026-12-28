@@ -367,6 +367,8 @@ export default {
   'leave.day': 'Diena',
   'leave.time': 'Laikas',
   'leave.show': 'Rodyti maršrutus',
+  'leave.until': 'Tvarkaraštis šiuo metu siekia iki {day}.',
+  'leave.dayOver': 'Ši diena jau praėjo.',
   'leave.planned': 'pagal tvarkaraštį',
   'leave.none': 'Šiam laikui maršrutų į stotelę {stop} nerasta.',
   'leave.over': 'Pasirinktas laikas ({time}) jau praėjo. Maršrutai nuo dabar:',

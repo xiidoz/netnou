@@ -368,6 +368,8 @@ export default {
   'leave.day': 'Ден',
   'leave.time': 'Час',
   'leave.show': 'Покажи връзките',
+  'leave.until': 'Разписанието засега стига до {day}.',
+  'leave.dayOver': 'Този ден вече мина.',
   'leave.planned': 'по разписание',
   'leave.none': 'Няма намерени връзки до {stop} за този час.',
   'leave.over': 'Избраният час ({time}) мина. Връзки отсега:',

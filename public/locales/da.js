@@ -368,6 +368,8 @@ export default {
   'leave.day': 'Dag',
   'leave.time': 'Tidspunkt',
   'leave.show': 'Vis forbindelser',
+  'leave.until': 'Køreplanen går foreløbig til {day}.',
+  'leave.dayOver': 'Denne dag er forbi.',
   'leave.planned': 'efter køreplanen',
   'leave.none': 'Der er ikke fundet forbindelser til {stop} på dette tidspunkt.',
   'leave.over': 'Det valgte tidspunkt ({time}) er passeret. Forbindelser fra nu:',

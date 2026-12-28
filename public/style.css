@@ -2121,17 +2121,36 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
 /* The calendar under the day: a row a week, high enough for a finger, today in a ring and the chosen day filled. The
    month stands under its first day, so that the weeks run on from one into the next; a circle grows with a long name
    of one ("Tháng 10"). */
-.calendar { margin-top: 10px; padding: 10px 8px 6px; border: 1px solid var(--border); border-radius: 10px; font-variant-numeric: tabular-nums; }
+.calendar { position: relative; margin-top: 10px; padding: 10px 8px 6px; border: 1px solid var(--border); border-radius: 10px; font-variant-numeric: tabular-nums; }
 .calendar :is(.months, .names, [role="row"]) { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .calendar .names { margin-bottom: 2px; font-size: 12px; color: var(--text-muted); text-align: center; }
 /* The month above them where there are more weeks than have room, between the arrows to the ones beside it, over the first and the last weekday. */
 .calendar .months { align-items: center; margin-bottom: 4px; }
 .calendar .months[hidden] { display: none; }
-.months b { grid-column: 2 / 7; font-size: 15px; font-weight: 600; text-align: center; }
 .months button { display: grid; place-items: center; height: 44px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--text); cursor: pointer; }
 .months button:hover { background: var(--bg-subtle); }
 .months button[aria-disabled="true"] { background: none; color: var(--text-muted); opacity: 0.4; cursor: default; }
 .months .icon { display: block; width: 24px; height: 24px; }
+/* (its name opens all of them, with the sign of the field of the day) */
+.months .name { grid-column: 2 / 7; justify-self: center; display: flex; align-items: center; gap: 2px; padding-inline: 14px 8px; font: inherit; font-size: 15px; }
+.months b { font-weight: 600; }
+.months .down { flex: none; color: var(--text-muted); }
+.months .down .icon { width: 20px; height: 20px; }
+.months .name[aria-expanded="true"] .down { transform: scaleY(-1); }
+/* All months over the weeks, which keep their room and where they are scrolled to: three in a row (leave.js), the one that is
+   shown filled as a chosen day is. The top is that of the names of the weekdays; a long name has smaller letters on a narrow phone. */
+.calendar.all :is(#month-back, #month-on, .names, .weeks) { visibility: hidden; }
+.all-months { position: absolute; inset: 58px 8px 6px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(0, 62px); gap: 4px; align-items: center; }
+.all-months[hidden] { display: none; }
+.all-months button { display: grid; place-content: center; justify-items: center; height: 46px; margin: 0; padding: 0 2px; border: 0; border-radius: 23px; background: none; color: var(--text); font: inherit; font-size: clamp(13px, 4vw, 15px); line-height: 1.15; text-align: center; overflow-wrap: anywhere; cursor: pointer; }
+.all-months button:hover { background: var(--bg-subtle); }
+.all-months small { font-size: 11px; font-weight: 600; color: var(--text-muted); }
+.all-months [aria-current], .all-months [aria-current]:hover { background: var(--accent); color: var(--bg); font-weight: 600; }
+.all-months [aria-current] small { color: inherit; }
+.all-months button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Why a day is grey: in the look of what says that the address was copied, above the day it is about (app.js, explainGrey), for a moment; a finger goes through it. */
+.why-grey { position: absolute; z-index: 2; box-sizing: border-box; width: max-content; max-width: calc(100% - 12px); margin: 0; padding: 7px 12px; border-radius: 10px; background: var(--text); color: var(--bg); font-size: 13px; line-height: 1.35; text-align: center; text-wrap: balance; pointer-events: none; }
+.why-grey[hidden] { display: none; }
 /* (half a week showing at the foot that there are more) */
 .calendar .weeks.more { max-height: calc(5.5 * 44px); margin-inline: -8px; padding-inline: 8px; overflow-y: auto; }
 .calendar [role="gridcell"] { position: relative; display: grid; place-items: center; height: 44px; margin: 0; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 15px; scroll-margin-block: 3px; cursor: pointer; }
@@ -2141,8 +2160,9 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
 .calendar [aria-current] .mark { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .calendar [aria-selected="true"] .mark, .calendar [aria-selected="true"]:hover .mark { border-color: var(--accent); background: var(--accent); color: var(--bg); font-weight: 600; }
 .calendar :is([aria-current], [aria-selected="true"]) .month { color: inherit; }
-.calendar [role="gridcell"]:disabled { color: var(--text-muted); opacity: 0.5; cursor: default; }
-.calendar [role="gridcell"]:disabled .mark { background: none; }
+.calendar [role="gridcell"][aria-disabled] { color: var(--text-muted); opacity: 0.5; cursor: default; }
+.calendar [role="gridcell"][aria-disabled] .mark { background: none; }
+.calendar [role="gridcell"][aria-disabled][aria-describedby] .mark { background: var(--bg-subtle); }
 .calendar [role="gridcell"]:focus-visible { z-index: 1; outline: none; }
 .calendar [role="gridcell"]:focus-visible .mark { outline: 2px solid var(--accent); outline-offset: 2px; }
 .leave-show { display: block; width: 100%; min-height: 46px; margin-top: 20px; padding: 4px 18px; border: 0; border-radius: 999px; background: var(--accent); color: var(--bg); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
