@@ -791,7 +791,7 @@ test('the lines of a list are named on their ways as in its rows, clear of the c
     badgeText: panel.badgeText, drawing: () => ({ t: (key) => ({ 'badge.kind.tram': 'Tram', 'badge.kind.bus': 'Bus' })[key] }), $: () => node(rect(512, 12, 420, 200)), panel: node(rect(0, 0, 0, 0), true), mapButtonBoxes: () => [rect(1350, 600, 40, 80)],
     RING_GAP: 5, RING_WIDTH: 2.5, NAME_HEIGHT: 16, nameWidth: (name) => 6 * name.length, pointsAt: (onMap, { id }) => [id, 0, id, 9], Math, Map, state: { position: null },
     placeStopsOnWays: (names, points, at, view, before) => { stops.push({ names, points, at, view, before }); return placeStopNames(names, points, at, view, before); },
-    placeNamesOnWays: (labels, at, view, before) => { asked.push({ labels, at, view, before }); return new Map([['tram 4', { x: 100, y: 300, way: ways[0], size: 1 }]]); },
+    placeNamesOnWays: (labels, at, view, before) => { asked.push({ labels, at, view, before }); return new Map([['tram 4', { x: 100, y: 300, way: ways[0] }]]); },
   };
   const ways = [{ id: 0 }, { id: 1 }, { id: 2 }];
   const { namesOnWays, coveredBoxes } = vm.runInNewContext(`${part('/** What lies on the map', '\n/** Draws the names of lines')}\n({ namesOnWays, coveredBoxes });`, context);
@@ -832,23 +832,15 @@ test('the lines of a list are named on their ways as in its rows, clear of the c
   assert.deepEqual(plain(asked.at(-1).labels.map(({ w, h }) => [w, h])), [[2 * (6 * 7 + 14 + 4), 48], [2 * (21 + 14 + 4), 48]]);
   // (the ways of the next connection are the last a name of a stop covers)
   assert.deepEqual([stops.at(-1).view.first.size, [...namesOnWays({ ...onMap, next: [ways[1]] }, 12, () => [40, 50], { open, marks, dots: [] }, covered) && stops.at(-1).view.first].map(([x]) => x)], [0, [1]]);
-  // (those of the next connection as large as ever and on its way, the others smaller; all alike where it has none here, or all are its own)
+  // (all alike, whoever takes them, also where there is little room; those of the next connection on its way)
   const sized = (...connections) => {
     const lines = onMap.lines.map((line, i) => ({ ...line, connections: connections[i] }));
     namesOnWays({ ...onMap, lines }, 12, () => [40, 50], { open, marks, dots: [] }, covered);
     return plain(asked.at(-1).labels.map(({ h, lines: on }) => [h, on.map(({ first }) => first)]));
   };
-  assert.deepEqual(sized(['second', 'first'], ['second']), [[24, [false, true]], [24 * 0.85, [false]]]);
-  assert.deepEqual(sized(['second', 'third'], ['first']), [[24 * 0.85, [false, false]], [24, [true]]]);
-  assert.deepEqual(sized(['first', 'first'], ['first']).map(([h]) => h), [24, 24]);
-  assert.deepEqual(sized(['second', 'third'], ['third']).map(([h]) => h), [24, 24]);
-  // (as small as those where it has no other room)
-  sized(['second', 'first'], ['second']);
-  assert.deepEqual(plain(asked.at(-1).labels.map(({ least }) => least ?? null)), [0.85, null]);
-  const { placeNamesOnWays } = context;
-  context.placeNamesOnWays = () => new Map([['tram 4', { x: 100, y: 300, way: ways[0], size: 0.85 }]]);
-  assert.deepEqual(plain(namesOnWays(onMap, 12, () => [40, 50], { open, marks, dots: [] }, covered).lines.map(({ w, h, size }) => [w, h, size])), [[60 * 0.85, 24 * 0.85, 0.85]]);
-  context.placeNamesOnWays = placeNamesOnWays;
+  assert.deepEqual(sized(['second', 'first'], ['second']), [[24, [false, true]], [24, [false]]]);
+  assert.deepEqual(sized(['second', 'third'], ['first']), [[24, [false, false]], [24, [true]]]);
+  assert.ok(asked.at(-1).labels.every((label) => !('least' in label)));
   asked.splice(1);
   // (each frame from where they were in the one before; none before the ways are laid out)
   namesOnWays(onMap, 12, () => [40, 50], { open, marks, dots: [] }, covered);

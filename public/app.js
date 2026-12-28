@@ -1365,10 +1365,8 @@ function coveredBoxes() {
 // rows have them (style.css): their least width, the space beside the name,
 // their height, their corner, and the white edge around them, which parts them
 // from their way as it does a vehicle. That they are not round tells them from
-// those. A tap on one opens the next connection that takes its line there (openHit).
-// Those of the next connection are the largest.
+// those, and all alike, as large as there. A tap on one opens the next connection that takes its line there (openHit).
 const WAY_NAME = { least: 30, beside: 7, height: 20, corner: 6, edge: 2, letters: 13 };
-const LATER_NAME = 0.85; // how large those of the others are beside them, and of those themselves where there is no room for more
 const POSITION_REACH = 20; // how far the ring around the visitor's position is from it, in pixels (draw)
 
 /** How much larger the ways and their names are beside a board than beside a list, as its type is, which is read from afar (style.css). */
@@ -1404,12 +1402,12 @@ function anchorOn(onMap, project) {
  * @param open, marks, dots the marks of the open stops and of the others, and the dots where the map has none, as draw() has them
  * @param riding the boxes of the vehicles of the next connection with their rings, which lie over the names of the stops
  * @param covered what lies on the map (coveredBoxes)
- * @returns { lines: [{ x, y, w, h, text, mode, connection, size }], stops }: of the lines their middle, how large they are, and the first
- *   connection that takes the line there; of the stops a Map from the mark to { left, y, box }
+ * @returns { lines: [{ x, y, w, h, text, mode, connection, size }], stops }: of the lines their middle, how large they are (more beside a
+ *   board), and the first connection that takes the line there; of the stops a Map from the mark to { left, y, box }
  */
 function namesOnWays(onMap, zoom, project, { open, marks, dots, riding = [] }, covered) {
   if (!onMap.laid) return { lines: [], stops: new Map() };
-  const { size: grown = 1 } = onMap;
+  const { size = 1 } = onMap;
   const { least, beside, height, edge, letters } = WAY_NAME;
   const context = drawing();
   const view = { width: viewSize.x, height: viewSize.y, covered };
@@ -1438,7 +1436,7 @@ function namesOnWays(onMap, zoom, project, { open, marks, dots, riding = [] }, c
   const joined = new Set(changes.flatMap(({ of }) => of));
   const stops = new Map();
   const placeStops = (named, must, boxes) => {
-    const names = named.map(({ key, mark: { space, name }, x, y, w, h }) => ({ key, x, y, w, h, space, width: nameWidth(name) * grown, tall: NAME_HEIGHT * grown, must }));
+    const names = named.map(({ key, mark: { space, name }, x, y, w, h }) => ({ key, x, y, w, h, space, width: nameWidth(name) * size, tall: NAME_HEIGHT * size, must }));
     const placed = placeStopsOnWays(names, ways, at, { ...view, taken: boxes, first: next }, onMap.sides);
     for (const { key, mark } of named) if (placed.has(key)) stops.set(mark, placed.get(key));
     return placed;
@@ -1452,24 +1450,19 @@ function namesOnWays(onMap, zoom, project, { open, marks, dots, riding = [] }, c
   for (const { mark: { name } } of changes) nameWidth(name); // (measured in the font of the stops)
   ctx.font = `700 ${letters}px system-ui, sans-serif`; // (as drawWayNames)
   const [first] = onMap.connections;
-  const isNext = ({ connections }) => connections.includes(first);
-  const alike = !onMap.lines.some(isNext);
-  const names = onMap.lines.map((one) => {
-    const { line, mode, both, ways, connections } = one;
+  const names = onMap.lines.map(({ line, mode, both, ways, connections }) => {
     const text = badgeText(line, mode, context, both);
-    const large = alike || isNext(one);
-    const size = grown * (large ? 1 : LATER_NAME);
     return {
-      key: `${mode} ${line}`, text, mode, size, ...(large ? { least: LATER_NAME } : {}), w: (Math.max(least, ctx.measureText(text).width + 2 * beside) + 2 * edge) * size, h: (height + 2 * edge) * size,
+      key: `${mode} ${line}`, text, mode, w: (Math.max(least, ctx.measureText(text).width + 2 * beside) + 2 * edge) * size, h: (height + 2 * edge) * size,
       lines: ways.map((way, k) => ({ way, points: pointsAt(onMap, way, zoom), first: connections[k] === first })), takes: new Map(ways.map((way, k) => [way, connections[k]])),
     };
   });
   // (up to the letters of the two ends: the box of a name is empty above and below them, and a short way has no room to spare)
   const letteredBoxes = written.map(([left, top, width, tall]) => [left, top + 3, width, tall - 6]);
   onMap.names = placeNamesOnWays(names, at, { ...view, taken: [...taken, ...letteredBoxes, ...changing] }, onMap.names);
-  const lines = names.flatMap(({ key, text, mode, w, h, takes, size }) => {
+  const lines = names.flatMap(({ key, text, mode, w, h, takes }) => {
     const place = onMap.names.get(key);
-    return place ? [{ x: place.x, y: place.y, w: w * place.size, h: h * place.size, text, mode, connection: takes.get(place.way), size: size * place.size }] : [];
+    return place ? [{ x: place.x, y: place.y, w, h, text, mode, connection: takes.get(place.way), size }] : [];
   });
   onMap.sides = new Map([...ends, ...placeStops(changes, false, [...taken, ...written, ...riding, ...marks.map(reach), ...dots.filter((dot) => !joined.has(dot)).map(reach), ...changes.filter(({ mark }) => !mark.hit).map(reach), ...lines.map(({ x, y, w, h }) => [x - w / 2, y - h / 2, w, h])])]);
   return { lines, stops };

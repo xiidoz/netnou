@@ -1180,10 +1180,10 @@ otherwise a server would load a file written by older code:
   name on its way once, in the badge of the rows, which is square where a
   vehicle is round; one that has no room clear of the cards, the open stops,
   the visitor's position and the other names is left out until there is some,
-  and one that has a place keeps it while the map moves (`placeLabels`). Those
-  of the next connection are the largest, as far as there is room for that on
-  its way, before they go to another.
-  The names appear once the page has put the map on the ways, well apart from
+  and one that has a place keeps it while the map moves (`placeLabels`). All
+  are equally large, as in the rows; that of a line of the next connection goes
+  on the way that takes, and to another of the line only where there is no room
+  on that. The names appear once the page has put the map on the ways, well apart from
   each other where the ways are long enough. A tap on one, or on the way itself
   (`wayHit`), opens the next connection that takes this line there, and a
   finger that covers several side by side the first of them; a mouse and the
