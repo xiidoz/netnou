@@ -405,6 +405,9 @@ Riders who lose the connection on a train keep what they had open: …
 ### Features
 ```
 
+A patch version, which has fixes alone, is called a fix instead: "The Every
+Stop Fix". The workflow sees to that word, whichever Claude wrote.
+
 The heading has no date, though release-please writes the day of the release
 pull request into it: the workflow takes it off. GitHub shows when a release
 was published, and git when the changelog changed.
@@ -413,16 +416,24 @@ was published, and git when the changelog changed.
   Claude API, the workflow asks Claude for them each time release-please
   opens the release pull request or writes it anew. Claude is given the list
   and the description of each pull request in it up to its pictures (see
-  [Pull requests](#pull-requests)), the
-  name the release had before, to keep if it still fits, and the names and
-  sentences of the last ten named releases. Its name must say what is new: a
-  name whose words are all words of an earlier one ("The Language Release"
-  after "The European Languages Release") is turned down, and a release
-  pull request whose name repeats one in this way is asked for a new one at
-  the next push to `main`. The answer is
-  committed to the release pull request as `chore(main): name release X.Y.Z`
-  (`tools/release-notes.mjs` reads and writes it). Without the secret, as in
-  a fork, nothing is asked, and only the date goes.
+  [Pull requests](#pull-requests)), the name the release had before, and the
+  names and sentences of the last ten named releases.
+- Claude weighs the whole release before it names it: for every change what
+  is new in it, without what was there before, and whether that is large,
+  medium or small for riders or operators, next to the others; then what the
+  release as a whole brings. The name stands for that, not for a detail of one
+  change, and the sentences begin with what matters most. The name the release
+  had before is kept only where it stands for the whole as well as a new one
+  would. How each change was weighed is in the log of the workflow, in the
+  step "Name the release pull request".
+- The name must say what is new: a name whose words are all words of an
+  earlier one ("The Language Release" after "The European Languages Release")
+  is turned down, and a release pull request whose name repeats one in this
+  way is asked for a new one at the next push to `main`.
+- The answer is committed to the release pull request as
+  `chore(main): name release X.Y.Z` (`tools/release-notes.mjs` reads and
+  writes it). Without the secret, as in a fork, nothing is asked, and only the
+  date goes. Where Claude gives no name, the run says why in a warning.
 - They are read before the release is made, in the description of the
   release pull request: the workflow writes it to show the release as it
   will be published, its title and then its notes. They can be changed in
