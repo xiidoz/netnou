@@ -652,6 +652,13 @@ test('all months: the year under every January, the keys, and a time typed meanw
   assert.deepEqual([page.allMonths().written.length, page.allMonths().written[0], page.allMonths().written[5], page.allMonths().written[6]], [12, 'July 2027', 'December', 'January 2028']);
   assert.deepEqual([page.move('ArrowDown'), page.move('ArrowDown'), page.move('ArrowLeft'), page.move('ArrowUp'), page.move('End'), page.move('ArrowRight')], [['2027-10', true], ['2028-01', true], ['2027-12', true], ['2027-09', true], ['2028-06', true], ['2028-06', true]]);
   assert.deepEqual([page.allMonths().tab, page.move('Enter')], [['2028-06'], ['2028-06', false]]);
+  // (a whole year on the month it is now comes twice, each with its year)
+  const twice = leaveWindow({ leave: at('2027-09-15T16:00'), until: '20280930' });
+  twice.now = at('2027-09-15T11:00');
+  twice.openLeave();
+  twice.press('leave-day');
+  twice.press('month-name');
+  assert.deepEqual([0, 3, 4, 11, 12].map((k) => twice.allMonths().written[k]), ['September 2027', 'December', 'January 2028', 'August', 'September 2028']);
   // (the day it is for may be another one now: back to the weeks with it)
   page.type('08:00');
   assert.deepEqual([page.set(), page.allMonths().open, page.months()[0]], ['2027-07-02T08:00', false, 'July 2027']);

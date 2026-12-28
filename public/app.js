@@ -10494,10 +10494,11 @@ function openMonths(open) {
   monthName.setAttribute('aria-expanded', String(open));
   if (!open) return;
   allMonths.replaceChildren(...calendarMonths.map((one, which) => {
-    const begins = which === 0 || one.month.endsWith('-01');
+    // (the year under the first one, under January, and under the month it is now where a whole year on it comes again)
+    const dated = which === 0 || which === 12 || one.month.endsWith('-01');
     return el('button', {
       type: 'button', tabindex: which === monthShown ? '0' : '-1', 'aria-label': firstUp(formatMonthYear(monthOf(one)), language), ...(which === monthShown ? { 'aria-current': 'true' } : {}), data: { month: one.month },
-    }, [el('span', { text: firstUp(formatMonthName(monthOf(one)), language) }), ...(begins ? [el('small', { text: one.month.slice(0, 4) })] : [])]);
+    }, [el('span', { text: firstUp(formatMonthName(monthOf(one)), language) }), ...(dated ? [el('small', { text: one.month.slice(0, 4) })] : [])]);
   }));
 }
 
