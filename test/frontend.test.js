@@ -414,6 +414,17 @@ test('right to left, each item of a list is isolated, and titles and previews ca
   for (const code of ['ar', 'he', 'ur', 'fa']) assert.ok(!localeSource(code).includes('{from}:00'), code);
 });
 
+test('the button that goes back to now is called by what it shows, and the time of a list stands in its sentence once, in every language (#470)', async () => {
+  for (const [code] of LANGUAGES) {
+    const { default: texts } = await import(new URL(`locales/${code}.js`, publicDir));
+    const low = (key) => texts[key].toLocaleLowerCase(code);
+    // (WCAG 2.5.3: who speaks to the page says what they see)
+    assert.ok(low('leave.now').includes(low('leave.toNow')), `${code}: ${texts['leave.now']} / ${texts['leave.toNow']}`);
+    // (a value first in a sentence would be a small letter there, "tomorrow", in a script that has capitals)
+    assert.ok(!/^\{day\}/.test(texts['leave.dayAt']) || low('leave.when') === texts['leave.when'].toLocaleUpperCase(code), `${code}: ${texts['leave.dayAt']}`);
+  }
+});
+
 test('every key in use has a text and every text is in use', () => {
   const used = new Set();
   const scripts = fs.readdirSync(publicDir).filter((name) => name.endsWith('.js'));
