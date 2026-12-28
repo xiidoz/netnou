@@ -137,6 +137,7 @@ Page (`public/`):
 | `display.js` | display mode and the board of a stop or of connections in the address of the page: what an address asks for, and the address for what is shown |
 | `address.js` | the addresses of stops, lines and trips, for the page and the server: how a name is written in one, and what an address names (`stopPath`, `linePath`, `tripPath`, `parseAddress`) |
 | `stops.js` | the stops on the map: how large the mark of one is, and the heart of a favourite, from which zoom which stops carry their names and where those go so that none lies on another, the marks of a station at its places and the lines that join them, the style of the map without stops of its own, and whether the name of a stop says its town |
+| `leave.js` | when a list of connections is to leave (#470): the time as the address has it, the days to choose from, and when a time is over (`readLeave`, `leaveDays`, `isOver`) |
 | `choice.js` | the lines and directions of a stop chosen to be shown (#164): their keys, as the address and `/api/departures` take them, and what a tap does; for the page and the server |
 | `favourites.js` | the stops and lines a visitor marks with the heart (#245): what is kept of them in the browser, and when a stop or a line of another timetable is the one kept |
 | `panel.js` | what the details of a stop and of a line list, as a tree of elements: the page makes it into its own, the server writes it into the page of an address as it is at that moment (#254); for the page and the server |
@@ -1164,6 +1165,26 @@ otherwise a server would load a file written by older code:
   how far the nearest of these is. Where no
   stop is as near as that, or the position is a rough one, the question says
   so and lists the nearest stops to choose from.
+- **When to leave** ([#470](https://github.com/xiidoz/netnou/issues/470)).
+  The third row in the box of the two ends says from when on the list is: from
+  now, or from a day and a time the rider has chosen in a window like that of
+  the lines of a stop (`leave.js`, `openLeave`). Every choice there counts at
+  once, and the list behind it is asked for once the choices pause. The time
+  is kept with the open list and in its address
+  (`?leave=2026-12-29T18:00`, by the clocks of the area, whatever zone the
+  visitor's device is in), so that it is there for Back, after a reload and
+  for whoever gets the link; it stays as the ends change or are swapped. The
+  question to `/api/journeys` is the one for later connections, `since`: the
+  server knows nothing of it. What a rider can reach from where they are is
+  measured from that time as well (`fromHere`). A time that has passed, on the
+  way or in an old link, gives the connections from now, says so and goes from
+  the address (`passLeave`). The minutes until a connection leaves show within
+  the hour only, delays only where they are known; where none of a list has
+  one, it says "by the timetable" once (`delaysKnown`). An open connection
+  that leaves in more than an hour does so too, and is without the other
+  vehicles of its lines, as where these are now says nothing of then
+  (`hoursAhead`). The board of a list keeps the time, a wall is always from
+  now on.
 - **The ways of a list** ([#438](https://github.com/xiidoz/netnou/issues/438)).
   The map shows the ways of all connections of a list, or of those a board
   beside it has rows for (`connectionsOnMap`). The list comes without them: the
