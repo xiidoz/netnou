@@ -9855,11 +9855,11 @@ function selectLine(line, more = {}) {
   select('line', JSON.stringify([line.name, line.mode, line.agency, line.at ?? null]), { line, ...more });
 }
 
-/** Whether all the points (latitude, longitude, latitude, …) lie on the part of the map that the cards leave free. */
+/** Whether all the points (latitude, longitude, latitude, …) lie on the part of the map that the cards leave free, or on the strip of it above a high sheet. */
 function inSight(points) {
   // (past the header card or below it: the map may have been put on either, fitClear)
-  const { padding, below } = freeMap();
-  const rooms = below ? [padding, below] : [padding];
+  const { padding, below, strip } = freeMap();
+  const rooms = below ? [padding, below] : [strip ?? padding];
   for (let i = 0; i < points.length; i += 2) {
     const { x, y } = map.project([points[i + 1], points[i]]);
     if (!rooms.some((room) => x >= room.left && x <= viewSize.x - room.right && y >= room.top && y <= viewSize.y - room.bottom)) return false;
@@ -9872,12 +9872,16 @@ function clearOfCards() {
   return freeMap().padding;
 }
 
+const STRIP_PX = 44; // how high what a sheet leaves of the map is to be for a way to be seen whole in it: a finger
+
 /**
  * The padding of clearOfCards, and whether the map it leaves is free of the
  * cards (fits) or it had to give up on that, with the margin it keeps from
  * them and from the edges of the screen, and on a wide one the padding of the
  * map below the header card, where that fits (below); with a height, for a
- * sheet as high as that (roomForCross).
+ * sheet as high as that (roomForCross). Above a sheet that is higher than
+ * that leaves room for, the padding of what is left there (strip), which a
+ * way can still be seen whole in.
  */
 function freeMap(sheetHeight) {
   // (on a phone between the card and the sheet there is room for little more than a vehicle's label as margin)
@@ -9909,7 +9913,8 @@ function freeMap(sheetHeight) {
   // (a map too narrow beside the card, such as beside a board: below the card then)
   if (below) return { padding: below, fits: true, margin, below };
   // (in a window too small for that, better covered in part than not shown)
-  return { padding: { top: margin, bottom: margin, left: margin, right: margin }, fits: false, margin, below };
+  const strip = narrowScreen.matches && viewSize.y - padding.top - padding.bottom >= STRIP_PX ? padding : null;
+  return { padding: { top: margin, bottom: margin, left: margin, right: margin }, fits: false, margin, below, strip };
 }
 
 /**
@@ -10209,8 +10214,7 @@ function renderJourneys(shown, first) {
     showEnd(state.selection, context);
     showWays(state.selection, connectionsOnMap(state.selection));
   }
-  // (what is said of the time it is for, above it; where there is only the walk to there, that and that there are none)
-  const heard = ['.list-note', ':is(.row.journey, .conn) > .spoken', '.panel-empty.none'].map((part) => panelBody.querySelector(part)?.textContent).filter(Boolean).join(' ');
+  const heard = listHeard();
   const { selection } = state;
   // (nor what the list was before, while that for another time is on its way, nor anything while the window to choose it in is over it)
   const hushed = leaveDialog.open || context.waiting;
@@ -10223,18 +10227,32 @@ function renderJourneys(shown, first) {
 }
 
 /**
+ * What a screen reader hears of the connections as they come: what is said of
+ * the time they are for, above them; the first of them, or where the list is
+ * about the ones at its end the last of these, and what comes then (#470);
+ * that there are none, also where there is the walk to there.
+ */
+function listHeard() {
+  const found = (which) => [...panelBody.querySelectorAll(which)];
+  const rows = found(':is(.row.journey, .conn) > .spoken, .rows-end, .conns > .end');
+  const end = rows.findIndex((row) => row.matches('.rows-end, .end'));
+  return [...found('.list-note'), ...(end > 0 ? rows.slice(end - 1, end + 1) : rows.slice(0, 1)), ...found('.panel-empty.none')].map(({ textContent }) => textContent).join(' ');
+}
+
+/**
  * A list for when one has to be there, or of the last ones of a night, is
  * about the ones at its end (#470): as it comes, the sheet rises by as much as
  * it takes to have them all in sight with what is said after them, and where
  * that is not enough the list begins there. Not one the rider has pulled down,
  * nor under the window in which the time is chosen. As a list for anything
- * else comes, the sheet is again as high as it was (lowerSheet).
+ * else comes, the sheet is again as high as it was (lowerSheet). The map goes
+ * to the ways again either way, in what the sheet leaves of it (fitList).
  */
 function showEnd(selection, { waiting }) {
   if (waiting || leaveDialog.open) return;
   const end = panelBody.querySelector('.rows-end');
   if (!end) {
-    lowerSheet();
+    if (lowerSheet()) selection.fit = true;
     return;
   }
   if (selection.endShown === selection.askedWith) return;
@@ -10247,16 +10265,19 @@ function showEnd(selection, { waiting }) {
     const height = Math.min(high, Math.ceil(own + needs - room));
     restSheet(height);
     sheetRaised = panel.style.height;
+    selection.fit = true;
     room += height - own;
   }
   panelBody.scrollTop = needs - room;
 }
 
-/** The sheet as high as it is by itself again, where it was raised for a list that is gone (showEnd) and nobody has moved it since. */
+/** The sheet as high as it is by itself again, where it was raised for a list that is gone (showEnd) and nobody has moved it since. @returns whether it was */
 function lowerSheet() {
   const raised = sheetRaised;
   sheetRaised = null;
-  if (raised !== null && sheetOpen() && panel.style.height === raised && !panel.classList.contains('dragging')) restNatural(false);
+  if (raised === null || !sheetOpen() || panel.style.height !== raised || panel.classList.contains('dragging')) return false;
+  restNatural(false);
+  return true;
 }
 
 /**
@@ -12086,16 +12107,17 @@ const showBoardPlaces = (places) => fitClear(places.flatMap(({ lat, lon }) => [l
  * The map on these places as fitPoints has it, on a map that may have been
  * given another size just now, and clear of its credits and buttons as well
  * where there is room for that: beside the header card or below it, whichever
- * shows them larger.
+ * shows them larger; above a high sheet in the strip it leaves (freeMap).
  */
 function fitClear(points, how) {
   // (the map takes its new size a moment after the board has opened or gone)
   const view = map.getContainer();
   if (view.clientWidth !== viewSize.x || view.clientHeight !== viewSize.y) map.resize();
-  const { padding, fits, below } = freeMap();
+  const { padding: free, fits, below, strip } = freeMap();
+  const padding = strip ?? free;
   // (between cards that leave too little room it only has a margin, and more of one on a side would put the places under the card
   // across from that; beside a board there is one card at most)
-  if (!fits && state.board === null) {
+  if (!fits && !strip && state.board === null) {
     fitPoints(points, { padding, ...how });
     return;
   }

@@ -1362,6 +1362,7 @@ test('a list that is about its end raises the sheet until that is in sight, once
   assert.equal(one.page.height, 420, 'not for the list before, while the new one is on its way');
   one.showEnd(selection, {});
   assert.deepEqual([one.page.height, one.context.panelBody.scrollTop], [600, 0], 'as high as it takes');
+  assert.equal(selection.fit, true, 'and the map to the ways again, in what is left of it');
   // (once: from then on it is the rider's)
   one.page.height = 420;
   one.showEnd(selection, {});
@@ -1369,9 +1370,9 @@ test('a list that is about its end raises the sheet until that is in sight, once
   one.page.height = 600;
   // (and for any other list as high as by itself, but not where somebody has moved it since)
   one.page.end = false;
-  one.showEnd({ askedWith: 'b' }, {});
-  one.showEnd({ askedWith: 'c' }, {});
-  assert.deepEqual([one.page.natural, one.page.height], [1, 420]);
+  const others = [{ askedWith: 'b' }, { askedWith: 'c' }];
+  for (const other of others) one.showEnd(other, {});
+  assert.deepEqual([one.page.natural, one.page.height, ...others.map(({ fit }) => fit)], [1, 420, true, undefined]);
   const moved = sheet();
   moved.showEnd(selection, {});
   assert.equal(moved.page.height, 420, 'shown already');
@@ -1537,7 +1538,7 @@ test('while the server has too many questions for connections, the page asks aga
 test('what a search for connections comes to is heard, once: that it takes a while, the first of them, that there are none (#430)', () => {
   const app = withoutComments(read('app.js'));
   // (where there is only the walk to there, that and that there are none; and before them what is said of the time they are for, #470)
-  assert.match(app, /const heard = \['\.list-note', ':is\(\.row\.journey, \.conn\) > \.spoken', '\.panel-empty\.none'\]\.map\(\(part\) => panelBody\.querySelector\(part\)\?\.textContent\)\.filter\(Boolean\)\.join\(' '\);/);
+  assert.match(app, /const rows = found\(':is\(\.row\.journey, \.conn\) > \.spoken, \.rows-end, \.conns > \.end'\);/);
   // (before it, where the list is in place of a shared one that has run, that; and that the nearest stop is further than their longest walk, #449)
   // (the first the visitor can reach from where they are, once it is there: the next ones may all leave before)
   assert.match(app, /if \(!hushed && \(first \|\| \(selection\.unheard && heard\)\)\) say\(\[\.\.\.\['\.ran', '\.passed', '\.farther'\]\.map\(\(line\) => panelHead\.querySelector\(line\)\?\.textContent\), heard\]\.filter\(Boolean\)\.join\(' '\)\);\s*selection\.unheard = !heard \|\| \(hushed && \(first \|\| selection\.unheard\)\);/);
@@ -4981,13 +4982,13 @@ test('a stop that is not in the timetable: a wall says so on its board and asks 
 });
 
 test('the ways of a list go clear of the map\'s buttons and its credits only where the cards leave room for that (#438)', () => {
-  const put = ({ fits, board = null, below = null, zooms = [] }) => {
+  const put = ({ fits, board = null, below = null, strip = null, zooms = [] }) => {
     const box = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
     let how;
     const view = { clientWidth: 844, clientHeight: 390, getBoundingClientRect: () => box(0, 0, 844, 390), querySelector: () => ({ getBoundingClientRect: () => box(0, 350, 844, 40) }) };
     const context = { map: { getContainer: () => view, resize: () => assert.fail() }, viewSize: { x: 844, y: 390 }, state: { board }, mapButtonBoxes: () => [box(452, 200, 32, 150)], fitPoints: (points, more) => { how = more; },
       LINE_ZOOM: 15, zoomFor: (points, { padding, maxZoom }) => { zooms.push([padding, maxZoom]); return padding.top === 40 ? 11 : 12; },
-      freeMap: () => ({ fits, below, padding: { top: 40, bottom: 40, left: 40, right: 40 } }) };
+      freeMap: () => ({ fits, below, strip, padding: { top: 40, bottom: 40, left: 40, right: 40 } }) };
     vm.runInNewContext(`${part('function fitClear(', '\n/**')}\nfitClear([], { duration: 0 });`, context);
     return JSON.parse(JSON.stringify(how));
   };
@@ -4995,6 +4996,8 @@ test('the ways of a list go clear of the map\'s buttons and its credits only whe
   // (a phone held sideways, with a card on either side: else they would go under the one across from the buttons)
   assert.deepEqual(put({ fits: false }), { padding: { top: 40, bottom: 40, left: 40, right: 40 }, duration: 0 });
   assert.equal(put({ fits: false, board: 50 }).padding.right, 412);
+  // (above a sheet that is high for a list that is about its end they are whole in the strip it leaves, #470)
+  assert.deepEqual(put({ fits: false, strip: { top: 89, bottom: 220, left: 24, right: 24 } }).padding, { top: 89, bottom: 220, left: 24, right: 412 });
   // (beside the header card or below it, whichever shows them larger: a trip from west to east was tiny in the strip beside it)
   const below = { top: 240, bottom: 40, left: 40, right: 40 };
   const zooms = [];
@@ -5010,18 +5013,22 @@ test('what lies past the header card or below it is in sight on the free map (#4
   const both = { padding: beside, below };
   assert.deepEqual([seen([[500, 100], [100, 500]], both), seen([[100, 100]], both), seen([[500, 100], [890, 500]], both)], [true, false, false]);
   assert.deepEqual([seen([[500, 100]], { padding: beside, below: null }), seen([[100, 500]], { padding: beside, below: null })], [true, false]);
+  assert.deepEqual([[100, 200], [100, 500]].map((point) => seen([point], { padding: { top: 24, bottom: 24, left: 24, right: 24 }, below: null, strip: { top: 89, bottom: 560, left: 24, right: 24 } })), [true, false]);
   // (in a list as well as on a line: the padding itself is the one beside the card, where there is room)
   const app = withoutComments(read('app.js'));
   const free = part('function freeMap(', '\n/**');
-  const room = ({ width, cardRight, cardBottom, narrow = false }) => {
+  const room = ({ width, cardRight, cardBottom, narrow = false, sheet = null }) => {
     const $ = () => ({ getBoundingClientRect: () => ({ left: 12, right: cardRight, bottom: cardBottom }) });
-    const context = { $, narrowScreen: { matches: narrow }, panel: { hidden: true, getBoundingClientRect: () => ({}), classList: { contains: () => false }, style: {} }, state: { board: 50 }, viewSize: { x: width, y: 800 }, SHEET_MIDDLE: 0.5, rightToLeft: () => false, map: { getContainer: () => ({ getBoundingClientRect: () => ({ left: 0 }) }) }, parseFloat, Math };
+    const context = { $, narrowScreen: { matches: narrow }, panel: { hidden: sheet === null, getBoundingClientRect: () => ({}), classList: { contains: () => sheet !== null }, style: { height: `${sheet}px` } }, state: { board: sheet === null ? 50 : null }, STRIP_PX: 44, viewSize: { x: width, y: 800 }, SHEET_MIDDLE: 0.5, rightToLeft: () => false, map: { getContainer: () => ({ getBoundingClientRect: () => ({ left: 0 }) }) }, parseFloat, Math };
     return JSON.parse(JSON.stringify(vm.runInNewContext(`${free}\nfreeMap();`, context)));
   };
   assert.deepEqual(room({ width: 900, cardRight: 400, cardBottom: 200 }), { padding: { top: 40, bottom: 40, left: 440, right: 40 }, fits: true, margin: 40, below: { top: 240, bottom: 40, left: 40, right: 40 } });
   assert.deepEqual(room({ width: 500, cardRight: 400, cardBottom: 200 }).padding, { top: 240, bottom: 40, left: 40, right: 40 });
   assert.equal(room({ width: 900, cardRight: 400, cardBottom: 700 }).below, null);
   assert.equal(room({ width: 390, cardRight: 380, cardBottom: 200, narrow: true }).below, null);
+  // (what a high sheet leaves of the map is no free map, but a strip, as long as it is as high as a finger)
+  const [half, high, top] = [420, 600, 660].map((sheet) => room({ width: 390, cardRight: 380, cardBottom: 60, narrow: true, sheet }));
+  assert.deepEqual([half.fits, half.strip, high.fits, high.strip, top.strip], [true, undefined, false, { top: 84, bottom: 624, left: 24, right: 24 }, null]);
   assert.match(app, /const zoomFor = \(points, how\) => map\.cameraForBounds\(boundsOf\(points\), \{ bearing: map\.getBearing\(\), \.\.\.how \}\)\?\.zoom \?\? 0;/);
 });
 

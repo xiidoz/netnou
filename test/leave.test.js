@@ -488,10 +488,12 @@ test('a board says that the chosen time has passed as well, on the screen and to
 test('while a list for another time is on its way, or its window is open, a screen reader hears nothing of the one before; then the first of the new one', () => {
   const heard = [];
   const context = {
-    state: { board: null, selection: { unheard: true } }, panelBody: { scrollTop: 0, querySelector: (which) => (which.includes('journey') ? { textContent: context.first } : which === '.list-note' && context.note ? { textContent: context.note } : null) }, panelHead: { querySelector: () => null }, first: 'U1. Leaves 18:04',
+    state: { board: null, selection: { unheard: true } }, panelHead: { querySelector: () => null }, first: 'U1. Leaves 18:04',
+    // (what is in the list, in its order: what is said above it, a connection as it is said, the line at the end of those it is about)
+    panelBody: { scrollTop: 0, querySelectorAll: (which) => (context.rows ?? [['.list-note', context.note], ['.row.journey', context.first]]).filter(([name, text]) => text && which.includes(name)).map(([name, textContent]) => ({ textContent, matches: (one) => one.includes(name) })) },
     leaveDialog: { open: true }, journeysContext: () => ({ waiting: context.waiting }), waiting: true, fillPanel() {}, toDom: (node) => node, journeysHead: () => '', notesList: () => '', journeyLists: () => [], showWays() {}, connectionsOnMap: () => [], showEnd() {}, say: (text) => heard.push(text),
   };
-  const render = vm.runInNewContext(`${part('function renderJourneys(', '\n/**')}renderJourneys`, context);
+  const render = vm.runInNewContext(`${part('function renderJourneys(', '\n/**')}${part('function listHeard(', '\n/**')}renderJourneys`, context);
   const draw = (more = {}, first = false) => { Object.assign(context, more); render({}, first); return heard.splice(0); };
   assert.deepEqual(draw(), []);
   assert.deepEqual(draw({ waiting: false }), []);
@@ -504,6 +506,10 @@ test('while a list for another time is on its way, or its window is open, a scre
   assert.deepEqual(draw({ leaveDialog: { open: false } }), ['U1. Leaves 18:04']);
   // (and before it what is said of the time above the list, as that nothing gets there by then)
   assert.deepEqual(draw({ note: 'Nothing gets there by 18:00.' }, true), ['Nothing gets there by 18:00. U1. Leaves 18:04']);
+  // (one that is about those at its end: the last of them and what comes then, in a list as well as on a board; or that there is none)
+  assert.deepEqual(draw({ rows: [['.row.journey', 'U3. Leaves 00:03.'], ['.row.journey', 'U3. Leaves 00:59.'], ['.rows-end', 'Then nothing until 04:34'], ['.row.journey', 'U2. Leaves 04:34.']] }, true), ['U3. Leaves 00:59. Then nothing until 04:34']);
+  assert.deepEqual(draw({ rows: [['.conn', 'U3. Leaves 00:03.'], ['.conn', 'U3. Leaves 00:59.'], ['.end', 'Then nothing until 04:34']] }, true), ['U3. Leaves 00:59. Then nothing until 04:34']);
+  assert.deepEqual(draw({ rows: [['.panel-empty.none', 'No connections.']] }, true), ['No connections.']);
 });
 
 /** The window in which the time is chosen, with the page around it: what is set (`when`; `leave`, the moment of one to leave at), and what it shows. */
