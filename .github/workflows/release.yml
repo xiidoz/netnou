@@ -190,7 +190,8 @@ jobs:
       # description of each listed pull request up to its pictures, and the
       # names of the releases before it, which its name must not repeat
       # (tools/release-notes.mjs); a section whose name repeats one is asked
-      # for anew. What changed is committed to the pull
+      # for anew. Claude weighs every change before it names the whole, and the
+      # log of this step shows how. What changed is committed to the pull
       # request. release-please compares only the description of its pull
       # request, so it keeps the commit until a merge adds to the notes; then
       # it writes the pull request anew, and Claude is asked again, with the
@@ -223,16 +224,19 @@ jobs:
           # Asks Claude for a name and sentences, into answer.json; says why not
           # where there are none.
           ask() {
-            local pulls='[]' pull body about previous
+            local pulls='[]' pull body about
             for pull in $(jq -r '.pulls[]' <<< "$release"); do
               body=$(gh pr view "$pull" --json body --jq .body 2>/dev/null || true)
               about=$(node tools/release-notes.mjs excerpt <<< "$body")
               pulls=$(jq --argjson number "$pull" --arg about "$about" '. + [{number: $number, about: $about}]' <<< "$pulls")
             done
-            previous=$(jq -c -s '.[0] // null' "$RUNNER_TEMP/previous.json" 2>/dev/null || echo null)
-            jq -n --arg version "$version" --argjson release "$release" --argjson pulls "$pulls" --argjson previous "$previous" \
-              '{version: $version, section: $release.section, pulls: $pulls, previous: $previous, earlier: $release.earlier}' \
-              | node tools/release-notes.mjs request > "$RUNNER_TEMP/request.json" || return 1
+            # (previous.json is not there where the pull request was only just opened)
+            if ! jq -n --arg version "$version" --argjson release "$release" --argjson pulls "$pulls" \
+                '{version: $version, section: $release.section, pulls: $pulls, earlier: $release.earlier}' \
+                | node tools/release-notes.mjs request "$RUNNER_TEMP/previous.json" > "$RUNNER_TEMP/request.json" 2> "$RUNNER_TEMP/why.txt"; then
+              echo "::warning title=Release not named::The question to Claude could not be written: $(cat "$RUNNER_TEMP/why.txt")"
+              return 1
+            fi
             # (fallbacks: should the model decline, another one answers in the same call)
             if ! curl --silent --show-error --max-time 600 https://api.anthropic.com/v1/messages \
                 -H 'Content-Type: application/json' \
@@ -261,6 +265,8 @@ jobs:
             message="chore(main): name release $version"
             echo "Pull request #$number calls the release \"$(jq -r .name "$RUNNER_TEMP/answer.json")\":"
             jq -r .text "$RUNNER_TEMP/answer.json"
+            echo "How it came to that:"
+            jq -r '(.changes[] | "- #\(.pull_request), \(.weight): \(.new)"), "- The whole: \(.whole)"' "$RUNNER_TEMP/answer.json"
           fi
 
           node tools/release-notes.mjs write "$changelog" "$version" < "$RUNNER_TEMP/answer.json"

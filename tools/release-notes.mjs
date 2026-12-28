@@ -35,13 +35,17 @@
 //   node tools/release-notes.mjs excerpt   < description
 //     prints what a pull request's description says about it: all of it up to
 //     its pictures, how to merge it or its checklist, without pictures
-//   node tools/release-notes.mjs request   < {version, section, pulls, previous, earlier}
+//   node tools/release-notes.mjs request [<previous.json>]   < {version, section, pulls, earlier}
 //     prints the request to the Claude API that asks for a name and sentences:
-//     pulls is [{number, about}], previous the {name, text} the release had
-//     before its last changes, if any, earlier the releases before it (read)
+//     pulls is [{number, about}], earlier the releases before it (read). The
+//     file holds the {name, text} the release had before its last changes; it
+//     is missing or empty where the release has only just been proposed
 //   node tools/release-notes.mjs answer [<CHANGELOG.md> <version>]   < the API's response
-//     prints the {name, text} it holds, or fails saying why there is none;
-//     given the changelog, also where the name repeats that of an earlier release
+//     prints the {name, text, whole, changes} it holds, or fails saying why
+//     there is none; given the changelog, also where the name repeats that of
+//     an earlier release. whole and changes say how the name came about: what
+//     the release as a whole brings, and what is new in each change
+//     ({pull_request, new, weight})
 
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -105,9 +109,21 @@ function earlierReleases(lines, where) {
   return earlier;
 }
 
+// What a version is called: one with fixes alone, which has a patch number, a
+// "Fix", any other a "Release".
+const kindOf = (version) => (/^\d+\.\d+\.0*[1-9]/.test(version) ? 'Fix' : 'Release');
+
+// A name as the version has it: "The Every Stop Release" of a patch version is
+// "The Every Stop Fix", and the other way round where a feature has made a
+// minor version of it.
+export function nameFor(version, name) {
+  const about = name.replace(/(^|\s+)(release|fix)$/i, '');
+  return about ? `${about} ${kindOf(version)}` : '';
+}
+
 // The words of a name that say what the release is about, each without a
 // plural "s": "The European Languages Release" says "european" and "language".
-const wordsOf = (name) => new Set(name.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word && !['the', 'release', 'a', 'an', 'and', 'of'].includes(word)).map((word) => (word.length > 3 ? word.replace(/s$/, '') : word)));
+const wordsOf = (name) => new Set(name.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word && !['the', 'release', 'fix', 'a', 'an', 'and', 'of'].includes(word)).map((word) => (word.length > 3 ? word.replace(/s$/, '') : word)));
 
 // The earlier release whose name a name repeats: all its words are words of
 // that name ("The Language Release" after "The European Languages Release"),
@@ -234,38 +250,54 @@ export function aboutPart(description) {
 
 export const MODEL = 'claude-opus-5-5';
 
-// What Claude is asked to write, and how. The answer is checked against the
-// schema by the API and by answer() below.
-const SYSTEM = `You name a release of Netnou and write the few sentences that stand above its list of changes, in its changelog and on its release page on GitHub.
+// What Claude is asked to write, and how. Asked for a name straight away, it
+// took the most vivid detail: "The Wall Screen Release" for 0.36.0, though most
+// of it was about connections and wall screens were there before. So it weighs
+// every change first, says what the whole is, and only then names it; the
+// answer has them in this order (schemaFor). It is checked against the schema
+// by the API and by readAnswer() below.
+const systemFor = (kind) => `You name a release of Netnou and write the few sentences that stand above its list of changes, in its changelog and on its release page on GitHub.
 
 Netnou is an open-source web page that shows buses and trains where they are right now, with their delays and the next departures at every stop, worked out from timetable and real-time data. Riders use it mostly on a phone, on the way or on board; operators run it for a region with Docker or Node.js.
 
-The name has the form "The … Release", with one to three plain words for what the release is mostly about, as a rider or an operator would say it: "The Offline Release", for example. No version number, no pun, no emoji.
+Weigh the whole release before you name it. Go through every change in the list and say what riders or operators can do now that they could not do before, leaving out what was there already: the descriptions often tell ("as before", "the same as for a stop", "until now only"), and so do the sentences of the releases before it. Where something that existed now works in one more place, only that one more place is new, and that is seldom a large change. The order of the list and the length of a description say nothing about how much a change matters.
 
-The sentences: one to three, together at most 60 words, in plain English. Begin with what most of the release is about, and say what riders (or operators) can now do or what now works better for them, in the present tense. Speak of riders and operators, not "you" or "we". Say only what the list and the descriptions of its pull requests say. No praise words ("exciting", "seamless", "powerful"), no numbers of issues or pull requests, no names of files, functions or settings unless the change is a setting.
+Then say what the release as a whole brings: what its largest changes have in common, or, where they have nothing in common, the largest one for riders. The name stands for that. It must not be a detail of one change, however vivid, nor something that was there before; a reader who knows only the name should expect most of what is in the list. It says what is new, not whom it is for. A picture riders know may stand for the whole, where it is understood at once.
+
+The name has the form "The … ${kind}", with one to three plain words for what the release is mostly about, as a rider or an operator would say it: "The Offline ${kind}", for example. No version number, no pun, no emoji.
+
+The sentences: one to three, together at most 60 words, in plain English. Give each change room by its weight: begin with what matters most to riders, and leave small things out. Say what riders (or operators) can now do or what now works better for them, in the present tense. Speak of riders and operators, not "you" or "we". Say only what the list and the descriptions of its pull requests say. No praise words ("exciting", "seamless", "powerful"), no numbers of issues or pull requests, no names of files, functions or settings unless the change is a setting.
 
 The name is one no earlier release has had, and not one that says what an earlier name says with a word changed or left out: after "The European Languages Release", "The Language Release" says nothing new. Name what is new in this release.
 
-If the release had a name before its last changes were added and that name still fits, keep it exactly, and keep what still holds of its sentences; but not a name that repeats an earlier release's.`;
+If the release had a name before its last changes were added, weigh the release first without it. Keep that name, exactly, only where it stands for the whole list as well as a new one would; where it names what is now only a part of the release, or repeats an earlier release's, give a new one.`;
 
-const SCHEMA = {
-  type: 'object',
-  properties: {
-    name: { type: 'string', description: 'The name of the release, "The … Release"' },
-    text: { type: 'string', description: 'The sentences, as one paragraph' },
+const objectOf = (properties) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
+
+const schemaFor = (kind) => objectOf({
+  changes: {
+    type: 'array',
+    description: 'Every change in the list',
+    items: objectOf({
+      pull_request: { type: 'integer', description: 'The number of its pull request' },
+      new: { type: 'string', description: 'What is new, in a few words, without what was there before' },
+      weight: { type: 'string', enum: ['large', 'medium', 'small'], description: 'How much it changes for riders or operators, next to the others' },
+    }),
   },
-  required: ['name', 'text'],
-  additionalProperties: false,
-};
+  whole: { type: 'string', description: 'What the release as a whole brings, in one sentence' },
+  name: { type: 'string', description: `The name of the release, "The … ${kind}"` },
+  text: { type: 'string', description: 'The sentences, as one paragraph' },
+});
 
 export function buildRequest({ version, section, pulls = [], previous = null, earlier = [] }) {
+  const kind = kindOf(version);
   const parts = [`Version ${version}. Its list of changes, as it will stand in the changelog:\n\n${section}`];
   const about = pulls.filter(pull => pull.about);
   if (about.length) {
     parts.push(`What its pull requests are about, from their descriptions (without their pictures):\n\n${about.map(pull => `<pull_request number="${pull.number}">\n${pull.about}\n</pull_request>`).join('\n\n')}`);
   }
   if (previous?.name || previous?.text) {
-    parts.push(`Before its last changes were added, the release was called "${previous.name}", with these sentences:\n\n${previous.text}`);
+    parts.push(`Before its last changes were added, the release was called "${nameFor(version, previous.name)}", with these sentences:\n\n${previous.text}`);
   }
   if (earlier.length) {
     parts.push(`The releases before it, newest first, whose names this one's must not repeat:\n\n${earlier.map((release) => `${release.version}: "${release.name}"${release.text ? ` – ${release.text.replace(/\s+/g, ' ')}` : ''}`).join('\n\n')}`);
@@ -275,15 +307,17 @@ export function buildRequest({ version, section, pulls = [], previous = null, ea
     max_tokens: 16000,
     // Should the model decline, another one answers in the same call.
     fallbacks: 'default',
-    output_config: { effort: 'medium', format: { type: 'json_schema', schema: SCHEMA } },
-    system: SYSTEM,
+    output_config: { effort: 'medium', format: { type: 'json_schema', schema: schemaFor(kind) } },
+    system: systemFor(kind),
     messages: [{ role: 'user', content: parts.join('\n\n') }],
   };
 }
 
-// The name and the sentences from the API's response, or an error that says
-// why there are none: also where the name repeats that of an earlier release.
-export function readAnswer(response, earlier = []) {
+// The name and the sentences from the API's response, with what it weighed, or
+// an error that says why there are none: also where the name repeats that of an
+// earlier release. Given the version, the name is a "Fix" or a "Release" as
+// that has it.
+export function readAnswer(response, earlier = [], version = '') {
   if (response?.type === 'error') throw new Error(`the API answered with an error: ${response.error?.type}: ${response.error?.message}`);
   if (response?.stop_reason !== 'end_turn') throw new Error(`the answer stopped with "${response?.stop_reason}"`);
   const json = response.content.filter(block => block.type === 'text').map(block => block.text).join('');
@@ -293,13 +327,23 @@ export function readAnswer(response, earlier = []) {
   } catch {
     throw new Error('the answer is not JSON');
   }
-  const name = String(answer.name ?? '').replace(/\s+/g, ' ').trim();
-  const text = String(answer.text ?? '').replace(/\s+/g, ' ').trim();
+  const line = (value) => String(value ?? '').replace(/\s+/g, ' ').trim();
+  const name = version ? nameFor(version, line(answer.name)) : line(answer.name);
+  const text = line(answer.text);
   if (!name || name.length > 60) throw new Error(`the name does not fit: "${name}"`);
   if (!text || text.length > 600) throw new Error(`the sentences do not fit (${text.length} characters)`);
   const before = repeated(name, earlier);
   if (before) throw new Error(`the name "${name}" repeats that of release ${before.version}, "${before.name}"`);
-  return { name, text };
+  const changes = (answer.changes ?? []).map((change) => ({ ...change, new: line(change.new) }));
+  return { name, text, whole: line(answer.whole), changes };
+}
+
+// The {name, text} a release had before its last changes, from a file; none
+// where the file is missing or empty.
+function readPrevious(file) {
+  if (!file || !fs.existsSync(file)) return null;
+  const json = fs.readFileSync(file, 'utf8').trim();
+  return json ? JSON.parse(json) : null;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -322,12 +366,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     } else if (command === 'excerpt') {
       console.log(aboutPart(stdin()));
     } else if (command === 'request') {
-      console.log(JSON.stringify(buildRequest(JSON.parse(stdin()))));
+      console.log(JSON.stringify(buildRequest({ ...JSON.parse(stdin()), previous: readPrevious(file) })));
     } else if (command === 'answer') {
       const earlier = file ? readRelease(fs.readFileSync(file, 'utf8'), version)?.earlier ?? [] : [];
-      console.log(JSON.stringify(readAnswer(JSON.parse(stdin()), earlier)));
+      console.log(JSON.stringify(readAnswer(JSON.parse(stdin()), earlier, version)));
     } else {
-      console.error('usage: node tools/release-notes.mjs read|write|describe <CHANGELOG.md> <version> | original | excerpt | request | answer [<CHANGELOG.md> <version>]');
+      console.error('usage: node tools/release-notes.mjs read|write|describe <CHANGELOG.md> <version> | original | excerpt | request [<previous.json>] | answer [<CHANGELOG.md> <version>]');
       process.exit(2);
     }
   } catch (error) {

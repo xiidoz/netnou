@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { MODEL, aboutPart, buildRequest, describeRelease, originalDescription, readAnswer, readRelease, repeated, writeRelease } from '../tools/release-notes.mjs';
+import { MODEL, aboutPart, buildRequest, describeRelease, nameFor, originalDescription, readAnswer, readRelease, repeated, writeRelease } from '../tools/release-notes.mjs';
 
 const COMPARE = 'https://github.com/xiidoz/netnou/compare';
 const COMMIT = 'https://github.com/xiidoz/netnou/commit';
@@ -202,7 +202,6 @@ test('the request gives Claude the list, what its pull requests are about, and t
   assert.equal(request.model, MODEL);
   assert.equal(request.fallbacks, 'default');
   assert.equal(request.output_config.format.type, 'json_schema');
-  assert.deepEqual(request.output_config.format.schema.required, ['name', 'text']);
   assert.equal(request.output_config.format.schema.additionalProperties, false);
   assert.equal(request.messages.length, 1);
   const asked = request.messages[0].content;
@@ -218,12 +217,59 @@ test('the request gives Claude the list, what its pull requests are about, and t
   assert.ok(!first.includes('was called'));
 });
 
+test('Claude weighs every change, then says what the whole is, and only then names it', () => {
+  const { section } = readRelease(CHANGELOG, '0.29.0');
+  const { system, output_config: { format: { schema } } } = buildRequest({ version: '0.29.0', section });
+  // The answer is written in the order of the schema, so the name comes last but for the sentences.
+  assert.deepEqual(Object.keys(schema.properties), ['changes', 'whole', 'name', 'text']);
+  assert.deepEqual(schema.required, ['changes', 'whole', 'name', 'text']);
+  const change = schema.properties.changes.items;
+  assert.deepEqual(change.required, ['pull_request', 'new', 'weight']);
+  assert.deepEqual(change.properties.weight.enum, ['large', 'medium', 'small']);
+  assert.equal(change.additionalProperties, false);
+  assert.match(system, /Weigh the whole release before you name it/);
+  assert.match(system, /leaving out what was there already/);
+  assert.match(system, /Keep that name, exactly, only where it stands for the whole/);
+});
+
+test('a patch version is a fix, any other a release', () => {
+  assert.equal(nameFor('0.35.1', 'The Every Stop Release'), 'The Every Stop Fix');
+  assert.equal(nameFor('0.35.1', 'The Every Stop Fix'), 'The Every Stop Fix');
+  assert.equal(nameFor('0.36.0', 'The Plan Ahead Release'), 'The Plan Ahead Release');
+  assert.equal(nameFor('1.0.0', 'The Plan Ahead fix'), 'The Plan Ahead Release');
+  assert.equal(nameFor('0.35.10', 'The Every Stop'), 'The Every Stop Fix');
+  assert.equal(nameFor('0.36.0', 'The Release Notes Release'), 'The Release Notes Release');
+  assert.equal(nameFor('0.36.0', ''), '');
+
+  const { section } = readRelease(CHANGELOG, '0.29.0');
+  const fix = buildRequest({ version: '0.29.1', section });
+  assert.match(fix.system, /"The … Fix"/);
+  assert.doesNotMatch(fix.system, /"The … Release"/);
+  assert.match(fix.output_config.format.schema.properties.name.description, /"The … Fix"/);
+  assert.match(buildRequest({ version: '0.29.0', section }).system, /"The … Release"/);
+  // Fixes alone make a patch version, a feature merged after them a minor one:
+  // the name it had is shown as it would now be, so that it can be kept.
+  const grown = buildRequest({ version: '0.33.0', section, previous: { name: 'The Follow Fix', text: 'The map follows.' } });
+  assert.ok(grown.messages[0].content.includes('was called "The Follow Release"'));
+
+  const response = (name) => ({ type: 'message', stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ name, text: 'Every stop has them.' }) }] });
+  assert.equal(readAnswer(response('The Every Stop Release'), [], '0.35.1').name, 'The Every Stop Fix');
+  assert.equal(readAnswer(response('The Every Stop Fix'), [], '0.36.0').name, 'The Every Stop Release');
+  assert.throws(() => readAnswer(response('Fix'), [], '0.35.1'), /name does not fit/);
+  // "The Offline Fix" says no more than "The Offline Release" did
+  assert.equal(repeated('The Offline Fix', [{ version: '0.29.0', name: 'The Offline Release', text: '' }])?.version, '0.29.0');
+});
+
 test('an answer is taken only whole and in shape', () => {
   const response = (json, stop = 'end_turn') => ({ type: 'message', stop_reason: stop, content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: json }] });
   assert.deepEqual(
     readAnswer(response('{"name": " The  Offline Release", "text": "Riders keep what they had open.\\nKnown delays stay grey."}')),
-    { name: 'The Offline Release', text: 'Riders keep what they had open. Known delays stay grey.' },
+    { name: 'The Offline Release', text: 'Riders keep what they had open. Known delays stay grey.', whole: '', changes: [] },
   );
+  // what it weighed goes with it, for the log of the run, each on one line
+  const weighed = readAnswer(response(JSON.stringify({ changes: [{ pull_request: 371, new: 'a start\nwithout a connection', weight: 'large' }], whole: 'The page works\noffline.', name: 'The Offline Release', text: 'Riders keep it.' })));
+  assert.equal(weighed.whole, 'The page works offline.');
+  assert.deepEqual(weighed.changes, [{ pull_request: 371, new: 'a start without a connection', weight: 'large' }]);
   assert.throws(() => readAnswer(response('{"name": "The Offline Release", "text": "Rid', 'max_tokens')), /stopped with "max_tokens"/);
   assert.throws(() => readAnswer({ type: 'message', stop_reason: 'refusal', content: [] }), /stopped with "refusal"/);
   assert.throws(() => readAnswer({ type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } }), /authentication_error/);
@@ -311,11 +357,23 @@ test('the script reads and writes CHANGELOG.md as the workflow calls it', () => 
     assert.equal(execFileSync(process.execPath, [script, 'original'], { input: DESCRIPTION, encoding: 'utf8' }), DESCRIPTION);
     assert.equal(execFileSync(process.execPath, [script, 'excerpt'], { input: 'First.\n\nSecond.\n\n## Pictures\n\nThird.', encoding: 'utf8' }), 'First.\n\nSecond.\n');
     assert.throws(() => execFileSync(process.execPath, [script, 'read', file, '0.1.0'], { stdio: 'pipe' }));
+    // the name the release had, which a pull request that was only just opened has not
+    const asked = (...previous) => JSON.parse(execFileSync(process.execPath, [script, 'request', ...previous], { input: JSON.stringify({ version: '0.29.0', section: 'The list.', pulls: [], earlier: [] }), encoding: 'utf8' })).messages[0].content;
+    const previous = path.join(dir, 'previous.json');
+    assert.ok(!asked().includes('was called'));
+    assert.ok(!asked(previous).includes('was called'), 'no file');
+    fs.writeFileSync(previous, '');
+    assert.ok(!asked(previous).includes('was called'), 'an empty file');
+    fs.writeFileSync(previous, JSON.stringify({ name: '', text: '' }));
+    assert.ok(!asked(previous).includes('was called'), 'a release without a name');
+    fs.writeFileSync(previous, JSON.stringify({ name: 'The Offline Release', text: 'Known delays stay.' }));
+    assert.ok(asked(previous).includes('was called "The Offline Release"'));
     // the answer, checked against the names before it in the changelog given
     fs.writeFileSync(file, NAMED);
     const answer = (name) => JSON.stringify({ type: 'message', stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ name, text: 'Riders read it from the right.' }) }] });
     assert.throws(() => execFileSync(process.execPath, [script, 'answer', file, '0.31.0'], { input: answer('The Language Release'), stdio: 'pipe' }));
     assert.equal(JSON.parse(execFileSync(process.execPath, [script, 'answer', file, '0.31.0'], { input: answer('The Right-to-Left Release'), encoding: 'utf8' })).name, 'The Right-to-Left Release');
+    assert.equal(JSON.parse(execFileSync(process.execPath, [script, 'answer', file, '0.29.1'], { input: answer('The Right-to-Left Release'), encoding: 'utf8' })).name, 'The Right-to-Left Fix');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
