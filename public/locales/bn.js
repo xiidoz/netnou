@@ -390,6 +390,7 @@ export default {
   'missed.tonight': 'আজ রাতে আর কিছু নেই',
   'missed.today': 'আজ আর কিছু নেই',
   'missed.until': '{time} পর্যন্ত কিছু নেই',
+  'missed.arrival': '{time}-এর আগে পৌঁছানো যাবে না',
   'leave.over': 'বেছে নেওয়া সময় ({time}) পেরিয়ে গেছে। এখন থেকে যাত্রা:',
   'connection.change': 'বদলের জন্য {count} মিনিট',
   'connection.then': 'তারপর বদলের জন্য {count} মিনিট',

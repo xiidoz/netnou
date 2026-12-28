@@ -395,6 +395,7 @@ export default {
   'missed.tonight': 'fährt nichts mehr',
   'missed.today': 'fährt nichts mehr',
   'missed.until': 'fährt nichts bis {time}',
+  'missed.arrival': 'ist man erst {time} da',
   'leave.over': '{time} ist vorbei. Verbindungen ab jetzt:',
   'connection.change': '{count} min zum Umsteigen',
   'connection.then': 'danach {count} min zum Umsteigen',

@@ -389,6 +389,7 @@ export default {
   'missed.tonight': 'אין יותר כלום הלילה',
   'missed.today': 'אין יותר כלום היום',
   'missed.until': 'אין כלום עד {time}',
+  'missed.arrival': 'מגיעים רק ב-{time}',
   'leave.over': 'השעה שנבחרה ({time}) עברה. מסלולים מעכשיו:',
   'connection.change': '{count} דק׳ להחלפה',
   'connection.then': 'ואז {count} דק׳ להחלפה',

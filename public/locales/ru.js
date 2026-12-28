@@ -390,6 +390,7 @@ export default {
   'missed.tonight': 'сегодня ночью больше ничего нет',
   'missed.today': 'сегодня больше ничего нет',
   'missed.until': 'ничего нет до {time}',
+  'missed.arrival': 'прибытие будет только в {time}',
   'leave.over': 'Выбранное время ({time}) уже прошло. Маршруты с текущего момента:',
   'connection.change': '{count} мин на пересадку',
   'connection.then': 'затем {count} мин на пересадку',

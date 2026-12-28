@@ -390,6 +390,7 @@ export default {
   'missed.tonight': '今晚就没有车了',
   'missed.today': '今天就没有车了',
   'missed.until': '到{time}都没有车',
+  'missed.arrival': '{time}才能到',
   'leave.over': '所选时间（{time}）已过。从现在起的路线：',
   'connection.change': '换乘{count}分钟',
   'connection.then': '然后换乘{count}分钟',

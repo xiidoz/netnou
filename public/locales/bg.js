@@ -390,6 +390,7 @@ export default {
   'missed.tonight': 'тази нощ няма повече нищо',
   'missed.today': 'днес няма повече нищо',
   'missed.until': 'няма нищо до {time}',
+  'missed.arrival': 'пристигането е чак в {time}',
   'leave.over': 'Избраният час ({time}) мина. Връзки отсега:',
   'connection.change': '{count} мин. за прекачване',
   'connection.then': 'после {count} мин. за прекачване',

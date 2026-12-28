@@ -547,11 +547,12 @@ export default {
   'leave.allNight': 'Connections run all night, so there is no last one.',
   // above the list from now that takes the place of the last connections, once the night is over or the last one has left
   'leave.lastGone': 'The last one has left. Connections from now:',
-  // in the row of a connection, and in an open one below its minutes to change (connection.change): the next ride is one not to be missed. {what} is one of the three below, in bold: what one is left with then, that evening or night, in the afternoon, or until when
+  // in the row of a connection, and in an open one below its minutes to change (connection.change): the next ride is one not to be missed. {what} is one of those below, in bold: what one is left with then, that evening or night, in the afternoon, or until when; or, where one more goes that night but waits on the way for the morning, when one is there
   'missed.if': 'If you miss the change, {what}',
   'missed.tonight': 'nothing more tonight',
   'missed.today': 'nothing more today',
   'missed.until': 'nothing until {time}',
+  'missed.arrival': 'you are not there before {time}',
   // above the list from now that takes its place once the time is over. {time} is when.*, "yesterday, 18:00", where it was on another day
   'leave.over': '{time} has passed. Connections from now:',
   // an open connection (#430): the minutes left at a stop where one changes, and after a walk to it

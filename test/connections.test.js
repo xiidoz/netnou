@@ -238,8 +238,8 @@ test('a destination in walking distance has the walk first; without any connecti
 
 test('the end of the list: the later ones, that they are on their way, that they come once back online, or nothing', () => {
   const foot = (more, drawn = {}) => html(journeyLists(answer([DIRECT], more), drawing(drawn))).split('</ul>').at(-1);
-  assert.equal(foot({}), '<div class="later-row"><button type="button" class="later" data-focus="later">Later connections</button></div>');
-  assert.equal(foot({}, { loadingLater: true }), '<div class="later-row"><button type="button" class="later" data-focus="later" aria-busy="true">Loading …</button></div>');
+  assert.equal(foot({}).replace(/<svg.*?<\/svg>/, '^'), '<div class="later-row"><button type="button" class="later" data-focus="later">^<span>Later connections</span></button></div>');
+  assert.equal(foot({}, { loadingLater: true }), '<div class="later-row"><button type="button" class="later" data-focus="later" aria-busy="true"><span>Loading …</span></button></div>');
   assert.equal(foot({}, { lost: true }), '<p class="panel-empty when-back">More connections once back online.</p>');
   assert.equal(foot({ later: null }), '');
   // (all have left while the connection is lost: that more come, not that there are none)
@@ -258,7 +258,7 @@ test('a list asked for with other minutes, another pace or another longest walk 
   assert.ok(waiting.startsWith('<ul class="rows journeys waiting" aria-busy="true"><li>'), waiting.slice(0, 80));
   // (all of them gone while the server has no time: why there are none, before the way to the later ones; not while some are there)
   const none = drawing({ busy: 'again', now: T('15:00') });
-  assert.equal(html(journeyLists(answer([DIRECT], { later: T('14:11') }), none)), '<p class="panel-empty busy">Lots of people are searching right now. Trying again shortly …</p><div class="later-row"><button type="button" class="later" data-focus="later">Later connections</button></div>');
+  assert.equal(html(journeyLists(answer([DIRECT], { later: T('14:11') }), none)).replace(/<svg.*?<\/svg>/, '^'), '<p class="panel-empty busy">Lots of people are searching right now. Trying again shortly …</p><div class="later-row"><button type="button" class="later" data-focus="later">^<span>Later connections</span></button></div>');
   assert.equal(html(journeyLists(answer([DIRECT], { later: T('14:11') }), { ...none, laterBusy: true })).match(/panel-empty busy/g).length, 1);
   assert.ok(!html(journeyLists(answer([DIRECT], { later: T('14:11') }), drawing({ busy: 'again' }))).includes('busy'));
   const busy = html(journeyLists(answer([DIRECT]), drawing({ waiting: true, busy: 'again' })));
@@ -266,7 +266,7 @@ test('a list asked for with other minutes, another pace or another longest walk 
   assert.deepEqual(journeyLists(answer([DIRECT]), drawing({ waiting: true, lost: true })), []);
   // (the later ones asked for by hand: said above the button)
   const later = html(journeyLists(answer([DIRECT]), drawing({ laterBusy: true })));
-  assert.ok(later.endsWith('<p class="panel-empty busy">Lots of people are searching right now.</p><div class="later-row"><button type="button" class="later" data-focus="later">Later connections</button></div>'), later.slice(-260));
+  assert.match(later, /<p class="panel-empty busy">Lots of people are searching right now\.<\/p><div class="later-row"><button type="button" class="later" data-focus="later"><svg.*?<\/svg><span>Later connections<\/span><\/button><\/div>$/);
 });
 
 test('the head of the list: start and destination in a box, each a button that changes it, and one that swaps them; then the minutes to change and the longest walk, where they are not the usual ones', () => {
@@ -289,7 +289,7 @@ test('the minutes to change and the longest walk are at the end of the list, unl
   const [none, one] = [[false, 0], [true, 2]];
   assert.deepEqual(both({ change: 3, walk: 10 }), [none, one]);
   assert.deepEqual([both({ change: 4, walk: 10 }), both({ change: 3, walk: 15 })], [[one, none], [one, none]]);
-  assert.match(html(journeyLists(answer([DIRECT]), drawing({ change: 3 }))), /Later connections<\/button><\/div><p class="facts journey-facts at-end"><span id="least-said" hidden>.*max\. 10 min walk<\/button><\/p>$/);
+  assert.match(html(journeyLists(answer([DIRECT]), drawing({ change: 3 }))), /Later connections<\/span><\/button><\/div><p class="facts journey-facts at-end"><span id="least-said" hidden>.*max\. 10 min walk<\/button><\/p>$/);
   // (also where there is no later one, none at all, or no connection; not below what is not shown)
   assert.deepEqual([both({ change: 3 }, { later: null }), both({ change: 3 }, { later: null }, []), both({ change: 3, lost: true })].map(([, end]) => end), [one, one, one]);
   assert.deepEqual(both({ change: 3, lost: true, waiting: true }), [none, none]);
@@ -379,7 +379,7 @@ const NIGHT = { kind: 'last', night: '2026-11-16' };
 const metro = (dep, arr, more) => connection(ride('U1', 'subway', dep, arr, more));
 const afterMidnight = (dep, arr) => metro(dep, arr, { day: 17 });
 /** What stands in a list from its top to its end: its link to the earlier ones, notes, days, the times of its connections and the lines among them. */
-const outline = (nodes) => [...html(nodes).matchAll(/class="earlier"[^>]*>([^<]*)<|<p class="(by-plan|list-note|panel-empty[^"]*|when-back)">([^<]*)|<h2 class="rows-head day-head">([^<]*)|<span class="when" aria-hidden="true">([^·]*) ·|<p class="rows-end"><span>([^<]*)|class="later"[^>]*>([^<]*)</g)].map(([, earlier, , note, day, times, end, later]) => (earlier ? `^ ${earlier}` : end ? `-- ${end}` : note ?? day ?? times?.replace(/<\/?b>/g, '*') ?? `v ${later}`));
+const outline = (nodes) => [...html(nodes).matchAll(/class="earlier"[^>]*>(?:<svg.*?<\/svg>)?<span>([^<]*)<|<p class="(by-plan|list-note|panel-empty[^"]*|when-back)">([^<]*)|<h2 class="rows-head day-head">([^<]*)|<span class="when" aria-hidden="true">([^·]*) ·|<p class="rows-end"><span>([^<]*)|class="later"[^>]*>(?:<svg.*?<\/svg>)?<span>([^<]*)</g)].map(([, earlier, , note, day, times, end, later]) => (earlier ? `^ ${earlier}` : end ? `-- ${end}` : note ?? day ?? times?.replace(/<\/?b>/g, '*') ?? `v ${later}`));
 
 test('the row says by when the list is to be there, or of which night it has the last ones', () => {
   const says = (when, more) => /<span class="says">(.*?)<\/span>/.exec(html(journeysHead(answer([]), drawing({ when, ...more }))))[1];
@@ -445,14 +445,15 @@ test('the last connections of a night: after them until when nothing goes, or by
   assert.deepEqual(list([], { allNight: true }, { later: null, earlier: null }), ['No connections to Erlangen found for this time.']);
 });
 
-test('above a list for another time the way to the earlier ones, where there are any still to come, a button as the one to the later ones is', () => {
+test('above a list for another time the way to the earlier ones, where there are any still to come, and below it the one to the later ones, each with its sign, in the row', () => {
   const top = (more, drawn) => outline(journeyLists(answer([metro('18:04', '18:30')], { when: LEAVE, earlier: T('18:00'), ...more }), drawing(drawn)))[0];
   assert.equal(top(), '^ Earlier connections');
-  assert.match(html(journeyLists(answer([EVENING], { when: LEAVE, earlier: T('18:00') }), drawing())), /^<div class="list-top"><button type="button" class="earlier" data-focus="earlier">Earlier connections<\/button><p class="by-plan">by the timetable<\/p><\/div>/);
+  assert.match(html(journeyLists(answer([EVENING], { when: LEAVE, earlier: T('18:00') }), drawing())), /^<div class="list-top"><button type="button" class="earlier" data-focus="earlier"><svg.*?<\/svg><span>Earlier connections<\/span><\/button><p class="by-plan">by the timetable<\/p><\/div>/);
   // (none, or they have all left by now; and a list from now has none)
   assert.deepEqual([top({ earlier: null }), top({ earlier: T('13:37') }), top({ when: null, earlier: undefined })], Array(3).fill('18:04 – 18:30'));
   // (on their way; and without a connection none, as for the later ones)
-  assert.match(html(journeyLists(answer([EVENING], { when: LEAVE, earlier: T('18:00') }), drawing({ loadingEarlier: true }))), /class="earlier" data-focus="earlier" aria-busy="true">Loading …</);
+  assert.match(html(journeyLists(answer([EVENING], { when: LEAVE, earlier: T('18:00') }), drawing({ loadingEarlier: true }))), /class="earlier" data-focus="earlier" aria-busy="true"><span>Loading …</);
+  assert.match(html(journeyLists(answer([EVENING]), drawing())), /<div class="later-row"><button type="button" class="later" data-focus="later"><svg.*?<\/svg><span>Later connections<\/span><\/button><\/div>/);
   assert.equal(top({}, { lost: true }), '18:04 – 18:30');
   // (the server has too many questions for them: that below it)
   assert.deepEqual(outline(journeyLists(answer([EVENING], { when: LEAVE, earlier: T('18:00') }), drawing({ earlierBusy: true }))).slice(0, 3), ['^ Earlier connections', 'by the timetable', 'Lots of people are searching right now.']);
@@ -485,14 +486,21 @@ test('a connection where a missed change leaves nothing more that night says so 
   assert.equal(line(changing('23:10', { until: T('04:45', 18) }, { day: 17 })), 'If you miss the change, <b>nothing until 04:45</b>');
   assert.equal(line(changing('23:10', { until: null }), words(de, 'de')), 'Wenn man den Umstieg verpasst, <b>fährt nichts mehr</b>');
   assert.equal(line(changing('23:10', { until: T('02:30', 17) }), words(de, 'de')), 'Wenn man den Umstieg verpasst, <b>fährt nichts bis 02:30</b>');
-  // (nothing to say: another one goes, or goes and is there only in the morning)
-  assert.deepEqual([line(changing('23:10', undefined)), line(changing('23:10', null)), line(changing('23:10', { arrival: T('05:48', 17) })), line(DIRECT)], [null, null, null, null]);
+  // (nothing to say: another one goes)
+  assert.deepEqual([line(changing('23:10', undefined)), line(changing('23:10', null)), line(DIRECT)], [null, null, null]);
+  // (one goes and is there only in the morning; not where that is about a day later, whose time would be read as that very day's)
+  assert.equal(line(changing('23:10', { arrival: T('05:48', 17) })), 'If you miss the change, <b>you are not there before 05:48</b>');
+  assert.equal(line(changing('23:10', { arrival: T('05:48', 17) }), words(de, 'de')), 'Wenn man den Umstieg verpasst, <b>ist man erst 05:48 da</b>');
+  assert.equal(line(changing('14:15', { arrival: T('14:40', 17) })), null);
   // (one that goes once a day: "until 14:15" would be read as that very one)
   assert.equal(line(changing('14:15', { until: T('14:15', 17) })), 'If you miss the change, <b>nothing more today</b>');
   assert.equal(line(changing('14:15', { until: T('14:15', 18) }, { day: 17 })), 'If you miss the change, <b>nothing more today</b>');
   // (of several changes the one that leaves one the longest)
   const twice = connection(ride('U3', 'subway', '23:00', '23:05'), ride('S1', 'suburban', '23:10', '23:30', { change: 5, stranded: { until: T('02:30', 17) } }), ride('10', 'bus', '23:40', '23:50', { change: 10, stranded: { until: T('05:10', 17) } }));
   assert.equal(line(twice), 'If you miss the change, <b>nothing more tonight</b>');
+  const either = (first, second) => connection(ride('U3', 'subway', '23:00', '23:05'), ride('S1', 'suburban', '23:10', '23:30', { change: 5, stranded: first }), ride('10', 'bus', '23:40', '23:50', { change: 10, stranded: second }));
+  assert.equal(line(either({ until: T('02:30', 17) }, { arrival: T('05:48', 17) })), 'If you miss the change, <b>you are not there before 05:48</b>');
+  assert.equal(line(either({ until: null }, { arrival: T('05:48', 17) })), 'If you miss the change, <b>nothing more tonight</b>');
   const said = (one, more) => /<span class="spoken">([^<]*)<\/span><\/button>/.exec(row(one, more))[1];
   assert.match(said(changing('14:10', { until: null })), /1 change\. In 33 minutes\. If you miss the change, nothing more today\.$/);
   assert.match(said(changing('23:10', { until: null })), /1 change\. If you miss the change, nothing more tonight\.$/);
@@ -507,7 +515,8 @@ test('an open connection says below the minutes to change until when nothing goe
   assert.deepEqual(gap({ until: T('04:45', 17) }), ['6 min to change|If you miss the change, |nothing until 04:45', '6 minutes to change. If you miss the change, nothing until 04:45']);
   assert.deepEqual(gap({ until: null }), ['6 min to change|If you miss the change, |nothing more tonight', '6 minutes to change. If you miss the change, nothing more tonight']);
   assert.deepEqual(gap({ until: T('22:56', 17) })[0], '6 min to change|If you miss the change, |nothing more tonight');
-  assert.deepEqual([gap(null), gap(undefined), gap({ arrival: T('05:48', 17) })], Array(3).fill(['6 min to change', '6 minutes to change']));
+  assert.deepEqual([gap(null), gap(undefined)], Array(2).fill(['6 min to change', '6 minutes to change']));
+  assert.deepEqual(gap({ arrival: T('05:48', 17) }), ['6 min to change|If you miss the change, |you are not there before 05:48', '6 minutes to change. If you miss the change, you are not there before 05:48']);
   // (once it is missed, or one is on that ride, it is no question any more)
   assert.deepEqual(gap({ until: null }, {}, { change: 0 }), ['⚠|Connection missed', '']);
   assert.deepEqual(gap({ until: null }, { now: T('23:00') }), ['6 min to change', '6 minutes to change']);

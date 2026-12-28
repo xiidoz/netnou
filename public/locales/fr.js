@@ -389,6 +389,7 @@ export default {
   'missed.tonight': 'plus rien cette nuit',
   'missed.today': 'plus rien aujourd’hui',
   'missed.until': 'plus rien jusqu’à {time}',
+  'missed.arrival': 'on n’arrive pas avant {time}',
   'leave.over': 'L’heure choisie ({time}) est passée. Itinéraires à partir de maintenant :',
   'connection.change': '{count} min pour changer',
   'connection.then': 'puis {count} min pour changer',

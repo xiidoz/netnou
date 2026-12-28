@@ -390,6 +390,7 @@ export default {
   'missed.tonight': 'îşev êdî tiştek tune',
   'missed.today': 'îro êdî tiştek tune',
   'missed.until': 'heta {time} tiştek tune',
+  'missed.arrival': 'berî {time} nagihîjin wir',
   'leave.over': 'Dema hilbijartî ({time}) derbas bû. Girêdan ji niha ve:',
   'connection.change': '{count} deq ji bo guhertinê',
   'connection.then': 'paşê {count} deq ji bo guhertinê',

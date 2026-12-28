@@ -389,6 +389,7 @@ export default {
   'missed.tonight': 'hakuna nyingine usiku huu',
   'missed.today': 'hakuna nyingine leo',
   'missed.until': 'hakuna hadi saa {time}',
+  'missed.arrival': 'hutafika kabla ya saa {time}',
   'leave.over': 'Wakati uliochaguliwa ({time}) umepita. Safari kuanzia sasa:',
   'connection.change': 'dak {count} za kubadilisha',
   'connection.then': 'kisha dak {count} za kubadilisha',

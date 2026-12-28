@@ -390,6 +390,7 @@ export default {
   'missed.tonight': 'nocoj ne vozi nič več',
   'missed.today': 'danes ne vozi nič več',
   'missed.until': 'nič ne vozi do {time}',
+  'missed.arrival': 'prispete šele ob {time}',
   'leave.over': 'Izbrani čas ({time}) je minil. Povezave od zdaj:',
   'connection.change': '{count} min za prestop',
   'connection.then': 'nato {count} min za prestop',

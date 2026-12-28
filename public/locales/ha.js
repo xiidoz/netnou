@@ -389,6 +389,7 @@ export default {
   'missed.tonight': 'babu wani kuma a daren yau',
   'missed.today': 'babu wani kuma yau',
   'missed.until': 'babu komai har ƙarfe {time}',
+  'missed.arrival': 'ba za a isa ba sai ƙarfe {time}',
   'leave.over': 'Lokacin da aka zaɓa ({time}) ya wuce. Hanyoyi daga yanzu:',
   'connection.change': 'minti {count} don sauyawa',
   'connection.then': 'sannan minti {count} don sauyawa',

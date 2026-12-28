@@ -390,6 +390,7 @@ export default {
   'missed.tonight': '오늘 밤에는 더 없어요',
   'missed.today': '오늘은 더 없어요',
   'missed.until': '{time}까지 없어요',
+  'missed.arrival': '{time}에야 도착해요',
   'leave.over': '선택한 시각({time})이 지났어요. 지금부터의 경로:',
   'connection.change': '환승 {count}분',
   'connection.then': '그다음 환승 {count}분',

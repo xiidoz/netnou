@@ -390,6 +390,7 @@ export default {
   'missed.tonight': 'tänä yönä ei kulje enää mitään',
   'missed.today': 'tänään ei kulje enää mitään',
   'missed.until': 'mitään ei kulje ennen klo {time}',
+  'missed.arrival': 'perillä ollaan vasta klo {time}',
   'leave.over': 'Valittu aika ({time}) on mennyt. Yhteydet nyt alkaen:',
   'connection.change': '{count} min vaihtoon',
   'connection.then': 'sitten {count} min vaihtoon',

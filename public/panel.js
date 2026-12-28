@@ -1025,25 +1025,28 @@ function aboutTime({ when, last }, shown, { t, time }) {
  * connection says it where that is nothing more that night (`stranded` of the
  * ride): "nothing more tonight", or before the evening "today"; until when,
  * where something goes in that night still or it is another one than now, and
- * once the connection is open (`exact`), unless that is a day later. Null where there is nothing to say.
+ * once the connection is open (`exact`), unless that is a day later. Where one
+ * does leave that night, but waits on the way for the morning: when one is
+ * there. Null where there is nothing to say.
  */
 function missedSaid({ stranded, ...leg }, { t, time, night, now }, exact = false) {
-  // (one that leaves the same night and is there only in the morning has no words yet)
-  if (stranded?.until === undefined) return null;
-  const { until } = stranded;
+  if (!stranded) return null;
+  const { until, arrival } = stranded;
   const leaves = rideLeaves(leg);
+  const said = (what) => inBold((whatAs) => t('missed.if', { what: whatAs }), what);
+  // (one that is about a day later would be read as that very day's)
+  if (until === undefined) return arrival - leaves < ONCE_A_DAY_S ? said(t('missed.arrival', { time: time(arrival) })) : null;
   const tonight = night(leaves);
   // (a night ends at five, and what goes from four on is the morning's: an hour on it is in the next one)
   const inNight = until !== null && night(until + 3600) === tonight;
   const evening = night(leaves + 11 * 3600) !== tonight;
-  const what = until !== null && until - leaves < ONCE_A_DAY_S && (exact || inNight || tonight !== night(now)) ? t('missed.until', { time: time(until) }) : evening ? t('missed.tonight') : t('missed.today');
-  return inBold((whatAs) => t('missed.if', { what: whatAs }), what);
+  return said(until !== null && until - leaves < ONCE_A_DAY_S && (exact || inNight || tonight !== night(now)) ? t('missed.until', { time: time(until) }) : evening ? t('missed.tonight') : t('missed.today'));
 }
 
 /** Of the changes of a connection the one that leaves one the longest with nothing, as missedSaid says it; or null. */
 function worstMissed({ legs }, context) {
-  const until = ({ stranded }) => stranded.until ?? Infinity;
-  const changes = legs.filter((leg) => leg.stranded?.until !== undefined);
+  const until = ({ stranded }) => (stranded.until === undefined ? stranded.arrival : stranded.until ?? Infinity);
+  const changes = legs.filter((leg) => missedSaid(leg, context) !== null);
   return changes.length ? missedSaid(changes.reduce((worst, leg) => (until(leg) > until(worst) ? leg : worst)), context) : null;
 }
 
@@ -1239,6 +1242,8 @@ export const busyText = (again, { t }) => (again ? `${t('journeys.busy')} ${t('j
  */
 export function journeyLists(data, context) {
   const { t } = context;
+  // (the way to the earlier ones and that to the later ones, the same above and below the list)
+  const wayTo = (which, icon, text, loading) => h('button', { type: 'button', class: which, 'data-focus': which, 'aria-busy': loading ? 'true' : null }, loading ? null : iconOf(icon), h('span', {}, loading ? t('panel.loading') : text));
   // (not what the head does not say: until the new list comes the old one quietly, and without a connection none)
   if (context.waiting && context.lost) return [];
   const crowded = (again) => h('p', { class: 'panel-empty busy' }, busyText(again, context));
@@ -1260,7 +1265,7 @@ export function journeyLists(data, context) {
   const quiet = context.waiting ? ' waiting' : '';
   const lists = [busy,
     more || planned ? h('div', { class: 'list-top' },
-      more ? h('button', { type: 'button', class: 'earlier', 'data-focus': 'earlier', 'aria-busy': context.loadingEarlier ? 'true' : null }, context.loadingEarlier ? t('panel.loading') : t('leave.earlier')) : null,
+      more ? wayTo('earlier', mdiChevronUp, t('leave.earlier'), context.loadingEarlier) : null,
       planned ? h('p', { class: 'by-plan' }, t('leave.planned')) : null) : null,
     more && context.earlierBusy && !busy ? crowded(false) : null,
     about.note ? h('p', { class: `list-note${quiet}` }, about.note) : null,
@@ -1275,7 +1280,7 @@ export function journeyLists(data, context) {
     return [...lists, h('p', { class: 'panel-empty none' }, noneText(data, context)), h('button', { type: 'button', class: 'retry', 'data-focus': 'other' }, t('journeys.other')), ...facts];
   }
   if (data.later === null) return [...lists, ...facts];
-  return [...lists, ...(context.laterBusy && !busy ? [crowded(false)] : []), h('div', { class: 'later-row' }, h('button', { type: 'button', class: 'later', 'data-focus': 'later', 'aria-busy': context.loadingLater ? 'true' : null }, context.loadingLater ? t('panel.loading') : t('journeys.later'))), ...facts];
+  return [...lists, ...(context.laterBusy && !busy ? [crowded(false)] : []), h('div', { class: 'later-row' }, wayTo('later', mdiChevronDown, t('journeys.later'), context.loadingLater)), ...facts];
 }
 
 /** That there are no connections: from now on, or for a chosen time. */

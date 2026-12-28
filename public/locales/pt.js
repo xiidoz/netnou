@@ -389,6 +389,7 @@ export default {
   'missed.tonight': 'não há mais nada esta noite',
   'missed.today': 'não há mais nada hoje',
   'missed.until': 'não há nada até às {time}',
+  'missed.arrival': 'só se chega às {time}',
   'leave.over': 'A hora escolhida ({time}) já passou. Ligações a partir de agora:',
   'connection.change': '{count} min de transbordo',
   'connection.then': 'depois {count} min de transbordo',

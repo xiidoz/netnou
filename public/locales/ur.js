@@ -390,6 +390,7 @@ export default {
   'missed.tonight': 'آج رات اور کچھ نہیں',
   'missed.today': 'آج اور کچھ نہیں',
   'missed.until': '{time} تک کچھ نہیں',
+  'missed.arrival': '{time} سے پہلے نہیں پہنچیں گے',
   'leave.over': 'منتخب وقت ({time}) گزر چکا ہے۔ اب سے راستے:',
   'connection.change': 'بدلنے کے لیے {count} منٹ',
   'connection.then': 'اس کے بعد بدلنے کے لیے {count} منٹ',

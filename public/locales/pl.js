@@ -390,6 +390,7 @@ export default {
   'missed.tonight': 'dziś w nocy nic już nie jedzie',
   'missed.today': 'dziś nic już nie jedzie',
   'missed.until': 'nic nie jedzie do {time}',
+  'missed.arrival': 'na miejscu jest się dopiero o {time}',
   'leave.over': 'Wybrany czas ({time}) już minął. Połączenia od teraz:',
   'connection.change': '{count} min na przesiadkę',
   'connection.then': 'potem {count} min na przesiadkę',

@@ -1217,8 +1217,9 @@ otherwise a server would load a file written by older code:
   stays under a finger that moves and glides to a number that is tapped
   (`glided`, in frames of its own); that counts once it is there
   (`pickNumber`), as it would stand still while the list is drawn anew, or as
-  soon as anything else is pressed. Where the visitor's clocks go to 24 the hours stand in two rings, else in one beside
-  the two halves of the day (`dayHalves`).
+  soon as anything else is pressed. Where the visitor's clocks go to 24 the
+  hours stand in two rings, else in one beside the two halves of the day
+  (`dayHalves`).
   A week begins as in the visitor's region (`weekStart`). The time
   is kept with the open list and in its address
   (`?leave=2026-12-29T18:00` or `?arrive=`, by the clocks of the area, whatever
@@ -1250,10 +1251,10 @@ otherwise a server would load a file written by older code:
   where it has no room for all (`keepEnd`), and a screen reader hears the last
   connection in time instead of the first (`listHeard`). They stay in the
   order they leave. Above a list for another time a link brings the ones before
-  it (`loadEarlierConnections`), and the list stays where it is as they come. A connection
-  where missing a change leaves nothing more that night says so in its row,
-  also in a list from now, in its sentence and at the change once it is open
-  (`missedSaid`).
+  it (`loadEarlierConnections`), and the list stays where it is as they come. A
+  connection where missing a change leaves nothing more that night, or gets one
+  there only in the morning, says so in its row, also in a list from now, in
+  its sentence and at the change once it is open (`missedSaid`).
 - **The ways of a list** ([#438](https://github.com/xiidoz/netnou/issues/438)).
   The map shows the ways of all connections of a list, or of those a board
   beside it has rows for (`connectionsOnMap`). The list comes without them: the

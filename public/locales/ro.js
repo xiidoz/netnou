@@ -389,6 +389,7 @@ export default {
   'missed.tonight': 'nu mai e nimic în noaptea aceasta',
   'missed.today': 'nu mai e nimic astăzi',
   'missed.until': 'nu e nimic până la {time}',
+  'missed.arrival': 'se ajunge abia la {time}',
   'leave.over': 'Ora aleasă ({time}) a trecut. Legături de acum:',
   'connection.change': '{count} min pentru transfer',
   'connection.then': 'apoi {count} min pentru transfer',

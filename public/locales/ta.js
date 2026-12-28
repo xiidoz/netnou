@@ -389,6 +389,7 @@ export default {
   'missed.tonight': 'இன்று இரவு வேறு எதுவும் இல்லை',
   'missed.today': 'இன்று வேறு எதுவும் இல்லை',
   'missed.until': '{time} மணி வரை எதுவும் இல்லை',
+  'missed.arrival': '{time} மணிக்கு முன் சென்றடைய முடியாது',
   'leave.over': 'தேர்ந்தெடுத்த நேரம் ({time}) கடந்துவிட்டது. இப்போதிலிருந்து வழிகள்:',
   'connection.change': 'மாறுவதற்கு {count} நிமி.',
   'connection.then': 'பிறகு மாறுவதற்கு {count} நிமி.',

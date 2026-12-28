@@ -389,6 +389,7 @@ export default {
   'missed.tonight': 'ఈ రాత్రి ఇంకేమీ లేవు',
   'missed.today': 'ఈరోజు ఇంకేమీ లేవు',
   'missed.until': '{time} వరకు ఏమీ లేవు',
+  'missed.arrival': '{time} కంటే ముందు చేరుకోలేరు',
   'leave.over': 'ఎంచుకున్న సమయం ({time}) దాటిపోయింది. ఇప్పటి నుంచి మార్గాలు:',
   'connection.change': 'మారడానికి {count} నిమి.',
   'connection.then': 'తర్వాత మారడానికి {count} నిమి.',

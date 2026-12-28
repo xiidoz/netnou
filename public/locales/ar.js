@@ -389,6 +389,7 @@ export default {
   'missed.tonight': 'فلا رحلات أخرى الليلة',
   'missed.today': 'فلا رحلات أخرى اليوم',
   'missed.until': 'فلا رحلات حتى الساعة {time}',
+  'missed.arrival': 'فلا وصول قبل الساعة {time}',
   'leave.over': 'لقد مرّ الوقت المحدد ({time}). رحلات من الآن:',
   'connection.change': '{count} د للتبديل',
   'connection.then': 'ثم {count} د للتبديل',
