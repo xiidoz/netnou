@@ -738,7 +738,8 @@ export function mergeConnections(shown, fresh) {
   const after = fresh.later === null ? none : part(({ departure }) => departure >= fresh.later);
   const before = shown.widened && fresh.earlier ? part(({ departure }) => departure < fresh.earlier) : none;
   const list = after.connections.length ? appendConnections(fresh, { ...shown, ...after }) : fresh;
-  return before.connections.length ? prependConnections(list, { ...shown, ...before }) : list;
+  // (as well where there were none: the button for them has gone, and stays so)
+  return before.connections.length || (shown.widened && shown.earlier === null) ? prependConnections(list, { ...shown, ...before }) : list;
 }
 
 /**
@@ -926,9 +927,10 @@ export function startFrom(position, goal, near, pace, walkTo = () => undefined) 
 
 const firstRide = ({ legs }) => legs.find((leg) => leg.kind === 'ride');
 const hasLeft = (at, now) => at < now - GONE_S;
-// (a night goes on until 5 in the morning, nightOf in i18n.js; and it ends with a pause of more than two hours, AROUND_THE_CLOCK_S in server/lib/facts.js)
-const NIGHT_S = 5 * 3600;
+// (a night ends with a pause of more than two hours, AROUND_THE_CLOCK_S in server/lib/facts.js)
 const PAUSE_S = 2 * 3600;
+// (what goes once a day leaves next at the same time of day: "until 14:15", without its day, would be read as that very one)
+const ONCE_A_DAY_S = 23 * 3600;
 // (minutes on foot by which a rider's position trembles while they stay where they are)
 const TREMBLE_MIN = 2;
 
@@ -1007,13 +1009,14 @@ function aboutTime({ when, last }, shown, { t, time }) {
     if (inTime) return { end: inTime, after: t('leave.laterArrive', { time: time(when.at) }) };
     return shown.length ? { note: t('leave.tooLate', { time: time(when.at) }) } : {};
   }
-  if (last?.allNight) return { note: t('leave.allNight') };
+  if (last?.allNight) return shown.length ? { note: t('leave.allNight') } : {};
   if (!last?.until && !last?.after) return {};
   // (one held from an answer before may leave a few minutes sooner or later than the newest says)
   const next = shown.findIndex((one) => (last.until ? one.departure > last.until - PAUSE_S / 2 : connectionArrives(one) > last.after));
   const end = next < 0 ? shown.length : next;
   // (they have all left, or none can be reached any more)
   if (!end) return shown.length ? { note: t('leave.lastGone') } : {};
+  if (last.until - connectionLeaves(shown[end - 1]) >= ONCE_A_DAY_S) return {};
   return { end, after: last.until ? t('leave.nothingUntil', { time: time(next < 0 ? last.until : connectionLeaves(shown[next])) }) : t('leave.laterArrive', { time: time(last.after) }) };
 }
 
@@ -1022,7 +1025,7 @@ function aboutTime({ when, last }, shown, { t, time }) {
  * connection says it where that is nothing more that night (`stranded` of the
  * ride): "nothing more tonight", or before the evening "today"; until when,
  * where something goes in that night still or it is another one than now, and
- * once the connection is open (`exact`). Null where there is nothing to say.
+ * once the connection is open (`exact`), unless that is a day later. Null where there is nothing to say.
  */
 function missedSaid({ stranded, ...leg }, { t, time, night, now }, exact = false) {
   // (one that leaves the same night and is there only in the morning has no words yet)
@@ -1033,7 +1036,7 @@ function missedSaid({ stranded, ...leg }, { t, time, night, now }, exact = false
   // (a night ends at five, and what goes from four on is the morning's: an hour on it is in the next one)
   const inNight = until !== null && night(until + 3600) === tonight;
   const evening = night(leaves + 11 * 3600) !== tonight;
-  const what = until !== null && (exact || inNight || tonight !== night(now)) ? t('missed.until', { time: time(until) }) : evening ? t('missed.tonight') : t('missed.today');
+  const what = until !== null && until - leaves < ONCE_A_DAY_S && (exact || inNight || tonight !== night(now)) ? t('missed.until', { time: time(until) }) : evening ? t('missed.tonight') : t('missed.today');
   return inBold((whatAs) => t('missed.if', { what: whatAs }), what);
 }
 
@@ -1193,8 +1196,9 @@ function inParts(shown, rows, context, { when }, { end, after }, leavesOf = conn
   const dayOf = (connection) => (ofNight ? context.night : context.day)(leavesOf(connection));
   const usual = ofNight ? when.night : context.day(Math.max(context.now, when?.at ?? 0));
   const early = shown.some((connection) => dayOf(connection) < usual);
-  // (the name of the day a night begins on: at five in the morning it is the next one)
-  const nameOf = (connection) => context.dayAhead(leavesOf(connection) - (ofNight ? NIGHT_S : 0), context.now);
+  // (the name of the day a night begins on: six hours before any time of it after midnight, also of the night in October that is an hour longer)
+  const nightBegan = (at) => (context.night(at) === context.day(at) ? at : at - 6 * 3600);
+  const nameOf = (connection) => context.dayAhead(ofNight ? nightBegan(leavesOf(connection)) : leavesOf(connection), context.now);
   const parts = [{ rows: [] }];
   let day = early ? null : usual;
   shown.forEach((connection, k) => {
@@ -1230,7 +1234,8 @@ export const busyText = (again, { t }) => (again ? `${t('journeys.busy')} ${t('j
  *   the walking pace or the longest walk are others now than the list was asked for with, and
  *   the server has too many questions to answer the new one, 'again' while
  *   the page asks by itself; whether the later or the earlier ones are on their way, or the
- *   server has too many questions for them; whether the connection is lost
+ *   server has too many questions for them; whether the connection is lost, and
+ *   whether the list is being asked for just now (`asking`)
  */
 export function journeyLists(data, context) {
   const { t } = context;
@@ -1250,14 +1255,18 @@ export function journeyLists(data, context) {
   // (why it is so quiet: there are others now, or all have left meanwhile)
   const busy = context.busy && (context.waiting || (!rows.length && data.later !== null)) ? crowded(context.busy === 'again') : null;
   const more = data.when && data.earlier > context.now && !context.lost;
+  // (all have left, and what comes after them is on its way: as a board says it)
+  const next = !shown.length && context.asking && data.later !== null && !busy && !context.lost && !context.loadingLater;
+  const quiet = context.waiting ? ' waiting' : '';
   const lists = [busy,
     more || planned ? h('div', { class: 'list-top' },
       more ? h('button', { type: 'button', class: 'earlier', 'data-focus': 'earlier', 'aria-busy': context.loadingEarlier ? 'true' : null }, context.loadingEarlier ? null : iconOf(mdiChevronUp), h('span', {}, context.loadingEarlier ? t('panel.loading') : t('leave.earlier'))) : null,
       planned ? h('p', { class: 'by-plan' }, t('leave.planned')) : null) : null,
     more && context.earlierBusy && !busy ? crowded(false) : null,
-    about.note ? h('p', { class: 'list-note' }, about.note) : null,
+    about.note ? h('p', { class: `list-note${quiet}` }, about.note) : null,
+    next ? h('p', { class: 'panel-empty' }, t('panel.loading')) : null,
     ...parts.flatMap((one) => [
-      one.after ? h('p', { class: 'rows-end' }, h('span', {}, one.after)) : null,
+      one.after ? h('p', { class: `rows-end${quiet}` }, h('span', {}, one.after)) : null,
       one.name ? h('h2', { class: 'rows-head day-head' }, one.name) : null,
       one.rows.length ? list(one.rows) : null])].filter(Boolean);
   const facts = searchedAsUsual(context) ? [searchedWith(context, ' at-end')] : [];

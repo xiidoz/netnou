@@ -14,7 +14,7 @@ import { languageFound, languageOrder, nameAlone, nameIn, secondName } from './l
 import { FAVOURITE_NAME_ZOOM, HEART_MIDDLE, NAME_HEIGHT, PLACES_ZOOM, RAIL_MODES, heartMark, joiningLines, mergePlaces, namePrecedence, namedAt, placeNames, stopMark, townToShow, townsAlong, withoutStyleStops } from './stops.js';
 import { favouritesFrom, isFavourite, lineFavourite, metres, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from './favourites.js';
 import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choice.js';
-import { dayMissing, dayTowards, firstArrive, firstLeave, isOver, leaveAt, leaveDays, leaveMonths, leaveOn, leaveWeeks, monthTowards, readWhen, whenOf, whenWritten } from './leave.js';
+import { dayInNight, dayMissing, dayTowards, firstArrive, firstLeave, isOver, leaveAt, leaveDays, leaveMonths, leaveOn, leaveWeeks, monthTowards, readWhen, whenOf, whenWritten } from './leave.js';
 import { HELD, heldArea, heldDetails, heldLast, heldPaths, holdArea, holdDetails, holdLast } from './held.js';
 import { appendConnections, busyText, comingRides, estimated, connectionArrives, connectionHead, connectionInShort, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, boardShown, connectionTitle as connectionTitleOf, connectionWay, fromHome, fromPlace, givenLive, homeStart, outOfReach, ridesAsked, startFrom, tripsAsked, underWay, VAGUE_M, walksAsked, waysShown, wholeList, wholeWay, journeyLists, journeysBoard, journeysBoardHead, journeysHead, keepMissed, mergeConnections, prependConnections, renewConnections, renewEarlier, whereBand, whereKeys, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, reachOf, WALK, walkOf, WALKS, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, LIVE_MAX_AGE_S, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, badgeText, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, firstUp, leftFrom, lineLeftFrom, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, pointsOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
 import { BOARD_MAX, BOARD_SHARE, BOARD_STOPS, boardBlocks, boardQuery, boardShare, canBeBoard, displayQuery, ledBy, queryOf, readBoard, readDisplay, readStops } from './display.js';
@@ -7841,7 +7841,7 @@ function showBusy(selection) {
 function selectionUrl({ type, id, line, at, route, fromTrip, arrival, near, start, goal, since, before, when, directionsAnew }, open = false, first = false, lines = state.lines, later = false) {
   // (the connections from a stop to another, #430, from now, or for the time chosen for them, #470; the later ones from `since` on, the ones before them up to `before`; not counted as a visit;
   // on a wall from when one can be at the stop, #438, who leaves with the minute it is: "leave now" stays for as long)
-  if (type === 'journeys' && HOME) since ??= Math.floor(now() / 60) * 60 + HOME * 60;
+  if (type === 'journeys' && HOME && !before && (when?.kind ?? 'leave') === 'leave') since ??= (when?.at ?? Math.floor(now() / 60) * 60) + HOME * 60;
   const which = since ? { since } : before ? { before, ...(when?.kind === 'arrive' ? { arrive: when.at } : {}) } : !when ? {} : when.kind === 'last' ? { last: when.night.replaceAll('-', '') } : when.kind === 'arrive' ? { arrive: when.at } : { since: when.at };
   if (type === 'journeys') return `api/journeys?${new URLSearchParams({ from: placeAsked(start), to: placeAsked(goal), change: state.change, pace: state.pace, walk: state.walk, ...which })}`;
   // (one of them, by its rides: not counted either)
@@ -10120,8 +10120,10 @@ function tickTimes() {
   // (connections say in how many minutes they leave in a sentence as well: drawn anew with the minute, and as one goes, #430,
   // or as those further away take the place of the last one near enough, fromPlace)
   if (state.selection?.type === 'journeys' && state.selection.data && !state.selection.left) {
-    const { drawnAt } = state.selection;
+    const { drawnAt, asking, failing, busy } = state.selection;
     const shown = fromHere(state.selection);
+    // (as the last of them goes, what comes then is asked for at once: the next question may be a minute away)
+    if (!asking && !failing && !busy && connectionsShown(shown, drawnAt).length && !connectionsShown(shown, now()).length) loadSelection();
     if (Math.floor(now() / 60) !== Math.floor(drawnAt / 60) || connectionsShown(shown, now()).length !== connectionsShown(shown, drawnAt).length || (state.selection.mine && ownWalks(state.selection) !== state.selection.walksShown)) showSelection();
     return;
   }
@@ -10196,9 +10198,9 @@ function otherLinesHeld() {
  * the new one is still to come.
  */
 function journeysContext() {
-  const { askedWith, busy, loadingLater, laterBusy, loadingEarlier, earlierBusy, ran, when, over } = state.selection ?? {};
+  const { askedWith, busy, loadingLater, laterBusy, loadingEarlier, earlierBusy, ran, when, over, asking } = state.selection ?? {};
   const waiting = askedWith !== undefined && askedWith !== askedWithNow();
-  return { ...drawing(), change: state.change, walk: state.walk, settingsOpen: !settings.hidden, alone: !state.selection?.from, waiting, busy: busy ? (busy <= BUSY_MS.length || asksOn() ? 'again' : 'last') : null, loadingLater, laterBusy, loadingEarlier, earlierBusy, ran, when, over };
+  return { ...drawing(), change: state.change, walk: state.walk, settingsOpen: !settings.hidden, alone: !state.selection?.from, waiting, busy: busy ? (busy <= BUSY_MS.length || asksOn() ? 'again' : 'last') : null, loadingLater, laterBusy, loadingEarlier, earlierBusy, ran, when, over, asking: Boolean(asking) };
 }
 
 /** The connections from a stop to another (#430), as panel.js draws them; as they come, a screen reader hears the first of them, or that there are none. */
@@ -10717,7 +10719,8 @@ function chooseKind(kind) {
     return;
   }
   const first = firstOf[kind];
-  const at = when?.at ?? (when ? leaveOn(when.night, leaveTimeBefore ?? localOf(first(now())).slice(-5), now(), first) : first(now()));
+  const time = leaveTimeBefore ?? localOf(first(now())).slice(-5);
+  const at = when?.at ?? (when ? leaveOn(dayInNight(when.night, time), time, now(), first) : first(now()));
   // (just before midnight what one begins with is tomorrow's, and what is typed then still today's)
   leaveDayMeant = when ? dayOf(at) : dayOf(now());
   chooseWhen({ kind, at });

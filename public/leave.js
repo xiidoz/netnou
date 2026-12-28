@@ -84,6 +84,9 @@ export function leaveOn(day, time, now, first = firstLeave) {
   return hasPassed(leave, now) ? first(now) : leave;
 }
 
+/** The day a time of day of a night is on: until the morning it is the one after that it begins on (nightOf). */
+export const dayInNight = (night, time) => (nightOf(epochOf(`${night}T${time}`)) === night ? night : dayAfter(night));
+
 /**
  * The days to choose from, YYYY-MM-DD: today, and those after it as far as
  * the timetable goes.

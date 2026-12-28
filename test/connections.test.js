@@ -427,11 +427,22 @@ test('the last connections of a night: after them until when nothing goes, or by
   // (they have all left meanwhile, or none can be reached any more: that above the ones after them)
   assert.deepEqual(list([next], { until: T('04:34', 17) }), ['^ Earlier connections', 'The last one has left. Connections from now:', '04:34 – 04:58', 'v Later connections']);
   assert.deepEqual(list([], { until: T('04:34', 17) }), ['^ Earlier connections', 'v Later connections']);
+  // (while what comes after them is asked for: that; with their list so is the line, quiet as they are where another one is awaited)
+  assert.deepEqual(outline(journeyLists(answer([], { when: NIGHT, last: { until: T('04:34', 17) }, later: 1 }), drawing({ asking: true }))), ['Loading …', 'v Later connections']);
+  assert.deepEqual(outline(journeyLists(answer([a], { when: NIGHT, last: { until: T('04:34', 17) }, later: 1 }), drawing({ asking: true }))).at(-1), 'v Later connections');
+  const quiet = (connections, more) => html(journeyLists(answer(connections, more), drawing({ waiting: true })));
+  assert.match(quiet([a], { when: NIGHT, last: { until: T('04:34', 17) } }), /<p class="rows-end waiting"><span>Then nothing until 04:34</);
+  assert.match(quiet([a], { when: by('18:30') }), /<p class="list-note waiting">Nothing gets there by 18:30/);
+  // (one that goes once a day: "until 23:46" would be read as that very one)
+  assert.deepEqual(list([a], { until: T('23:46', 17) }), ['^ Earlier connections', '23:46 – 00:10', 'v Later connections']);
+  assert.deepEqual(list([a], { until: T('20:46', 17) }).at(-2), '-- Then nothing until 20:46');
   // (none within a day after them: nothing to say of when)
   assert.deepEqual(list([a], { until: null }, { later: null }), ['^ Earlier connections', '23:46 – 00:10']);
   assert.deepEqual(list([], { until: null }, { later: null, earlier: null }), ['No connections to Erlangen found for this time.']);
   // all night long: that above them, and no line
   assert.deepEqual(list([b, c], { allNight: true }), ['^ Earlier connections', 'Connections run all night, so there is no last one.', '00:03 – 00:26', '00:59 – 01:27', 'v Later connections']);
+  // (not where there is none to be listed)
+  assert.deepEqual(list([], { allNight: true }, { later: null, earlier: null }), ['No connections to Erlangen found for this time.']);
 });
 
 test('above a list for another time the way to the earlier ones, where there are any still to come', () => {
@@ -476,6 +487,9 @@ test('a connection where a missed change leaves nothing more that night says so 
   assert.equal(line(changing('23:10', { until: T('02:30', 17) }), words(de, 'de')), 'Wenn man den Umstieg verpasst, <b>fährt nichts bis 02:30</b>');
   // (nothing to say: another one goes, or goes and is there only in the morning)
   assert.deepEqual([line(changing('23:10', undefined)), line(changing('23:10', null)), line(changing('23:10', { arrival: T('05:48', 17) })), line(DIRECT)], [null, null, null, null]);
+  // (one that goes once a day: "until 14:15" would be read as that very one)
+  assert.equal(line(changing('14:15', { until: T('14:15', 17) })), 'If you miss the change, <b>nothing more today</b>');
+  assert.equal(line(changing('14:15', { until: T('14:15', 18) }, { day: 17 })), 'If you miss the change, <b>nothing more today</b>');
   // (of several changes the one that leaves one the longest)
   const twice = connection(ride('U3', 'subway', '23:00', '23:05'), ride('S1', 'suburban', '23:10', '23:30', { change: 5, stranded: { until: T('02:30', 17) } }), ride('10', 'bus', '23:40', '23:50', { change: 10, stranded: { until: T('05:10', 17) } }));
   assert.equal(line(twice), 'If you miss the change, <b>nothing more tonight</b>');
@@ -492,6 +506,7 @@ test('an open connection says below the minutes to change until when nothing goe
   const gap = (stranded, drawn, more) => rowsOf(connectionTimeline(opened(one(stranded, more)), drawing(drawn))).filter(({ kind }) => kind === 'change').map(({ seen, said }) => [seen, said])[0];
   assert.deepEqual(gap({ until: T('04:45', 17) }), ['6 min to change|If you miss the change, |nothing until 04:45', '6 minutes to change. If you miss the change, nothing until 04:45']);
   assert.deepEqual(gap({ until: null }), ['6 min to change|If you miss the change, |nothing more tonight', '6 minutes to change. If you miss the change, nothing more tonight']);
+  assert.deepEqual(gap({ until: T('22:56', 17) })[0], '6 min to change|If you miss the change, |nothing more tonight');
   assert.deepEqual([gap(null), gap(undefined), gap({ arrival: T('05:48', 17) })], Array(3).fill(['6 min to change', '6 minutes to change']));
   // (once it is missed, or one is on that ride, it is no question any more)
   assert.deepEqual(gap({ until: null }, {}, { change: 0 }), ['⚠|Connection missed', '']);
@@ -529,6 +544,9 @@ test('the earlier connections go above those listed, and stay there as the list 
   // (without having asked for them the list is as the answer has it)
   assert.deepEqual(mergeConnections(first, answer([d, e], { earlier: T('17:30'), later: T('17:41') })).connections, [d, e]);
   assert.deepEqual(mergeConnections(wide, answer([c, d], { earlier: null, later: T('17:31') })).connections, [c, d]);
+  // (asked for, and there were none: nor is there a way to them once the list is asked for again)
+  const tried = prependConnections(first, answer([], { earlier: null }));
+  assert.equal(mergeConnections(tried, answer([c, d], { earlier: T('17:20'), later: T('17:31') })).earlier, null);
   // (with what an answer has beside them, and the delays they were given without)
   const beside = connection(ride('B', 'bus', '17:05', '20:00'));
   assert.deepEqual(prependConnections(first, answer([a], { also: [beside], earlier: null })).also, [beside]);

@@ -1365,7 +1365,7 @@ summary.days-head .icon { align-self: center; width: 20px; height: 20px; color: 
 /* (each arrow with the step it leads to) */
 .row.journey .step { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
 /* (while the list for other minutes or another pace is on its way) */
-.rows.journeys.waiting { opacity: 0.55; }
+.rows.journeys.waiting, .list-note.waiting, .rows-end.waiting { opacity: 0.55; }
 .panel-empty.busy { color: var(--text); }
 .row.journey .way .icon { width: 18px; height: 18px; flex: none; }
 .row.journey .way .then { width: 12px; height: 12px; color: var(--text-muted); }
