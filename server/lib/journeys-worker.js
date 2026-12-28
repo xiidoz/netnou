@@ -9,7 +9,8 @@
 // It takes, in the order they are sent:
 //   { realtime: columns or null }   the live data for the questions after it:
 //                                   a copy of a Snapshot's columns, or none
-//   { id, question }                a search (connections in journeys.js),
+//   { id, question }                a search (connections in journeys.js, or
+//                                   missed where it has `changes`),
 //                                   answered { id, answer } or { id, error }
 // Which questions it gets, and when, is for JourneyThread in journeys-thread.js
 // to say.
@@ -35,7 +36,7 @@ parentPort.on('message', (message) => {
   }
   const { id, question } = message;
   try {
-    parentPort.postMessage({ id, answer: journeys.connections({ ...question, realtime }) });
+    parentPort.postMessage({ id, answer: question.changes ? { missed: journeys.missed({ ...question, realtime }) } : journeys.connections({ ...question, realtime }) });
   } catch (err) {
     parentPort.postMessage({ id, error: reason(err) });
   }

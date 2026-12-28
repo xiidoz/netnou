@@ -4,7 +4,8 @@
 // networks drawn in each test (network.js).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Journeys } from '../server/lib/journeys.js';
+import { changesOf, Journeys } from '../server/lib/journeys.js';
+import { answerOf } from '../server/lib/journeys-thread.js';
 import { localClock } from '../server/lib/time.js';
 import { at, live, network } from './network.js';
 
@@ -283,6 +284,20 @@ test('of one connection as it is open: what missing each of its changes leaves',
   const [a, b, c] = ['A', 'B', 'C'].map((id) => timetable.stopIndex.get(id));
   const change = { from: b, off: b, since: at('23:00'), arrived: at('23:10'), dep: at('23:15'), arrival: at('23:25') };
   assert.deepEqual(journeys.missed({ from: a, to: c, pace: 5, changes: [change, { ...change, dep: at('+1 05:00'), arrival: at('+1 05:10') }] }), [{ until: at('+1 05:00') }, null]);
+});
+
+test('an answer says at the ride one changes to what missing it leaves, and what comes before and after its connections', async () => {
+  const timetable = await network({ stops: LINE, trips: [...buses(['22:00', '23:00'], {}, '4', ['A', 'B']), ...buses(['22:15', '23:15', '29:00'], {}, 'S', ['B', 'C'])] });
+  const journeys = new Journeys(timetable);
+  const found = asked(timetable, journeys, { to: 'C', since: '21:50', night: MON });
+  const answer = answerOf(timetable, journeys.connections({ from: timetable.stopIndex.get('A'), to: timetable.stopIndex.get('C'), since: at('21:50'), change: 60, pace: 5, longest: 10, night: MON }), at('21:50'));
+  assert.deepEqual(answer.connections.map(({ legs }) => legs.map(({ stranded }) => stranded)), [[undefined, undefined], [undefined, { until: at('+1 05:00') }]]);
+  assert.deepEqual([answer.earlier, answer.last, 'inTime' in answer], [null, { until: at('+1 22:00') }, false]);
+  // (the changes of a connection, as missed() takes them)
+  const [b] = ['B'].map((id) => timetable.stopIndex.get(id));
+  assert.deepEqual(changesOf(timetable, found.connections[1]).map(({ ride, change }) => [ride.t, change]), [
+    [timetable.tripIndex.get('S-23:15'), { from: b, off: b, since: at('23:00'), arrived: at('23:10'), dep: at('23:15'), arrival: at('23:25') }],
+  ]);
 });
 
 /** The same numbers in a row for the same seed (mulberry32). */

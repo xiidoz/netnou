@@ -137,6 +137,20 @@ function departureOf(legs) {
   return null;
 }
 
+/**
+ * The changes of a connection, from one ride to the next that is no riding
+ * on: { ride, change }, the ride one gets on, and it as missed() takes it.
+ */
+export function changesOf(schedule, { departure, arrival, legs }) {
+  const rides = legs.flatMap(({ ride }) => (ride ? [ride] : []));
+  const stopAt = (t, p) => schedule.stopsOf(t)[p];
+  return rides.flatMap((ride, k) => {
+    if (!k || ride.rideOn) return [];
+    const off = rides[k - 1];
+    return [{ ride, change: { from: stopAt(ride.t, ride.board), off: stopAt(off.t, off.alight), since: departure, arrived: off.arr, dep: ride.dep, arrival } }];
+  });
+}
+
 /** What tells one connection from another: its rides and walks. */
 function legsKey(legs) {
   return legs.map(({ ride, walk }) => (ride ? `${ride.t}_${ride.date} ${ride.board}-${ride.alight}` : `${walk.from}-${walk.to}`)).join(',');
@@ -1084,7 +1098,7 @@ export class Journeys {
   /**
    * What missing changes of connections between two stops leaves: for each
    * null, or, where nothing more is there that night, { until }: when the
-   * next one leaves, or null where none does within HORIZON_S; or, where one
+   * first vehicle of the next one leaves, or null where none does within HORIZON_S; or, where one
    * leaves that night still and waits for the morning on the way,
    * { arrival }: when it is there.
    *
@@ -1134,8 +1148,11 @@ export class Journeys {
       if (!this.#endsNight(change.dep, next.departure) || waits(next, change.arrival - change.dep)) return { arrival: next.arrival };
       // (one with fewer changes may leave before it, and be there later)
       const then = Math.max(since, next.departure - AROUND_THE_CLOCK_S);
-      const journeys = this.search({ ...asked, from, since: then, arriveBy: next.arrival + AROUND_THE_CLOCK_S, apart: MORE_CHANGES_S });
-      return { until: Math.min(next.departure, this.#firstLeaving(journeys, { ...asked, from }, then) ?? Infinity) };
+      const rest = { ...asked, from, arriveBy: next.arrival + AROUND_THE_CLOCK_S };
+      const journeys = this.search({ ...rest, since: then, apart: MORE_CHANGES_S });
+      const departure = Math.min(next.departure, this.#firstLeaving(journeys, rest, then) ?? Infinity);
+      // (when the vehicle leaves, not when one sets out for it on foot)
+      return { until: Math.min(...this.search({ ...rest, since: departure }).map(({ legs }) => legs.find(({ ride }) => ride).ride.dep)) };
     });
   }
 
@@ -1171,27 +1188,22 @@ export class Journeys {
    */
   #strand(connections, { from, to, pace, realtime = null }) {
     const { stationOf } = this.schedule;
-    const stopAt = (t, p) => this.schedule.stopsOf(t)[p];
     const boarded = new Map(); // station → [{ dep, arrival }], of the connections: when one leaves there, and is at the end
     for (const { legs, arrival } of connections) {
       for (const { ride } of legs) {
         if (!ride) continue;
-        const at = stationOf[stopAt(ride.t, ride.board)];
+        const at = stationOf[this.schedule.stopsOf(ride.t)[ride.board]];
         if (!boarded.has(at)) boarded.set(at, []);
         boarded.get(at).push({ dep: ride.dep, arrival });
       }
     }
     const alone = new Map(); // key → { change, rides }: a change that several of them make is looked into once
-    for (const { departure, legs, arrival } of connections) {
-      const rides = legs.flatMap(({ ride }) => (ride ? [ride] : []));
-      rides.forEach((ride, k) => {
-        if (!k || ride.rideOn) return;
-        const change = { from: stopAt(ride.t, ride.board), off: stopAt(rides[k - 1].t, rides[k - 1].alight), since: departure, arrived: rides[k - 1].arr, dep: ride.dep, arrival };
-        if (boarded.get(stationOf[change.from]).some((other) => other.dep > ride.dep + 60 && other.arrival <= arrival + AROUND_THE_CLOCK_S)) return;
-        const key = `${change.from} ${change.off} ${change.dep} ${arrival}`;
-        if (!alone.has(key)) alone.set(key, { change, rides: [] });
-        alone.get(key).rides.push(ride);
-      });
+    for (const { ride, change } of connections.flatMap((connection) => changesOf(this.schedule, connection))) {
+      const { from: at, off, dep, arrival } = change;
+      if (boarded.get(stationOf[at]).some((other) => other.dep > dep + 60 && other.arrival <= arrival + AROUND_THE_CLOCK_S)) continue;
+      const key = `${at} ${off} ${dep} ${arrival}`;
+      if (!alone.has(key)) alone.set(key, { change, rides: [] });
+      alone.get(key).rides.push(ride);
     }
     if (!alone.size) return;
     const found = this.missed({ from, to, pace, realtime, changes: [...alone.values()].map(({ change }) => change) });

@@ -937,8 +937,9 @@ OpenStreetMap, `radius` is 0 and the lists are empty.
 ## `GET /api/journeys`
 
 The connections from one station to another (#429): up to five, leaving
-within the next 24 hours, in the order they leave. Keeps the fetching of the
-realtime feed going.
+within the next 24 hours, or the last three that are there by a time or
+before the end of a night (#470), in the order they leave. Keeps the fetching
+of the realtime feed going.
 
 | Parameter | Meaning |
 | --- | --- |
@@ -947,6 +948,9 @@ realtime feed going.
 | `walk` | the longest walk the rider wants, in minutes: to the first ride, for a change and after the last ride, each by itself; 5, 10, 15, 20 or 30; 10 where it is another or none (#449) |
 | `pace` | the walking pace in km/h: 3, 4, 5, 6 or 7; 5 where it is another or none |
 | `since` | leaving no earlier than the minute of this, in epoch seconds; now where it is earlier, missing or not a number, and a year ahead at the most. To ask for the next connections, `later` of the answer before |
+| `arrive` | there by the minute of this, in epoch seconds: the last three connections that are, of those leaving from `since` on and within the 24 hours before it. Where none is, those from `since` on, or from 24 hours before, with `inTime` `false` (#470) |
+| `last` | the last three connections of the night from this date (`yyyymmdd`) to the next, see below (#470). Not with `arrive` or `before`; one that is no date is as none |
+| `before` | the last five connections leaving before this, in epoch seconds, from `since` on; with `arrive` those of them that are there by then. To ask for the ones before a list, `earlier` of it |
 
 400 `{ "error": "from and to are needed" }` where one is missing, and
 `{ "error": "from and to are the same" }`; 404 `{ "error": "station not found" }`
@@ -1015,6 +1019,9 @@ An answer, with the first of its five connections:
 | `path` | string | in a connection its own address (#430), see [`/api/address`](#get-apiaddress) |
 | `walk` | object or null | `{ metres, minutes, path }` where `to` is a walk of no more than `walk` minutes away, or of 30 where there are no connections: the walk alone, as long as a walk below says, apart from the connections, and its way for a map as in [`/api/connection`](#get-apiconnection) |
 | `later` | integer or null | `since` for the next connections; `null` where the 24 hours hold no more |
+| `earlier` | integer or null | `before` for the connections before these; `null` where none leaves from `since` on, or from now on |
+| `inTime` | boolean | only with `arrive`: whether these connections are there by then, or the next ones, as none is |
+| `last` | object | only with `last`: what comes after these connections, or that they are not the last ones, see below |
 
 A rider who is near the station `from`, not at it, may be too far from the
 stop a connection walks to first, or close to another one. `also` has what
@@ -1035,6 +1042,7 @@ A ride (`"kind": "ride"`):
 | `from`, `until` | object | where the ride begins and ends: `station`, `name` and `platform` as a stop of a trip has them, `call`, which of the stops of the trip it is, from 0, and `dep` and `arr` as planned, epoch seconds, with `depDelay` and `arrDelay` the delays reported in seconds, `null` where none is; `from` with `lat` and `lon` as well, where the platform it leaves from is |
 | `change` | integer or null | the minutes from the minute of the arrival before, and the walk after it, to the minute of this departure, as the page counts the minutes to change from an arrival (#428); `null` for the first ride and for riding on |
 | `rideOn` | boolean | the vehicle of the ride before goes on as this trip (`block_id` in the timetable): the rider stays on, needing no minutes to change |
+| `stranded` | object or null | what missing the change to this ride leaves, only where nothing more is there that night, see below (#470); `null` only in [`/api/connection`](#get-apiconnection) |
 | `twoKinds` | `true` | only where the station `from` has the name of the line in more than one kind that day, such as tram 10 and bus 10 |
 
 A walk (`"kind": "walk"`) from one station to another: `from` and `to` with
@@ -1044,6 +1052,30 @@ platforms is on the footpaths and streets of OpenStreetMap, to 10 m, and
 there is no footpath near one of the two, or the instance has no
 OpenStreetMap extracts, the way is reckoned from the straight line, 30 %
 longer (#449).
+
+The last connections of a night (`last`, #470) are those before the longest
+pause between two arrivals in it, of the pauses that are over two hours long,
+over midnight or from before 5 in the morning on, and begin from now on. What
+leaves late and waits at a change for the first train of the morning is so no
+last connection, but a later one. In the answer `last` is:
+
+- `{ "until": 1797910440 }`: nothing leaves after these connections until
+  then; `null` where nothing does within 24 hours. Without connections, there
+  are none that day;
+- `{ "after": 1797912000 }`: some do, but wait on the way for the morning: all
+  the later ones arrive after this full hour;
+- `{ "gone": true }`: the last one has left, and these are those from now on;
+- `{ "allNight": true }`: there is no such pause, so no last one, and these are
+  those from midnight on, or from now on where it is later.
+
+What missing a change leaves (`stranded`, #470) is said of a ride one changes
+to where nothing else is at `to` before midnight, nor within two hours after
+the connection would have been there. Any other way counts, from the stop one
+gets on at and the one got off at, with a minute to change and walks of up to
+30 minutes, whatever `change` and `walk` are. It is `{ "until": 1797910440 }`,
+when the next vehicle leaves, `null` where none does within 24 hours; or
+`{ "arrival": 1797913500 }`, when one is there at the soonest, where the next
+one still leaves that night and waits on the way for the morning.
 
 How the connections are found:
 
@@ -1102,10 +1134,16 @@ them. Keeps the fetching of the realtime feed going.
 | `rides` | array | what [`/api/trip`](#get-apitrip) says of each ride, in their order, from where one gets on to where one gets off: `realtime`, `cancelled` and `stops` as there, and `path`, the way between them; `before`, how its vehicle gets to where one gets on, as in [`/api/ways`](#get-apiways), `null` where its trip begins there and once it has left |
 | `vehicles` | array | the vehicles under way on the lines of its rides, in either direction, as far as they are or come between the stops where one gets on and off: `id` as in [`/api/vehicles`](#get-apivehicles), and `from` and `until`, the times it is there, so that a map can make it stand out for as long. One that is there twice is in the list twice |
 
-Nothing is searched for: where a ride is late, `change` of the one after it
+No other connection is searched for: where a ride is late, `change` of the one after it
 can fall below the minutes to change and below 0, and then it leaves before
 one is there. A trip that is cancelled, or passes the stop where one gets on
 or off, has the times it would have; its stops in `rides` say so.
+
+Only what missing a change leaves is looked for, for the changes to come: a
+ride one changes to has `stranded`, as in `/api/journeys`, or `null` where
+something else goes in time (#470). Where the search has no answer to that
+within 0.4 seconds, as it may be busy with another question, the ride is
+without it.
 
 400 `{ "error": "rides are needed" }` where they are missing, more than
 eight or not written so, and as `/api/journeys` for `from` and `to`; 404

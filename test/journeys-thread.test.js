@@ -128,6 +128,40 @@ test('the same question within the time answers are kept reaches the thread once
   }
 });
 
+test('to be there by a time, those before one and the last ones of a night are questions of their own (#470)', async () => {
+  const timetable = load();
+  const { thread, seen } = watched(() => timetable);
+  try {
+    const q = question(timetable, '08:00');
+    const [plain, by, before, last] = await Promise.all([{}, { arriveBy: at('10:30') }, { before: at('10:30') }, { night: MONDAY }].map((more) => thread.ask({ ...q, ...more }, null)));
+    assert.equal(seen.questions.length, 4);
+    assert.deepEqual([plain.connections.length, plain.inTime, plain.last], [5, undefined, undefined]);
+    assert.deepEqual([by.connections.at(-1).departure, by.inTime], [at('10:20'), true]);
+    assert.deepEqual([before.connections.at(-1).departure, before.earlier], [at('10:20'), at('09:40')]);
+    assert.deepEqual([last.connections.at(-1).departure, last.last], [at('21:50'), { until: at('06:00') + 86400 }]);
+  } finally {
+    thread.reset();
+  }
+});
+
+test('the thread says as well what missing the changes of a connection leaves (#470)', async () => {
+  const timetable = load();
+  const { thread, seen } = watched(() => timetable);
+  try {
+    const { from, to, pace } = question(timetable, '08:00');
+    const b = timetable.stopIndex.get('B');
+    const change = (clock) => ({ from: b, off: b, since: at(clock) - 600, arrived: at(clock) - 240, dep: at(clock), arrival: at(clock) + 300 });
+    const asked = { from, to, pace, changes: [change('08:05'), change('21:55')] };
+    assert.deepEqual((await thread.ask(asked, null)).missed, [null, { until: at('06:05') + 86400 }]);
+    // (kept as any answer is)
+    await thread.ask(asked, null);
+    await thread.ask({ ...asked, changes: [change('21:55')] }, null);
+    assert.equal(seen.questions.length, 2);
+  } finally {
+    thread.reset();
+  }
+});
+
 test('new live data reaches the thread once, before the first question that has it, and counts in the answer', async () => {
   const timetable = load();
   const { thread, seen } = watched(() => timetable);
