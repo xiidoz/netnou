@@ -1409,7 +1409,7 @@ summary.days-head .icon { align-self: center; width: 20px; height: 20px; color: 
 /* (what there is to say of the time a list is for: above the rows; and where those it is about end, on a dashed line) */
 .list-note { margin: 0; padding: 12px 14px; border-bottom: 1px solid var(--border); font-size: 14px; line-height: 1.35; font-variant-numeric: tabular-nums; }
 .rows-end { display: flex; align-items: center; gap: 10px; margin: 0; padding: 11px 14px 10px; color: var(--text-muted); font-size: 14px; line-height: 1.3; text-align: center; text-wrap: balance; font-variant-numeric: tabular-nums; }
-:is(.rows-end, .conns > li.end)::before, :is(.rows-end, .conns > li.end)::after { content: ""; flex: 1; min-width: 12px; border-top: 1px dashed color-mix(in srgb, var(--text-muted) 60%, transparent); }
+.rows-end::before, .rows-end::after, .board-rows > li.end::before, .board-rows > li.day.end::after { content: ""; flex: 1; min-width: 12px; border-top: 1px dashed color-mix(in srgb, var(--text-muted) 60%, transparent); }
 .rows-end + .later-row { padding-top: 4px; }
 /* (its room while it is on its way: that of five of them, so that the sheet does not grow under a finger) */
 .list-room { min-height: 440px; }

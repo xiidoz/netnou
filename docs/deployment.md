@@ -412,8 +412,8 @@ Wandbildschirm" as above, from the list or from its board; from the list they
 fill the screen. The page works out the walk and starts from the stop most of
 the connections begin at. The address holds only that stop and the minutes to
 it, not where you are. To count another walk, change `home` in the address.
-A screen on a wall always shows the connections from now on, also where a time
-to leave was chosen in the list it was set up from.
+A screen on a wall always shows the connections from now on, also where another
+time was chosen in the list it was set up from.
 
 Beside such a board the map shows the ways of all connections on it, and goes
 to them by itself, also when later ones take another way. To keep it on a
