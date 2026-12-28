@@ -919,7 +919,8 @@ export class Journeys {
    * more: where some begin with a walk, those without one that leave in the
    * same time, though another leaves later and arrives earlier; where there
    * are none, those that begin with a walk up to twice as long as the longest
-   * one wanted, of half an hour at the most.
+   * one wanted, of half an hour at the most. So where none is there by the
+   * time asked for, or that night: the last ones of these.
    *
    * With `arriveBy` they are the last LAST_COUNT that are there by the end of
    * that minute and leave from `since` on; where none is, those from `since`
@@ -941,7 +942,7 @@ export class Journeys {
    *   none leaves from `since` on;
    *   inTime: with `arriveBy` alone, whether these are there by then;
    *   last: with `night`, { until } or { after }: what comes after these
-   *   (#after); { gone: true }; or { allNight: true } }
+   *   (#after), or after those beside them; { gone: true }; or { allNight: true } }
    */
   connections(question) {
     const answer = this.#listed(question);
@@ -955,9 +956,11 @@ export class Journeys {
     const allTheWay = near ? { metres: near.metres, seconds: walkSeconds(near.metres, pace) } : null;
     const asked = { from, to, change, pace, longest, realtime };
     const walkWithin = (minutes) => (allTheWay && allTheWay.seconds <= minutes * 60 ? allTheWay : null);
+    const further = Math.min(2 * longest, WALKS.at(-1));
     const asOf = since;
     let least = since;
     let more = {};
+    let lastFurther = null; // of those that begin with a longer walk, the last ones asked for, where there are none without
     // The last `count` that leave by `until`, as an answer has them.
     const lastBy = (until, count, inTime = asked) => {
       const { found, all } = this.#lastLeaving(inTime, until, least, count, allTheWay);
@@ -968,14 +971,24 @@ export class Journeys {
       return { connections: found, also, walk: walkWithin(longest), later: before ?? (found.length ? found.at(-1).departure + 60 : null), earlier: all ? null : found[0].departure };
     };
     if (night !== null) {
-      const end = this.#endOf(night, asked, since);
+      let end = this.#endOf(night, asked, since);
+      let far = false;
+      if (end.last === null && further > longest) {
+        const other = this.#endOf(night, { ...asked, first: further }, since);
+        far = other.last !== null;
+        if (far) end = other;
+      }
       if (end.gone || end.allNight) {
         if (end.allNight) least = Math.max(since, momentOf(addDays(night, 1), '0000'));
         more = { last: end };
       } else if (end.last === null) return { connections: [], also: [], walk: walkWithin(WALKS.at(-1)), later: null, earlier: null, last: { until: null } };
       else {
+        const reach = far ? { ...asked, first: further } : asked;
         least = Math.max(since, end.last - HORIZON_S);
-        return { ...lastBy(end.last, LAST_COUNT, { ...asked, arriveBy: end.by }), last: this.#after({ departure: end.last, arrival: end.there }, asked) };
+        const last = end.after ? { after: end.after } : this.#after({ departure: end.last, arrival: end.there }, reach);
+        if (!far) return { ...lastBy(end.last, LAST_COUNT, { ...asked, arriveBy: end.by }), last };
+        const { found } = this.#lastLeaving({ ...reach, arriveBy: end.by }, end.last, least, LAST_COUNT, allTheWay);
+        return { connections: [], also: found, walk: walkWithin(WALKS.at(-1)), later: null, earlier: null, last };
       }
     } else if (arriveBy !== null || before !== null) {
       // (by the minute, as times are shown)
@@ -985,6 +998,12 @@ export class Journeys {
       const until = this.#latestBy(asked, inTime.arriveBy, least);
       const answer = until === null ? null : lastBy(until, LAST_COUNT, inTime);
       if (answer?.connections.length) return { ...answer, inTime: true };
+      if (further > longest) {
+        const reach = { ...asked, first: further };
+        const latest = this.#latestBy(reach, inTime.arriveBy, least);
+        const { found } = latest === null ? { found: [] } : this.#lastLeaving({ ...reach, arriveBy: inTime.arriveBy }, latest, least, LAST_COUNT, allTheWay);
+        if (found.length) lastFurther = found;
+      }
       more = { inTime: false };
     }
     since = least;
@@ -992,9 +1011,9 @@ export class Journeys {
     const connections = this.#leaving(asked, since, end, COUNT, allTheWay);
     const later = connections.length === COUNT ? connections[COUNT - 1].departure + 60 : null;
     let also = [];
-    if (!connections.length) {
-      const first = Math.min(2 * longest, WALKS.at(-1));
-      if (first > longest) also = this.#leaving({ ...asked, first }, since, end, COUNT, allTheWay);
+    if (lastFurther) also = lastFurther;
+    else if (!connections.length) {
+      if (further > longest) also = this.#leaving({ ...asked, first: further }, since, end, COUNT, allTheWay);
     } else if (connections.some(({ legs }) => legs[0].walk)) {
       const listed = new Set(connections.map(({ legs }) => legsKey(legs)));
       also = this.#leaving({ ...asked, first: 0 }, since, later === null ? end : later - 1, ALSO_COUNT, allTheWay).filter(({ legs }) => !listed.has(legsKey(legs)));
@@ -1043,8 +1062,10 @@ export class Journeys {
    * @param night the date the night is the end of (yyyymmdd)
    * @returns { last, there, by }: when the last one leaves, or null where
    *   nothing is there that day, when it is there, and a time by which all of
-   *   that night are there and none of the later ones; { gone: true } where the last one left before
-   *   `since`; { allNight: true } where there is no such pause
+   *   that night are there and none of the later ones, with `after` where
+   *   that is all there is to say of those (#after): the last one before the
+   *   pause has left, but others are still there before DAWN, and the last of these is the one; { gone: true } where
+   *   none is; { allNight: true } where there is no such pause
    */
   #endOf(night, asked, since) {
     const morning = momentOf(night, DAWN);
@@ -1068,7 +1089,10 @@ export class Journeys {
     }
     if (!pauses.length) return { allNight: true };
     const ahead = pauses.filter(({ last }) => last === null || last >= since);
-    if (!ahead.length) return { gone: true };
+    if (!ahead.length) {
+      const last = since > dawn ? null : this.#latestBy(asked, dawn, since);
+      return last === null ? { gone: true } : { last, by: dawn, after: dawn };
+    }
     if (ahead.length === 1) return ahead[0];
     const length = ({ last, there }) => soonest({ since: last + 60 }) - there;
     return ahead.map((pause) => [pause, length(pause)]).reduce((one, other) => (other[1] > one[1] ? other : one))[0];
@@ -1110,6 +1134,8 @@ export class Journeys {
    * search back from the destination tells that for all the changes of a
    * connection at once: first within AROUND_THE_CLOCK_S, as mostly there is
    * another one soon, then in ever longer stretches until that night ends.
+   * Nothing is said on the last day of the timetable, which does not know what
+   * goes after midnight.
    * @param changes [{ from: the stop one gets on at, off: the one got off
    *   at, arrived: when, dep: when the ride leaves; since, arrival: when its
    *   connection leaves and is there }]
@@ -1124,9 +1150,10 @@ export class Journeys {
       const places = [{ from, since: dep + 60 }];
       // (where one got off: so late that the walk to it takes too long)
       if (stationOf[from] !== stationOf[off]) places.push({ from: off, since: Math.max(arrived, dep - this.#onFoot(off, from, pace)) + 60 });
-      left.set(change, places);
       const soon = arrival + AROUND_THE_CLOCK_S;
       const end = localClock(arrival) < DAWN ? soon : Math.max(soon, momentOf(addDays(localDate(arrival), 1), '0000'));
+      if (localDate(end) > this.schedule.dates.at(-1)) continue;
+      left.set(change, places);
       const key = `${change.since} ${arrival}`;
       if (!connections.has(key)) connections.set(key, { since: change.since, arrival, end, those: [] });
       connections.get(key).those.push(change);
@@ -1392,7 +1419,8 @@ export class Journeys {
     // Round 0: at the destination, or a walk from it, by the arrival asked for.
     const by = arriveBy - since;
     if (by < least) return places && places.map(() => false);
-    const direct = this.#allTheWay(origin, target, pace);
+    // (no walk is as long as the one all the way from the start; from a place on the way one may walk further, and may walk alone)
+    const direct = places ? INF : this.#allTheWay(origin, target, pace);
     const furthest = reachOf(longest, pace);
     const firstReach = firstWalk ? reachOf(firstWalk, pace) : -1;
     const eitherReach = Math.max(furthest, firstReach);
@@ -1401,7 +1429,7 @@ export class Journeys {
     for (let w = walkStart[target]; w < walkStart[target + 1] && walkMetres[w] <= furthest; w++) {
       const o = walkTo[w];
       const seconds = walkSeconds(walkMetres[w], pace);
-      if (o === origin || seconds >= direct) continue;
+      if ((o === origin && !places) || seconds >= direct) continue;
       const at = by - seconds;
       if (at < least) continue;
       need[0][o] = at;
