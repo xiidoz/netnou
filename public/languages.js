@@ -44,8 +44,9 @@ export const ALIASES = {
  */
 export function nameIn(code, language) {
   try {
-    if (!Intl.DisplayNames.supportedLocalesOf([language]).length) return languageNames(language)?.[code] ?? null;
-    return new Intl.DisplayNames([language], { type: 'language', fallback: 'none' }).of(code) ?? null;
+    // (Chrome says that it has Bosnian, and then has no name in it)
+    const has = Intl.DisplayNames.supportedLocalesOf([language]).length > 0;
+    return (has ? new Intl.DisplayNames([language], { type: 'language', fallback: 'none' }).of(code) : null) ?? languageNames(language)?.[code] ?? null;
   } catch {
     return null; // a language Intl does not know
   }
