@@ -86,7 +86,8 @@ wrong.
 Times, days, months, lists, numbers and the names of languages come from the
 browser (`Intl`). Chrome leaves out the formats of a few languages (Belarusian,
 Hausa, Icelandic, Irish, Kurdish, Macedonian, Maltese, Albanian) and would write
-them in another language: "6 PM" and "Monday" on a page in Icelandic. The
+them in another language: "6 PM" and "Monday" on a page in Icelandic. Bosnian it
+says it has, and then writes January as "M01". The
 files of these languages therefore end in `export const formats`, which the
 page uses only where the browser has no formats of its own. It is taken from
 the Unicode data in Node and not translated by hand:
