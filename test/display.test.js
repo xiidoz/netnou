@@ -216,7 +216,7 @@ test('an address keeps of a board what the thing it names can have: a stop all o
 });
 
 test('the address of a list of connections holds when it is to leave (#470); what else is opened does not', () => {
-  const leave = '2026-12-29T18:00';
+  const leave = 'leave=2026-12-29T18:00';
   assert.equal(boardQuery('', null, [], [], leave), '?leave=2026-12-29T18:00');
   assert.equal(boardQuery('?lang=de&leave=2026-12-28T09:30', 50, [], [], leave), '?lang=de&board=50&leave=2026-12-29T18:00');
   // (from now on, or a stop opened from the list)
@@ -225,13 +225,18 @@ test('the address of a list of connections holds when it is to leave (#470); wha
   // (of an address as opened: the time of a list alone, and only where it is one)
   assert.equal(queryOf('journeys', '?leave=2026-12-29T18%3A00&lang=de&lines=tram/4&board=50'), '?lang=de&board=50&leave=2026-12-29T18:00');
   assert.equal(queryOf('journeys', '?leave=tomorrow'), '');
+  // (when it is to be there, or the last ones of a night: one of the three)
+  assert.equal(boardQuery('?arrive=2026-12-28T09:30&last=2026-12-28', 50, [], [], leave), '?board=50&leave=2026-12-29T18:00');
+  assert.equal(boardQuery('?lang=de&leave=2026-12-28T09:30', null, [], [], 'last=2026-12-31'), '?lang=de&last=2026-12-31');
+  assert.equal(queryOf('journeys', '?arrive=2026-12-29T09%3A00&lang=de'), '?lang=de&arrive=2026-12-29T09:00');
+  for (const type of ['connection', 'stop']) assert.equal(queryOf(type, '?last=2026-12-31&lang=de'), '?lang=de', type);
   assert.equal(queryOf('connection', '?leave=2026-12-29T18:00&lang=de'), '?lang=de');
   assert.equal(queryOf('stop', '?leave=2026-12-29T18:00&board=50&lines=tram/4'), '?board=50&lines=tram/4');
   assert.equal(queryOf('stop', '?board=50&lines=tram%2F4'), '?board=50&lines=tram%2F4');
 });
 
 test('a display keeps the time of its connections, a screen on a wall is from now on (#470)', () => {
-  const shown = { language: 'de', board: 100, leave: '2026-12-29T18:00', settings: { view: null, theme: null, colorBy: null, flags: true, hiddenModes: [], times: null } };
+  const shown = { language: 'de', board: 100, when: 'leave=2026-12-29T18:00', settings: { view: null, theme: null, colorBy: null, flags: true, hiddenModes: [], times: null } };
   assert.equal(displayQuery({ ...shown, fixed: false }, MODES), '?display&lang=de&board=100&leave=2026-12-29T18:00');
   assert.equal(displayQuery({ ...shown, fixed: true }, MODES), '?display=fixed&lang=de&board=100');
 });

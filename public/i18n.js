@@ -479,6 +479,15 @@ export const formatTime = (epoch) => timeFormat.format(epoch * 1000);
 /** The date of a point in time given in epoch seconds, as YYYY-MM-DD where the area is: what tells today from tomorrow. */
 export const dayOf = (epoch) => dayFormat.format(epoch * 1000);
 
+/** By when a night is over: what leaves before 5 in the morning is the end of one (DAWN in server/lib/journeys.js). */
+const DAWN = '05:00';
+
+/** The date a night begins on that a point in time given in epoch seconds is in, or whose evening is to come: until 5 in the morning that of the day before. */
+export function nightOf(epoch) {
+  const [day, time] = localOf(epoch).split('T');
+  return time < DAWN ? dayAfter(day, -1) : day;
+}
+
 /** The hour of a point in time given in epoch seconds, as a clock says a whole hour: "19 Uhr", "7 PM" (hoursText in panel.js). */
 export const formatHour = (epoch) => hourFormat.format(epoch * 1000);
 
@@ -500,6 +509,9 @@ function offsetAt(ms) {
   const p = Object.fromEntries(partsFormat.formatToParts(ms).map(({ type, value }) => [type, +value]));
   return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - ms;
 }
+
+/** The day after a date, or so many after it, both YYYY-MM-DD: by the calendar, whatever the clocks do. */
+export const dayAfter = (day, count = 1) => new Date(Date.parse(`${day}T00:00:00Z`) + count * 86_400_000).toISOString().slice(0, 10);
 
 /** What the clocks of the area say at a moment given in epoch seconds, by the minute: "2026-12-29T18:00", as a time field and an address have it (leave.js). */
 export const localOf = (epoch) => new Date(epoch * 1000 + offsetAt(epoch * 1000)).toISOString().slice(0, 16);
@@ -543,13 +555,13 @@ export function formatWhen(epoch, now) {
 
 /**
  * The day of a moment to come, as a heading over what leaves then (#430):
- * "morgen", within a week the weekday, "Donnerstag", later the date,
+ * "heute", "morgen", within a week the weekday, "Donnerstag", later the date,
  * "24. November".
  * @param epoch, now in epoch seconds
  */
 export function formatDayAhead(epoch, now) {
   const days = daysBetween(now, epoch);
-  if (days <= 1) return t('departures.tomorrow');
+  if (days <= 1) return t(days < 1 ? 'facts.todayMark' : 'departures.tomorrow');
   return (days < 7 ? fullWeekdayFormat : dateFormat).format(epoch * 1000);
 }
 
@@ -562,6 +574,20 @@ export function formatDayNear(epoch, now) {
   const days = daysBetween(now, epoch);
   if (days === 0) return null;
   return days === 1 ? t('departures.tomorrow') : formatDayDate(epoch);
+}
+
+/**
+ * A night, by the date it begins on, as one chooses it (#470): "heute Nacht",
+ * within a week by its two weekdays, "Nacht Fr auf Sa", later with its date,
+ * "Nacht Fr., 8. Jan. auf Sa".
+ * @param night YYYY-MM-DD
+ * @param now in epoch seconds
+ */
+export function formatNight(night, now) {
+  const noon = (day) => epochOf(`${day}T12:00`);
+  const days = daysBetween(noon(nightOf(now)), noon(night));
+  if (days === 0) return t('leave.tonight');
+  return t('leave.night', { from: days > 0 && days < 7 ? formatWeekday(noon(night)) : formatDayDate(noon(night)), to: formatWeekday(noon(dayAfter(night))) });
 }
 
 /** The weekday and the date of a moment, short: "Mo., 25. Jan." */
