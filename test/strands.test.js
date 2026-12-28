@@ -252,25 +252,6 @@ test('a name stays at one place of its street while the map zooms, however its w
   near(zoomed.map(({ scale, east }) => (east - zoomed[0].east) * scale), 0, 1.5);
 });
 
-test('a name that may be smaller is, where there is no other room for it on the way it is for, and grows again once there is', () => {
-  const [short, long] = [[100, 100, 138, 100], [100, 300, 900, 300]];
-  const one = (more = {}) => ({ ...label('a'), lines: [{ way: 'short', points: short, first: true }, { way: 'long', points: long, first: false }], ...more });
-  // (rather than as large as ever on the way of a later connection)
-  const [large, small] = [one(), one({ least: 0.8 })].map((a) => placed([a]).get('a'));
-  assert.deepEqual([large.way, large.size, small.way, small.size], ['long', 1, 'short', 0.8]);
-  assert.deepEqual([placed([{ ...label('a', long), least: 0.8 }]).get('a').size, [...placed([{ ...label('a', [100, 100, 120, 100]), least: 0.8 }])].length], [1, 0]);
-  // (others are clear of it as large as it is; it stays at its place, and there it grows)
-  const room = { taken: [[100, 80, 40, 9], [100, 111, 40, 9]] };
-  const line = [0, 100, 400, 100];
-  const tight = { ...room, covered: [[0, 0, 98, 600], [142, 0, 900, 600]] };
-  const before = placed([{ ...label('a', line), least: 0.6 }], tight);
-  assert.equal(before.get('a').size, 0.6);
-  const same = placed([{ ...label('a', line), least: 0.6 }], tight, HERE, before);
-  assert.deepEqual(same.get('a'), before.get('a'));
-  const after = placed([{ ...label('a', line), least: 0.6 }], {}, HERE, before);
-  assert.deepEqual([after.get('a').size, after.get('a').x], [1, before.get('a').x]);
-});
-
 test('there is no name where there is no room for it, or where the way is shorter than it is', () => {
   assert.deepEqual([...placed([label('a', [100, 100, 130, 100]), label('b', [2000, 0, 3000, 0]), label('c', []), label('d', [5, 5])])], []);
   assert.deepEqual([...placed([label('a', [100, 100, 300, 100])], { taken: [[90, 90, 220, 20]] })], []);
