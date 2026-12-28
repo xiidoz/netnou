@@ -29,13 +29,15 @@
 //                             from, as a time alone: where it begins is in
 //                             no address
 //   lang=…                    the language, as on the page with its controls
-// and the board of a stop where one is open (below), and the lines of the stop
-// that it shows where only some are chosen (lines=, choice.js). So the address can be
+// and the board of a stop where one is open (below), the lines of the stop
+// that it shows where only some are chosen (lines=, choice.js), and the time a
+// list of connections is to leave (leave=, leave.js), which one on a wall has not. So the address can be
 // kept, or given to another browser, and shows the same there – also in one
 // that has nothing stored, as on many a wall.
 
 import { parseAddress } from './address.js';
 import { choiceValue } from './choice.js';
+import { readLeave } from './leave.js';
 
 /** The longest walk from home to the stop that an address can name, in minutes. */
 export const HOME_MAX = 99;
@@ -82,7 +84,7 @@ export function readDisplay(search, modes) {
  * settings is named, but for the section of the map, where it has one (`view`), and the language.
  * @param modes the kinds of transport there are
  */
-export function displayQuery({ fixed, language, board = null, stops = [], lines = [], settings: { view, theme, colorBy, flags, hiddenModes, times, clock, ...connections } }, modes) {
+export function displayQuery({ fixed, language, board = null, stops = [], lines = [], leave = null, settings: { view, theme, colorBy, flags, hiddenModes, times, clock, ...connections } }, modes) {
   const asked = [fixed ? 'display=fixed' : 'display', ...(view ? [`view=${view.lat.toFixed(4)},${view.lon.toFixed(4)},${view.zoom.toFixed(1)}`] : []), `lang=${language}`];
   if (theme === 'light' || theme === 'dark') asked.push(`theme=${theme}`);
   if (colorBy === 'delay') asked.push('color=delay');
@@ -95,6 +97,8 @@ export function displayQuery({ fixed, language, board = null, stops = [], lines 
   }
   if (board !== null) asked.push(`board=${board}`, ...stopsQuery(stops));
   if (lines.length) asked.push(`lines=${choiceValue(lines)}`);
+  // (a screen on a wall is there day after day: its connections are those from now on, #470)
+  if (leave && !fixed) asked.push(`leave=${leave}`);
   return `?${asked.join('&')}`;
 }
 
@@ -131,30 +135,37 @@ export function readBoard(search) {
   return boardShare(asked === '' ? BOARD_SHARE : Number(asked));
 }
 
+/** The parts of a query, without those of these names. */
+const partsWithout = (search, ...names) => search.replace(/^\?/, '').split('&').filter((part) => part && !names.includes(part.split('=')[0]));
+const asQuery = (parts) => (parts.length ? `?${parts.join('&')}` : '');
+
 /**
  * The query of an address with a board that takes this share of the screen,
- * or with none (null), the further stops on it, and the lines of its stop
- * chosen to be shown (#164); what else it asks for stays as it was written.
+ * or with none (null), the further stops on it, the lines of its stop
+ * chosen to be shown (#164), and the time its connections are to leave (#470);
+ * what else it asks for stays as it was written.
  * @param search the query of the address so far, as location.search has it
  * @param stops the further stops of the board (readStops): written with a board only
  * @param lines the choice of the stop that is open (choice.js), none for every line
+ * @param leave the time chosen for the connections that are open, as readLeave has it (leave.js), null for now
  */
-export function boardQuery(search, share, stops = [], lines = []) {
-  const kept = search.replace(/^\?/, '').split('&').filter((part) => part && !/^(board|with|block|lines)(=|$)/.test(part));
+export function boardQuery(search, share, stops = [], lines = [], leave = null) {
+  const kept = partsWithout(search, 'board', 'with', 'block', 'lines', 'leave');
   if (share !== null) kept.push(`board=${share}`, ...stopsQuery(stops));
   if (lines.length) kept.push(`lines=${choiceValue(lines)}`);
-  return kept.length ? `?${kept.join('&')}` : '';
+  if (leave) kept.push(`leave=${leave}`);
+  return asQuery(kept);
 }
 
 /**
  * The query of an address with what of it the thing it names can have: a stop
  * its board, the further stops on it and the lines chosen; connections their
- * board alone; anything else none of these.
+ * board and the time they are to leave; anything else none of these.
  * @param type what the address names, as api/address says it
  */
 export function queryOf(type, search) {
-  if (type === 'stop') return search;
-  return boardQuery(search, type === 'journeys' ? readBoard(search) : null);
+  if (type === 'stop') return readLeave(search) === null ? search : asQuery(partsWithout(search, 'leave'));
+  return type === 'journeys' ? boardQuery(search, readBoard(search), [], [], readLeave(search)) : boardQuery(search, null);
 }
 
 // A board shows up to BOARD_STOPS stops (#163): the one the address is of,

@@ -52,6 +52,7 @@ export const PAGE_MODULES = [
   'i18n.js',
   'locales/en.js',
   'display.js',
+  'leave.js',
   'address.js',
   'stops.js',
   'panel.js',

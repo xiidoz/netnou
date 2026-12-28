@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
-import { ATTRIBUTES, commaOf, dayOf, dayStartOf, formatDayAhead, formatKm, formatNumber, formatsFrom, formatTime, formatWhen, isolatedEach, LANGUAGES, languageToOffer, listedIn, loadLanguage, pageTexts, pickLanguage, plainLocale, READMES, RIGHT_TO_LEFT_CODES, sentInAnother, setTimeZone, t, textDirection, textsIn, textsOf, timeRange, withoutIsolates, withPlainMarks } from '../public/i18n.js';
+import { ATTRIBUTES, commaOf, dayOf, dayStartOf, formatDayAhead, formatDayNear, formatKm, formatNumber, formatsFrom, formatTime, formatWhen, isolatedEach, LANGUAGES, languageToOffer, listedIn, loadLanguage, pageTexts, pickLanguage, plainLocale, READMES, RIGHT_TO_LEFT_CODES, sentInAnother, setTimeZone, t, textDirection, textsIn, textsOf, timeRange, withoutIsolates, withPlainMarks } from '../public/i18n.js';
 import { serviceDayStart, setTimeZone as setServerZone } from '../server/lib/time.js';
 import en from '../public/locales/en.js';
 import { languageFound, languageOrder, nameAlone, nameIn, secondName } from '../public/languages.js';
@@ -385,6 +385,7 @@ test('where the browser lacks a language, the page writes its times and names fr
     setTimeZone('Europe/Berlin');
     assert.equal(formatTime(Date.UTC(2026, 10, 23, 12, 36) / 1000), '13:36');
     assert.equal(formatNumber(12345.5), '12.345,5');
+    assert.equal(formatDayNear(Date.UTC(2026, 10, 25, 12) / 1000, Date.UTC(2026, 10, 23, 12) / 1000), 'mið. 25. nóvember');
     assert.equal(formatKm(1834), '1,8 km');
     assert.equal(nameIn('de', 'is'), 'þýska');
     assert.equal(secondName('de', 'Deutsch', 'is'), 'Þýska');
