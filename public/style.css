@@ -579,6 +579,8 @@ span.here { display: inline-block; flex: none; width: 12px; height: 12px; border
   .chips { scroll-behavior: auto !important; }
   /* the icon that turns while the visitor's position is looked for */
   .locate.waiting .icon > *, .own.waiting .icon { animation: none !important; }
+  /* the numbers of the clock a time is chosen on (its hand: app.js, moveHand) */
+  .dial .numbers > * { animation: none !important; }
 }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -2210,11 +2212,14 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
 .dial .numbers > * { position: absolute; display: grid; place-items: center; width: 40px; height: 40px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text); font: inherit; font-size: 15px; transform: translate(-50%, -50%); cursor: pointer; }
 .dial .numbers > .inner { width: 34px; height: 34px; color: var(--text-muted); font-size: 13px; }
 /* (the number the hand is on: all of them again on its colour, cut out where it points) */
-.dial .numbers.on { background: var(--accent); clip-path: circle(20px at var(--at)); pointer-events: none; }
-.dial .numbers.on.inner { clip-path: circle(17px at var(--at)); }
+.dial .numbers.on { background: var(--accent); clip-path: circle(calc(17px + 3px * var(--out)) at var(--at)); pointer-events: none; }
 .dial .numbers.on > * { color: var(--bg); font-weight: 600; }
 .dial .numbers > :focus-visible { z-index: 1; outline: 2px solid var(--accent); outline-offset: 2px; }
-.dial .hand { position: absolute; inset-inline-start: calc(50% - 1px); bottom: 50%; width: 2px; background: var(--accent); transform-origin: 50% 100%; }
+/* (as long as the way to the edge, and shorter by how far out it points) */
+.dial .hand { position: absolute; inset-inline-start: calc(50% - 1px); bottom: 50%; width: 2px; height: 50%; background: var(--accent); transform-origin: 50% 100%; }
+/* (where the minutes take the place of the hours) */
+.dial .numbers:not(.on) > * { animation: number-in 200ms ease-out; }
+@keyframes number-in { from { opacity: 0; } }
 .dial::after { content: ""; position: absolute; inset: calc(50% - 4px); border-radius: 50%; background: var(--accent); }
 .clock :is(.clock-head, .dial, .clock-halves) [hidden], .clock :is(.dial, .clock-halves)[hidden], .clock[hidden] { display: none; }
 .leave-show { display: block; width: 100%; min-height: 46px; margin-top: 20px; padding: 4px 18px; border: 0; border-radius: 999px; background: var(--accent); color: var(--bg); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }

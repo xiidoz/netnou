@@ -13,7 +13,7 @@ import { APP_NAME, browserLanguage, chooseLanguage, commaOf, dayHalves, dayOf, d
 import { languageFound, languageOrder, nameAlone, nameIn, secondName } from './languages.js';
 import { FAVOURITE_NAME_ZOOM, HEART_MIDDLE, NAME_HEIGHT, PLACES_ZOOM, RAIL_MODES, heartMark, joiningLines, mergePlaces, namePrecedence, namedAt, placeNames, stopMark, townToShow, townsAlong, withoutStyleStops } from './stops.js';
 import { favouritesFrom, isFavourite, lineFavourite, metres, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from './favourites.js';
-import { digitsOf, handOn, joinTime, numberText, numberTowards, numbersOn, pickedAt, readTyped, RINGS, splitTime, typedWhole } from './clock.js';
+import { digitsOf, glided, handOn, joinTime, numberText, numberTowards, numbersOn, pickedAt, readTyped, RINGS, splitTime, turnAt, typedWhole } from './clock.js';
 import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choice.js';
 import { dayInNight, dayMissing, dayTowards, firstArrive, firstLeave, isOver, leaveAt, leaveDays, leaveMonths, leaveOn, leaveWeeks, monthTowards, readWhen, whenOf, whenWritten } from './leave.js';
 import { HELD, heldArea, heldDetails, heldLast, heldPaths, holdArea, holdDetails, holdLast } from './held.js';
@@ -10754,8 +10754,11 @@ leaveDay.addEventListener('click', () => {
   // (on a low screen the window scrolls: all of the calendar, not that day alone)
   calendar.scrollIntoView({ block: 'nearest' });
 });
-// (before what the tap itself does: a note goes with any)
-leaveDialog.addEventListener('click', forgetGrey, true);
+// (before what the tap itself does: a note goes with any, and what was picked on the clock counts; the click that follows a finger on its dial is that one's own)
+leaveDialog.addEventListener('click', (event) => {
+  forgetGrey();
+  if (!dial.contains(event.target)) handArrived();
+}, true);
 calendar.addEventListener('click', (event) => {
   const grey = event.target.closest('[data-grey]');
   if (grey) explainGrey(grey, grey.dataset.grey);
@@ -10820,7 +10823,14 @@ const halfButtons = [$('clock-am'), $('clock-pm')];
 let clockTime = null; // what it shows, as { hour, minute }: what is set, or what a finger on the dial would pick
 let clockPart = 'hour'; // which of the two the dial is for
 let clockTyped = false; // whether they are typed, without the dial
-let dialHeld = 0; // which number of the dial is in the order of Tab
+let dialNumbered = null; // what its numbers are drawn for (drawDial)
+let dialHeld = 0; // which of them is in the order of Tab
+let hand = null; // where the hand is drawn, and where it is to be ({ turn, far }, clock.js)
+let handTo = null;
+let handQuick = false; // whether it follows a finger
+let handFrame = null; // the frame it is drawn in next, while it glides
+let handDrawn = null; // when it was drawn last
+let handThere = null; // what is to come once it has arrived: that what was picked counts
 let dialFinger = null; // the finger on the dial: { id, x, y, moved }
 let dialLifted = -Infinity; // when it was lifted (timeStamp)
 const FINGER_MOVED = 8; // px
@@ -10831,6 +10841,8 @@ function unfoldClock(shown) {
   leaveTimeOpen.setAttribute('aria-expanded', String(shown));
   dialFinger = null;
   clockPart = 'hour';
+  stopHand();
+  hand = null;
   if (clockTyped) typeClock(false);
 }
 
@@ -10861,34 +10873,88 @@ function drawClock() {
   if (!clockTyped) drawDial(halves);
 }
 
+/** Where on the dial something stands, for a style: so far around it and from its middle. */
+function placeOn({ turn, far }) {
+  const angle = turn * 2 * Math.PI;
+  return [Math.sin(angle), -Math.cos(angle)].map((side) => `${(50 + 50 * far * side).toFixed(2)}%`);
+}
+
 /**
  * Draws the dial: its numbers, each to be pressed for whoever does not point
- * at it, the hand, and at its end the number it is on. That is a second layer
- * with all of them in the colour they have on the hand's, cut out where it
- * points, so that a hand between two numbers leaves both to be read.
+ * at it, and the hand on the one that is picked. They are made anew only
+ * where others take their place, not while the hand moves over them.
  */
 function drawDial(halves) {
   const value = clockTime[clockPart];
   const numbers = numbersOn(clockPart, halves, clockTime.hour);
+  const numbered = `${clockPart}${numbers[0].value}/${numbers.length}`;
+  if (numbered !== dialNumbered) {
+    dialNumbered = numbered;
+    const drawn = (tag, more) => numbers.map((one) => {
+      const node = el(tag, { class: one.inner ? 'inner' : '', text: one.text, ...more(one) });
+      [node.style.left, node.style.top] = placeOn(handOn(clockPart, one.value, halves));
+      return node;
+    });
+    dialNumbers.replaceChildren(...drawn('button', (one) => ({ type: 'button', data: { value: one.value } })));
+    dialOn.replaceChildren(...drawn('span', () => ({})));
+  }
+  dialNumbers.setAttribute('aria-label', fieldName(clockPart) ?? t('leave.time'));
   // (the one in the order of Tab: of a minute that does not stand there the one before)
   dialHeld = numbers.findLastIndex((one) => one.value <= value);
-  const place = (turn, inner) => {
-    const [angle, far] = [turn * 2 * Math.PI, inner ? RINGS.inner : RINGS.outer];
-    return [Math.sin(angle), -Math.cos(angle)].map((side) => `${(50 + 50 * far * side).toFixed(2)}%`);
-  };
-  const drawn = (tag, more) => numbers.map((one) => {
-    const node = el(tag, { class: one.inner ? 'inner' : '', text: one.text, ...more(one) });
-    [node.style.left, node.style.top] = place(one.at / 12, one.inner);
-    return node;
+  [...dialNumbers.children].forEach((node, k) => {
+    node.setAttribute('tabindex', k === dialHeld ? '0' : '-1');
+    node.setAttribute('aria-pressed', String(numbers[k].value === value));
   });
-  dialNumbers.setAttribute('aria-label', fieldName(clockPart) ?? t('leave.time'));
-  dialNumbers.replaceChildren(...drawn('button', (one) => ({ type: 'button', tabindex: one === numbers[dialHeld] ? '0' : '-1', 'aria-pressed': String(one.value === value), data: { value: one.value } })));
-  dialOn.replaceChildren(...drawn('span', () => ({})));
-  const { turn, inner } = handOn(clockPart, value, halves);
-  dialHand.style.transform = `rotate(${turn}turn)`;
-  dialHand.style.height = `${50 * (inner ? RINGS.inner : RINGS.outer)}%`;
-  dialOn.style.setProperty('--at', place(turn, inner).join(' '));
-  dialOn.classList.toggle('inner', inner);
+  // (a finger that moves has the hand under it, also between two numbers: followFinger)
+  if (!dialFinger?.moved) moveHand(handOn(clockPart, value, halves));
+}
+
+/** Has the hand glide to another place, or right behind a finger (`quick`); as the clock opens, and for whoever wants less motion, it is there at once. */
+function moveHand(to, quick = false) {
+  handTo = to;
+  handQuick = quick;
+  if (!hand || calmMotion()) {
+    stopHand();
+    hand = to;
+    drawHand();
+  } else if (hand !== to && handFrame === null) {
+    handDrawn = null;
+    handFrame = requestAnimationFrame(glideHand);
+  }
+}
+
+function glideHand(time) {
+  // (of the first frame it is not known how long it took; one that took long is no leap)
+  hand = glided(hand, handTo, Math.min(time - (handDrawn ?? time - 16), 48), handQuick);
+  handDrawn = time;
+  drawHand();
+  handFrame = hand === handTo ? null : requestAnimationFrame(glideHand);
+  if (handFrame === null) handArrived();
+}
+
+/** What was picked counts now: the hand is there, or something else is pressed meanwhile. */
+function handArrived() {
+  const then = handThere;
+  handThere = null;
+  then?.();
+}
+
+function stopHand() {
+  if (handFrame !== null) cancelAnimationFrame(handFrame);
+  handFrame = null;
+  handThere = null;
+}
+
+/**
+ * Draws the hand, and at its end the number it is on: that is a second layer
+ * with all of them in the colour they have on the hand's, cut out where it
+ * points, so that a hand between two numbers leaves both to be read.
+ */
+function drawHand() {
+  dialHand.style.transform = `rotate(${Number(hand.turn.toFixed(4))}turn) scaleY(${hand.far.toFixed(4)})`;
+  dialOn.style.setProperty('--at', placeOn(hand).join(' '));
+  // (smaller on the inner ring, as the numbers there are)
+  dialOn.style.setProperty('--out', ((hand.far - RINGS.inner) / (RINGS.outer - RINGS.inner)).toFixed(3));
 }
 
 /** Has the keyboard, and a screen reader, on the number of the dial that is in the order of Tab. */
@@ -10922,17 +10988,30 @@ function typeInto(field) {
 function followFinger({ clientX, clientY }) {
   const box = dial.getBoundingClientRect();
   const [x, y] = [((clientX - box.left) / box.width) * 2 - 1, ((clientY - box.top) / box.height) * 2 - 1];
-  const value = pickedAt(x, y, clockPart, dayHalves(), clockTime.hour, dialFinger.moved);
-  if (value === null || value === clockTime[clockPart]) return;
-  clockTime = { ...clockTime, [clockPart]: value };
-  drawClock();
+  const halves = dayHalves();
+  const value = pickedAt(x, y, clockPart, halves, clockTime.hour, dialFinger.moved);
+  if (value === null) return;
+  if (value !== clockTime[clockPart]) {
+    clockTime = { ...clockTime, [clockPart]: value };
+    drawClock();
+  }
+  if (dialFinger.moved) moveHand({ turn: turnAt(x, y), far: handOn(clockPart, value, halves).far }, true);
 }
 
-/** The number of the dial that is picked counts; after an hour the dial is for the minutes. */
+/**
+ * The number of the dial that is picked counts, once the hand is there: the
+ * list is asked for and drawn anew for it, which the hand would stand still
+ * for. After an hour the dial is for the minutes.
+ */
 function pickNumber() {
-  if (clockPart === 'hour') clockPart = 'minute';
-  chooseTime(joinTime(clockTime));
-  focusDial();
+  // (from between two numbers, where a finger was lifted, or from another one)
+  moveHand(handOn(clockPart, clockTime[clockPart], dayHalves()));
+  handThere = () => {
+    if (clockPart === 'hour') clockPart = 'minute';
+    chooseTime(joinTime(clockTime));
+    focusDial();
+  };
+  if (handFrame === null) handArrived();
 }
 
 leaveTimeOpen.addEventListener('click', () => {
@@ -10975,6 +11054,7 @@ clockType.addEventListener('click', () => {
 });
 dial.addEventListener('pointerdown', (event) => {
   if (dialFinger || event.button) return;
+  handThere = null;
   dialFinger = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
   dial.setPointerCapture(event.pointerId);
   followFinger(event);
@@ -11015,6 +11095,7 @@ dialNumbers.addEventListener('keydown', (event) => {
 /** Shuts what was opened last in the window: the clock, or all months before the calendar. Says whether there was any of it, before the window itself. */
 function shutLast() {
   if (!clock.hidden) {
+    handArrived();
     unfoldClock(false);
     leaveTimeOpen.focus();
     return true;

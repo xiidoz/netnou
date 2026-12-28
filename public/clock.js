@@ -38,6 +38,9 @@ export function numbersOn(part, halves, hour) {
   return Array.from({ length: 24 }, (_, value) => ({ value, text: value ? String(value) : '00', at: value % 12, inner: value === 0 || value > 12 }));
 }
 
+/** How far around the dial a point is, 0 at the top and 0.25 at the right. */
+export const turnAt = (x, y) => (Math.atan2(x, -y) / (2 * Math.PI) + 1) % 1;
+
 /**
  * What a finger on the dial picks; null where it is in the middle.
  * @param x how far it is from the middle to the right, 1 at the edge
@@ -47,17 +50,47 @@ export function numbersOn(part, halves, hour) {
 export function pickedAt(x, y, part, halves, hour, exact = false) {
   const far = Math.hypot(x, y);
   if (far < MIDDLE) return null;
-  const turn = (Math.atan2(x, -y) / (2 * Math.PI) + 1) % 1;
+  const turn = turnAt(x, y);
   if (part === 'minute' && exact) return Math.round(turn * 60) % 60;
   const at = Math.round(turn * 12) % 12;
   const inner = part === 'hour' && !halves && far < (RINGS.outer + RINGS.inner) / 2;
   return numbersOn(part, halves, hour).find((one) => one.at === at && one.inner === inner).value;
 }
 
-/** Where the hand points: `turn` of a whole one, and whether to the inner ring. */
+/** Where the hand points for a value: `turn`, how far around, 0 at the top and 0.5 at the bottom, and `far` from the middle (RINGS). */
 export function handOn(part, value, halves) {
-  if (part === 'minute') return { turn: value / 60, inner: false };
-  return { turn: (value % 12) / 12, inner: !halves && (value === 0 || value > 12) };
+  if (part === 'minute') return { turn: value / 60, far: RINGS.outer };
+  return { turn: (value % 12) / 12, far: !halves && (value === 0 || value > 12) ? RINGS.inner : RINGS.outer };
+}
+
+// How hard the hand is drawn to where it is to be (per second), as by a spring that does not swing: it is there in about
+// a third of a second, and behind a finger by so little that the finger is over it.
+const DRAWN = 22;
+const DRAWN_QUICK = 70;
+
+/**
+ * The hand a moment later, on its way to where it is to be: it sets off
+ * gently, goes the short way around and does not go beyond it. Where it goes
+ * is up to where it is and how fast it moves alone, so it can be sent
+ * somewhere else on the way.
+ * @param hand where it is, { turn, far }, with how fast it moves (`speed`) once it does
+ * @param to where it is to be; what is returned once it is there
+ * @param ms how much later
+ * @param quick whether it follows a finger
+ */
+export function glided(hand, to, ms, quick = false) {
+  const drawn = quick ? DRAWN_QUICK : DRAWN;
+  const seconds = ms / 1000;
+  const step = (off, speed) => {
+    const by = (speed + drawn * off) * seconds;
+    const left = Math.exp(-drawn * seconds);
+    return [(off + by) * left, (speed - drawn * by) * left];
+  };
+  const { speed = [0, 0] } = hand;
+  const [turn, turning] = step(((hand.turn - to.turn + 1.5) % 1) - 0.5, speed[0]);
+  const [far, moving] = step(hand.far - to.far, speed[1]);
+  if (Math.abs(turn) < 0.0005 && Math.abs(far) < 0.002) return to;
+  return { turn: (to.turn + turn + 1) % 1, far: to.far + far, speed: [turning, moving] };
 }
 
 /** What an arrow key goes to: the next number on the dial, around it. Null for any other key. */

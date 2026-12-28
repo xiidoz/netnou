@@ -1935,7 +1935,10 @@ test('what asks for the canvas to be drawn anew wakes the frames', () => {
   const app = withoutComments(read('app.js'));
   assert.deepEqual(app.match(/\bdrawAsked = true\b/g), ['drawAsked = true', 'drawAsked = true'], 'drawAsked = true outside its declaration and askDraw');
   assert.match(app, /function askDraw\(\) \{\s*drawAsked = true;\s*nextFrame\(\);\s*\}/);
-  assert.deepEqual(app.match(/requestAnimationFrame\(/g), ['requestAnimationFrame('], 'requestAnimationFrame outside nextFrame');
+  // (the hand of the clock has frames of its own, for as long as it moves: nothing of the map is drawn for it)
+  const [before, hand, after] = app.split(/(?=function moveHand\()|(?=function stopHand\()/);
+  assert.equal(hand.match(/requestAnimationFrame\(glideHand\)/g).length, 2);
+  assert.deepEqual((before + after).match(/requestAnimationFrame\(/g), ['requestAnimationFrame('], 'requestAnimationFrame outside nextFrame');
 });
 
 // ('xx' stands for a language the page does not have, whatever is added to it)

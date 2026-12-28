@@ -2,7 +2,7 @@
 // public/clock.js), and what the language says of its hours (public/i18n.js).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { digitsOf, handOn, joinTime, numberTowards, numbersOn, numberText, pickedAt, readTyped, splitTime, typedWhole } from '../public/clock.js';
+import { digitsOf, glided, handOn, joinTime, numberTowards, numbersOn, numberText, pickedAt, readTyped, RINGS, splitTime, turnAt, typedWhole } from '../public/clock.js';
 import { dayHalves, fieldName, loadLanguage } from '../public/i18n.js';
 
 const HALVES = ['AM', 'PM'];
@@ -52,12 +52,37 @@ test('a tap picks the minutes by fives, a finger that is moved every one', () =>
 });
 
 test('the hand points at what is picked, on its ring, and from one number to the next', () => {
-  assert.deepEqual(handOn('hour', 18, null), { turn: 0.5, inner: true });
-  assert.deepEqual(handOn('hour', 12, null), { turn: 0, inner: false });
-  assert.deepEqual(handOn('hour', 0, null), { turn: 0, inner: true });
-  assert.deepEqual(handOn('hour', 18, HALVES), { turn: 0.5, inner: false });
-  assert.deepEqual(handOn('minute', 45, null), { turn: 0.75, inner: false });
-  assert.deepEqual(handOn('minute', 33, null), { turn: 0.55, inner: false });
+  const { outer, inner } = RINGS;
+  assert.deepEqual(handOn('hour', 18, null), { turn: 0.5, far: inner });
+  assert.deepEqual(handOn('hour', 12, null), { turn: 0, far: outer });
+  assert.deepEqual(handOn('hour', 0, null), { turn: 0, far: inner });
+  assert.deepEqual(handOn('hour', 18, HALVES), { turn: 0.5, far: outer });
+  assert.deepEqual(handOn('minute', 45, null), { turn: 0.75, far: outer });
+  assert.deepEqual(handOn('minute', 33, null), { turn: 0.55, far: outer });
+  // (where a finger is on the way around)
+  assert.deepEqual([turnAt(0, -1), turnAt(1, 0), turnAt(0, 0.4), turnAt(-1, 0)], [0, 0.25, 0.5, 0.75]);
+});
+
+test('the hand glides to where it is to be: the short way around, without a leap, not beyond it, and it comes to rest there', () => {
+  const way = (from, to, ms = 16, quick = false) => {
+    const seen = [from];
+    for (let hand = from; hand !== to && seen.length < 200;) seen.push(hand = glided(hand, to, ms, quick));
+    return seen;
+  };
+  const turned = (seen) => seen.slice(1).map(({ turn }, k) => ((turn - seen[k].turn + 1.5) % 1) - 0.5);
+  const half = way({ turn: 0.75, far: RINGS.inner }, { turn: 0.25, far: RINGS.outer });
+  assert.deepEqual(half.at(-1), { turn: 0.25, far: RINGS.outer });
+  // (within half a second, and no more than a twelfth of the way around at once)
+  assert.ok(half.length * 16 < 500, String(half.length));
+  assert.ok(Math.max(...turned(half).map(Math.abs)) < 1 / 12);
+  // (over the top)
+  const over = way({ turn: 0.95, far: RINGS.outer }, { turn: 0.05, far: RINGS.outer });
+  assert.ok(turned(over).every((by) => by >= 0), 'back the way it came');
+  assert.ok(Math.abs(turned(over).reduce((sum, by) => sum + by, 0) - 0.1) < 1e-9);
+  assert.ok(half.every(({ far }) => far >= RINGS.inner && far <= RINGS.outer + 1e-9));
+  // (as smooth where the frames are further apart, and closer behind a finger that is followed)
+  assert.ok(Math.abs(way({ turn: 0, far: 0.82 }, { turn: 0.25, far: 0.82 }, 16)[6].turn - way({ turn: 0, far: 0.82 }, { turn: 0.25, far: 0.82 }, 32)[3].turn) < 1e-9);
+  assert.ok(way({ turn: 0, far: 0.82 }, { turn: 0.25, far: 0.82 }, 16, true).length < way({ turn: 0, far: 0.82 }, { turn: 0.25, far: 0.82 }).length / 2);
 });
 
 test('a time of day taken apart, put together, and as it stands above the clock', () => {

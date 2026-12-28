@@ -1213,8 +1213,11 @@ otherwise a server would load a file written by older code:
   `drawClock`), as a page cannot say whether a phone's own begins with a dial
   or with digits. A finger picks the hour on its dial and then the minute, by
   fives with a tap and every one while it moves, and what it is lifted from
-  counts; the button beside the two numbers has them typed instead. Where the
-  visitor's clocks go to 24 the hours stand in two rings, else in one beside
+  counts; the button beside the two numbers has them typed instead. The hand
+  stays under a finger that moves and glides to a number that is tapped
+  (`glided`, in frames of its own); that counts once it is there
+  (`pickNumber`), as it would stand still while the list is drawn anew, or as
+  soon as anything else is pressed. Where the visitor's clocks go to 24 the hours stand in two rings, else in one beside
   the two halves of the day (`dayHalves`).
   A week begins as in the visitor's region (`weekStart`). The time
   is kept with the open list and in its address
