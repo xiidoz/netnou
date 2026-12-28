@@ -234,6 +234,7 @@ export default {
   'notes.warningOf': 'Предупреждение: {text}',
 
   'line.vehicles': { one: '{count} превозно средство по линията', other: '{count} превозни средства по линията' },
+  'line.noVehicle': 'в момента няма превозно средство по линията',
   'line.to': 'за {destination}',
   'line.toward': 'за',
   'line.ways': 'Посока',

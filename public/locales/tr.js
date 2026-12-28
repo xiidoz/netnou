@@ -233,6 +233,7 @@ export default {
   'notes.warningOf': 'Uyarı: {text}',
 
   'line.vehicles': { one: '{count} araç yolda', other: '{count} araç yolda' },
+  'line.noVehicle': 'şu anda yolda araç yok',
   'line.to': '{destination} yönü',
   'line.toward': 'Yön:',
   'line.ways': 'Yön',

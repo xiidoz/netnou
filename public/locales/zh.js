@@ -234,6 +234,7 @@ export default {
   'notes.warningOf': '警告：{text}',
 
   'line.vehicles': { other: '{count}辆车运行中' },
+  'line.noVehicle': '目前没有车辆运行',
   'line.to': '开往{destination}',
   'line.toward': '开往',
   'line.ways': '方向',

@@ -233,6 +233,7 @@ export default {
   'notes.warningOf': 'Twissija: {text}',
 
   'line.vehicles': { one: '{count} vettura fit-triq', two: '{count} vetturi fit-triq', few: '{count} vetturi fit-triq', many: '{count}-il vettura fit-triq', other: '{count} vettura fit-triq' },
+  'line.noVehicle': 'bħalissa l-ebda vettura fit-triq',
   'line.to': 'lejn {destination}',
   'line.toward': 'lejn',
   'line.ways': 'Direzzjoni',

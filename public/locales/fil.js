@@ -234,6 +234,7 @@ export default {
   'notes.warningOf': 'Babala: {text}',
 
   'line.vehicles': { one: '{count} sasakyang bumibiyahe', other: '{count} sasakyang bumibiyahe' },
+  'line.noVehicle': 'walang sasakyang bumibiyahe ngayon',
   'line.to': 'papuntang {destination}',
   'line.toward': 'papunta sa',
   'line.ways': 'Direksyon',

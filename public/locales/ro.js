@@ -233,6 +233,7 @@ export default {
   'notes.warningOf': 'Avertizare: {text}',
 
   'line.vehicles': { one: '{count} vehicul în circulație', few: '{count} vehicule în circulație', other: '{count} de vehicule în circulație' },
+  'line.noVehicle': 'momentan niciun vehicul în circulație',
   'line.to': 'spre {destination}',
   'line.toward': 'spre',
   'line.ways': 'Direcție',

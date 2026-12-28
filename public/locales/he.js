@@ -233,6 +233,7 @@ export default {
   'notes.warningOf': 'אזהרה: {text}',
 
   'line.vehicles': { one: 'רכב אחד בדרך', two: 'שני כלי רכב בדרך', other: '{count} כלי רכב בדרך' },
+  'line.noVehicle': 'אין כרגע כלי רכב בדרך',
   'line.to': 'לכיוון {destination}',
   'line.toward': 'לכיוון',
   'line.ways': 'כיוון',

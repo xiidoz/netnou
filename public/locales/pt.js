@@ -233,6 +233,7 @@ export default {
   'notes.warningOf': 'Alerta: {text}',
 
   'line.vehicles': { one: '{count} veículo em circulação', many: '{count} veículos em circulação', other: '{count} veículos em circulação' },
+  'line.noVehicle': 'de momento nenhum veículo em circulação',
   'line.to': 'para {destination}',
   'line.toward': 'para',
   'line.ways': 'Direção',

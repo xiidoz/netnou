@@ -280,7 +280,10 @@ test('the head of a line: its name and kind, its operator and vehicles, and the 
   // none to switch: without a way shown, or with one way only, as around a ring; none under way
   assert.equal(toHtml(lineHead(line, drawing())), `${head}</div>`);
   assert.equal(toHtml(lineHead({ ...line, ways: [{ to: 'Ring' }] }, drawing(), 0)), `${head}</div>`);
-  assert.ok(toHtml(lineHead({ ...line, vehicles: [] }, drawing())).includes('<p class="sub">VAG</p>'));
+  assert.ok(toHtml(lineHead({ ...line, vehicles: [] }, drawing())).includes('<p class="sub">VAG · no vehicle under way right now</p>'));
+  assert.ok(toHtml(lineHead({ ...line, agency: '', vehicles: [] }, drawing())).includes('<p class="sub">no vehicle under way right now</p>'));
+  // (neither where the page does not know it, without a connection)
+  for (const vehicles of [line.vehicles, []]) assert.ok(toHtml(lineHead({ ...line, vehicles, counted: false }, drawing())).includes('<p class="sub">VAG</p>'));
 });
 
 test('the head of a bus the timetable gives as a tram has an (i) behind its kind, named with that, sent hidden (#358)', () => {

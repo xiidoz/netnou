@@ -234,6 +234,7 @@ export default {
   'notes.warningOf': 'Varoitus: {text}',
 
   'line.vehicles': { one: '{count} ajoneuvo liikkeellä', other: '{count} ajoneuvoa liikkeellä' },
+  'line.noVehicle': 'ei ajoneuvoja liikkeellä juuri nyt',
   'line.to': 'suuntaan {destination}',
   'line.toward': 'suuntaan',
   'line.ways': 'Suunta',

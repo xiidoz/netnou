@@ -234,6 +234,7 @@ export default {
   'notes.warningOf': 'هشدار: {text}',
 
   'line.vehicles': { one: '{count} وسیلهٔ نقلیه در راه', other: '{count} وسیلهٔ نقلیه در راه' },
+  'line.noVehicle': 'فعلاً هیچ وسیلهٔ نقلیه‌ای در راه نیست',
   'line.to': 'به مقصد {destination}',
   'line.toward': 'به مقصد',
   'line.ways': 'جهت',

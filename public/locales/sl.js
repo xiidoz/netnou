@@ -234,6 +234,7 @@ export default {
   'notes.warningOf': 'Opozorilo: {text}',
 
   'line.vehicles': { one: '{count} vozilo na poti', two: '{count} vozili na poti', few: '{count} vozila na poti', other: '{count} vozil na poti' },
+  'line.noVehicle': 'trenutno ni vozil na poti',
   'line.to': 'smer {destination}',
   'line.toward': 'smer',
   'line.ways': 'Smer',

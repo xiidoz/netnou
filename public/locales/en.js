@@ -334,10 +334,12 @@ export default {
   // the same where the sign stands alone, in a list of departures: {text} is what the warning says
   'notes.warningOf': 'Warning: {text}',
 
-  // The view of a line (#256): how many of its vehicles are under way, and its stops in one direction with its vehicles
-  // along them; where it goes two ways, a switch between them after "to", each named by its destination. {destination}
-  // is where a vehicle goes, for a screen reader. Below a station: that some of its trips start or end there.
+  // The view of a line (#256): how many of its vehicles are under way, or that there is none, both behind the name of
+  // who runs it ("VAG · 3 vehicles under way"); and its stops in one direction with its vehicles along them; where it
+  // goes two ways, a switch between them after "to", each named by its destination. {destination} is where a vehicle
+  // goes, for a screen reader. Below a station: that some of its trips start or end there.
   'line.vehicles': { one: '{count} vehicle under way', other: '{count} vehicles under way' },
+  'line.noVehicle': 'no vehicle under way right now',
   'line.to': 'to {destination}',
   'line.toward': 'to',
   // what a screen reader calls the switch

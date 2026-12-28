@@ -234,6 +234,7 @@ export default {
   'notes.warningOf': 'انتباہ: {text}',
 
   'line.vehicles': { one: '{count} گاڑی چل رہی ہے', other: '{count} گاڑیاں چل رہی ہیں' },
+  'line.noVehicle': 'ابھی کوئی گاڑی نہیں چل رہی',
   'line.to': '{destination} کی طرف',
   'line.toward': 'سمت:',
   'line.ways': 'سمت',

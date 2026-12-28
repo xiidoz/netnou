@@ -234,6 +234,7 @@ export default {
   'notes.warningOf': '警告：{text}',
 
   'line.vehicles': { other: '{count}台が運行中' },
+  'line.noVehicle': '現在運行中の車両なし',
   'line.to': '{destination}行き',
   'line.toward': '行き先',
   'line.ways': '方面',

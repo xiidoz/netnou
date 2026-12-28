@@ -234,6 +234,7 @@ export default {
   'notes.warningOf': 'Попередження: {text}',
 
   'line.vehicles': { one: '{count} одиниця транспорту в дорозі', few: '{count} одиниці транспорту в дорозі', many: '{count} одиниць транспорту в дорозі', other: '{count} одиниць транспорту в дорозі' },
+  'line.noVehicle': 'зараз немає транспорту в дорозі',
   'line.to': 'до {destination}',
   'line.toward': 'до',
   'line.ways': 'Напрямок',

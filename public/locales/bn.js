@@ -234,6 +234,7 @@ export default {
   'notes.warningOf': 'সতর্কতা: {text}',
 
   'line.vehicles': { one: '{count}টি গাড়ি চলছে', other: '{count}টি গাড়ি চলছে' },
+  'line.noVehicle': 'এখন কোনো গাড়ি চলছে না',
   'line.to': '{destination} অভিমুখে',
   'line.toward': 'দিক:',
   'line.ways': 'দিক',

@@ -234,6 +234,7 @@ export default {
   'notes.warningOf': 'Предупредување: {text}',
 
   'line.vehicles': { one: '{count} возило на линијата', other: '{count} возила на линијата' },
+  'line.noVehicle': 'моментално нема возила на линијата',
   'line.to': 'за {destination}',
   'line.toward': 'за',
   'line.ways': 'Правец',

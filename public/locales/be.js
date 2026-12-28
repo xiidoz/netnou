@@ -234,6 +234,7 @@ export default {
   'notes.warningOf': 'Папярэджанне: {text}',
 
   'line.vehicles': { one: '{count} адзінка транспарту ў дарозе', few: '{count} адзінкі транспарту ў дарозе', many: '{count} адзінак транспарту ў дарозе', other: '{count} адзінак транспарту ў дарозе' },
+  'line.noVehicle': 'зараз няма транспарту ў дарозе',
   'line.to': 'да {destination}',
   'line.toward': 'да',
   'line.ways': 'Кірунак',

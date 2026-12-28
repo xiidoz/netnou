@@ -234,6 +234,7 @@ export default {
   'notes.warningOf': 'Figyelmeztetés: {text}',
 
   'line.vehicles': { one: '{count} jármű úton', other: '{count} jármű úton' },
+  'line.noVehicle': 'most nincs úton jármű',
   'line.to': '{destination} felé',
   'line.toward': 'irány',
   'line.ways': 'Irány',

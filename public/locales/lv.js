@@ -233,6 +233,7 @@ export default {
   'notes.warningOf': 'Brīdinājums: {text}',
 
   'line.vehicles': { zero: '{count} transportlīdzekļi ceļā', one: '{count} transportlīdzeklis ceļā', other: '{count} transportlīdzekļi ceļā' },
+  'line.noVehicle': 'pašlaik ceļā nav neviena transportlīdzekļa',
   'line.to': 'virzienā {destination}',
   'line.toward': 'virzienā',
   'line.ways': 'Virziens',

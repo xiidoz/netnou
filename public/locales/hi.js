@@ -234,6 +234,7 @@ export default {
   'notes.warningOf': 'चेतावनी: {text}',
 
   'line.vehicles': { one: '{count} वाहन चल रहा है', other: '{count} वाहन चल रहे हैं' },
+  'line.noVehicle': 'अभी कोई वाहन नहीं चल रहा है',
   'line.to': '{destination} की ओर',
   'line.toward': 'दिशा:',
   'line.ways': 'दिशा',

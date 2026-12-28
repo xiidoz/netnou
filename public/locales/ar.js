@@ -233,6 +233,7 @@ export default {
   'notes.warningOf': 'تحذير: {text}',
 
   'line.vehicles': { zero: 'لا مركبات على الطريق', one: 'مركبة واحدة على الطريق', two: 'مركبتان على الطريق', few: '{count} مركبات على الطريق', many: '{count} مركبة على الطريق', other: '{count} مركبة على الطريق' },
+  'line.noVehicle': 'لا مركبات على الطريق حاليًا',
   'line.to': 'إلى {destination}',
   'line.toward': 'إلى',
   'line.ways': 'الاتجاه',

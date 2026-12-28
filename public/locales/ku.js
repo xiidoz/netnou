@@ -234,6 +234,7 @@ export default {
   'notes.warningOf': 'Hişyarî: {text}',
 
   'line.vehicles': { one: '{count} wesayît di rê de ye', other: '{count} wesayît di rê de ne' },
+  'line.noVehicle': 'niha tu wesayît ne di rê de ye',
   'line.to': 'ber bi {destination}',
   'line.toward': 'ber bi',
   'line.ways': 'Alî',

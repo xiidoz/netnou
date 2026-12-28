@@ -233,6 +233,7 @@ export default {
   'notes.warningOf': 'எச்சரிக்கை: {text}',
 
   'line.vehicles': { one: '{count} வாகனம் இயக்கத்தில்', other: '{count} வாகனங்கள் இயக்கத்தில்' },
+  'line.noVehicle': 'இப்போது எந்த வாகனமும் இயக்கத்தில் இல்லை',
   'line.to': '{destination} நோக்கி',
   'line.toward': 'திசை:',
   'line.ways': 'திசை',

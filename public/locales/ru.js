@@ -234,6 +234,7 @@ export default {
   'notes.warningOf': 'Предупреждение: {text}',
 
   'line.vehicles': { one: '{count} единица транспорта в пути', few: '{count} единицы транспорта в пути', many: '{count} единиц транспорта в пути', other: '{count} единиц транспорта в пути' },
+  'line.noVehicle': 'сейчас нет транспорта в пути',
   'line.to': 'до {destination}',
   'line.toward': 'до',
   'line.ways': 'Направление',
