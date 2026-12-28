@@ -327,6 +327,27 @@
     </div>
   </dialog>
 
+  <!-- When the connections of a list are to leave (#470): opened from the row
+       below where from and where to, a sheet on a narrow screen as well. -->
+  <dialog class="dialog" id="leave" aria-labelledby="leave-title">
+    <div class="handle" id="leave-handle"></div>
+    <button type="button" class="close" id="leave-close" aria-label="Close" data-i18n-aria-label="panel.close" title="Close" data-i18n-title="panel.close" data-icon="mdiClose"></button>
+    <div class="dialog-body">
+      <h2 id="leave-title" data-i18n="leave.when">When?</h2>
+      <div class="leave-kinds">
+        <button type="button" class="leave-kind" id="leave-now" aria-pressed="true"><span class="check" data-icon="mdiCheck"></span><span data-i18n="leave.now">Leave now</span></button>
+        <button type="button" class="leave-kind" id="leave-later" aria-pressed="false"><span class="check" data-icon="mdiCheck"></span><span data-i18n="leave.atKind">Leave at</span></button>
+      </div>
+      <div class="leave-fields" id="leave-fields" hidden>
+        <label for="leave-day" data-i18n="leave.day">Day</label>
+        <span class="leave-field"><select id="leave-day"></select><span class="down" data-icon="mdiChevronDown"></span></span>
+        <label for="leave-time" data-i18n="leave.time">Time</label>
+        <span class="leave-field"><input type="time" id="leave-time"></span>
+      </div>
+      <button type="button" class="leave-show" id="leave-show" data-i18n="leave.show" hidden>Show connections</button>
+    </div>
+  </dialog>
+
   <!-- The list of languages (#392), opened from the settings: on a phone a
        sheet as tall as the screen, its search at the top (app.js, "the list
        of languages"). -->

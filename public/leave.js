@@ -44,6 +44,16 @@ export function leaveAt(day, time, now) {
 }
 
 /**
+ * The moment of another day chosen for a time of day: of today, where that
+ * time is over, what a rider begins with (firstLeave), as today is what they
+ * have just asked for.
+ */
+export function leaveOn(day, time, now) {
+  const leave = epochOf(`${day}T${time}`);
+  return isOver(leave, now) ? firstLeave(now) : leave;
+}
+
+/**
  * The days to choose from, YYYY-MM-DD: today, and those after it as far as
  * the timetable goes, DAYS_AHEAD at the most.
  * @param until the last day of the timetable, yyyymmdd as api/status has it; null where that is not known

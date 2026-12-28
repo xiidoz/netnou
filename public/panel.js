@@ -1934,7 +1934,7 @@ export function hoursText(from, to, context) {
 }
 
 // (the first letter of a text as a capital, or small, by the rules of its language: Turkish "ilk" is "İlk", "İlk" is "ilk")
-const firstUp = (text, lang) => text.charAt(0).toLocaleUpperCase(lang) + text.slice(1);
+export const firstUp = (text, lang) => text.charAt(0).toLocaleUpperCase(lang) + text.slice(1);
 const firstDown = (text, lang) => text.charAt(0).toLocaleLowerCase(lang) + text.slice(1);
 
 // (a short part of a line kept whole where the line breaks, "letzte Fahrt 01:04" not after "letzte")

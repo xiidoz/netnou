@@ -1392,23 +1392,34 @@ summary.days-head .icon { align-self: center; width: 20px; height: 20px; color: 
 .row.journey .minutes.tight { color: var(--delay-severe-text); }
 .row.journey.walk-only { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto; align-items: center; }
 .row.journey.walk-only .icon { width: 22px; height: 22px; }
+/* (a list for a time that is too far off for delays says once that it goes by the timetable, #470) */
+.by-plan { margin: 0; padding: 9px 14px 0; color: var(--text-muted); font-size: 13px; text-align: end; }
 /* (its room while it is on its way: that of five of them, so that the sheet does not grow under a finger) */
 .list-room { min-height: 440px; }
 .later-row { display: flex; justify-content: center; padding: 10px 14px 18px; }
 .later-row .later { min-height: 44px; padding: 0 18px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
 .later-row .later:hover { background: var(--bg-subtle); }
 /* Its head: where it starts above where it goes in a box, as the field one searches in, each to be tapped for another one,
-   and the button that swaps the two in the column of the one that closes the details. */
+   and the button that swaps the two in the column of the one that closes the details, level with the line between them;
+   below them when it leaves (#470), which opens the window to choose it in, and beside that the way back to now. */
 .panel-head:has(.ends) { padding-inline-end: 6px; }
 .ends { display: grid; grid-template-columns: minmax(0, 1fr) 36px; align-items: center; column-gap: 8px; }
 /* (without a way back above it a heading, on one line: the box has the name in full) */
 .panel-head h1:not(.spoken):has(+ .ends) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .panel-head h1:not(.spoken) + .ends { margin-top: 16px; }
-.ends-box { border: 1px solid var(--border); border-radius: 10px; }
-.ends .end { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 4px 12px 4px 10px; border: 0; background: none; color: var(--text); font: inherit; font-size: 15px; line-height: 1.25; text-align: start; cursor: pointer; }
+.ends-box { grid-row: 1 / 3; display: grid; grid-template-rows: subgrid; border: 1px solid var(--border); border-radius: 10px; }
+.ends :is(.end, .when-open) { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 4px 12px 4px 10px; border: 0; background: none; color: var(--text); font: inherit; font-size: 15px; line-height: 1.25; text-align: start; cursor: pointer; }
 .ends .start { border-radius: 9px 9px 0 0; }
-.ends .goal { border-top: 1px solid var(--border); border-radius: 0 0 9px 9px; }
-.ends :is(.end, .swap):hover { background: var(--bg-subtle); }
+.ends .goal { border-top: 1px solid var(--border); }
+.when-row { display: flex; align-items: center; border-top: 1px solid var(--border); }
+.ends .when-open { flex: 1; width: auto; min-width: 0; border-end-start-radius: 9px; }
+.ends .when-open:last-child { border-end-end-radius: 9px; }
+.when-open .says { min-width: 0; }
+.when-open b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ends .when-open .down { width: 18px; height: 18px; margin-inline-start: -6px; color: var(--text-muted); }
+.to-now { position: relative; flex: none; margin-inline: 4px 8px; padding: 4px 12px; border: 0; border-radius: 999px; background: var(--bg-subtle); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.to-now:hover { color: var(--accent); }
+.ends :is(.end, .swap, .when-open):hover { background: var(--bg-subtle); }
 .ends .name { min-width: 0; overflow-wrap: anywhere; }
 .ends .in-town { display: grid; }
 .ends .icon { flex: none; width: 20px; height: 20px; }
@@ -1417,9 +1428,13 @@ summary.days-head .icon { align-self: center; width: 20px; height: 20px; color: 
 .ends .swap { position: relative; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--bg-subtle); color: var(--text); cursor: pointer; }
 .ends .swap:hover { color: var(--accent); }
 .ends .swap .icon { width: 22px; height: 22px; }
-/* (below it what they are searched with: links to the settings, each whole on one line, their room for a finger clear of the box) */
-.panel-head .journey-facts { margin-top: 11px; color: var(--text-muted); line-height: 1.5; }
-.panel-head .journey-facts .link { position: relative; color: var(--accent); font: inherit; white-space: nowrap; text-underline-offset: 2px; }
+/* (what they are searched with: links to the settings, each whole on one line; below the box, their room for a finger clear
+   of it, or where it is as usual at the end of the list) */
+.journey-facts { color: var(--text-muted); line-height: 1.5; }
+.panel-head .journey-facts { margin-top: 11px; }
+.journey-facts.at-end { margin: 0; padding: 14px 14px 18px; font-size: 13px; text-align: center; }
+.later-row + .journey-facts.at-end { padding-top: 0; }
+.journey-facts .link { position: relative; color: var(--accent); font: inherit; white-space: nowrap; text-underline-offset: 2px; }
 
 .row.stop { grid-template-columns: 32px var(--time-width) var(--late-width) 1fr auto; }
 /* (a stop whose mark needs it as high as one with its town below its name) */
@@ -1805,6 +1820,8 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
 /* (the minutes to change and the longest walk of a list of connections, side by side or one below the other) */
 .journey-facts .link::after { left: -4px; right: -4px; top: calc(50% - 22px); height: 44px; }
 .ends .swap::after { content: ""; position: absolute; inset: -4px; }
+/* (the way back to now, in a row as high as a finger needs) */
+.to-now::after { content: ""; position: absolute; top: calc(50% - 22px); height: 44px; inset-inline: -4px -8px; }
 /* (the chips of the lines to choose, in rows 15 px apart and 6 px side by side) */
 .choice-list .chip { position: relative; }
 .choice-list .chip::after { content: ""; position: absolute; top: calc(50% - 22px); left: -3px; right: -3px; height: 44px; }
@@ -2022,7 +2039,7 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
   /* (a finger on these moves the sheet, not the page under it: the bar, the head and the buttons in its corner, and the
      headings of the dialogs) */
   .handle, #panel-head, .where > .panel-head, .panel > .heart, .panel > .board-toggle, .panel > .board-gear, .panel > .share, .panel > .close,
-  #about-title, #notes-title, #choice-title { touch-action: none; }
+  #about-title, #notes-title, #choice-title, #leave-title { touch-action: none; }
   /* (while it moves, its stroke darkens wherever the finger took it, as when it is held; a dialog's as well) */
   .panel.dragging .handle::before, .dialog.dragging .handle::before { background: var(--text-muted); }
   /* The button to close is in sight on the sheets, as on a board and on a
@@ -2074,6 +2091,29 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
   .dialog .dialog-body { padding-top: 2px; }
   .banner { bottom: auto; top: 50%; }
 }
+
+/* ---------- when a list of connections is to leave (#470) ---------- */
+
+/* What it can be, side by side, the one chosen as the lines of a stop have it (.choice-list); below them the day and
+   the time, each under what it is called, and the button that shows the list again. */
+.leave-kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+.leave-kind { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg); color: var(--text); font: inherit; line-height: 1.2; cursor: pointer; }
+.leave-kind:hover { background: var(--bg-subtle); }
+.leave-kind[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 13%, var(--bg)); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 600; }
+.leave-kind .check { display: none; flex: none; color: var(--accent); }
+.leave-kind[aria-pressed="true"] .check { display: block; }
+.leave-kind .check .icon { display: block; width: 18px; height: 18px; }
+.leave-fields { display: grid; grid-template: auto auto / 1fr 1fr; grid-auto-flow: column; gap: 4px 12px; margin-top: 18px; font-size: 13px; color: var(--text-muted); }
+.leave-field { position: relative; display: grid; }
+/* (16 px: an iPhone zooms into a field with smaller type; and its time in the middle of a field of its own width) */
+.leave-field :is(select, input) { appearance: none; box-sizing: border-box; width: 100%; min-width: 0; min-height: 46px; margin: 0; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; font-size: 16px; font-variant-numeric: tabular-nums; }
+.leave-field select { padding-inline-end: 34px; text-overflow: ellipsis; cursor: pointer; }
+.leave-field input::-webkit-date-and-time-value { text-align: start; }
+.leave-field input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.leave-field .down { position: absolute; inset-inline-end: 10px; top: calc(50% - 10px); pointer-events: none; }
+.leave-field .down .icon { display: block; width: 20px; height: 20px; }
+.leave-show { display: block; width: 100%; min-height: 46px; margin-top: 20px; padding: 4px 18px; border: 0; border-radius: 999px; background: var(--accent); color: var(--bg); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.leave-show:hover { background: color-mix(in srgb, var(--accent) 88%, var(--text)); }
 
 /* ---------- the list of languages (#392) ---------- */
 
