@@ -1404,6 +1404,8 @@ summary.days-head .icon { align-self: center; width: 20px; height: 20px; color: 
 .list-top:has(.earlier) { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-inline-end: 14px; border-bottom: 1px solid var(--border); }
 .list-top .earlier { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; padding: 6px 8px 6px 14px; border: 0; background: none; color: var(--accent); font: inherit; font-size: 14px; font-weight: 600; line-height: 1.25; text-align: start; cursor: pointer; }
 .list-top .earlier:hover span { text-decoration: underline; text-underline-offset: 2px; }
+/* (its ring inside its edge: the list scrolls and would cut off one outside it) */
+.list-top .earlier:focus-visible { outline-offset: -2px; }
 .earlier .icon { flex: none; width: 18px; height: 18px; }
 .earlier + .by-plan { padding: 0; }
 /* (what there is to say of the time a list is for: above the rows; and where those it is about end, on a dashed line) */
