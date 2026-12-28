@@ -893,6 +893,8 @@ export function startFrom(position, goal, near, pace, walkTo = () => undefined) 
 
 const firstRide = ({ legs }) => legs.find((leg) => leg.kind === 'ride');
 const hasLeft = (at, now) => at < now - GONE_S;
+// (minutes on foot by which a rider's position trembles while they stay where they are)
+const TREMBLE_MIN = 2;
 
 /** Whether the first ride of a connection has left, so that one is on it or has missed it. */
 export const underWay = (connection, now) => hasLeft(rideLeaves(firstRide(connection)), now);
@@ -906,12 +908,14 @@ export const outOfReach = (connection, now) => Boolean(connection.legs[0].own) &
  * in the order they have to set off for them; one the list showed them while
  * they could (`seen`, by connectionKey) stays until its first ride leaves.
  * Of a list for a chosen time (`leave`, #470) those they can reach who set off
- * no earlier than that; until then they have missed none.
+ * no earlier than that; one it showed stays while it is a minute or two before
+ * that by now, as their position trembles.
  */
 export function connectionsShown({ connections, place, seen, leave }, now) {
   const ahead = leave > now;
+  const stays = (one) => Boolean(seen?.has(connectionKey(one))) && (!ahead || minutesOf(connectionLeaves(one)) >= minutesOf(leave) - TREMBLE_MIN);
   const shown = connections.filter((one) => !hasLeft(one.legs[0].own ? rideLeaves(firstRide(one)) : connectionLeaves(one), now)
-    && (!outOfReach(one, ahead ? leave : now) || (!ahead && Boolean(seen?.has(connectionKey(one))))));
+    && (!outOfReach(one, ahead ? leave : now) || stays(one)));
   return place ? shown.sort(byLeaving) : shown;
 }
 
@@ -944,6 +948,9 @@ function leaveSaid(leave, { t, time, dayNear, now }) {
   const bold = { '\ue000': day, '\ue001': time(leave) };
   return { shown: say('\ue000', '\ue001').split(/([\ue000\ue001])/).map((part) => (bold[part] ? h('b', {}, bold[part]) : part)), said: say(day, time(leave)) };
 }
+
+/** That the time chosen for a list has passed, and its connections are from now (#470). */
+const overSaid = (over, { t, lang, whenWas, now }) => firstUp(t('leave.over', { time: whenWas(over, now) }), lang);
 
 /** So many minutes as they are shown, from an hour on in hours: "28 min", "1 h 50 min". */
 function inHours(all, { t }) {
@@ -1168,19 +1175,21 @@ export function fromHome(data, minutes, longest = Infinity) {
  * The head of the connections as a board: where to, and below it from where,
  * with the walk to that stop where the list starts at the rider (fromPlace)
  * or at home (fromHome), and when it leaves where a time is chosen, and that it
- * is by the timetable while nothing is known of its delays (#470). To be read,
- * not to be changed: that is done where the list is small.
+ * is by the timetable while nothing is known of its delays, or that the time
+ * chosen has passed (#470). To be read, not to be changed: that is done where
+ * the list is small.
  * @param data { from, to, home }, and once the list is there its connections
  */
 export function journeysBoardHead(data, context, ...more) {
   const { from, to, home } = data;
-  const { t, lang, leave } = context;
+  const { t, lang, leave, over } = context;
   const said = ({ name, town }) => (townToShow(name, town) ? t('address.stopWithTown', { stop: name, town: townToShow(name, town) }) : name);
   const start = t('board.from', { stop: said(from) });
   const facts = [
     { shown: start, said: start },
     home > 0 ? { shown: h('span', { class: 'walk' }, t('walk.minutes', { count: home })), said: t('walk.said', { count: home }) } : null,
     ...(leave ? [leaveSaid(leave, context).said, data.connections && byTimetable(data, context.now) ? t('leave.planned') : null].map((text) => text && { shown: text, said: text }) : []),
+    over ? { shown: h('span', { class: 'passed' }, overSaid(over, context)), said: overSaid(over, context) } : null,
   ].filter(Boolean);
   // (the two in one line where there is room: on a wall, style.css)
   return h('div', { class: 'panel-head board-head journeys' },
@@ -1697,7 +1706,7 @@ export const whereKeys = (context, name) => waysSaid(context, name).map((said, k
  * @param context { change, walk, settingsOpen, alone, leave, ran, over }
  */
 export function journeysHead({ from, to, place, farther, beyond }, context, ...more) {
-  const { t, lang } = context;
+  const { t } = context;
   const leave = leaveSaid(context.leave, context);
   const townOf = ({ name, town }) => townToShow(name, town);
   const said = (stop) => (townOf(stop) ? t('address.stopWithTown', { stop: stop.name, town: townOf(stop) }) : stop.name);
@@ -1716,7 +1725,7 @@ export function journeysHead({ from, to, place, farther, beyond }, context, ...m
     farther ? h('p', { class: 'farther' }, iconOf(mdiInformationOutline), h('span', {}, beyond ? t('place.beyond', { count: farther }) : t('place.farther', { count: farther }))) : null,
     ...more,
     context.ran ? h('p', { class: 'ran' }, t('connection.gone', { time: context.time(context.ran) })) : null,
-    context.over ? h('p', { class: 'ran' }, firstUp(t('leave.over', { time: context.whenWas(context.over, context.now) }), lang)) : null);
+    context.over ? h('p', { class: 'ran' }, overSaid(context.over, context)) : null);
 }
 
 // ---------- the lines of a stop ----------

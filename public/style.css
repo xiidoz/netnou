@@ -1415,7 +1415,8 @@ summary.days-head .icon { align-self: center; width: 20px; height: 20px; color: 
 .ends .when-open { flex: 1; width: auto; min-width: 0; border-end-start-radius: 9px; }
 .ends .when-open:last-child { border-end-end-radius: 9px; }
 .when-open .says { min-width: 0; text-wrap: balance; }
-.when-open b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* (a date is not broken, but where it is longer than the line) */
+.when-open b { display: inline-block; max-width: 100%; font-weight: 600; font-variant-numeric: tabular-nums; }
 .ends .when-open .down { width: 18px; height: 18px; margin-inline-start: -6px; color: var(--text-muted); }
 .to-now { position: relative; flex: none; margin-inline: 4px 8px; padding: 4px 12px; border: 0; border-radius: 999px; background: var(--bg-subtle); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .to-now:hover { color: var(--accent); }

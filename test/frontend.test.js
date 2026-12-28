@@ -535,10 +535,10 @@ test('"Where to?" is a step of its own that Back ends alone, and that the list o
   assert.match(app, /function openWhere\(end, other, more = \{\}\) \{\s*history\.pushState\(\{ \.\.\.\(history\.state \?\? \{\}\), where: \{ end \} \}, '', location\.href\);\s*showQuestion\(end, other, more\);/);
   // Back in it: the question goes, and the details are there as they are, as Forward brings it again over them; the page's own
   // step back does no more than what waits for it
-  assert.match(app, /addEventListener\('popstate', \(\) => \{\s*if \(stepBack\) \{\s*const after = stepBack;\s*stepBack = null;\s*after\(\);\s*return;\s*\}\s*const \{ asking \} = state;\s*const asked = Boolean\(asking\);[\s\S]*?hideQuestion\(\);\s*if \(shownAtStep\(\) && asked !== Boolean\(history\.state\?\.where\)\) \{\s*if \(!asked\) askAgain\(\);/);
+  assert.match(app, /addEventListener\('popstate', \(\) => \{\s*if \(stepBack\) \{\s*const after = stepBack;\s*stepBack = null;\s*after\(\);\s*return;\s*\}\s*const \{ asking \} = state;\s*const asked = Boolean\(asking\);[\s\S]*?hideQuestion\(\);\s*if \(shownAtStep\(\) && asked !== Boolean\(history\.state\?\.where\)\) \{\s*writeLeave\(state\.selection\);\s*if \(!asked\) askAgain\(\);/);
   // (only where the details open are what the step names, and still answer: not the stop's board, other lines of it, a list from
   // another arrival, nor details Forward has left)
-  assert.match(app, /return Boolean\(selection\?\.data\) && !selection\.left && selection\.path === here\(\)\s*&& readBoard\(location\.search\) === state\.board && \(new URLSearchParams\(location\.search\)\.get\('lines'\) \?\? ''\) === choiceValue\(state\.lines\)\s*&& arrival\?\.trip === selection\.arrival\?\.trip && arrival\?\.call === selection\.arrival\?\.call && Boolean\(mine\) === Boolean\(selection\.mine\)\s*&& \(selection\.type !== 'journeys' \|\| leaveAsked\(\) === leaveOf\(selection\)\);/);
+  assert.match(app, /return Boolean\(selection\?\.data\) && !selection\.left && selection\.path === here\(\)\s*&& readBoard\(location\.search\) === state\.board && \(new URLSearchParams\(location\.search\)\.get\('lines'\) \?\? ''\) === choiceValue\(state\.lines\)\s*&& arrival\?\.trip === selection\.arrival\?\.trip && arrival\?\.call === selection\.arrival\?\.call && Boolean\(mine\) === Boolean\(selection\.mine\)\s*&& \(selection\.type !== 'journeys' \|\| sameLeave\(selection\)\);/);
   // its way back and Escape take its step with it, and the keyboard gets back to the button
   assert.match(app, /function cancelQuestion\(keyboard\) \{\s*const \{ asking \} = state;\s*hideQuestion\(\);\s*goStepBack\(\);\s*if \(keyboard\) focusWhere\(asking\);\s*\}/);
   assert.match(app, /\} else if \(state\.asking\) \{\s*cancelQuestion\(true\);\s*\} else if \(state\.selection\) \{/);
@@ -1430,7 +1430,7 @@ test('a connection says that it has run only where it is shown anew after that, 
   // (the list is one step back where it was opened from it; else it takes this step)
   assert.match(app, /function connectionsFromNow\(\) \{\s*const \{ start, goal, mine, from \} = state\.selection;\s*if \(from\) \{\s*history\.back\(\);\s*return;\s*\}\s*stepHeld = true;\s*select\('journeys', null, \{ start, goal, mine \}\);/);
   // (and the address of one whose live data is gone opens the list, which says so)
-  assert.match(app, /select\('journeys', null, \{ start: found\.from, goal: found\.to, leave: leave && epochOf\(leave\), mine: history\.state\?\.mine, ran: found\.ran, counted: loaded, addressed: true/);
+  assert.match(app, /select\('journeys', null, \{ start: found\.from, goal: found\.to, leave: leave && epochOf\(leave, now\(\)\), mine: history\.state\?\.mine, ran: found\.ran, counted: loaded, addressed: true/);
 });
 
 test('while the server has too many questions for connections, the page asks again after 5, 10 and 20 s, and then waits for the button, or as a board goes on (#430, #438)', () => {
@@ -1457,7 +1457,7 @@ test('what a search for connections comes to is heard, once: that it takes a whi
   assert.match(app, /const heard = \[':is\(\.row\.journey, \.conn\) > \.spoken', '\.panel-empty\.none'\]\.map\(\(part\) => panelBody\.querySelector\(part\)\?\.textContent\)\.filter\(Boolean\)\.join\(' '\);/);
   // (before it, where the list is in place of a shared one that has run, that; and that the nearest stop is further than their longest walk, #449)
   // (the first the visitor can reach from where they are, once it is there: the next ones may all leave before)
-  assert.match(app, /if \(!hushed && \(first \|\| \(selection\.unheard && heard\)\)\) say\(\[\.\.\.\['\.ran', '\.farther'\]\.map\(\(line\) => panelHead\.querySelector\(line\)\?\.textContent\), heard\]\.filter\(Boolean\)\.join\(' '\)\);\s*selection\.unheard = !heard \|\| \(hushed && \(first \|\| selection\.unheard\)\);/);
+  assert.match(app, /if \(!hushed && \(first \|\| \(selection\.unheard && heard\)\)\) say\(\[\.\.\.\['\.ran', '\.passed', '\.farther'\]\.map\(\(line\) => panelHead\.querySelector\(line\)\?\.textContent\), heard\]\.filter\(Boolean\)\.join\(' '\)\);\s*selection\.unheard = !heard \|\| \(hushed && \(first \|\| selection\.unheard\)\);/);
   assert.match(app, /said\.textContent = t\('panel\.loading'\);\s*say\(t\('panel\.loading'\)\);/);
   // (back from one of them by the keyboard: on its row)
   assert.match(app, /if \(selection\.type === 'connection' && selection\.data\) return \(\) => \[\.\.\.panelBody\.querySelectorAll\('\[data-journey\]'\)\]\.find\(\(node\) => node\.dataset\.journey === connectionKey\(selection\.data\.connection\)\);/);

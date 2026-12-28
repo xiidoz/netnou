@@ -36,11 +36,14 @@ export function firstLeave(now) {
 
 /**
  * The moment of a day (YYYY-MM-DD) and a time of day (HH:MM) as chosen: one
- * that is over today is meant for tomorrow.
+ * that is over today is meant for tomorrow. A day that has passed meanwhile,
+ * as in a window open over midnight, is today.
  */
 export function leaveAt(day, time, now) {
-  const leave = epochOf(`${day}T${time}`);
-  return day === dayOf(now) && isOver(leave, now) ? epochOf(`${dayAfter(day)}T${time}`) : leave;
+  const today = dayOf(now);
+  if (day > today) return epochOf(`${day}T${time}`);
+  const leave = epochOf(`${today}T${time}`, now);
+  return isOver(leave, now) ? epochOf(`${dayAfter(today)}T${time}`) : leave;
 }
 
 /**
@@ -49,7 +52,7 @@ export function leaveAt(day, time, now) {
  * have just asked for.
  */
 export function leaveOn(day, time, now) {
-  const leave = epochOf(`${day}T${time}`);
+  const leave = epochOf(`${day}T${time}`, now);
   return isOver(leave, now) ? firstLeave(now) : leave;
 }
 

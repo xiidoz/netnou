@@ -6758,7 +6758,7 @@ function openFound(found, path, loaded, answer = null) {
     const board = readBoard(location.search);
     const leave = leaveAsked();
     if (board !== state.board) setBoard(board);
-    select('journeys', null, { start: found.from, goal: found.to, leave: leave && epochOf(leave), mine: history.state?.mine, ran: found.ran, counted: loaded, addressed: true, fit: !mapStays, kept: mapStays, from: history.state?.from });
+    select('journeys', null, { start: found.from, goal: found.to, leave: leave && epochOf(leave, now()), mine: history.state?.mine, ran: found.ran, counted: loaded, addressed: true, fit: !mapStays, kept: mapStays, from: history.state?.from });
     if ((loaded || board !== null) && !mapStays) showBoardPlaces([found.from, found.to]);
     return;
   }
@@ -7566,7 +7566,7 @@ function shownAtStep() {
   return Boolean(selection?.data) && !selection.left && selection.path === here()
     && readBoard(location.search) === state.board && (new URLSearchParams(location.search).get('lines') ?? '') === choiceValue(state.lines)
     && arrival?.trip === selection.arrival?.trip && arrival?.call === selection.arrival?.call && Boolean(mine) === Boolean(selection.mine)
-    && (selection.type !== 'journeys' || leaveAsked() === leaveOf(selection));
+    && (selection.type !== 'journeys' || sameLeave(selection));
 }
 
 // Back and forward: what the address names now is opened, or what is open closed.
@@ -7583,6 +7583,8 @@ addEventListener('popstate', () => {
   const typing = asked && question.node.contains(document.activeElement);
   hideQuestion();
   if (shownAtStep() && asked !== Boolean(history.state?.where)) {
+    // (the time chosen for the list may have passed while the question lay over it)
+    writeLeave(state.selection);
     if (!asked) askAgain();
     else if (typing && matchMedia('(hover: hover) and (pointer: fine)').matches) focusWhere(asking);
     return;
@@ -8506,6 +8508,8 @@ panel.addEventListener('click', (event) => {
   else if (event.target.closest('[data-focus^="where"]')) openWhere('goal', startOf(state.selection.data), { by });
   // (its first answer makes the step of the history that the question is to come back to)
   else if (event.target.closest('.ends .end') && loading) return;
+  // (the box of a list that is gone, as after Back without a connection: there is nothing to change)
+  else if (event.target.closest('.ends') && state.selection?.type !== 'journeys') return;
   else if (event.target.closest('.ends .start')) openWhere('start', state.selection.goal, { by });
   else if (event.target.closest('.ends .goal')) openWhere('goal', state.selection.start, { by });
   else if (event.target.closest('.ends .swap')) swapEnds(event.detail === 0);
@@ -9057,7 +9061,7 @@ function heldAt(path) {
   const held = visited.get(path) ?? heldStop([...visited.values()], path);
   if (!held || held.board !== null || readBoard(location.search) !== null) return null;
   const asked = new URLSearchParams(location.search).get('lines') ?? '';
-  if (held.selection.type === 'journeys' && leaveAsked() !== leaveOf(held.selection)) return null;
+  if (held.selection.type === 'journeys' && !sameLeave(held.selection)) return null;
   return asked === choiceValue(held.lines) ? held : null;
 }
 
@@ -10151,7 +10155,7 @@ function renderJourneys(shown, first) {
   const { selection } = state;
   // (nor what the list was before, while that for another time is on its way, nor anything while the window to choose it in is over it)
   const hushed = leaveDialog.open || context.waiting;
-  if (!hushed && (first || (selection.unheard && heard))) say([...['.ran', '.farther'].map((line) => panelHead.querySelector(line)?.textContent), heard].filter(Boolean).join(' '));
+  if (!hushed && (first || (selection.unheard && heard))) say([...['.ran', '.passed', '.farther'].map((line) => panelHead.querySelector(line)?.textContent), heard].filter(Boolean).join(' '));
   selection.unheard = !heard || (hushed && (first || selection.unheard));
   // (those the visitor could reach from where they are stay, once they were shown, until they have left: connectionsShown)
   if (!shown.place) return;
@@ -10305,6 +10309,12 @@ const leaveAsked = () => (FIXED ? null : readLeave(location.search));
 /** What the address of these details says of when they are to leave: null for now, and for all but a list of connections. */
 const leaveOf = (selection) => (selection?.type === 'journeys' && selection.leave ? localOf(selection.leave) : null);
 
+/** Whether the address asks for the time these connections are for. One that has passed is now, there and here (passLeave). */
+function sameLeave(selection) {
+  const due = (local) => (local && !isOver(epochOf(local, now()), now()) ? local : null);
+  return due(leaveAsked()) === due(leaveOf(selection));
+}
+
 /** Whether the page is at the address of these details: not before they have come, nor once they are left. */
 const atTheirs = (selection) => Boolean(selection?.path) && !selection.left && selection.path === here();
 
@@ -10327,6 +10337,8 @@ function writeLeave(selection) {
 function passLeave(selection) {
   if (selection.type !== 'journeys' || !isOver(selection.leave ?? null, now()) || leaveDialog.open) return;
   const current = selection.askedWith === askedWithNow(selection);
+  // (the button for now goes: the row it was in has the keyboard then)
+  if (document.activeElement?.classList.contains('to-now')) focusNext = 'when';
   Object.assign(selection, { over: selection.leave, leave: null, unheard: true });
   if (selection.data) selection.data = { ...selection.data, leave: null };
   if (current) selection.askedWith = askedWithNow(selection);
@@ -10392,8 +10404,7 @@ function renderLeave() {
   const days = leaveDays(now(), state.validUntil);
   // (one of an address, further off than those to choose from)
   if (!days.includes(day)) days.push(day);
-  const names = [t('facts.todayMark'), t('departures.tomorrow')].map((name) => firstUp(name, language));
-  leaveDay.replaceChildren(...days.map((value, k) => el('option', { value, text: (value === days[k] && names[k]) || formatDayNear(epochOf(`${value}T12:00`), now()) })));
+  leaveDay.replaceChildren(...days.map((value) => el('option', { value, text: firstUp(formatDayNear(epochOf(`${value}T12:00`), now()) ?? t('facts.todayMark'), language) })));
   leaveDay.value = day;
   // (left alone while it is typed into: the same time put in anew would begin its digits again)
   if (leaveTime.value !== time) leaveTime.value = time;
@@ -11100,7 +11111,7 @@ async function fillBoard() {
 
 /** The head of such a board as it is now: with the clock, and the note that the connection is lost. */
 function journeysBoardHeadNow(shown) {
-  return toDom(journeysBoardHead(shown, { ...drawing(), leave: state.selection?.leave }, ...boardClock(), notesList([])));
+  return toDom(journeysBoardHead(shown, { ...drawing(), leave: state.selection?.leave, over: state.selection?.over }, ...boardClock(), notesList([])));
 }
 
 /** What a board that is one list has below its head. */

@@ -479,15 +479,15 @@ export const localOf = (epoch) => new Date(epoch * 1000 + offsetAt(epoch * 1000)
  * The moment, in epoch seconds, at which the clocks of the area say that
  * ("2026-12-29T18:00"). As they are put forward some times are skipped: one of
  * those is as much later, 02:30 at 03:30; as they are put back some come
- * twice: the first of the two.
+ * twice: the first of the two, or the second where the first is over by `now`.
  */
-export function epochOf(local) {
+export function epochOf(local, now = -Infinity) {
   const said = Date.parse(`${local}:00Z`);
   // (by what the clocks are ahead a day before: across a change that is what they were ahead until then)
   const before = said - offsetAt(said - 86_400_000);
   const after = said - offsetAt(said + 86_400_000);
-  const right = [before, after].filter((ms) => ms + offsetAt(ms) === said);
-  return (right.length ? Math.min(...right) : before) / 1000;
+  const right = [before, after].filter((ms) => ms + offsetAt(ms) === said).sort((a, b) => a - b);
+  return (right.find((ms) => Math.floor(ms / 60_000) >= Math.floor(now / 60)) ?? right[0] ?? before) / 1000;
 }
 
 /** The whole days from the date of one moment to that of a later one, where the area is: which a day of 23 or 25 hours, as where the clocks change, does not upset. */

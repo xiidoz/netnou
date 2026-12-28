@@ -33,6 +33,11 @@ test('as the clocks change: an hour that does not exist is as much later, one th
   assert.equal(epochOf('2027-10-31T02:30'), at('2027-10-31T00:30'));
   assert.equal(epochOf('2027-10-31T03:00'), at('2027-10-31T02:00'));
   assert.equal(epochOf('2027-10-31T01:59'), at('2027-10-30T23:59'));
+  // (asked for at a moment by which the first is over: the second; and what is over either way stays the first)
+  assert.equal(epochOf('2027-10-31T02:30', at('2027-10-31T00:30:40')), at('2027-10-31T00:30'));
+  assert.equal(epochOf('2027-10-31T02:30', at('2027-10-31T01:10')), at('2027-10-31T01:30'));
+  assert.equal(epochOf('2027-10-31T02:30', at('2027-10-31T05:00')), at('2027-10-31T00:30'));
+  assert.equal(epochOf('2026-12-28T18:00', at('2026-12-29T18:00')), at('2026-12-28T17:00'));
 });
 
 test('the address says when a list is to leave; what is no such time is none', () => {
@@ -62,6 +67,12 @@ test('a time of day on a day; one that is over today is tomorrow\'s, one of anot
   assert.equal(chosen('2026-12-28', '17:36'), '2026-12-29T17:36');
   assert.equal(chosen('2027-01-02', '08:00'), '2027-01-02T08:00');
   assert.equal(localOf(leaveAt('2026-12-31', '08:00', at('2026-12-31T12:00'))), '2027-01-01T08:00');
+  // (the window was open over midnight: what was today is over, and the time is meant for the day it is now)
+  assert.equal(localOf(leaveAt('2026-12-28', '08:00', at('2026-12-28T23:01'))), '2026-12-29T08:00');
+  assert.equal(localOf(leaveAt('2026-12-28', '00:00', at('2026-12-28T23:01'))), '2026-12-30T00:00');
+  // (in the second round of the hour that comes twice, 02:10 by winter time: 02:45 is still to come)
+  assert.equal(leaveAt('2027-10-31', '02:45', at('2027-10-31T01:10')), at('2027-10-31T01:45'));
+  assert.equal(leaveOn('2027-10-31', '02:45', at('2027-10-31T01:10')), at('2027-10-31T01:45'));
 });
 
 test('another day for a time of day: today, where that is over, what one begins with', () => {
@@ -120,11 +131,11 @@ function listPage({ search = '', selection = {}, fixed = false, ...more } = {}) 
     state: { board: null, extra: [], lines: [], display: null, change: 3, pace: 5, walk: 10, selection: selection && { type: 'journeys', path: 'stop/a/to/b', data: null, ...selection }, ...more },
     history: { state: null, replaceState(state, title, address) { [page.location.pathname, page.location.search] = [address.split('?')[0], address.includes('?') ? address.slice(address.indexOf('?')) : '']; } },
     writeAddress: () => { page.display = true; }, panelBody: { scrollTop: 40 }, askAfresh: () => { page.asked += 1; }, mergeConnections: panel.mergeConnections,
-    leaveDialog: more.window ?? { open: false },
+    leaveDialog: more.window ?? { open: false }, document: { activeElement: more.focused ? { classList: { contains: (name) => name === more.focused } } : null }, focusNext: null,
   };
   const made = vm.runInNewContext(`${part('/** The settings that connections are asked', '/** Connections that have just come')}${part('/** Connections that have just come', '/**\n * The next connections after those listed')}${part('/** The time the address of the page asks for', '// The window')}
 ({ leaveAsked, leaveOf, leaveHere, writeLeave, passLeave, setLeave, askedWithNow, takeConnections })`, context);
-  return Object.assign(page, made, { state: context.state, panelBody: context.panelBody });
+  return Object.assign(page, made, { state: context.state, panelBody: context.panelBody, next: () => context.focusNext });
 }
 const none = { from: { id: 'a' }, to: { id: 'b' }, connections: [], also: [], later: 9e9 };
 
@@ -219,6 +230,14 @@ test('once the chosen time is over the list goes on from now, says so, and its a
   window.open = false;
   chosen.passLeave(chosen.state.selection);
   assert.equal(chosen.state.selection.leave, null);
+  // (the button for now goes with it: the row it was in has the keyboard then, and not what stands in its place)
+  const next = (focused) => {
+    const keyed = listPage({ selection: { leave: EVENING }, focused });
+    keyed.now = EVENING + 60;
+    keyed.passLeave(keyed.state.selection);
+    return keyed.next();
+  };
+  assert.deepEqual([next('to-now'), next('swap'), next()], ['when', null, null]);
   // (of what else is open there is none)
   const stop = { type: 'station' };
   page.passLeave(stop);
@@ -230,7 +249,7 @@ test('once the chosen time is over the list goes on from now, says so, and its a
 });
 
 test('the time stays as the ends change or are swapped, is read from the address, and is in what is shared', () => {
-  assert.match(code, /if \(found\.type === 'journeys'\) \{[\s\S]*?const leave = leaveAsked\(\);[\s\S]*?select\('journeys', null, \{ start: found\.from, goal: found\.to, leave: leave && epochOf\(leave\), /);
+  assert.match(code, /if \(found\.type === 'journeys'\) \{[\s\S]*?const leave = leaveAsked\(\);[\s\S]*?select\('journeys', null, \{ start: found\.from, goal: found\.to, leave: leave && epochOf\(leave, now\(\)\), /);
   assert.match(code, /const from = list \? list\.from : sheetName\(\);[\s\S]*?select\('journeys', null, \{ \.\.\.ends, leave: list\?\.leave, from \}\);/);
   assert.match(code, /const \{ start, goal, from, loaded, leave \} = state\.selection;\s*stepHeld \|\|= Boolean\(loaded\);\s*select\('journeys', null, \{ start: goal, goal: start, leave, from \}\);/);
   assert.match(code, /const leave = leaveOf\(state\.selection\);\s*const url = new URL\(`\$\{here\(\)\}\$\{leave \? `\?leave=\$\{leave\}` : ''\}`, document\.baseURI\)\.href;/);
@@ -239,12 +258,15 @@ test('the time stays as the ends change or are swapped, is read from the address
 });
 
 test('Back and Forward show a list as held only where their step has its time', () => {
-  const held = (search, leave) => vm.runInNewContext(`${part('/** The time the address of the page asks for', '/** What the address of the page is to say')}${part('function heldAt(', '\n/**')}heldAt`, {
-    FIXED: false, location: { search }, readLeave, localOf, readBoard: () => null, URLSearchParams, choiceValue: (lines) => lines.join(), heldStop: () => null,
+  const held = (search, leave, clock = NOW) => vm.runInNewContext(`${part('/** The time the address of the page asks for', '/** What the address of the page is to say')}${part('function heldAt(', '\n/**')}heldAt`, {
+    FIXED: false, location: { search }, readLeave, localOf, epochOf, isOver, now: () => clock, readBoard: () => null, URLSearchParams, choiceValue: (lines) => lines.join(), heldStop: () => null,
     visited: new Map([['stop/a/to/b', { board: null, lines: [], selection: { type: 'journeys', leave } }]]),
   })('stop/a/to/b') !== null;
   assert.deepEqual([held('', null), held('?leave=2026-12-28T18:00', EVENING), held('?leave=2026-12-28T18:00', null), held('', EVENING), held('?leave=2026-12-28T18:30', EVENING)], [true, true, false, false, false]);
-  assert.match(code, /Boolean\(mine\) === Boolean\(selection\.mine\)\s*&& \(selection\.type !== 'journeys' \|\| leaveAsked\(\) === leaveOf\(selection\)\);/);
+  // (a time that has passed meanwhile is now: the step below the question where to still has it in its address)
+  assert.deepEqual([held('?leave=2026-12-28T18:00', null, EVENING + 60), held('?leave=2026-12-28T18:00', EVENING, EVENING + 60), held('?leave=2026-12-28T18:30', null, EVENING + 60)], [true, true, false]);
+  assert.match(code, /Boolean\(mine\) === Boolean\(selection\.mine\)\s*&& \(selection\.type !== 'journeys' \|\| sameLeave\(selection\)\);/);
+  assert.match(code, /if \(shownAtStep\(\) && asked !== Boolean\(history\.state\?\.where\)\) \{\s*writeLeave\(state\.selection\);/);
 });
 
 test('from where the visitor is a list for a chosen time has what one who sets off then can reach', () => {
@@ -262,6 +284,11 @@ test('an open connection has the other vehicles of its lines on the map within t
   assert.deepEqual(shown(EVENING - 3661), [['a_20261228'], '&vehicle=a_20261228']);
   assert.deepEqual(shown(EVENING - 3540), [['a_20261228', 'other'], '&vehicle=a_20261228&lines=1']);
   assert.deepEqual(shown(EVENING + 300), [['a_20261228', 'other'], '&vehicle=a_20261228&lines=1']);
+});
+
+test('a board says that the chosen time has passed as well, on the screen and to a screen reader', () => {
+  assert.match(code, /journeysBoardHead\(shown, \{ \.\.\.drawing\(\), leave: state\.selection\?\.leave, over: state\.selection\?\.over \}/);
+  assert.match(code, /\['\.ran', '\.passed', '\.farther'\]\.map\(\(line\) => panelHead\.querySelector\(line\)/);
 });
 
 test('while a list for another time is on its way, or its window is open, a screen reader hears nothing of the one before; then the first of the new one', () => {
@@ -319,6 +346,12 @@ test('the window begins with what is chosen: now, or the day and the time, with 
   const far = leaveWindow({ leave: at('2027-03-01T08:00'), until: '20261229' });
   far.openLeave();
   assert.deepEqual([far.days(), far.shows().day], [['Today', 'Tomorrow', 'Mon, Mar 1'], '2027-03-01']);
+  // (named by its date, also where the timetable ends today and it comes right after that)
+  const ends = leaveWindow({ leave: at('2027-03-01T08:00'), until: '20261228' });
+  ends.openLeave();
+  assert.deepEqual(ends.days(), ['Today', 'Mon, Mar 1']);
+  // (nothing in the box of a list that is gone, as after Back without a connection, is to be opened or changed)
+  assert.match(code, /else if \(event\.target\.closest\('\.ends'\) && state\.selection\?\.type !== 'journeys'\) return;\s*else if \(event\.target\.closest\('\.ends \.start'\)\)/);
 });
 
 test('"Leave at" begins with the next half hour, and every choice counts at once', () => {

@@ -354,6 +354,11 @@ test('the head of a board for a chosen time says when it leaves, and that it is 
   // (before the list is there: what is known; and the walk to the stop before it)
   assert.equal(textOf(journeysBoardHead({ from: { name: 'A' }, to: { name: 'B' }, home: 0 }, drawing({ leave: LEAVE }))), 'To Bfrom A · Leave at 18:00');
   assert.equal(textOf(journeysBoardHead({ ...answer([EVENING], { leave: LEAVE }), home: 9 }, drawing({ leave: LEAVE }))), 'To Erlangenfrom Nürnberg Plärrer · 9 min walk · Leave at 18:00 · by the timetable');
+  // (a time that has passed: that the connections are from now, as above the list; heard as well, see renderJourneys)
+  const passed = head([EVENING], null, { over: T('13:00') });
+  assert.equal(textOf(passed), 'To Erlangenfrom Nürnberg Plärrer · 13:00 has passed. Connections from now:');
+  assert.equal(saidOf(passed), 'from Nürnberg Plärrer, 13:00 has passed. Connections from now:');
+  assert.ok(html(passed).includes('<span class="passed">13:00 has passed. Connections from now:</span>'));
   assert.ok(html(journeysBoard(answer([EVENING], { leave: LEAVE }), drawing())).startsWith('<ul class="board-rows conns">'));
   assert.ok(!html(journeysBoard(answer([EVENING], { leave: LEAVE }), drawing())).includes('class="flag'));
   assert.equal(html(journeysBoard(answer([], { leave: LEAVE, later: null }), drawing())), '<p class="panel-empty none alone">No connections to Erlangen found for this time.</p>');
@@ -620,12 +625,12 @@ test('a connection that begins with a walk says when to set off, and in a third 
 
 test('from where the rider is a list for a chosen time has what they reach setting out then, not now (#470)', () => {
   // (3 minutes away: the U1 of 18:02 is only caught by who sets out before 18:00)
-  const both = answer([from(connection(ride('U1', 'subway', '18:02', '18:20')), 0, NEAR), from(connection(ride('U1', 'subway', '18:12', '18:30')), 0, NEAR)], { leave: LEAVE });
+  const both = answer([from(connection(ride('U1', 'subway', '18:00', '18:18')), 0, NEAR), from(connection(ride('U1', 'subway', '18:02', '18:20')), 0, NEAR), from(connection(ride('U1', 'subway', '18:12', '18:30')), 0, NEAR)], { leave: LEAVE });
   const list = fromPlace(both, HERE, SET);
   const shown = (now, seen) => connectionsShown({ ...list, seen }, now).map((one) => one.departure);
   assert.deepEqual(shown(T('13:37')), [T('18:12')]);
-  // (whatever was shown before, as from another place: until then nobody has missed anything)
-  assert.deepEqual(shown(T('13:37'), new Set(['U1-18:02 s-U1'])), [T('18:12')]);
+  // (one it has shown stays as their position trembles, by a minute or two: 17:59 for 18:00; not from another place, 17:57)
+  assert.deepEqual(shown(T('13:37'), new Set(['U1-18:00 s-U1', 'U1-18:02 s-U1'])), [T('18:02'), T('18:12')]);
   // (and once that time is there what they still reach, as ever)
   assert.deepEqual([shown(T('18:09')), shown(T('18:10'))], [[T('18:12')], []]);
   assert.ok(!html(journeyLists(list, drawing())).includes('18:02'));
