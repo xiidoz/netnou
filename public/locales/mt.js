@@ -431,6 +431,7 @@ export const formats = {
   weekdays: ['Il-Ħadd', 'It-Tnejn', 'It-Tlieta', 'L-Erbgħa', 'Il-Ħamis', 'Il-Ġimgħa', 'Is-Sibt'],
   days: ['Ħad', 'Tne', 'Tli', 'Erb', 'Ħam', 'Ġim', 'Sib'],
   months: ['Jannar', 'Frar', 'Marzu', 'April', 'Mejju', 'Ġunju', 'Lulju', 'Awwissu', 'Settembru', 'Ottubru', 'Novembru', 'Diċembru'],
+  shortMonths: ['Jan', 'Fra', 'Mar', 'Apr', 'Mej', 'Ġun', 'Lul', 'Aww', 'Set', 'Ott', 'Nov', 'Diċ'],
   list: [' u ', ', u '],
   number: { group: ',', decimal: '.', from: 4, minus: '-' },
   names: { af: 'Afrikans', id: 'Indoneżjan', bs: 'Bożnijaku', ca: 'Katalan', cs: 'Ċek', da: 'Daniż', de: 'Ġermaniż', et: 'Estonjan', en: 'Ingliż', es: 'Spanjol', fil: 'Filippin', fr: 'Franċiż', ga: 'Irlandiż', ha: 'Hausa', hr: 'Kroat', is: 'Iżlandiż', it: 'Taljan', sw: 'Swahili', ku: 'Kurd', lv: 'Latvjan', lt: 'Litwan', hu: 'Ungeriż', mt: 'Malti', nl: 'Olandiż', nb: 'Bokmal Norveġiż', pl: 'Pollakk', pt: 'Portugiż', ro: 'Rumen', sq: 'Albaniż', sk: 'Slovakk', sl: 'Sloven', fi: 'Finlandiż', sv: 'Żvediż', vi: 'Vjetnamiż', tr: 'Tork', el: 'Grieg', be: 'Belarussu', bg: 'Bulgaru', mk: 'Maċedonjan', ru: 'Russu', sr: 'Serb', uk: 'Ukren', he: 'Ebrajk', ur: 'Urdu', ar: 'Għarbi', fa: 'Persjan', mr: 'Marathi', hi: 'Hindi', bn: 'Bengali', ta: 'Tamil', te: 'Telugu', ko: 'Korean', zh: 'Ċiniż', ja: 'Ġappuniż' },

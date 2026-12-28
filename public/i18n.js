@@ -189,9 +189,12 @@ let timeFormat;
 let dayFormat;
 let hourFormat;
 let weekdayFormat;
+let weekdayLetterFormat;
 let fullWeekdayFormat;
 let dateFormat;
 let dayDateFormat;
+let wholeDateFormat;
+let monthFormat;
 let partsFormat;
 let listFormat;
 // What the language's file brings for a browser without formats of that language (see formatsFrom), or null.
@@ -229,8 +232,10 @@ export function formatsFrom(data, zone) {
     weekday: { format: (ms) => data.days[dayOfWeek(at(ms))] },
     fullWeekday: { format: (ms) => data.weekdays[dayOfWeek(at(ms))] },
     date: { format: (ms) => dayAndMonth(at(ms)) },
-    // (the file has no short months)
+    // (the file has no pattern of a date with a weekday: simply one after the other)
     dayDate: { format: (ms) => `${data.days[dayOfWeek(at(ms))]} ${dayAndMonth(at(ms))}` },
+    wholeDate: { format: (ms) => `${data.weekdays[dayOfWeek(at(ms))]}, ${dayAndMonth(at(ms))}` },
+    month: { format: (ms) => data.shortMonths[at(ms).month - 1] },
     list: {
       format(items) {
         const words = [...items];
@@ -267,10 +272,13 @@ function setFormats() {
   dayFormat = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone });
   hourFormat = own?.hour ?? new Intl.DateTimeFormat(digits, { hour: 'numeric', timeZone });
   weekdayFormat = own?.weekday ?? new Intl.DateTimeFormat(digits, { weekday: 'short', timeZone });
+  weekdayLetterFormat = own?.weekday ?? new Intl.DateTimeFormat(digits, { weekday: 'narrow', timeZone });
   fullWeekdayFormat = own?.fullWeekday ?? new Intl.DateTimeFormat(digits, { weekday: 'long', timeZone });
   // (the day and the month in words, as the server writes a line's dates; the order of the visitor's region, as the time)
   dateFormat = own?.date ?? new Intl.DateTimeFormat(digits, { day: 'numeric', month: 'long', timeZone });
   dayDateFormat = own?.dayDate ?? new Intl.DateTimeFormat(digits, { weekday: 'short', day: 'numeric', month: 'short', timeZone });
+  wholeDateFormat = own?.wholeDate ?? new Intl.DateTimeFormat(digits, { weekday: 'long', day: 'numeric', month: 'long', timeZone });
+  monthFormat = own?.month ?? new Intl.DateTimeFormat(digits, { month: 'short', timeZone });
   partsFormat = new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
   listFormat = own?.list ?? new Intl.ListFormat(locale, { type: 'conjunction' });
 }
@@ -453,8 +461,8 @@ export const dayOf = (epoch) => dayFormat.format(epoch * 1000);
 /** The hour of a point in time given in epoch seconds, as a clock says a whole hour: "19 Uhr", "7 PM" (hoursText in panel.js). */
 export const formatHour = (epoch) => hourFormat.format(epoch * 1000);
 
-/** The day of the week of a point in time given in epoch seconds, short: "Mo", "Mon". */
-export const formatWeekday = (epoch) => weekdayFormat.format(epoch * 1000);
+/** The day of the week of a point in time given in epoch seconds, short: "Mo", "Mon"; or by its letter alone, "M", for a narrow column. */
+export const formatWeekday = (epoch, letter = false) => (letter ? weekdayLetterFormat : weekdayFormat).format(epoch * 1000);
 
 /**
  * The start of a service day where the area is, as the timetable counts its
@@ -533,6 +541,27 @@ export function formatDayNear(epoch, now) {
   const days = daysBetween(now, epoch);
   if (days === 0) return null;
   return days === 1 ? t('departures.tomorrow') : dayDateFormat.format(epoch * 1000);
+}
+
+/** The date of a moment in full, as a screen reader says a day in a calendar: "Samstag, 2. Januar". */
+export const formatWholeDate = (epoch) => wholeDateFormat.format(epoch * 1000);
+
+/** The month of a moment, short: "Dez", "Jan". */
+export const formatMonth = (epoch) => monthFormat.format(epoch * 1000);
+
+/**
+ * The day a week begins with where the visitor's language is at home, 1
+ * (Monday) to 7 (Sunday): Monday where the browser does not know, and for
+ * English of no country, which many have chosen who are at home in another
+ * language.
+ */
+export function weekStart(tag = locale) {
+  try {
+    const home = new Intl.Locale(tag);
+    return (home.language === 'en' && !home.region ? null : (home.getWeekInfo?.() ?? home.weekInfo))?.firstDay ?? 1;
+  } catch {
+    return 1; // not a language tag Intl knows
+  }
 }
 
 /** Words as a list: "a, b und c". */

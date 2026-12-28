@@ -432,6 +432,7 @@ export const formats = {
   weekdays: ['e diel', 'e hënë', 'e martë', 'e mërkurë', 'e enjte', 'e premte', 'e shtunë'],
   days: ['die', 'hën', 'mar', 'mër', 'enj', 'pre', 'sht'],
   months: ['janar', 'shkurt', 'mars', 'prill', 'maj', 'qershor', 'korrik', 'gusht', 'shtator', 'tetor', 'nëntor', 'dhjetor'],
+  shortMonths: ['jan', 'shk', 'mar', 'pri', 'maj', 'qer', 'korr', 'gush', 'sht', 'tet', 'nën', 'dhj'],
   list: [' dhe ', ' dhe '],
   number: { group: '\u00a0', decimal: ',', from: 5, minus: '-' },
   names: { af: 'afrikanisht', id: 'indonezisht', bs: 'boshnjakisht', ca: 'katalonisht', cs: 'çekisht', da: 'danisht', de: 'gjermanisht', et: 'estonisht', en: 'anglisht', es: 'spanjisht', fil: 'filipinisht', fr: 'frëngjisht', ga: 'irlandisht', ha: 'hausisht', hr: 'kroatisht', is: 'islandisht', it: 'italisht', sw: 'suahilisht', ku: 'kurdisht', lv: 'letonisht', lt: 'lituanisht', hu: 'hungarisht', mt: 'maltisht', nl: 'holandisht', nb: 'norvegjishte letrare', pl: 'polonisht', pt: 'portugalisht', ro: 'rumanisht', sq: 'shqip', sk: 'sllovakisht', sl: 'sllovenisht', fi: 'finlandisht', sv: 'suedisht', vi: 'vietnamisht', tr: 'turqisht', el: 'greqisht', be: 'bjellorusisht', bg: 'bullgarisht', mk: 'maqedonisht', ru: 'rusisht', sr: 'serbisht', uk: 'ukrainisht', he: 'hebraisht', ur: 'urduisht', ar: 'arabisht', fa: 'persisht', mr: 'maratisht', hi: 'indisht', bn: 'bengalisht', ta: 'tamilisht', te: 'teluguisht', ko: 'koreanisht', zh: 'kinezisht', ja: 'japonisht' },

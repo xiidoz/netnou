@@ -431,6 +431,7 @@ export const formats = {
   weekdays: ['Lahadi', 'Litinin', 'Talata', 'Laraba', 'Alhamis', 'Jummaʼa', 'Asabar'],
   days: ['Lah', 'Lit', 'Tal', 'Lar', 'Alh', 'Jum', 'Asa'],
   months: ['Janairu', 'Faburairu', 'Maris', 'Afirilu', 'Mayu', 'Yuni', 'Yuli', 'Agusta', 'Satumba', 'Oktoba', 'Nuwamba', 'Disamba'],
+  shortMonths: ['Jan', 'Fab', 'Mar', 'Afi', 'May', 'Yun', 'Yul', 'Agu', 'Sat', 'Okt', 'Nuw', 'Dis'],
   list: [' da ', ', da '],
   number: { group: ',', decimal: '.', from: 4, minus: '-' },
   names: { af: 'Afrikaans', id: 'Harshen Indunusiya', bs: 'Bosniyanci', ca: 'Kataloniyanci', cs: 'Cek', da: 'Danish', de: 'Jamusanci', et: 'Istoniyanci', en: 'Turanci', es: 'Sifaniyanci', fil: 'Dan Filifin', fr: 'Faransanci', ga: 'Dan Irish', ha: 'Hausa', hr: 'Kuroshiyan', is: 'Yaren mutanen Iceland', it: 'Italiyanci', sw: 'Harshen Suwahili', ku: 'Kurdanci', lv: 'Latbiyanci', lt: 'Lituweniyanci', hu: 'Harshen Hungari', mt: 'Harshen Maltis', nl: 'Holanci', nb: 'Norwegian Bokmål', pl: 'Harshen Polan', pt: 'Harshen Potugis', ro: 'Romaniyanci', sq: 'Albaniyanci', sk: 'Basulke', sl: 'Basulabe', fi: 'Yaren mutanen Finland', sv: 'Harshen Suwedan', vi: 'Harshen Biyetinam', tr: 'Harshen Turkiyya', el: 'Girkanci', be: 'Belarusanci', bg: 'Bulgariyanci', mk: 'Dan Masedoniya', ru: 'Rashanci', sr: 'Sabiyan', uk: 'Harshen Yukuren', he: 'Ibrananci', ur: 'Urdanci', ar: 'Larabci', fa: 'Farisanci', mr: 'Maratinci', hi: 'Harshen Hindi', bn: 'Bengali', ta: 'Tamil', te: 'Telugu', ko: 'Harshen Koriya', zh: 'Harshen Sinanci', ja: 'Japananci' },

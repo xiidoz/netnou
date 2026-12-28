@@ -343,6 +343,7 @@ test('a language a browser has no formats for brings them in its file, and they 
       weekday: new Intl.DateTimeFormat(code, { weekday: 'short', timeZone }),
       fullWeekday: new Intl.DateTimeFormat(code, { weekday: 'long', timeZone }),
       date: new Intl.DateTimeFormat(code, { day: 'numeric', month: 'long', timeZone }),
+      month: new Intl.DateTimeFormat(code, { month: 'short', timeZone }),
     };
     for (const [kind, format] of Object.entries(intl)) for (const ms of moments) assert.equal(own[kind].format(ms), format.format(ms), `${code} ${kind} ${new Date(ms).toISOString()}`);
     const number = new Intl.NumberFormat(code);

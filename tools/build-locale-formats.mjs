@@ -50,6 +50,7 @@ function formatsOf(code) {
     weekdays: days('long'),
     days: days('short'),
     months: Array.from({ length: 12 }, (_, month) => part(date.formatToParts(at(12, 23, month)), 'month')),
+    shortMonths: Array.from({ length: 12 }, (_, month) => new Intl.DateTimeFormat(code, { month: 'short', ...zone }).format(at(12, 23, month))),
     list: [between(['A', 'B'])[0], between(['A', 'B', 'C']).at(-1)],
     number: { group: part(big, 'group'), decimal: part(big, 'decimal'), from: part(number.formatToParts(1234), 'group') ? 4 : 5, minus: part(number.formatToParts(-5), 'minusSign') },
     names: Object.fromEntries(LANGUAGES.map(([other]) => [other, names.of(other)]).filter(([, name]) => name)),

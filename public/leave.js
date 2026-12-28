@@ -8,8 +8,10 @@
 
 import { dayOf, epochOf, localOf } from './i18n.js';
 
-// How many days after today can be chosen: further ahead a timetable changes too much to plan by it.
-const DAYS_AHEAD = 28;
+// How many days after today can be chosen at the most: the server answers up to a year ahead (SINCE_MAX_S in server/index.js).
+const DAYS_AHEAD = 365;
+// And where nothing says how far the timetable goes: as far as most do.
+const DAYS_UNKNOWN = 28;
 
 const minuteOf = (epoch) => Math.floor(epoch / 60);
 
@@ -58,10 +60,44 @@ export function leaveOn(day, time, now) {
 
 /**
  * The days to choose from, YYYY-MM-DD: today, and those after it as far as
- * the timetable goes, DAYS_AHEAD at the most.
+ * the timetable goes.
  * @param until the last day of the timetable, yyyymmdd as api/status has it; null where that is not known
  */
 export function leaveDays(now, until) {
   const today = dayOf(now);
-  return Array.from({ length: DAYS_AHEAD + 1 }, (_, k) => dayAfter(today, k)).filter((day, k) => k === 0 || !until || day.replaceAll('-', '') <= until);
+  return Array.from({ length: (until ? DAYS_AHEAD : DAYS_UNKNOWN) + 1 }, (_, k) => dayAfter(today, k)).filter((day, k) => k === 0 || !until || day.replaceAll('-', '') <= until);
+}
+
+/** How many days a day is after the first of its week, by the day weeks begin with: 1 (Monday) to 7 (Sunday). */
+const intoWeek = (day, first) => (new Date(`${day}T00:00:00Z`).getUTCDay() - first + 7) % 7;
+
+/**
+ * The calendar of these days: whole weeks, one after the other across the
+ * months, from that of the first to that of the last, seven days each. The
+ * days around them, which fill the first and the last week, are `off`.
+ * @param first the day weeks begin with, 1 (Monday) to 7 (Sunday)
+ */
+export function leaveWeeks(days, first) {
+  const begin = dayAfter(days[0], -intoWeek(days[0], first));
+  const weeks = Math.ceil((days.length + intoWeek(days[0], first)) / 7);
+  return Array.from({ length: weeks }, (_, week) => Array.from({ length: 7 }, (__, k) => dayAfter(begin, week * 7 + k)).map((day) => ({ day, off: day < days[0] || day > days.at(-1) })));
+}
+
+/**
+ * The day a key goes to from one in the calendar: the arrows by a day and by
+ * a week, Page Up and Down by four weeks, Home and End to the ends of the
+ * week. Where there is no such day, an arrow stays, and the others go as far
+ * as there are days.
+ * @param days those to choose from (leaveDays)
+ * @param rtl whether the calendar runs from right to left
+ * @returns null for any other key
+ */
+export function dayTowards(day, key, days, first, rtl) {
+  const ahead = rtl ? -1 : 1;
+  const by = { ArrowRight: ahead, ArrowLeft: -ahead, ArrowDown: 7, ArrowUp: -7 }[key];
+  if (by) return days.includes(dayAfter(day, by)) ? dayAfter(day, by) : day;
+  const far = { PageDown: 28, PageUp: -28, Home: -intoWeek(day, first), End: 6 - intoWeek(day, first) }[key];
+  if (far === undefined) return null;
+  const to = dayAfter(day, far);
+  return to < days[0] ? days[0] : to > days.at(-1) ? days.at(-1) : to;
 }

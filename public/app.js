@@ -9,12 +9,12 @@
 // lines, stops and operators, and the notes of the feed.
 
 import { parseAddress, placeAsked, stopPathAt, wordsOf } from './address.js';
-import { APP_NAME, browserLanguage, chooseLanguage, commaOf, dayOf, dayStartOf, epochOf, formatDayAhead, formatDayNear, formatHour, formatList, formatNumber, formatTime, formatWeekday, formatWhen, formatKm, fromAddress, isolatedEach, keepLanguage, LANGUAGES, languageToOffer, loadLanguage, localOf, pageTexts, primaryCode, READMES, rightToLeft, sentInAnother, setTimeZone, storageWorks, storedLanguage, t, textDirection, textsOf, towards, translatePage, withoutIsolates, withPlainMarks } from './i18n.js';
+import { APP_NAME, browserLanguage, chooseLanguage, commaOf, dayOf, dayStartOf, epochOf, formatDayAhead, formatDayNear, formatHour, formatKm, formatList, formatMonth, formatNumber, formatTime, formatWeekday, formatWhen, formatWholeDate, fromAddress, isolatedEach, keepLanguage, LANGUAGES, languageToOffer, loadLanguage, localOf, pageTexts, primaryCode, READMES, rightToLeft, sentInAnother, setTimeZone, storageWorks, storedLanguage, t, textDirection, textsOf, towards, translatePage, weekStart, withoutIsolates, withPlainMarks } from './i18n.js';
 import { languageFound, languageOrder, nameAlone, nameIn, secondName } from './languages.js';
 import { FAVOURITE_NAME_ZOOM, HEART_MIDDLE, NAME_HEIGHT, PLACES_ZOOM, RAIL_MODES, heartMark, joiningLines, mergePlaces, namePrecedence, namedAt, placeNames, stopMark, townToShow, townsAlong, withoutStyleStops } from './stops.js';
 import { favouritesFrom, isFavourite, lineFavourite, metres, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from './favourites.js';
 import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choice.js';
-import { firstLeave, isOver, leaveAt, leaveDays, leaveOn, readLeave } from './leave.js';
+import { dayTowards, firstLeave, isOver, leaveAt, leaveDays, leaveOn, leaveWeeks, readLeave } from './leave.js';
 import { HELD, heldArea, heldDetails, heldLast, heldPaths, holdArea, holdDetails, holdLast } from './held.js';
 import { appendConnections, busyText, comingRides, estimated, connectionArrives, connectionHead, connectionInShort, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, connectionTitle as connectionTitleOf, connectionWay, fromHome, fromPlace, givenLive, homeStart, outOfReach, ridesAsked, startFrom, tripsAsked, underWay, VAGUE_M, walksAsked, waysShown, wholeList, wholeWay, journeyLists, journeysBoard, journeysBoardHead, journeysHead, mergeConnections, renewConnections, whereBand, whereKeys, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, reachOf, WALK, walkOf, WALKS, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, LIVE_MAX_AGE_S, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, badgeText, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, firstUp, leftFrom, lineLeftFrom, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, pointsOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
 import { BOARD_MAX, BOARD_SHARE, BOARD_STOPS, boardBlocks, boardQuery, boardShare, canBeBoard, displayQuery, ledBy, queryOf, readBoard, readDisplay, readStops } from './display.js';
@@ -10362,7 +10362,7 @@ function setLeave(leave) {
 // The window in which it is chosen: a dialog as that of the lines of a stop.
 // Every choice in it counts at once, and the list behind it follows.
 const leaveDialog = $('leave');
-const [leaveNow, leaveLater, leaveFields, leaveDay, leaveTime, leaveShow] = ['leave-now', 'leave-later', 'leave-fields', 'leave-day', 'leave-time', 'leave-show'].map($);
+const [leaveNow, leaveLater, leaveFields, leaveDay, leaveDayText, calendar, leaveTime, leaveShow] = ['leave-now', 'leave-later', 'leave-fields', 'leave-day', 'leave-day-text', 'leave-days', 'leave-time', 'leave-show'].map($);
 // The day that is meant for the time in the field: a time that is over today
 // is tomorrow's (leaveAt), but one typed digit by digit is so only on the way,
 // 01:00 before it is 19:00.
@@ -10371,6 +10371,7 @@ let leaveDayMeant = null;
 closesByClick(leaveDialog, $('leave-close'));
 leaveDialog.addEventListener('close', () => {
   const { selection } = state;
+  unfoldCalendar(false);
   if (selection?.type === 'journeys' && !selection.left) {
     askNow();
     // (a screen reader hears the list now, where it has come: renderJourneys)
@@ -10400,14 +10401,52 @@ function renderLeave() {
   leaveFields.hidden = leave === null;
   leaveShow.hidden = leave === null;
   if (leave === null) return;
-  const [day, time] = localOf(leave).split('T');
-  const days = leaveDays(now(), state.validUntil);
-  // (one of an address, further off than those to choose from)
-  if (!days.includes(day)) days.push(day);
-  leaveDay.replaceChildren(...days.map((value) => el('option', { value, text: firstUp(formatDayNear(epochOf(`${value}T12:00`), now()) ?? t('facts.todayMark'), language) })));
-  leaveDay.value = day;
+  const time = localOf(leave).slice(-5);
+  leaveDayText.textContent = firstUp(formatDayNear(leave, now()) ?? t('facts.todayMark'), language);
+  if (!calendar.hidden) renderCalendar();
   // (left alone while it is typed into: the same time put in anew would begin its digits again)
   if (leaveTime.value !== time) leaveTime.value = time;
+}
+
+// The calendar the day is chosen in, folded out under its field: every day of
+// the timetable from today on, week after week, so that there are no months to
+// turn over. Where there are more weeks than have room they scroll.
+const WEEKS_SHOWN = 6;
+let calendarDays = [];
+
+/** Folds the calendar out, or away. */
+function unfoldCalendar(shown) {
+  calendar.hidden = !shown;
+  leaveDay.setAttribute('aria-expanded', String(shown));
+}
+
+/** Fills the calendar, with the day that is set chosen in it. */
+function renderCalendar() {
+  const chosen = dayOf(state.selection.leave);
+  const today = dayOf(now());
+  calendarDays = leaveDays(now(), state.validUntil);
+  // (the one the keyboard begins at: the last where an address asks for one beyond the timetable, the first where the window was left open over midnight)
+  const held = calendarDays.findLast((day) => day <= chosen) ?? calendarDays[0];
+  const weeks = leaveWeeks(calendarDays, weekStart());
+  const noon = (day) => epochOf(`${day}T12:00`);
+  const cell = ({ day, off }) => {
+    const number = el('span', { text: String(Number(day.slice(-2))) });
+    // (those that only fill the first and the last week)
+    if (off) return el('button', { type: 'button', role: 'gridcell', disabled: '' }, [el('span', { class: 'mark' }, [number])]);
+    const begins = day === calendarDays[0] || day.endsWith('-01');
+    return el('button', {
+      type: 'button', role: 'gridcell', tabindex: day === held ? '0' : '-1', 'aria-selected': String(day === chosen), 'aria-label': formatWholeDate(noon(day)), ...(day === today ? { 'aria-current': 'date' } : {}), data: { day },
+    }, [el('span', { class: 'mark' }, begins ? [number, el('span', { class: 'month', text: formatMonth(noon(day)).replace(/\.$/, '') })] : [number])]);
+  };
+  // (not for a screen reader, which hears the weekday with every day)
+  const weekdays = (letters) => weeks[0].map(({ day }) => el('span', { text: formatWeekday(noon(day), letters) }));
+  const names = el('div', { class: 'names', 'aria-hidden': 'true' }, weekdays(false));
+  calendar.replaceChildren(
+    names,
+    el('div', { class: `weeks${weeks.length > WEEKS_SHOWN ? ' more' : ''}`, role: 'rowgroup' }, weeks.map((week) => el('div', { role: 'row' }, week.map(cell)))),
+  );
+  // (some languages have whole words for the short names, wider than a column on a narrow phone)
+  if ([...names.children].some((name) => name.scrollWidth > name.clientWidth)) names.replaceChildren(...weekdays(true));
 }
 
 /** Another time chosen in the window. */
@@ -10425,9 +10464,40 @@ leaveLater.addEventListener('click', () => {
   leaveDayMeant = dayOf(now());
   chooseLeave(firstLeave(now()));
 });
-leaveDay.addEventListener('change', () => {
-  leaveDayMeant = leaveDay.value;
-  chooseLeave(leaveOn(leaveDay.value, localOf(state.selection.leave).slice(-5), now()));
+leaveDay.addEventListener('click', () => {
+  unfoldCalendar(calendar.hidden);
+  if (calendar.hidden) return;
+  renderCalendar();
+  calendar.querySelector('[tabindex="0"]').focus();
+  // (on a low screen the window scrolls: all of the calendar, not that day alone)
+  calendar.scrollIntoView({ block: 'nearest' });
+});
+calendar.addEventListener('click', (event) => {
+  const day = event.target.closest('[data-day]')?.dataset.day;
+  if (!day) return;
+  leaveDayMeant = day;
+  unfoldCalendar(false);
+  chooseLeave(leaveOn(day, localOf(state.selection.leave).slice(-5), now()));
+  leaveDay.focus();
+});
+calendar.addEventListener('keydown', (event) => {
+  const from = event.target.closest('[data-day]');
+  if (!from || event.altKey || event.ctrlKey || event.metaKey) return;
+  const day = dayTowards(from.dataset.day, event.key, calendarDays, weekStart(), rightToLeft());
+  if (day === null) return;
+  event.preventDefault();
+  // (one of them is in the order of Tab: that where the keyboard is)
+  calendar.querySelector('[tabindex="0"]').setAttribute('tabindex', '-1');
+  const to = calendar.querySelector(`[data-day="${day}"]`);
+  to.setAttribute('tabindex', '0');
+  to.focus();
+});
+// (Escape, and Back on an Android phone, shut what was opened last: the calendar before the window)
+leaveDialog.addEventListener('cancel', (event) => {
+  if (calendar.hidden) return;
+  event.preventDefault();
+  unfoldCalendar(false);
+  leaveDay.focus();
 });
 leaveTime.addEventListener('input', () => {
   // (a field that is emptied, or not whole yet, is no time: what was set stays)
