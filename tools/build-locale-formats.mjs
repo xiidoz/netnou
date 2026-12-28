@@ -16,8 +16,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LANGUAGES } from '../public/i18n.js';
 
-// (the languages of the page for which Intl.DateTimeFormat.supportedLocalesOf answers nothing in Chrome)
-const WITHOUT_FORMATS = ['be', 'ga', 'ha', 'is', 'ku', 'mk', 'mt', 'sq'];
+// (the languages of the page for which Intl.DateTimeFormat.supportedLocalesOf answers nothing in Chrome, and Bosnian, which it says it has: its months are "M01" there)
+const WITHOUT_FORMATS = ['be', 'bs', 'ga', 'ha', 'is', 'ku', 'mk', 'mt', 'sq'];
 const LOCALES = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'locales');
 
 const at = (hour, day = 23, month = 10) => Date.UTC(2026, month, day, hour, 36);

@@ -425,3 +425,19 @@ export default {
   'address.kind.cable': 'žičara i monorail',
   'address.kind.other': 'linija',
 };
+
+// What a browser without formats of this language needs (see tools/build-locale-formats.mjs, which writes this).
+export const formats = {
+  time: '{HH}:{mm}',
+  hour: '{HH}',
+  date: '{d}. {month}',
+  weekdays: ['nedjelja', 'ponedjeljak', 'utorak', 'srijeda', 'četvrtak', 'petak', 'subota'],
+  days: ['ned', 'pon', 'uto', 'sri', 'čet', 'pet', 'sub'],
+  months: ['januar', 'februar', 'mart', 'april', 'maj', 'juni', 'juli', 'august', 'septembar', 'oktobar', 'novembar', 'decembar'],
+  shortMonths: ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'],
+  monthYear: '{month} {y}.',
+  monthsAlone: ['januar', 'februar', 'mart', 'april', 'maj', 'juni', 'juli', 'august', 'septembar', 'oktobar', 'novembar', 'decembar'],
+  list: [' i ', ' i '],
+  number: { group: '.', decimal: ',', from: 4, minus: '-' },
+  names: { af: 'afrikans', id: 'indonezijski', bs: 'bosanski', ca: 'katalonski', cs: 'češki', da: 'danski', de: 'njemački', et: 'estonski', en: 'engleski', es: 'španski', fil: 'filipino', fr: 'francuski', ga: 'irski', ha: 'hausa', hr: 'hrvatski', is: 'islandski', it: 'italijanski', sw: 'svahili', ku: 'kurdski', lv: 'latvijski', lt: 'litvanski', hu: 'mađarski', mt: 'malteški', nl: 'nizozemski', nb: 'norveški (Bokmal)', pl: 'poljski', pt: 'portugalski', ro: 'rumunski', sq: 'albanski', sk: 'slovački', sl: 'slovenski', fi: 'finski', sv: 'švedski', vi: 'vijetnamski', tr: 'turski', el: 'grčki', be: 'bjeloruski', bg: 'bugarski', mk: 'makedonski', ru: 'ruski', sr: 'srpski', uk: 'ukrajinski', he: 'hebrejski', ur: 'urdu', ar: 'arapski', fa: 'perzijski', mr: 'marati', hi: 'hindi', bn: 'bengalski', ta: 'tamilski', te: 'telugu', ko: 'korejski', zh: 'kineski', ja: 'japanski' },
+};

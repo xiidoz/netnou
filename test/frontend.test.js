@@ -325,7 +325,7 @@ const localeSource = (code) => fs.readFileSync(new URL(`locales/${code}.js`, pub
 // Chrome has these languages' texts but no formats of them: Intl there would
 // write their times, days and lists in another language. Node has them all,
 // so what their files bring is held against it here.
-const WITHOUT_FORMATS = ['be', 'ga', 'ha', 'is', 'ku', 'mk', 'mt', 'sq'].filter((code) => LANGUAGES.some(([own]) => own === code));
+const WITHOUT_FORMATS = ['be', 'bs', 'ga', 'ha', 'is', 'ku', 'mk', 'mt', 'sq'].filter((code) => LANGUAGES.some(([own]) => own === code));
 
 test('a language a browser has no formats for brings them in its file, and they say what Intl says', async () => {
   const timeZone = 'Europe/Berlin';
@@ -396,6 +396,33 @@ test('where the browser lacks a language, the page writes its times and names fr
   } finally {
     Intl.DateTimeFormat.supportedLocalesOf = times;
     Intl.DisplayNames.supportedLocalesOf = names;
+    await loadLanguage('en', ['en'], null, null);
+  }
+});
+
+test('where the browser says it has a language and has only formats of none, they come from the language\'s file as well', async () => {
+  // (as Chrome with Bosnian: months as "M01", numbers as in English, and no names of languages)
+  const { DateTimeFormat, DisplayNames, NumberFormat } = Intl;
+  const bosnian = (tags) => [tags].flat()[0]?.startsWith('bs');
+  Intl.DateTimeFormat = class extends DateTimeFormat {
+    #bare;
+    constructor(tags, options) { super(tags, options); this.#bare = bosnian(tags) && Boolean(options?.month); }
+    get format() { return (time) => (this.#bare ? `M${String(new Date(time).getUTCMonth() + 1).padStart(2, '0')}` : super.format(time)); }
+  };
+  Intl.DisplayNames = class extends DisplayNames {
+    #bare;
+    constructor(tags, options) { super(tags, options); this.#bare = bosnian(tags); }
+    of(code) { return this.#bare ? undefined : super.of(code); }
+  };
+  Intl.NumberFormat = class extends NumberFormat { constructor(tags, options) { super(bosnian(tags) ? 'en' : tags, options); } };
+  try {
+    await loadLanguage('bs', ['bs-BA'], null, null);
+    setTimeZone('Europe/Berlin');
+    const january = Date.UTC(2027, 0, 25, 16, 5) / 1000;
+    assert.deepEqual([formatDayAhead(january, january - 20 * 86400), formatTime(january), formatNumber(12345.5), formatKm(1834)], ['25. januar', '17:05', '12.345,5', '1,8 km']);
+    assert.equal(nameIn('de', 'bs'), 'njemački');
+  } finally {
+    Object.assign(Intl, { DateTimeFormat, DisplayNames, NumberFormat });
     await loadLanguage('en', ['en'], null, null);
   }
 });

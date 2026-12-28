@@ -199,8 +199,9 @@ let monthNameFormat;
 let monthYearFormat;
 let partsFormat;
 let listFormat;
-// What the language's file brings for a browser without formats of that language (see formatsFrom), or null.
+// What the language's file brings for a browser without formats of that language (see formatsFrom), or null; and whether this is one.
 let ownFormats = null;
+let ownInUse = false;
 // The names of the languages in those of such languages as have been loaded (see languageNames).
 const namesIn = new Map();
 
@@ -267,9 +268,17 @@ export function plainLocale(tag) {
   }
 }
 
+/**
+ * Whether the browser has no formats of a language: it says so or, as Chrome
+ * with Bosnian, it says that it has them, and they are those of no language
+ * at all, with months such as "M01".
+ */
+const lacksFormats = (tag) => !Intl.DateTimeFormat.supportedLocalesOf([tag]).length || /^M\d/.test(new Intl.DateTimeFormat(tag, { month: 'long' }).format(0));
+
 function setFormats() {
   const digits = plainLocale(locale);
-  const own = ownFormats && !Intl.DateTimeFormat.supportedLocalesOf([locale]).length ? formatsFrom(ownFormats, timeZone) : null;
+  ownInUse = Boolean(ownFormats) && lacksFormats(locale);
+  const own = ownInUse ? formatsFrom(ownFormats, timeZone) : null;
   numberFormat = own?.number ?? new Intl.NumberFormat(digits);
   pluralRules = new Intl.PluralRules(locale);
   timeFormat = own?.time ?? new Intl.DateTimeFormat(digits, { timeStyle: 'short', timeZone });
@@ -460,7 +469,7 @@ export const formatNumber = (value) => numberFormat.format(value);
 export function formatKm(metres) {
   const km = metres / 1000;
   const value = Math.round(km * 10) / 10 < 10 ? Math.round(km * 10) / 10 : Math.round(km);
-  if (ownFormats && !Intl.DateTimeFormat.supportedLocalesOf([locale]).length) return `${formatNumber(value)} ${/\p{Script=Cyrillic}$/u.test(t('walk.metres')) ? 'км' : 'km'}`;
+  if (ownInUse) return `${formatNumber(value)} ${/\p{Script=Cyrillic}$/u.test(t('walk.metres')) ? 'км' : 'km'}`;
   return new Intl.NumberFormat(plainLocale(locale), { style: 'unit', unit: 'kilometer' }).format(value);
 }
 
