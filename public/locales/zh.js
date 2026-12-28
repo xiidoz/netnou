@@ -374,6 +374,7 @@ export default {
   'leave.lastKind': '末班路线',
   'leave.day': '日期',
   'leave.time': '时间',
+  'leave.type': '输入时间',
   'leave.show': '显示路线',
   'leave.until': '时刻表目前到{day}为止。',
   'leave.dayOver': '这一天已经过去。',

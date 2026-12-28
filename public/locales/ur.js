@@ -374,6 +374,7 @@ export default {
   'leave.lastKind': 'آخری راستہ',
   'leave.day': 'دن',
   'leave.time': 'وقت',
+  'leave.type': 'وقت ٹائپ کریں',
   'leave.show': 'راستے دکھائیں',
   'leave.until': 'ٹائم ٹیبل فی الحال {day} تک ہے۔',
   'leave.dayOver': 'یہ دن گزر چکا ہے۔',

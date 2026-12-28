@@ -374,6 +374,7 @@ export default {
   'leave.lastKind': 'শেষ যাত্রা',
   'leave.day': 'দিন',
   'leave.time': 'সময়',
+  'leave.type': 'সময় লিখুন',
   'leave.show': 'যাত্রা দেখান',
   'leave.until': 'সময়সূচি এখন {day} পর্যন্ত আছে।',
   'leave.dayOver': 'এই দিনটি পেরিয়ে গেছে।',

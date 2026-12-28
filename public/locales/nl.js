@@ -373,6 +373,7 @@ export default {
   'leave.lastKind': 'Laatste verbinding',
   'leave.day': 'Dag',
   'leave.time': 'Tijd',
+  'leave.type': 'Tijd typen',
   'leave.show': 'Verbindingen tonen',
   'leave.until': 'De dienstregeling loopt nu tot en met {day}.',
   'leave.dayOver': 'Deze dag is voorbij.',

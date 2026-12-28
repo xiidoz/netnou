@@ -373,6 +373,7 @@ export default {
   'leave.lastKind': 'Turas deireanach',
   'leave.day': 'Lá',
   'leave.time': 'Am',
+  'leave.type': 'Clóscríobh an t-am',
   'leave.show': 'Taispeáin turais',
   'leave.until': 'Téann an t-amchlár go dtí {day} faoi láthair.',
   'leave.dayOver': 'Tá an lá seo thart.',

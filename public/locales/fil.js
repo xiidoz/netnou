@@ -374,6 +374,7 @@ export default {
   'leave.lastKind': 'Huling biyahe',
   'leave.day': 'Araw',
   'leave.time': 'Oras',
+  'leave.type': 'I-type ang oras',
   'leave.show': 'Ipakita ang mga biyahe',
   'leave.until': 'Hanggang {day} ang iskedyul sa ngayon.',
   'leave.dayOver': 'Lumipas na ang araw na ito.',

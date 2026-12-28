@@ -374,6 +374,7 @@ export default {
   'leave.lastKind': 'Τελευταίο δρομολόγιο',
   'leave.day': 'Ημέρα',
   'leave.time': 'Ώρα',
+  'leave.type': 'Πληκτρολόγηση ώρας',
   'leave.show': 'Εμφάνιση δρομολογίων',
   'leave.until': 'Το ωράριο φτάνει προς το παρόν έως {day}.',
   'leave.dayOver': 'Αυτή η μέρα πέρασε.',

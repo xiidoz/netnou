@@ -528,6 +528,8 @@ export default {
   'leave.lastKind': 'Last connection',
   'leave.day': 'Day',
   'leave.time': 'Time',
+  // on a touch screen, a button beside the clock the time is chosen on: for a screen reader, its sign is a keyboard
+  'leave.type': 'Type the time',
   'leave.show': 'Show connections',
   // why a day of the calendar cannot be chosen, on a tap on it: it is after the last one of the timetable, {day}, "Mon 25 Jan", or before today
   'leave.until': 'The timetable currently ends on {day}.',

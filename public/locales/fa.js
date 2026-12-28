@@ -374,6 +374,7 @@ export default {
   'leave.lastKind': 'آخرین مسیر',
   'leave.day': 'روز',
   'leave.time': 'ساعت',
+  'leave.type': 'نوشتن ساعت',
   'leave.show': 'نمایش مسیرها',
   'leave.until': 'برنامه در حال حاضر تا {day} است.',
   'leave.dayOver': 'این روز گذشته است.',

@@ -373,6 +373,7 @@ export default {
   'leave.lastKind': 'آخر رحلة',
   'leave.day': 'التاريخ',
   'leave.time': 'الوقت',
+  'leave.type': 'اكتب الوقت',
   'leave.show': 'عرض الرحلات',
   'leave.until': 'يمتد جدول المواعيد حاليًا حتى {day}.',
   'leave.dayOver': 'لقد مضى هذا اليوم.',

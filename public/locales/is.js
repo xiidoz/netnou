@@ -374,6 +374,7 @@ export default {
   'leave.lastKind': 'Síðasta ferð',
   'leave.day': 'Dagur',
   'leave.time': 'Tími',
+  'leave.type': 'Slá inn tímann',
   'leave.show': 'Sýna ferðir',
   'leave.until': 'Tímataflan nær sem stendur til {day}.',
   'leave.dayOver': 'Þessi dagur er liðinn.',

@@ -374,6 +374,7 @@ export default {
   'leave.lastKind': 'आखिरी रास्ता',
   'leave.day': 'दिन',
   'leave.time': 'समय',
+  'leave.type': 'समय टाइप करें',
   'leave.show': 'रास्ते दिखाएँ',
   'leave.until': 'समय-सारणी फ़िलहाल {day} तक है।',
   'leave.dayOver': 'यह दिन बीत चुका है।',

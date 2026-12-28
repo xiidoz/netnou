@@ -373,6 +373,7 @@ export default {
   'leave.lastKind': 'Son bağlantı',
   'leave.day': 'Gün',
   'leave.time': 'Saat',
+  'leave.type': 'Saati yaz',
   'leave.show': 'Bağlantıları göster',
   'leave.until': 'Tarife şu anda {day} tarihine kadar.',
   'leave.dayOver': 'Bu tarih geçti.',

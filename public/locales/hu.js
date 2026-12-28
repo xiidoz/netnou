@@ -374,6 +374,7 @@ export default {
   'leave.lastKind': 'Utolsó útvonal',
   'leave.day': 'Nap',
   'leave.time': 'Időpont',
+  'leave.type': 'Időpont beírása',
   'leave.show': 'Útvonalak mutatása',
   'leave.until': 'A menetrend jelenleg eddig tart: {day}.',
   'leave.dayOver': 'Ez a nap már elmúlt.',

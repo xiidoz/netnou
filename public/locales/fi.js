@@ -374,6 +374,7 @@ export default {
   'leave.lastKind': 'Viimeinen yhteys',
   'leave.day': 'Päivä',
   'leave.time': 'Kellonaika',
+  'leave.type': 'Kirjoita kellonaika',
   'leave.show': 'Näytä yhteydet',
   'leave.until': 'Aikataulu päättyy tällä hetkellä {day}.',
   'leave.dayOver': 'Tämä päivä on mennyt.',

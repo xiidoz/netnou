@@ -373,6 +373,7 @@ export default {
   'leave.lastKind': 'Lidhja e fundit',
   'leave.day': 'Dita',
   'leave.time': 'Ora',
+  'leave.type': 'Shkruaj orën',
   'leave.show': 'Shfaq lidhjet',
   'leave.until': 'Orari për momentin shkon deri më {day}.',
   'leave.dayOver': 'Kjo ditë ka kaluar.',

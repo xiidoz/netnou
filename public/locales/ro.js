@@ -373,6 +373,7 @@ export default {
   'leave.lastKind': 'Ultima legătură',
   'leave.day': 'Ziua',
   'leave.time': 'Ora',
+  'leave.type': 'Scrie ora',
   'leave.show': 'Arată legăturile',
   'leave.until': 'Orarul ajunge deocamdată până {day}.',
   'leave.dayOver': 'Această zi a trecut.',

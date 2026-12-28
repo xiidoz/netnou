@@ -379,6 +379,7 @@ export default {
   'leave.lastKind': 'Letzte Verbindung',
   'leave.day': 'Tag',
   'leave.time': 'Uhrzeit',
+  'leave.type': 'Uhrzeit eintippen',
   'leave.show': 'Verbindungen zeigen',
   'leave.until': 'Der Fahrplan reicht zurzeit bis {day}.',
   'leave.dayOver': 'Dieser Tag ist vorbei.',

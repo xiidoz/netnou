@@ -374,6 +374,7 @@ export default {
   'leave.lastKind': 'Sidste forbindelse',
   'leave.day': 'Dag',
   'leave.time': 'Tidspunkt',
+  'leave.type': 'Skriv tidspunktet',
   'leave.show': 'Vis forbindelser',
   'leave.until': 'Køreplanen går foreløbig til {day}.',
   'leave.dayOver': 'Denne dag er forbi.',

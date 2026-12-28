@@ -374,6 +374,7 @@ export default {
   'leave.lastKind': '最終経路',
   'leave.day': '日付',
   'leave.time': '時刻',
+  'leave.type': '時刻を入力',
   'leave.show': '経路を表示',
   'leave.until': '時刻表は現在、{day}までです。',
   'leave.dayOver': 'この日は過ぎました。',

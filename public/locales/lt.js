@@ -373,6 +373,7 @@ export default {
   'leave.lastKind': 'Paskutinis maršrutas',
   'leave.day': 'Diena',
   'leave.time': 'Laikas',
+  'leave.type': 'Įrašyti laiką',
   'leave.show': 'Rodyti maršrutus',
   'leave.until': 'Tvarkaraštis šiuo metu siekia iki {day}.',
   'leave.dayOver': 'Ši diena jau praėjo.',

@@ -373,6 +373,7 @@ export default {
   'leave.lastKind': 'Últim trajecte',
   'leave.day': 'Dia',
   'leave.time': 'Hora',
+  'leave.type': 'Escriu l’hora',
   'leave.show': 'Mostra els trajectes',
   'leave.until': 'De moment, l’horari arriba fins al {day}.',
   'leave.dayOver': 'Aquest dia ja ha passat.',

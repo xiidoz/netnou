@@ -374,6 +374,7 @@ export default {
   'leave.lastKind': 'Rute terakhir',
   'leave.day': 'Hari',
   'leave.time': 'Waktu',
+  'leave.type': 'Ketik waktu',
   'leave.show': 'Tampilkan rute',
   'leave.until': 'Jadwal saat ini tersedia sampai {day}.',
   'leave.dayOver': 'Tanggal ini sudah lewat.',

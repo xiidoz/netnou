@@ -620,6 +620,23 @@ export function weekStart(tag = locale) {
   }
 }
 
+/** What the two halves of a day are called where the visitor's clocks go to 12, as "AM" and "PM"; null where they go to 24. */
+export function dayHalves() {
+  // (formats from a language's own file have none)
+  if (!timeFormat.resolvedOptions?.().hour12) return null;
+  return ['10:00', '15:00'].map((time) => timeFormat.formatToParts(epochOf(`2026-01-01T${time}`) * 1000).find(({ type }) => type === 'dayPeriod').value);
+}
+
+/** What the language calls the 'hour' or the 'minute' of a time; null where the browser does not know. */
+export function fieldName(part) {
+  try {
+    if (!Intl.DisplayNames.supportedLocalesOf([locale]).length || ownInUse) return null;
+    return new Intl.DisplayNames([locale], { type: 'dateTimeField', fallback: 'none' }).of(part) ?? null;
+  } catch {
+    return null; // a browser without these names
+  }
+}
+
 /** Words as a list: "a, b und c". */
 export const formatList = (words) => listedIn(listFormat, words, language);
 

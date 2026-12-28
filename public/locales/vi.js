@@ -374,6 +374,7 @@ export default {
   'leave.lastKind': 'Hành trình cuối',
   'leave.day': 'Ngày',
   'leave.time': 'Giờ',
+  'leave.type': 'Nhập giờ',
   'leave.show': 'Hiện các hành trình',
   'leave.until': 'Lịch trình hiện chỉ có đến {day}.',
   'leave.dayOver': 'Ngày này đã qua.',

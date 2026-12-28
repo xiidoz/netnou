@@ -374,6 +374,7 @@ export default {
   'leave.lastKind': 'Girêdana dawî',
   'leave.day': 'Roj',
   'leave.time': 'Dem',
+  'leave.type': 'Demê binivîse',
   'leave.show': 'Girêdanan nîşan bide',
   'leave.until': 'Demname niha heta {day} ye.',
   'leave.dayOver': 'Ev roj derbas bû.',

@@ -374,6 +374,7 @@ export default {
   'leave.lastKind': 'Siste reise',
   'leave.day': 'Dag',
   'leave.time': 'Klokkeslett',
+  'leave.type': 'Skriv klokkeslettet',
   'leave.show': 'Vis reiser',
   'leave.until': 'Ruteplanen går foreløpig til {day}.',
   'leave.dayOver': 'Denne dagen er forbi.',

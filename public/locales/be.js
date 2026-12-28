@@ -374,6 +374,7 @@ export default {
   'leave.lastKind': 'Апошні маршрут',
   'leave.day': 'Дзень',
   'leave.time': 'Час',
+  'leave.type': 'Увесці час',
   'leave.show': 'Паказаць маршруты',
   'leave.until': 'Расклад зараз даступны да {day}.',
   'leave.dayOver': 'Гэты дзень ужо мінуў.',

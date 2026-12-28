@@ -374,6 +374,7 @@ export default {
   'leave.lastKind': '마지막 경로',
   'leave.day': '날짜',
   'leave.time': '시각',
+  'leave.type': '시각 직접 입력',
   'leave.show': '경로 보기',
   'leave.until': '시간표는 현재 {day}까지예요.',
   'leave.dayOver': '이미 지난 날이에요.',

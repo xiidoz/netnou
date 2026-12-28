@@ -373,6 +373,7 @@ export default {
   'leave.lastKind': 'Último trayecto',
   'leave.day': 'Día',
   'leave.time': 'Hora',
+  'leave.type': 'Escribir la hora',
   'leave.show': 'Mostrar trayectos',
   'leave.until': 'Por ahora, el horario llega hasta el {day}.',
   'leave.dayOver': 'Este día ya ha pasado.',

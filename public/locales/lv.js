@@ -373,6 +373,7 @@ export default {
   'leave.lastKind': 'Pēdējais savienojums',
   'leave.day': 'Diena',
   'leave.time': 'Laiks',
+  'leave.type': 'Ierakstīt laiku',
   'leave.show': 'Rādīt savienojumus',
   'leave.until': 'Saraksts pašlaik sniedzas līdz {day}.',
   'leave.dayOver': 'Šī diena ir pagājusi.',

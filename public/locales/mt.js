@@ -373,6 +373,7 @@ export default {
   'leave.lastKind': 'L-aħħar konnessjoni',
   'leave.day': 'Jum',
   'leave.time': 'Ħin',
+  'leave.type': 'Ikteb il-ħin',
   'leave.show': 'Uri l-konnessjonijiet',
   'leave.until': 'L-orarju bħalissa jasal sa {day}.',
   'leave.dayOver': 'Dan il-jum għadda.',

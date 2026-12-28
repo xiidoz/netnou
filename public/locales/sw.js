@@ -373,6 +373,7 @@ export default {
   'leave.lastKind': 'Safari ya mwisho',
   'leave.day': 'Siku',
   'leave.time': 'Saa',
+  'leave.type': 'Andika saa',
   'leave.show': 'Onyesha safari',
   'leave.until': 'Ratiba kwa sasa inafika hadi {day}.',
   'leave.dayOver': 'Siku hii imepita.',

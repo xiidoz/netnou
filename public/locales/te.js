@@ -373,6 +373,7 @@ export default {
   'leave.lastKind': 'చివరి మార్గం',
   'leave.day': 'రోజు',
   'leave.time': 'సమయం',
+  'leave.type': 'సమయం టైప్ చేయి',
   'leave.show': 'మార్గాలు చూపించు',
   'leave.until': 'టైమ్‌టేబుల్ ప్రస్తుతం {day} వరకు ఉంది.',
   'leave.dayOver': 'ఈ తేదీ దాటిపోయింది.',

@@ -374,6 +374,7 @@ export default {
   'leave.lastKind': 'Poslední spojení',
   'leave.day': 'Den',
   'leave.time': 'Čas',
+  'leave.type': 'Napsat čas',
   'leave.show': 'Zobrazit spojení',
   'leave.until': 'Jízdní řád zatím sahá do {day}.',
   'leave.dayOver': 'Tento den už uplynul.',

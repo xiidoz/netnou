@@ -374,6 +374,7 @@ export default {
   'leave.lastKind': 'Ostatnie połączenie',
   'leave.day': 'Dzień',
   'leave.time': 'Godzina',
+  'leave.type': 'Wpisz godzinę',
   'leave.show': 'Pokaż połączenia',
   'leave.until': 'Rozkład sięga obecnie do {day}.',
   'leave.dayOver': 'Ten dzień już minął.',

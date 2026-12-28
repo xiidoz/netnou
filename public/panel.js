@@ -1260,7 +1260,7 @@ export function journeyLists(data, context) {
   const quiet = context.waiting ? ' waiting' : '';
   const lists = [busy,
     more || planned ? h('div', { class: 'list-top' },
-      more ? h('button', { type: 'button', class: 'earlier', 'data-focus': 'earlier', 'aria-busy': context.loadingEarlier ? 'true' : null }, context.loadingEarlier ? null : iconOf(mdiChevronUp), h('span', {}, context.loadingEarlier ? t('panel.loading') : t('leave.earlier'))) : null,
+      more ? h('button', { type: 'button', class: 'earlier', 'data-focus': 'earlier', 'aria-busy': context.loadingEarlier ? 'true' : null }, context.loadingEarlier ? t('panel.loading') : t('leave.earlier')) : null,
       planned ? h('p', { class: 'by-plan' }, t('leave.planned')) : null) : null,
     more && context.earlierBusy && !busy ? crowded(false) : null,
     about.note ? h('p', { class: `list-note${quiet}` }, about.note) : null,

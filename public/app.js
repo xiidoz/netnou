@@ -9,10 +9,11 @@
 // lines, stops and operators, and the notes of the feed.
 
 import { parseAddress, placeAsked, stopPathAt, wordsOf } from './address.js';
-import { APP_NAME, browserLanguage, chooseLanguage, commaOf, dayOf, dayStartOf, epochOf, formatDayAhead, formatDayDate, formatDayNear, formatHour, formatKm, formatList, formatMonth, formatMonthName, formatMonthYear, formatNight, formatNumber, formatTime, formatWeekday, formatWhen, formatWholeDate, fromAddress, isolatedEach, keepLanguage, LANGUAGES, languageToOffer, loadLanguage, localOf, nightOf, pageTexts, primaryCode, READMES, rightToLeft, sentInAnother, setTimeZone, storageWorks, storedLanguage, t, textDirection, textsOf, towards, translatePage, weekStart, withoutIsolates, withPlainMarks } from './i18n.js';
+import { APP_NAME, browserLanguage, chooseLanguage, commaOf, dayHalves, dayOf, dayStartOf, epochOf, fieldName, formatDayAhead, formatDayDate, formatDayNear, formatHour, formatKm, formatList, formatMonth, formatMonthName, formatMonthYear, formatNight, formatNumber, formatTime, formatWeekday, formatWhen, formatWholeDate, fromAddress, isolatedEach, keepLanguage, LANGUAGES, languageToOffer, loadLanguage, localOf, nightOf, pageTexts, primaryCode, READMES, rightToLeft, sentInAnother, setTimeZone, storageWorks, storedLanguage, t, textDirection, textsOf, towards, translatePage, weekStart, withoutIsolates, withPlainMarks } from './i18n.js';
 import { languageFound, languageOrder, nameAlone, nameIn, secondName } from './languages.js';
 import { FAVOURITE_NAME_ZOOM, HEART_MIDDLE, NAME_HEIGHT, PLACES_ZOOM, RAIL_MODES, heartMark, joiningLines, mergePlaces, namePrecedence, namedAt, placeNames, stopMark, townToShow, townsAlong, withoutStyleStops } from './stops.js';
 import { favouritesFrom, isFavourite, lineFavourite, metres, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from './favourites.js';
+import { digitsOf, handOn, joinTime, numberText, numberTowards, numbersOn, pickedAt, readTyped, RINGS, splitTime, typedWhole } from './clock.js';
 import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choice.js';
 import { dayInNight, dayMissing, dayTowards, firstArrive, firstLeave, isOver, leaveAt, leaveDays, leaveMonths, leaveOn, leaveWeeks, monthTowards, readWhen, whenOf, whenWritten } from './leave.js';
 import { HELD, heldArea, heldDetails, heldLast, heldPaths, holdArea, holdDetails, holdLast } from './held.js';
@@ -10511,6 +10512,7 @@ closesByClick(leaveDialog, $('leave-close'));
 leaveDialog.addEventListener('close', () => {
   const { selection } = state;
   unfoldCalendar(false);
+  unfoldClock(false);
   if (selection?.type === 'journeys' && !selection.left) {
     askNow();
     // (a screen reader hears the list now, where it has come: renderJourneys)
@@ -10544,15 +10546,27 @@ function renderLeave() {
   const ofNight = when.kind === 'last';
   leaveTimeName.hidden = ofNight;
   leaveTimeField.hidden = ofNight;
+  if (ofNight) unfoldClock(false);
   leaveDayText.textContent = firstUp(ofNight ? formatNight(when.night, now()) : formatDayNear(when.at, now()) ?? t('facts.todayMark'), language);
   if (!calendar.hidden) renderCalendar();
   if (!ofNight) renderLeaveTime();
 }
 
-/** Puts the time that is set into its field: left alone while that is typed into, as the same time put in anew would begin its digits again. */
+/**
+ * Puts the time that is set into its field: left alone while that is typed
+ * into, as the same time put in anew would begin its digits again. Where the
+ * screen is touched the field is a button that opens the clock below: which
+ * of its own a phone would open, and whether that begins with a dial or with
+ * digits, is up to the phone.
+ */
 function renderLeaveTime() {
-  const time = localOf(state.selection.when.at).slice(-5);
+  const { at } = state.selection.when;
+  const time = localOf(at).slice(-5);
   if (leaveTime.value !== time) leaveTime.value = time;
+  leaveTime.hidden = touchScreen.matches;
+  leaveTimeOpen.hidden = !touchScreen.matches;
+  leaveTimeText.textContent = formatTime(at);
+  if (!clock.hidden) renderClock();
 }
 
 // The calendar the day is chosen in, folded out under its field: every day of
@@ -10732,6 +10746,7 @@ leaveNow.addEventListener('click', () => {
 });
 for (const [kind, button] of Object.entries(leaveKinds)) button.addEventListener('click', () => chooseKind(kind));
 leaveDay.addEventListener('click', () => {
+  unfoldClock(false);
   unfoldCalendar(calendar.hidden);
   if (calendar.hidden) return;
   renderCalendar();
@@ -10796,8 +10811,214 @@ weekRows.addEventListener('scroll', () => {
   if (which >= 0 && which !== monthShown) nameMonth(which);
 });
 
-/** Shuts what was opened last in the window: all months before the calendar. Says whether there was any of it, before the window itself. */
+// The clock the time is chosen on, folded out under the two fields as the
+// calendar is, in place of it: a finger picks the hour on its dial and then
+// the minute, or they are typed into the two numbers above it (clock.js).
+const [leaveTimeOpen, leaveTimeText, clock, clockHalves, clockType, dial, dialHand, dialNumbers, dialOn] = ['leave-time-open', 'leave-time-text', 'leave-clock', 'clock-halves', 'clock-type', 'clock-dial', 'clock-hand', 'clock-numbers', 'clock-on'].map($);
+const clockParts = { hour: { button: $('clock-hour'), typed: $('clock-hour-typed') }, minute: { button: $('clock-minute'), typed: $('clock-minute-typed') } };
+const halfButtons = [$('clock-am'), $('clock-pm')];
+let clockTime = null; // what it shows, as { hour, minute }: what is set, or what a finger on the dial would pick
+let clockPart = 'hour'; // which of the two the dial is for
+let clockTyped = false; // whether they are typed, without the dial
+let dialHeld = 0; // which number of the dial is in the order of Tab
+let dialFinger = null; // the finger on the dial: { id, x, y, moved }
+let dialLifted = -Infinity; // when it was lifted (timeStamp)
+const FINGER_MOVED = 8; // px
+
+/** Folds the clock out, or away: it begins with the hour, on the dial. */
+function unfoldClock(shown) {
+  clock.hidden = !shown;
+  leaveTimeOpen.setAttribute('aria-expanded', String(shown));
+  dialFinger = null;
+  clockPart = 'hour';
+  if (clockTyped) typeClock(false);
+}
+
+/** The time that is set, on the clock. */
+function renderClock() {
+  clockTime = splitTime(localOf(state.selection.when.at).slice(-5));
+  drawClock();
+}
+
+/** Draws the clock: the two numbers above the dial, the half of the day where it has halves, and the dial of the one it is for. */
+function drawClock() {
+  const halves = dayHalves();
+  for (const [part, { button, typed }] of Object.entries(clockParts)) {
+    const text = numberText(part, clockTime[part], halves);
+    const name = fieldName(part) ?? t('leave.time');
+    button.textContent = text;
+    button.setAttribute('aria-label', `${name} ${text}`);
+    button.setAttribute('aria-pressed', String(part === clockPart));
+    typed.setAttribute('aria-label', name);
+    // (not the one that is typed into, as with the time field)
+    if (typed !== document.activeElement) typed.value = text;
+  }
+  clockHalves.hidden = halves === null;
+  halfButtons.forEach((button, half) => {
+    button.textContent = halves?.[half] ?? '';
+    button.setAttribute('aria-pressed', String((clockTime.hour >= 12) === (half === 1)));
+  });
+  if (!clockTyped) drawDial(halves);
+}
+
+/**
+ * Draws the dial: its numbers, each to be pressed for whoever does not point
+ * at it, the hand, and at its end the number it is on. That is a second layer
+ * with all of them in the colour they have on the hand's, cut out where it
+ * points, so that a hand between two numbers leaves both to be read.
+ */
+function drawDial(halves) {
+  const value = clockTime[clockPart];
+  const numbers = numbersOn(clockPart, halves, clockTime.hour);
+  // (the one in the order of Tab: of a minute that does not stand there the one before)
+  dialHeld = numbers.findLastIndex((one) => one.value <= value);
+  const place = (turn, inner) => {
+    const [angle, far] = [turn * 2 * Math.PI, inner ? RINGS.inner : RINGS.outer];
+    return [Math.sin(angle), -Math.cos(angle)].map((side) => `${(50 + 50 * far * side).toFixed(2)}%`);
+  };
+  const drawn = (tag, more) => numbers.map((one) => {
+    const node = el(tag, { class: one.inner ? 'inner' : '', text: one.text, ...more(one) });
+    [node.style.left, node.style.top] = place(one.at / 12, one.inner);
+    return node;
+  });
+  dialNumbers.setAttribute('aria-label', fieldName(clockPart) ?? t('leave.time'));
+  dialNumbers.replaceChildren(...drawn('button', (one) => ({ type: 'button', tabindex: one === numbers[dialHeld] ? '0' : '-1', 'aria-pressed': String(one.value === value), data: { value: one.value } })));
+  dialOn.replaceChildren(...drawn('span', () => ({})));
+  const { turn, inner } = handOn(clockPart, value, halves);
+  dialHand.style.transform = `rotate(${turn}turn)`;
+  dialHand.style.height = `${50 * (inner ? RINGS.inner : RINGS.outer)}%`;
+  dialOn.style.setProperty('--at', place(turn, inner).join(' '));
+  dialOn.classList.toggle('inner', inner);
+}
+
+/** Has the keyboard, and a screen reader, on the number of the dial that is in the order of Tab. */
+function focusDial() {
+  dialNumbers.children[dialHeld].focus({ preventScroll: true });
+}
+
+/** Another time of day chosen, "18:32", for the day that is meant. */
+function chooseTime(time) {
+  chooseWhen({ kind: state.selection.when.kind, at: leaveAt(leaveDayMeant, time, now()) });
+}
+
+/** Has the numbers typed in place of the dial, or the dial again. */
+function typeClock(typed) {
+  clockTyped = typed;
+  clock.classList.toggle('typed', typed);
+  dial.hidden = typed;
+  clockType.setAttribute('aria-pressed', String(typed));
+  for (const { button, typed: field } of Object.values(clockParts)) {
+    button.hidden = typed;
+    field.hidden = !typed;
+  }
+}
+
+function typeInto(field) {
+  field.focus();
+  field.select();
+}
+
+/** What a finger on the dial is on: every minute, once it is moved. */
+function followFinger({ clientX, clientY }) {
+  const box = dial.getBoundingClientRect();
+  const [x, y] = [((clientX - box.left) / box.width) * 2 - 1, ((clientY - box.top) / box.height) * 2 - 1];
+  const value = pickedAt(x, y, clockPart, dayHalves(), clockTime.hour, dialFinger.moved);
+  if (value === null || value === clockTime[clockPart]) return;
+  clockTime = { ...clockTime, [clockPart]: value };
+  drawClock();
+}
+
+/** The number of the dial that is picked counts; after an hour the dial is for the minutes. */
+function pickNumber() {
+  if (clockPart === 'hour') clockPart = 'minute';
+  chooseTime(joinTime(clockTime));
+  focusDial();
+}
+
+leaveTimeOpen.addEventListener('click', () => {
+  const shown = clock.hidden;
+  unfoldCalendar(false);
+  unfoldClock(shown);
+  if (!shown) return;
+  renderClock();
+  focusDial();
+  clock.scrollIntoView({ block: 'nearest' });
+});
+for (const [part, { button, typed }] of Object.entries(clockParts)) {
+  button.addEventListener('click', () => {
+    clockPart = part;
+    drawClock();
+  });
+  typed.addEventListener('input', () => {
+    const digits = digitsOf(typed.value);
+    if (typed.value !== digits) typed.value = digits;
+    const halves = dayHalves();
+    const time = readTyped(clockParts.hour.typed.value, clockParts.minute.typed.value, halves, clockTime.hour);
+    if (time) chooseTime(time);
+    if (part === 'hour' && typedWhole(part, digits, halves)) typeInto(clockParts.minute.typed);
+  });
+  typed.addEventListener('blur', () => {
+    if (!clock.hidden) renderClock();
+  });
+  typed.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    if (part === 'hour') typeInto(clockParts.minute.typed);
+    else leaveDialog.close();
+  });
+}
+halfButtons.forEach((button, half) => button.addEventListener('click', () => chooseTime(joinTime({ ...clockTime, hour: (clockTime.hour % 12) + 12 * half }))));
+clockType.addEventListener('click', () => {
+  typeClock(!clockTyped);
+  clockPart = 'hour';
+  drawClock();
+  if (clockTyped) typeInto(clockParts.hour.typed);
+});
+dial.addEventListener('pointerdown', (event) => {
+  if (dialFinger || event.button) return;
+  dialFinger = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
+  dial.setPointerCapture(event.pointerId);
+  followFinger(event);
+});
+dial.addEventListener('pointermove', (event) => {
+  if (dialFinger?.id !== event.pointerId) return;
+  dialFinger.moved ||= Math.hypot(event.clientX - dialFinger.x, event.clientY - dialFinger.y) > FINGER_MOVED;
+  followFinger(event);
+});
+dial.addEventListener('pointerup', (event) => {
+  if (dialFinger?.id !== event.pointerId) return;
+  dialFinger = null;
+  dialLifted = event.timeStamp;
+  pickNumber();
+});
+dial.addEventListener('pointercancel', () => {
+  dialFinger = null;
+  renderClock();
+});
+// (the mouse button a browser tells of after a finger would take the focus from the number it has been given: focusDial)
+dial.addEventListener('mousedown', (event) => event.preventDefault());
+// (by the keyboard and by a screen reader; the click that follows a finger has been answered as that was lifted)
+dialNumbers.addEventListener('click', (event) => {
+  const number = event.target.closest('[data-value]');
+  if (!number || event.timeStamp - dialLifted < 700) return;
+  clockTime = { ...clockTime, [clockPart]: Number(number.dataset.value) };
+  pickNumber();
+});
+dialNumbers.addEventListener('keydown', (event) => {
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  const to = numberTowards(clockPart, clockTime[clockPart], event.key, dayHalves());
+  if (to === null) return;
+  event.preventDefault();
+  chooseTime(joinTime({ ...clockTime, [clockPart]: to }));
+  focusDial();
+});
+
+/** Shuts what was opened last in the window: the clock, or all months before the calendar. Says whether there was any of it, before the window itself. */
 function shutLast() {
+  if (!clock.hidden) {
+    unfoldClock(false);
+    leaveTimeOpen.focus();
+    return true;
+  }
   if (calendar.hidden) return false;
   const months = !allMonths.hidden;
   if (months) openMonths(false);
@@ -10815,7 +11036,7 @@ leaveDialog.addEventListener('cancel', (event) => {
 });
 leaveTime.addEventListener('input', () => {
   // (a field that is emptied, or not whole yet, is no time: what was set stays)
-  if (leaveTime.value) chooseWhen({ kind: state.selection.when.kind, at: leaveAt(leaveDayMeant, leaveTime.value, now()) });
+  if (leaveTime.value) chooseTime(leaveTime.value);
 });
 // (the field alone: days built anew as a finger comes down on one would lose its tap)
 leaveTime.addEventListener('blur', () => {

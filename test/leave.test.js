@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import vm from 'node:vm';
+import { digitsOf, handOn, joinTime, numberText, numberTowards, numbersOn, pickedAt, readTyped, RINGS, splitTime, typedWhole } from '../public/clock.js';
 import { boardQuery, displayQuery } from '../public/display.js';
 import { dayOf, epochOf, formatDayAhead, formatDayDate, formatDayNear, formatMonth, formatMonthName, formatMonthYear, formatNight, formatTime, formatWeekday, formatWholeDate, localOf, nightOf, setTimeZone, weekStart } from '../public/i18n.js';
 import { dayInNight, dayMissing, dayTowards, firstArrive, firstLeave, isOver, leaveAt, leaveDays, leaveMonths, leaveOn, leaveWeeks, monthTowards, readWhen, whenOf, whenWritten } from '../public/leave.js';
@@ -550,22 +551,27 @@ test('while a list for another time is on its way, or its window is open, a scre
 });
 
 /** The window in which the time is chosen, with the page around it: what is set (`when`; `leave`, the moment of one to leave at), and what it shows. */
-function leaveWindow({ leave = null, when = leave && { kind: 'leave', at: leave }, until = '20270131', type = 'journeys', first = 1, column = 48 } = {}) {
+function leaveWindow({ leave = null, when = leave && { kind: 'leave', at: leave }, until = '20270131', type = 'journeys', first = 1, column = 48, touch = false, halves = null } = {}) {
   const page = { now: NOW, asked: 0, drawn: 0, focused: null };
   const element = (more = {}) => ({
     hidden: false, handlers: {}, attributes: {}, dataset: {}, className: '', value: '', children: [],
     addEventListener(kind, run) { this.handlers[kind] = run; }, setAttribute(name, value) { this.attributes[name] = String(value); }, removeAttribute(name) { delete this.attributes[name]; }, replaceChildren(...children) { this.children = children; },
-    focus() { page.focused = this.dataset.day ?? this.dataset.month ?? this.name; }, scrollIntoView() { page.inSight = this.name; },
+    focus() { page.focused = this.dataset.day ?? this.dataset.month ?? this.dataset.value ?? this.name; context.document.activeElement = this; }, select() { page.selected = this.name; }, scrollIntoView() { page.inSight = this.name; },
     // (8 px a letter)
-    style: {}, offsetWidth: 200, offsetHeight: 30, clientTop: 1, clientLeft: 1, getBoundingClientRect: () => ({ left: 0, top: 0, width: 344, height: 260 }),
+    style: { setProperty(name, value) { this[name] = value; } }, offsetWidth: 200, offsetHeight: 30, clientTop: 1, clientLeft: 1, getBoundingClientRect: () => ({ left: 0, top: 0, width: 344, height: 260 }),
     clientWidth: column, get scrollWidth() { return Math.max(column, this.textContent.length * 8); }, ...more,
   });
   const all = (node) => [node, ...node.children.flatMap((child) => all(child))];
   const build = (tag, { class: name = '', text = '', data = {}, ...attributes } = {}, children = []) => element({ tag, className: name, textContent: text, dataset: data, attributes: Object.fromEntries(Object.entries(attributes).map(([key, value]) => [key, String(value)])), children });
-  const nodes = Object.fromEntries(['leave', 'leave-close', 'leave-now', 'leave-later', 'leave-arrive', 'leave-last', 'leave-fields', 'leave-day', 'leave-day-text', 'leave-time-name', 'leave-time-field', 'leave-days', 'leave-months', 'month-back', 'month-name', 'month-name-text', 'month-on', 'month-said', 'leave-weekdays', 'leave-weeks', 'leave-all', 'leave-why', 'leave-time', 'leave-show'].map((name) => [name, element({ name })]));
+  const nodes = Object.fromEntries(['leave', 'leave-close', 'leave-now', 'leave-later', 'leave-arrive', 'leave-last', 'leave-fields', 'leave-day', 'leave-day-text', 'leave-time-name', 'leave-time-field', 'leave-days', 'leave-months', 'month-back', 'month-name', 'month-name-text', 'month-on', 'month-said', 'leave-weekdays', 'leave-weeks', 'leave-all', 'leave-why', 'leave-time', 'leave-show', 'leave-time-open', 'leave-time-text', 'leave-clock', 'clock-hour', 'clock-minute', 'clock-hour-typed', 'clock-minute-typed', 'clock-halves', 'clock-am', 'clock-pm', 'clock-type', 'clock-dial', 'clock-hand', 'clock-numbers', 'clock-on'].map((name) => [name, element({ name })]));
   // (as index.html has it)
   nodes['leave-days'].hidden = true;
   nodes['leave-all'].hidden = true;
+  for (const name of ['leave-clock', 'clock-hour-typed', 'clock-minute-typed']) nodes[name].hidden = true;
+  nodes['leave-clock'].classList = { toggle(name, on) { nodes['leave-clock'].className = on ? name : ''; } };
+  nodes['clock-on'].classList = nodes['leave-clock'].classList;
+  // (a dial of 200 px, its middle at 100)
+  Object.assign(nodes['clock-dial'], { getBoundingClientRect: () => ({ left: 0, top: 0, width: 200, height: 200 }), setPointerCapture() {} });
   nodes['leave-why'].hidden = true;
   nodes['leave-days'].children = ['leave-months', 'leave-weekdays', 'leave-weeks', 'leave-all'].map((name) => nodes[name]);
   nodes['leave-days'].classList = { toggle(name, on) { nodes['leave-days'].className = on ? name : ''; } };
@@ -577,7 +583,7 @@ function leaveWindow({ leave = null, when = leave && { kind: 'leave', at: leave 
   const context = {
     $: (id) => nodes[id], state: { selection: { type, when }, validUntil: until }, now: () => page.now, closesByClick: (one, button) => { button.handlers.click = () => one.close(); },
     setTimeout: (run) => { page.later = run; return 1; }, clearTimeout: () => { page.later = null; },
-    localOf, dayOf, epochOf, nightOf, firstArrive, firstLeave, leaveAt, leaveDays, leaveMonths, leaveOn, leaveWeeks, dayInNight, dayMissing, dayTowards, monthTowards, isOver, formatMonthName, formatMonthYear, formatDayDate, formatDayNear, formatNight: (night, now) => (night === nightOf(now) ? 'tonight' : `night of ${night}`), formatMonth, formatWeekday, formatWholeDate, weekStart: () => first, rightToLeft: () => false, firstUp: (text) => text[0].toUpperCase() + text.slice(1), language: 'en', t: (key, { day } = {}) => ({ 'facts.todayMark': 'today', 'departures.tomorrow': 'tomorrow', 'leave.until': `until ${day}.`, 'leave.dayOver': 'over' })[key], el: build,
+    localOf, dayOf, epochOf, nightOf, firstArrive, firstLeave, leaveAt, leaveDays, leaveMonths, leaveOn, leaveWeeks, dayInNight, dayMissing, dayTowards, monthTowards, isOver, formatTime: (epoch) => localOf(epoch).slice(-5), digitsOf, handOn, joinTime, numberText, numberTowards, numbersOn, pickedAt, readTyped, RINGS, splitTime, typedWhole, dayHalves: () => halves, fieldName: (part) => part, touchScreen: { matches: touch }, formatMonthName, formatMonthYear, formatDayDate, formatDayNear, formatNight: (night, now) => (night === nightOf(now) ? 'tonight' : `night of ${night}`), formatMonth, formatWeekday, formatWholeDate, weekStart: () => first, rightToLeft: () => false, firstUp: (text) => text[0].toUpperCase() + text.slice(1), language: 'en', t: (key, { day } = {}) => ({ 'facts.todayMark': 'today', 'departures.tomorrow': 'tomorrow', 'leave.until': `until ${day}.`, 'leave.dayOver': 'over' })[key], el: build,
     setWhen: (value) => { context.state.selection.when = value; page.asked += 1; }, askNow: () => { page.now_ = true; }, showSelection: () => { page.drawn += 1; }, panel: { contains: () => false, focus: () => { page.focused = 'panel'; } }, panelHead: { querySelector: () => element({ name: 'when' }) }, document: {},
   };
   vm.runInNewContext(`${part('const leaveDialog = ', '// ---------- the details as a sheet')}\nObject.assign(page, { openLeave, closeLeave });`, Object.assign(context, { page }));
@@ -591,6 +597,21 @@ function leaveWindow({ leave = null, when = leave && { kind: 'leave', at: leave 
     kinds: () => ['now', 'later', 'arrive', 'last'].filter((kind) => nodes[`leave-${kind}`].attributes['aria-pressed'] === 'true'), timed: () => !nodes['leave-time-name'].hidden && !nodes['leave-time-field'].hidden,
     press: (id) => { dialog.handlers.click?.({}); nodes[id].handlers.click({}); }, key: (id, key) => nodes[id].handlers.keydown({ key, preventDefault() {} }),
     type: (value) => { nodes['leave-time'].value = value; nodes['leave-time'].handlers.input({}); }, blur: () => nodes['leave-time'].handlers.blur({}),
+    // (the clock: whether it is open and what its field says, what stands above the dial and which of the two it is for, where the hand points; a finger on the dial, put down, moved and lifted, by the place of twelve and how far out)
+    clock: () => !nodes['leave-clock'].hidden, field: () => (nodes['leave-time'].hidden ? nodes['leave-time-text'].textContent : null),
+    above: () => ['hour', 'minute'].map((part) => `${nodes[`clock-${part}`].textContent}${nodes[`clock-${part}`].attributes['aria-pressed'] === 'true' ? '*' : ''}`).join(':'), hand: () => nodes['clock-hand'].style.transform,
+    numbers: () => nodes['clock-numbers'].children, half: () => (nodes['clock-halves'].hidden ? null : ['am', 'pm'].map((half) => nodes[`clock-${half}`]).filter(({ attributes }) => attributes['aria-pressed'] === 'true').map(({ textContent }) => textContent).join()),
+    finger(...places) {
+      const at = ([twelfth, far], kind) => nodes['clock-dial'].handlers[kind]({ pointerId: 1, button: 0, timeStamp: 1000, clientX: 100 + 100 * far * Math.sin((twelfth / 6) * Math.PI), clientY: 100 - 100 * far * Math.cos((twelfth / 6) * Math.PI) });
+      at(places[0], 'pointerdown');
+      const seen = places.slice(1).map((place) => { at(place, 'pointermove'); return this.above(); });
+      at(places.at(-1), 'pointerup');
+      return seen;
+    },
+    lost(place) { const event = { pointerId: 1, button: 0, clientX: 100 + 100 * place[1] * Math.sin((place[0] / 6) * Math.PI), clientY: 100 - 100 * place[1] * Math.cos((place[0] / 6) * Math.PI) }; nodes['clock-dial'].handlers.pointerdown(event); nodes['clock-dial'].handlers.pointercancel(event); },
+    turn(key) { const event = { key, target: { closest: () => nodes['clock-numbers'].children.find(({ dataset }) => String(dataset.value) === String(page.focused)) }, preventDefault() {} }; nodes['clock-numbers'].handlers.keydown(event); return page.focused; },
+    enter() { nodes['clock-numbers'].handlers.click({ timeStamp: 9000, target: { closest: () => nodes['clock-numbers'].children.find(({ dataset }) => String(dataset.value) === String(page.focused)) } }); },
+    digits(part, text) { const field = nodes[`clock-${part}-typed`]; field.value = text; field.handlers.input({}); }, leaveDigits: (part) => { context.document.activeElement = null; nodes[`clock-${part}-typed`].handlers.blur({}); }, typed: () => (nodes['clock-hour-typed'].hidden ? null : ['hour', 'minute'].map((part) => nodes[`clock-${part}-typed`].value).join(':')),
     // (the calendar: a tap on a day, a key pressed on the one that has the focus, and what it shows)
     pick(day) { if (nodes['leave-days'].hidden) this.press('leave-day'); tap({ dataset: { day } }); },
     move(key, more = {}) { const event = { key, target: near(all(nodes['leave-days']).find(({ dataset }) => page.focused && [dataset.day, dataset.month].includes(page.focused))), preventDefault() { event.kept = true; }, ...more }; nodes['leave-days'].handlers.keydown(event); return [page.focused, Boolean(event.kept)]; },
@@ -996,6 +1017,140 @@ test('a time field that is emptied changes nothing, and has the time again once 
   assert.equal(page.dialog.open, true);
   page.key('leave-time', 'Enter');
   assert.equal(page.dialog.open, false);
+});
+
+const OUTER = 0.82;
+const INNER = 0.54;
+
+test('where the screen is touched the time opens a clock: the hour is picked on it, then the minutes, and each counts at once', () => {
+  const page = leaveWindow({ leave: EVENING, touch: true });
+  page.openLeave();
+  assert.deepEqual([page.field(), page.clock()], ['18:00', false]);
+  page.press('leave-time-open');
+  assert.deepEqual([page.clock(), page.above(), page.half(), page.numbers().length, page.typed()], [true, '18*:00', null, 24, null]);
+  assert.deepEqual([page.focused, page.inSight], [18, 'leave-clock']);
+  page.finger([9, INNER]);
+  assert.deepEqual([page.set(), page.field(), page.above(), page.numbers().length], ['2026-12-28T21:00', '21:00', '21:00*', 12]);
+  page.finger([6.3, OUTER]);
+  assert.deepEqual([page.set(), page.above(), page.clock()], ['2026-12-28T21:30', '21:30*', true]);
+  // (back to the hour by the number above the dial)
+  page.press('clock-hour');
+  assert.deepEqual([page.above(), page.numbers().length], ['21*:30', 24]);
+  // (with a mouse and a keyboard the field is typed in, as before)
+  const typed = leaveWindow({ leave: EVENING });
+  typed.openLeave();
+  assert.equal(typed.field(), null);
+});
+
+test('a finger moved on the dial picks every minute, and only what it is lifted from is asked for', () => {
+  const page = leaveWindow({ leave: EVENING, touch: true });
+  page.openLeave();
+  page.press('leave-time-open');
+  page.press('clock-minute');
+  const { asked } = page;
+  assert.deepEqual(page.finger([3, OUTER], [4, OUTER], [6.4, OUTER]), ['18:20*', '18:32*']);
+  assert.deepEqual([page.set(), page.asked], ['2026-12-28T18:32', asked + 1]);
+  // (a finger that the browser takes for itself has picked nothing, and one in the middle of the dial is on no number)
+  page.press('clock-hour');
+  page.lost([7, INNER]);
+  assert.deepEqual([page.set(), page.above(), page.asked], ['2026-12-28T18:32', '18*:32', asked + 1]);
+  page.finger([7, INNER], [0, 0.1]);
+  assert.equal(page.set(), '2026-12-28T19:32');
+});
+
+test('the clock keeps the day the time is picked for, though the hour alone was over on the way', () => {
+  const page = leaveWindow({ touch: true });
+  page.now = at('2026-12-28T17:10');
+  page.openLeave();
+  page.press('leave-later');
+  assert.equal(page.set(), '2026-12-28T18:30');
+  page.press('leave-time-open');
+  page.press('clock-minute');
+  page.finger([1, OUTER]);
+  assert.deepEqual([page.set(), page.shows().day], ['2026-12-29T18:05', 'Tomorrow']);
+  page.press('clock-hour');
+  page.finger([7, INNER]);
+  assert.deepEqual([page.set(), page.shows().day], ['2026-12-28T19:05', 'Today']);
+});
+
+test('one of the calendar and the clock is open at a time, Escape shuts it before the window, and the last connection has none', () => {
+  const page = leaveWindow({ leave: EVENING, touch: true });
+  page.openLeave();
+  page.press('leave-day');
+  page.press('leave-time-open');
+  assert.deepEqual([page.calendar(), page.clock()], [false, true]);
+  page.press('leave-day');
+  assert.deepEqual([page.calendar(), page.clock()], [true, false]);
+  page.press('leave-time-open');
+  page.escape();
+  assert.deepEqual([page.clock(), page.dialog.open, page.focused], [false, true, 'leave-time-open']);
+  page.press('leave-time-open');
+  page.press('leave-last');
+  assert.deepEqual([page.clock(), page.timed()], [false, false]);
+  page.press('leave-arrive');
+  page.press('leave-time-open');
+  page.press('leave-time-open');
+  assert.equal(page.clock(), false);
+  page.press('leave-time-open');
+  page.press('leave-show');
+  page.openLeave();
+  assert.equal(page.clock(), false);
+});
+
+test('the keys go around the dial, one number in the order of Tab, and Enter goes on to the minutes', () => {
+  const page = leaveWindow({ leave: EVENING, touch: true });
+  page.openLeave();
+  page.press('leave-time-open');
+  const tab = () => page.numbers().filter(({ attributes }) => attributes.tabindex === '0').map(({ dataset }) => dataset.value);
+  assert.deepEqual([page.turn('ArrowRight'), tab(), page.set()], [19, [19], '2026-12-28T19:00']);
+  page.enter();
+  assert.deepEqual([page.above(), page.focused], ['19:00*', 0]);
+  assert.deepEqual([page.turn('ArrowLeft'), page.set()], [55, '2026-12-28T19:55']);
+  // (of a minute that does not stand on it the one before)
+  page.finger([0, OUTER], [6.4, OUTER]);
+  assert.deepEqual([page.set(), tab()], ['2026-12-28T19:32', [30]]);
+});
+
+test('the button beside them has the time typed: digits in any script, on from the hour to the minutes, and what is no time changes nothing', () => {
+  const page = leaveWindow({ leave: EVENING, touch: true });
+  page.openLeave();
+  page.press('leave-time-open');
+  page.press('clock-type');
+  assert.deepEqual([page.typed(), page.focused, page.selected], ['18:00', 'clock-hour-typed', 'clock-hour-typed']);
+  page.digits('hour', '2');
+  assert.equal(page.focused, 'clock-hour-typed');
+  page.digits('hour', '20');
+  assert.deepEqual([page.set(), page.focused, page.selected], ['2026-12-28T20:00', 'clock-minute-typed', 'clock-minute-typed']);
+  page.digits('minute', '۴۷');
+  assert.deepEqual([page.set(), page.typed()], ['2026-12-28T20:47', '20:47']);
+  page.digits('minute', '78');
+  assert.equal(page.set(), '2026-12-28T20:47');
+  page.leaveDigits('minute');
+  assert.equal(page.typed(), '20:47');
+  // (and back to the dial; opened again it is the dial that comes first)
+  page.press('clock-type');
+  assert.deepEqual([page.typed(), page.above()], [null, '20*:47']);
+  page.press('clock-type');
+  page.press('leave-time-open');
+  page.press('leave-time-open');
+  assert.equal(page.typed(), null);
+  // (Enter in it shows the connections)
+  page.press('clock-type');
+  page.key('clock-minute-typed', 'Enter');
+  assert.equal(page.dialog.open, false);
+});
+
+test('where the clocks go to 12 twice a day, the half of the day stands beside the time', () => {
+  const page = leaveWindow({ leave: EVENING, touch: true, halves: ['AM', 'PM'] });
+  page.openLeave();
+  page.press('leave-time-open');
+  assert.deepEqual([page.above(), page.half(), page.numbers().length], ['6*:00', 'PM', 12]);
+  page.finger([9, OUTER]);
+  assert.equal(page.set(), '2026-12-28T21:00');
+  page.press('clock-am');
+  assert.deepEqual([page.set(), page.half()], ['2026-12-29T09:00', 'AM']);
+  page.press('clock-pm');
+  assert.deepEqual([page.set(), page.half()], ['2026-12-28T21:00', 'PM']);
 });
 
 test('as the window closes what waits is asked for at once, the row has the focus and the list is said; other details close it', () => {

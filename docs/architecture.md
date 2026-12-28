@@ -137,6 +137,7 @@ Page (`public/`):
 | `display.js` | display mode and the board of a stop or of connections in the address of the page: what an address asks for, and the address for what is shown |
 | `address.js` | the addresses of stops, lines and trips, for the page and the server: how a name is written in one, and what an address names (`stopPath`, `linePath`, `tripPath`, `parseAddress`) |
 | `stops.js` | the stops on the map: how large the mark of one is, and the heart of a favourite, from which zoom which stops carry their names and where those go so that none lies on another, the marks of a station at its places and the lines that join them, the style of the map without stops of its own, and whether the name of a stop says its town |
+| `clock.js` | the clock a time of day is chosen on where the screen is touched (#470): its dial with one ring or two, what a finger on it picks, and the time as it is typed |
 | `leave.js` | what time a list of connections is for (#470): when they are to leave, by when to be there, or the night whose last ones they are, as the address has it, the days to choose from and their calendar, and when a time is over (`readWhen`, `whenOf`, `leaveDays`, `leaveWeeks`, `isOver`) |
 | `choice.js` | the lines and directions of a stop chosen to be shown (#164): their keys, as the address and `/api/departures` take them, and what a tap does; for the page and the server |
 | `favourites.js` | the stops and lines a visitor marks with the heart (#245): what is kept of them in the browser, and when a stop or a line of another timetable is the one kept |
@@ -1207,6 +1208,14 @@ otherwise a server would load a file written by older code:
   chosen says why once it is pressed, or where the arrow keys end: the
   timetable ends before it, or it is over (`explainGrey`); of days beyond the
   year the calendar has at most it says nothing.
+  The time is a field of the browser's to type in; where the screen is touched
+  a clock folds out under it in place of the calendar (`clock.js`,
+  `drawClock`), as a page cannot say whether a phone's own begins with a dial
+  or with digits. A finger picks the hour on its dial and then the minute, by
+  fives with a tap and every one while it moves, and what it is lifted from
+  counts; the button beside the two numbers has them typed instead. Where the
+  visitor's clocks go to 24 the hours stand in two rings, else in one beside
+  the two halves of the day (`dayHalves`).
   A week begins as in the visitor's region (`weekStart`). The time
   is kept with the open list and in its address
   (`?leave=2026-12-29T18:00` or `?arrive=`, by the clocks of the area, whatever

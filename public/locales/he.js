@@ -373,6 +373,7 @@ export default {
   'leave.lastKind': 'המסלול האחרון',
   'leave.day': 'יום',
   'leave.time': 'שעה',
+  'leave.type': 'הקלדת השעה',
   'leave.show': 'הצגת מסלולים',
   'leave.until': 'לוח הזמנים מגיע כרגע עד {day}.',
   'leave.dayOver': 'היום הזה כבר עבר.',

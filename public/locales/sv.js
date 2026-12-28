@@ -374,6 +374,7 @@ export default {
   'leave.lastKind': 'Sista resan',
   'leave.day': 'Dag',
   'leave.time': 'Tid',
+  'leave.type': 'Skriv in tiden',
   'leave.show': 'Visa resor',
   'leave.until': 'Tidtabellen går för närvarande till {day}.',
   'leave.dayOver': 'Den här dagen har passerat.',

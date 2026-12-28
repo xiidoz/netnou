@@ -373,6 +373,7 @@ export default {
   'leave.lastKind': 'Hanya ta ƙarshe',
   'leave.day': 'Rana',
   'leave.time': 'Lokaci',
+  'leave.type': 'Rubuta lokaci',
   'leave.show': 'Nuna hanyoyi',
   'leave.until': 'Jadawalin a yanzu ya kai har zuwa {day}.',
   'leave.dayOver': 'Wannan rana ta wuce.',

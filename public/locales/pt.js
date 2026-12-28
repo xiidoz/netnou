@@ -373,6 +373,7 @@ export default {
   'leave.lastKind': 'Última ligação',
   'leave.day': 'Dia',
   'leave.time': 'Hora',
+  'leave.type': 'Escrever a hora',
   'leave.show': 'Mostrar ligações',
   'leave.until': 'De momento, o horário vai até {day}.',
   'leave.dayOver': 'Este dia já passou.',

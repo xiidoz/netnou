@@ -374,6 +374,7 @@ export default {
   'leave.lastKind': 'शेवटचा मार्ग',
   'leave.day': 'दिवस',
   'leave.time': 'वेळ',
+  'leave.type': 'वेळ टाइप करा',
   'leave.show': 'मार्ग दाखवा',
   'leave.until': 'वेळापत्रक सध्या {day} पर्यंत आहे.',
   'leave.dayOver': 'हा दिवस निघून गेला आहे.',

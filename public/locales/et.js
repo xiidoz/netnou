@@ -374,6 +374,7 @@ export default {
   'leave.lastKind': 'Viimane marsruut',
   'leave.day': 'Päev',
   'leave.time': 'Kellaaeg',
+  'leave.type': 'Kirjuta kellaaeg',
   'leave.show': 'Näita marsruute',
   'leave.until': 'Sõiduplaan ulatub praegu kuni {day}.',
   'leave.dayOver': 'See päev on möödas.',

@@ -1618,7 +1618,9 @@ test('the walking pace is a spin button of five steps after the minutes to chang
 
 test('what index.html hides from screen readers is no stop for the keyboard either', () => {
   // (the weekdays above the calendar of a time to leave are words alone, which every day of it says as well, #470)
-  const hidden = (read('index.html').match(/<[a-z][^>]*\saria-hidden="true"[^>]*>/g) ?? []).filter((tag) => tag !== '<div class="names" id="leave-weekdays" aria-hidden="true">');
+  // (and so are what stands between the hour and the minute on its clock, and the number its hand is on, a second time)
+  const words = ['<div class="names" id="leave-weekdays" aria-hidden="true">', '<span aria-hidden="true">', '<div class="numbers on" id="clock-on" aria-hidden="true">'];
+  const hidden = (read('index.html').match(/<[a-z][^>]*\saria-hidden="true"[^>]*>/g) ?? []).filter((tag) => !words.includes(tag));
   // the arrows of the row of filters on a phone
   assert.equal(hidden.length, 2);
   for (const tag of hidden) {

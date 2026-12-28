@@ -373,6 +373,7 @@ export default {
   'leave.lastKind': 'Dernier itinéraire',
   'leave.day': 'Jour',
   'leave.time': 'Heure',
+  'leave.type': 'Saisir l’heure',
   'leave.show': 'Afficher les itinéraires',
   'leave.until': 'L’horaire va pour l’instant jusqu’au {day}.',
   'leave.dayOver': 'Ce jour est passé.',

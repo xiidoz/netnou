@@ -373,6 +373,7 @@ export default {
   'leave.lastKind': 'கடைசி வழி',
   'leave.day': 'நாள்',
   'leave.time': 'நேரம்',
+  'leave.type': 'நேரத்தைத் தட்டச்சு செய்',
   'leave.show': 'வழிகளைக் காட்டு',
   'leave.until': 'கால அட்டவணை தற்போது {day} வரை உள்ளது.',
   'leave.dayOver': 'இந்த நாள் கடந்துவிட்டது.',

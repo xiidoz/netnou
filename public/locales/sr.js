@@ -374,6 +374,7 @@ export default {
   'leave.lastKind': 'Последња веза',
   'leave.day': 'Дан',
   'leave.time': 'Време',
+  'leave.type': 'Упиши време',
   'leave.show': 'Прикажи везе',
   'leave.until': 'Ред вожње тренутно сеже до {day}.',
   'leave.dayOver': 'Овај дан је прошао.',

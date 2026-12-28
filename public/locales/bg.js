@@ -374,6 +374,7 @@ export default {
   'leave.lastKind': 'Последна връзка',
   'leave.day': 'Ден',
   'leave.time': 'Час',
+  'leave.type': 'Въвеждане на часа',
   'leave.show': 'Покажи връзките',
   'leave.until': 'Разписанието засега стига до {day}.',
   'leave.dayOver': 'Този ден вече мина.',

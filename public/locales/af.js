@@ -373,6 +373,7 @@ export default {
   'leave.lastKind': 'Laaste verbinding',
   'leave.day': 'Dag',
   'leave.time': 'Tyd',
+  'leave.type': 'Tik die tyd in',
   'leave.show': 'Wys verbindings',
   'leave.until': 'Die rooster strek tans tot {day}.',
   'leave.dayOver': 'Hierdie dag is verby.',
