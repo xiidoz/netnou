@@ -1029,8 +1029,9 @@ such a rider needs beside the connections, in the order they leave: where
 some connections begin with a walk, those without one that leave in the same
 time, before `later`, though another of the connections leaves later and
 arrives earlier; and where there are no connections, those that begin with a
-walk longer than `walk`, up to twice as long and 30 minutes at the most. The
-server gives them to every question: it neither asks nor is told where a
+walk longer than `walk`, up to twice as long and 30 minutes at the most. So
+with `arrive` or `last`, where none is there by then, or that night: the last
+ones that begin with such a walk and are. The server gives them to every question: it neither asks nor is told where a
 rider is (#449).
 
 A ride (`"kind": "ride"`):
@@ -1060,11 +1061,14 @@ leaves late and waits at a change for the first train of the morning is so no
 last connection, but a later one. In the answer `last` is:
 
 - `{ "until": 1797910440 }`: nothing leaves after these connections until
-  then; `null` where nothing does within 24 hours. Without connections, there
-  are none that day;
+  then; `null` where nothing does within 24 hours. Without connections, nor any
+  in `also`, there are none that day;
 - `{ "after": 1797912000 }`: some do, but wait on the way for the morning: all
-  the later ones arrive after this full hour;
-- `{ "gone": true }`: the last one has left, and these are those from now on;
+  the later ones arrive after this full hour. After 5 in the morning, where
+  the longest pause has begun already, but others are still there that night:
+  then these are the last ones of the rest of it;
+- `{ "gone": true }`: the last one has left, nothing more is there before 5 in
+  the morning, and these are those from now on;
 - `{ "allNight": true }`: there is no such pause, so no last one, and these are
   those from midnight on, or from now on where it is later.
 
@@ -1072,7 +1076,9 @@ What missing a change leaves (`stranded`, #470) is said of a ride one changes
 to where nothing else is at `to` before midnight, nor within two hours after
 the connection would have been there. Any other way counts, from the stop one
 gets on at and the one got off at, with a minute to change and walks of up to
-30 minutes, whatever `change` and `walk` are. It is `{ "until": 1797910440 }`,
+30 minutes, whatever `change` and `walk` are, also walking all the way from
+there. On the last day of the timetable nothing is said, as it does not know
+what goes after midnight. It is `{ "until": 1797910440 }`,
 when the next vehicle leaves, `null` where none does within 24 hours; or
 `{ "arrival": 1797913500 }`, when one is there at the soonest, where the next
 one still leaves that night and waits on the way for the morning.

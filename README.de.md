@@ -32,8 +32,9 @@ Ein Fahrzeug kann also etwas vor oder hinter seiner Markierung sein.
   gerade ist.
 - **Verbindung finden**, unter den Abfahrten einer Haltestelle: vom eigenen
   Standort dorthin oder von dort zu einer anderen, so wie gerade alles fährt,
-  oder ab einem Tag und einer Uhrzeit nach Wahl. Ein Tipp auf eine zeigt jede
-  Fahrt, jeden Fußweg und jeden Umstieg, mit den Fahrzeugen auf der Karte.
+  mit Abfahrt oder Ankunft zu einer Zeit nach Wahl, oder die letzte einer
+  Nacht. Ein Tipp auf eine zeigt jede Fahrt, jeden Fußweg und jeden Umstieg,
+  mit den Fahrzeugen auf der Karte.
 - **Alle Linien:** zu jeder Linie einer Haltestelle die nächste Abfahrt in
   jede Richtung, auch für den Nachtbus, der nur am Wochenende fährt. Ein Tipp
   auf die Linie zeigt ihre Fahrzeuge.

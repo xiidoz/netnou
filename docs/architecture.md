@@ -735,10 +735,13 @@ comes in, so each is looked for from three hours before that.
   midnight, some waits at a change for the first train of the morning. Such a
   pause has midnight, two, four or five o'clock in it, so four searches back
   from these find each there can be. Without one, connections run all night.
+  Asked in that pause or after it, the last one has left only where nothing
+  more is there before five; else it is the last that is, as a night bus.
 - **What a missed change leaves.** `missed` looks for any other way from the
   stop one gets on at and the one got off at, with the least time to change
   and the longest walk there is, whatever the rider has set: it is said to
-  somebody who may then not get home, so it has to be true. One search back
+  somebody who may then not get home, so it has to be true. So does walking the
+  rest, even where that is further than from the start. One search back
   from the destination tells it for all changes of a connection. An open
   connection asks for it again as it goes on, and is answered without it where
   the search is busy for longer than 0.4 seconds: the page then keeps what the
@@ -761,7 +764,8 @@ comes in, so each is looked for from three hours before that.
   Black Forest. About a quarter of that, on average, is for what it has
   beside them. Those that are there by a time take up to twice as long; the
   last ones of a night 0.2 to 0.5 seconds within a region, 1 to 3 seconds
-  between two cities and 5 to 7 seconds from Berlin to the Black Forest.
+  between two cities and 5 to 7 seconds from Berlin to the Black Forest. Of
+  any of these, a tenth to a third is for what a missed change leaves.
 
 ## Failures and retries
 
@@ -1225,7 +1229,10 @@ otherwise a server would load a file written by older code:
 - **The end of a list.** A list of arrivals or of last connections is about
   the ones at its end, so it says there what comes then: that later ones
   arrive after the time, or until when nothing goes; and above it where none
-  is in time, or connections run all night (`aboutTime`). As it comes, the
+  is in time, or connections run all night (`aboutTime`). Where the next one
+  leaves about a day later there is no "until", here or after a missed change:
+  the time alone would be read as that of today. As the last one listed
+  leaves, what comes then is asked for at once (`tickTimes`). As it comes, the
   sheet rises by what it takes to have that end in sight, and where that is
   not enough the list begins there (`showEnd`); a board drops the first rows
   where it has no room for all (`keepEnd`), and a screen reader hears the last
