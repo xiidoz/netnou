@@ -59,6 +59,7 @@ const SHELL = [
   'held.js',
   'i18n.js',
   'languages.js',
+  'leave.js',
   'nearby.js',
   'panel.js',
   'search.js',

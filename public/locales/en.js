@@ -507,6 +507,26 @@ export default {
   'journeys.again': 'Trying again shortly …',
   // in place of journeys.later while the connection is lost
   'journeys.whenBack': 'More connections once back online.',
+  // When a list of connections is to leave (#470): the row below start and destination, which opens a window to choose it in. Day and time are in bold; {day} is departures.tomorrow or a date as "Wed, 30 Dec", without one the time is today's
+  'leave.now': 'Leave now',
+  'leave.at': 'Leave at {time}',
+  'leave.dayAt': 'Leave {day} at {time}',
+  // on the button beside it that goes back to now, where a screen reader hears leave.now: that has to have this word in it
+  'leave.toNow': 'Now',
+  // the window: its title; the choice beside leave.now, leave.at without the time; the two fields below it; and the button that closes it
+  'leave.when': 'When?',
+  'leave.atKind': 'Leave at',
+  'leave.day': 'Day',
+  'leave.time': 'Time',
+  'leave.show': 'Show connections',
+  // why a day of the calendar cannot be chosen, on a tap on it: it is after the last one of the timetable, {day}, "Mon 25 Jan", or before today
+  'leave.until': 'The timetable currently ends on {day}.',
+  'leave.dayOver': 'This day is over.',
+  // above a list for a chosen time while nothing is known of its delays
+  'leave.planned': 'by the timetable',
+  'leave.none': 'No connections to {stop} found for this time.',
+  // above the list from now that takes its place once the time is over. {time} is when.*, "yesterday, 18:00", where it was on another day
+  'leave.over': '{time} has passed. Connections from now:',
   // an open connection (#430): the minutes left at a stop where one changes, and after a walk to it
   'connection.change': '{count} min to change',
   'connection.then': 'then {count} min to change',

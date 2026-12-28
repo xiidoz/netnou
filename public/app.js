@@ -9,13 +9,14 @@
 // lines, stops and operators, and the notes of the feed.
 
 import { parseAddress, placeAsked, stopPathAt, wordsOf } from './address.js';
-import { APP_NAME, browserLanguage, chooseLanguage, commaOf, dayOf, dayStartOf, formatDayAhead, formatHour, formatList, formatNumber, formatTime, formatWeekday, formatWhen, formatKm, fromAddress, isolatedEach, keepLanguage, LANGUAGES, languageToOffer, loadLanguage, pageTexts, primaryCode, READMES, rightToLeft, sentInAnother, setTimeZone, storageWorks, storedLanguage, t, textDirection, textsOf, towards, translatePage, withoutIsolates, withPlainMarks } from './i18n.js';
+import { APP_NAME, browserLanguage, chooseLanguage, commaOf, dayOf, dayStartOf, epochOf, formatDayAhead, formatDayDate, formatDayNear, formatHour, formatKm, formatList, formatMonth, formatMonthName, formatMonthYear, formatNumber, formatTime, formatWeekday, formatWhen, formatWholeDate, fromAddress, isolatedEach, keepLanguage, LANGUAGES, languageToOffer, loadLanguage, localOf, pageTexts, primaryCode, READMES, rightToLeft, sentInAnother, setTimeZone, storageWorks, storedLanguage, t, textDirection, textsOf, towards, translatePage, weekStart, withoutIsolates, withPlainMarks } from './i18n.js';
 import { languageFound, languageOrder, nameAlone, nameIn, secondName } from './languages.js';
 import { FAVOURITE_NAME_ZOOM, HEART_MIDDLE, NAME_HEIGHT, PLACES_ZOOM, RAIL_MODES, heartMark, joiningLines, mergePlaces, namePrecedence, namedAt, placeNames, stopMark, townToShow, townsAlong, withoutStyleStops } from './stops.js';
 import { favouritesFrom, isFavourite, lineFavourite, metres, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from './favourites.js';
 import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choice.js';
+import { dayMissing, dayTowards, firstLeave, isOver, leaveAt, leaveDays, leaveMonths, leaveOn, leaveWeeks, monthTowards, readLeave } from './leave.js';
 import { HELD, heldArea, heldDetails, heldLast, heldPaths, holdArea, holdDetails, holdLast } from './held.js';
-import { appendConnections, busyText, comingRides, estimated, connectionArrives, connectionHead, connectionInShort, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, connectionTitle as connectionTitleOf, connectionWay, fromHome, fromPlace, givenLive, homeStart, outOfReach, ridesAsked, startFrom, tripsAsked, underWay, VAGUE_M, walksAsked, waysShown, wholeList, wholeWay, journeyLists, journeysBoard, journeysBoardHead, journeysHead, mergeConnections, renewConnections, whereBand, whereKeys, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, reachOf, WALK, walkOf, WALKS, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, LIVE_MAX_AGE_S, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, badgeText, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, leftFrom, lineLeftFrom, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, pointsOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
+import { appendConnections, busyText, comingRides, estimated, connectionArrives, connectionHead, connectionInShort, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, connectionTitle as connectionTitleOf, connectionWay, fromHome, fromPlace, givenLive, homeStart, outOfReach, ridesAsked, startFrom, tripsAsked, underWay, VAGUE_M, walksAsked, waysShown, wholeList, wholeWay, journeyLists, journeysBoard, journeysBoardHead, journeysHead, mergeConnections, renewConnections, whereBand, whereKeys, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, reachOf, WALK, walkOf, WALKS, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, LIVE_MAX_AGE_S, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, badgeText, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, firstUp, leftFrom, lineLeftFrom, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, pointsOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
 import { BOARD_MAX, BOARD_SHARE, BOARD_STOPS, boardBlocks, boardQuery, boardShare, canBeBoard, displayQuery, ledBy, queryOf, readBoard, readDisplay, readStops } from './display.js';
 import { mdiAppleKeyboardShift, mdiArrowCollapse, mdiArrowExpand, mdiArrowRight, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiCityVariantOutline, mdiCrosshairs, mdiFullscreen, mdiFullscreenExit, mdiHeart, mdiHeartOutline, mdiMagnify, mdiMinusCircleOutline, mdiNavigation, mdiPlus } from './vendor/material-design-icons/icons.js';
 import { AttributionControl, MapLibreMap, NavigationControl } from './vendor/maplibre-gl/maplibre-gl.mjs';
@@ -304,7 +305,7 @@ const touchScreen = matchMedia('(pointer: coarse)');
  * whether the screen is touched, for how high the rows of a line are.
  */
 function drawing() {
-  return { t, lang: language, time: formatTime, day: dayOf, dayStart: dayStartOf, hour: formatHour, weekday: formatWeekday, dayAhead: formatDayAhead, list: formatList, now: now(), times: state.times, touch: touchScreen.matches, live: delaysLive(), stale: staleness() === 1, colorBy: state.colorBy, flags: state.flags, moving: true, favourite: favouriteStop, chosen: (stop) => stop.id === state.selection?.fromStop?.id, lost: heldShown(), laterKnown: !heldShown() || !(now() - shownAt(state.selection) > LATER_S), staleS: STALE_S };
+  return { t, lang: language, time: formatTime, day: dayOf, dayStart: dayStartOf, hour: formatHour, weekday: formatWeekday, dayAhead: formatDayAhead, dayNear: formatDayNear, whenWas: formatWhen, list: formatList, now: now(), times: state.times, touch: touchScreen.matches, live: delaysLive(), stale: staleness() === 1, colorBy: state.colorBy, flags: state.flags, moving: true, favourite: favouriteStop, chosen: (stop) => stop.id === state.selection?.fromStop?.id, lost: heldShown(), laterKnown: !heldShown() || !(now() - shownAt(state.selection) > LATER_S), staleS: STALE_S };
 }
 
 // The icons on the page's own buttons are from Material Design Icons
@@ -632,21 +633,25 @@ const gotOff = ({ data }, k) => {
 /** The trips whose vehicles are chosen on the map, each with a ring: that of an open trip, those of an open connection's rides (#430) until one has got off, or of the next one of a list (#438). */
 const chosenTrips = (selection) => (selection?.type === 'trip' ? [selection.id] : selection?.type === 'connection' ? tripsAsked(selection.id).filter((_, k) => !gotOff(selection, k)) : selection?.type === 'journeys' ? selection.onMap?.trips[0] ?? [] : []);
 
+/** Whether an open connection leaves in more than an hour (MINUTES_MAX): where the other vehicles of its lines are now tells its rider nothing yet (#470). */
+const hoursAhead = ({ data }) => Boolean(data) && connectionLeaves(data.connection) - now() > MINUTES_MAX * 60;
+
 /**
  * The vehicles that are on the map alone at a time, all others being hidden:
  * with a line open its own (#442), with a connection those it rides with,
  * from wherever they come until one has got off, and of the others of its
- * lines those that are on a stretch one rides, either way (#430); with a list of connections those they
+ * lines those that are on a stretch one rides, either way (#430), not hours before it leaves (hoursAhead); with a list of connections those they
  * all ride with (#438). Null where none is hidden.
  * @param alone whether others were hidden until now: they do not come back between one line or list and the next
  */
 function standingOut(selection, time, alone) {
   // (until the first answer: opened from the whole map all stay until then)
   if (selection?.opening && !selection.data && (selection.type === 'line' || ofJourney(selection))) return alone ? new Set() : null;
-  if (selection?.type === 'journeys') return selection.onMap?.trips.length ? new Set(selection.onMap.trips.flat()) : null;
+  // (one without connections has them all, unless it is for another time: where they are now is not where they are then, #470)
+  if (selection?.type === 'journeys') return selection.onMap?.trips.length ? new Set(selection.onMap.trips.flat()) : selection.leave ? new Set() : null;
   if (selection?.type !== 'connection') return selection?.ids ?? null;
   if (!selection.data) return null;
-  return new Set([...chosenTrips(selection), ...(selection.along ?? []).filter(({ from, until }) => from <= time && time <= until).map(({ id }) => id)]);
+  return new Set([...chosenTrips(selection), ...(hoursAhead(selection) ? [] : selection.along ?? []).filter(({ from, until }) => from <= time && time <= until).map(({ id }) => id)]);
 }
 
 /**
@@ -660,7 +665,7 @@ function pickedQuery() {
   const trips = selection?.type === 'journeys' ? [...new Set(selection.onMap?.trips.flat())].slice(0, VEHICLES_ASKED) : chosenTrips(selection);
   const picked = trips.map((id) => `&vehicle=${encodeURIComponent(id)}`).join('');
   if (selection?.type === 'trip' || selection?.type === 'journeys') return picked;
-  if (selection?.type === 'connection') return `${picked}&lines=1`;
+  if (selection?.type === 'connection') return hoursAhead(selection) ? picked : `${picked}&lines=1`;
   if (selection?.type === 'line') return `&${new URLSearchParams({ line: selection.line.name, mode: selection.line.mode, agency: selection.line.agency, ...(selection.line.at ? { at: selection.line.at.join(',') } : {}) })}`;
   return '';
 }
@@ -1121,7 +1126,7 @@ function applyChoice(keys) {
   state.selection.linesAsked = true;
   delete state.selection.linesWanted;
   if (state.display) writeAddress();
-  else history.replaceState(history.state, '', `${location.pathname}${boardQuery(location.search, state.board, state.extra, state.lines)}`);
+  else history.replaceState(history.state, '', `${location.pathname}${boardQuery(location.search, state.board, state.extra, state.lines, leaveHere())}`);
   if (isFavourite(favourites, 'stops', data)) {
     favourites = withChoice(favourites, data, keys);
     keepFavourites();
@@ -5282,7 +5287,7 @@ let tipWaiting = false; // offered before the map had its buttons, and given onc
 function offerTip() {
   // (not while the connection is lost: it says that the map shows the vehicle, #382; at a later landing at a stop)
   if (ASKED || state.display || state.board !== null || state.adding || state.asking || state.banner || state.note || OFFERING || UNDO || connectionLost()) return;
-  if (aboutDialog.open || notesDialog.open || choiceDialog.open || settingsButton.getAttribute('aria-expanded') === 'true') return;
+  if (aboutDialog.open || notesDialog.open || choiceDialog.open || leaveDialog.open || settingsButton.getAttribute('aria-expanded') === 'true') return;
   if (loadSetting('tipped', false) === true) return;
   // (not before the map has its buttons: it goes beside them, see placeBubble; a page sent with its stop is drawn before)
   tipWaiting = !map.getContainer().querySelector('.maplibregl-ctrl-bottom-right > .maplibregl-ctrl-group');
@@ -5474,7 +5479,7 @@ let chainOrigin = UNDO?.origin ?? null;
 
 async function offerLanguage() {
   if (offerMade || (!OFFERING && !UNDO) || (state.board !== null && !UNDO)) return;
-  if (aboutDialog.open || notesDialog.open || choiceDialog.open || languagesDialog.open || settingsButton.getAttribute('aria-expanded') === 'true') return;
+  if (aboutDialog.open || notesDialog.open || choiceDialog.open || leaveDialog.open || languagesDialog.open || settingsButton.getAttribute('aria-expanded') === 'true') return;
   offerMade = true;
   if (UNDO) {
     showOffer(UNDO.back, UNDO.texts.now, UNDO.texts.back, null, UNDO.texts.close);
@@ -5527,7 +5532,7 @@ document.addEventListener('pointerdown', (event) => offer.hidden || offerWaits()
 document.addEventListener('keydown', (event) => {
   if (offer.hidden || event.key !== 'Escape') return;
   // (an Escape meant for a dialog or the settings goes there, unless the bubble has the keyboard)
-  const under = aboutDialog.open || notesDialog.open || choiceDialog.open || languagesDialog.open || !settings.hidden;
+  const under = aboutDialog.open || notesDialog.open || choiceDialog.open || leaveDialog.open || languagesDialog.open || !settings.hidden;
   if (under && !offer.contains(document.activeElement)) return;
   // (out of sight, under a sheet risen high or the keys of the map: Escape is for what is seen, and the bubble stays for
   // when there is room for it again)
@@ -5989,6 +5994,7 @@ const changeField = $('change');
 // (how long they, the walking pace or the longest walk rest before the list from the arrival is asked for with them)
 const ASK_MS = 300;
 let askTimer = null;
+let askWaits = null; // what is asked for then: until it is, or something else is
 const changeLess = $('change-less');
 const changeMore = $('change-more');
 // (the unit read with the figure as its description too: some screen readers read the figure alone, not aria-valuetext)
@@ -6043,9 +6049,16 @@ function askAfresh() {
   else showHeadOf(selection);
   // (asked once the steps pause: Up held from 1 to 60 is one question, not 59)
   clearTimeout(askTimer);
-  askTimer = setTimeout(() => {
+  askWaits = () => {
+    askWaits = null;
     if (state.selection === selection && (selection.arrival || selection.near || ofJourney(selection)) && !selection.left) loadSelection();
-  }, ASK_MS);
+  };
+  askTimer = setTimeout(askWaits, ASK_MS);
+}
+/** Asks at once what waits for the next change of a setting (askAfresh), where none is to come. */
+function askNow() {
+  clearTimeout(askTimer);
+  askWaits?.();
 }
 /** Takes the figure typed into the field, or puts back the one before where it is none. */
 function takeChange() {
@@ -6512,6 +6525,7 @@ function closePanel() {
   state.extra = [];
   state.lines = [];
   if (choiceDialog.open) choiceDialog.close();
+  closeLeave();
   shareable(false);
   showAddress('', null);
   holdLast('');
@@ -6543,7 +6557,7 @@ $('panel-close').addEventListener('click', closePanel);
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
   // Escape closes what is on top: a dialog lies over all else and closes by itself, then the settings, then the details.
-  if (aboutDialog.open || notesDialog.open || choiceDialog.open || languagesDialog.open) return;
+  if (aboutDialog.open || notesDialog.open || choiceDialog.open || leaveDialog.open || languagesDialog.open) return;
   if (!settings.hidden) {
     const fromDetails = settingsFrom && panel.querySelector(settingsFrom);
     showSettings(false);
@@ -6651,7 +6665,7 @@ function showAddress(path, title, from = null, fromStop = null, more = {}) {
   const step = stepHeld ? 'replaceState' : 'pushState';
   stepHeld = false;
   // (the settings of the page in its address stay; a board, with its further stops, only where one is shown)
-  history[step](from || Object.keys(more).length ? { ...(from ? { from } : {}), ...(fromStop ? { fromStop } : {}), ...more } : null, '', new URL(`${path}${boardQuery(location.search, state.board, state.extra, state.lines)}`, document.baseURI));
+  history[step](from || Object.keys(more).length ? { ...(from ? { from } : {}), ...(fromStop ? { fromStop } : {}), ...more } : null, '', new URL(`${path}${boardQuery(location.search, state.board, state.extra, state.lines, leaveOf(state.selection))}`, document.baseURI));
 }
 
 /**
@@ -6743,8 +6757,9 @@ function openFound(found, path, loaded, answer = null) {
   // their ways are there, fitList; unless the address of a display says where the map is)
   if (found.type === 'journeys') {
     const board = readBoard(location.search);
+    const leave = leaveAsked();
     if (board !== state.board) setBoard(board);
-    select('journeys', null, { start: found.from, goal: found.to, mine: history.state?.mine, ran: found.ran, counted: loaded, addressed: true, fit: !mapStays, kept: mapStays, from: history.state?.from });
+    select('journeys', null, { start: found.from, goal: found.to, leave: leave && epochOf(leave, now()), mine: history.state?.mine, ran: found.ran, counted: loaded, addressed: true, fit: !mapStays, kept: mapStays, from: history.state?.from });
     if ((loaded || board !== null) && !mapStays) showBoardPlaces([found.from, found.to]);
     return;
   }
@@ -7487,7 +7502,7 @@ function chooseEnd(stop, mine = false) {
   const held = !list || Boolean(list.loaded) || stepHeld;
   const go = () => {
     stepHeld = held;
-    select('journeys', null, { ...ends, from });
+    select('journeys', null, { ...ends, leave: list?.leave, from });
   };
   hideQuestion();
   if (list) goStepBack(go);
@@ -7515,11 +7530,11 @@ async function openWhence(by) {
   openWhere('start', goal, { by, wants: watch !== null });
 }
 
-/** The way back, in place of the list: from its destination to its start. From a stop, also where it was from where the visitor is. */
+/** The way back, in place of the list: from its destination to its start, at the time chosen for it. From a stop, also where it was from where the visitor is. */
 function swapEnds(byKeyboard) {
-  const { start, goal, from, loaded } = state.selection;
+  const { start, goal, from, loaded, leave } = state.selection;
   stepHeld ||= Boolean(loaded);
-  select('journeys', null, { start: goal, goal: start, from });
+  select('journeys', null, { start: goal, goal: start, leave, from });
   if (byKeyboard) focusNext = 'swap';
 }
 
@@ -7543,7 +7558,7 @@ function askAgain() {
 /**
  * Whether the details open are what the address and its step in the history
  * name, as they name it: the same board, lines of a stop and arrival, and
- * connections from where the visitor is or from the stop; and are not left
+ * connections from where the visitor is or from the stop, at the same time; and are not left
  * for others that are still to come.
  */
 function shownAtStep() {
@@ -7551,7 +7566,8 @@ function shownAtStep() {
   const { arrival, mine } = history.state ?? {};
   return Boolean(selection?.data) && !selection.left && selection.path === here()
     && readBoard(location.search) === state.board && (new URLSearchParams(location.search).get('lines') ?? '') === choiceValue(state.lines)
-    && arrival?.trip === selection.arrival?.trip && arrival?.call === selection.arrival?.call && Boolean(mine) === Boolean(selection.mine);
+    && arrival?.trip === selection.arrival?.trip && arrival?.call === selection.arrival?.call && Boolean(mine) === Boolean(selection.mine)
+    && (selection.type !== 'journeys' || sameLeave(selection));
 }
 
 // Back and forward: what the address names now is opened, or what is open closed.
@@ -7568,6 +7584,8 @@ addEventListener('popstate', () => {
   const typing = asked && question.node.contains(document.activeElement);
   hideQuestion();
   if (shownAtStep() && asked !== Boolean(history.state?.where)) {
+    // (the time chosen for the list may have passed while the question lay over it)
+    writeLeave(state.selection);
     if (!asked) askAgain();
     else if (typing && matchMedia('(hover: hover) and (pointer: fine)').matches) focusWhere(asking);
     return;
@@ -7582,6 +7600,7 @@ addEventListener('popstate', () => {
     clearTimeout(panelTimer);
   }
   closeChoice();
+  closeLeave();
   // (what the search was to add a stop to is gone)
   if (state.adding) closeSearch();
   if (here()) openAddress();
@@ -7682,8 +7701,9 @@ favouriteButton.addEventListener('click', () => {
 
 shareButton.addEventListener('click', async () => {
   if (state.selection?.left) return;
-  // (the address alone, without the settings of this page)
-  const url = new URL(here(), document.baseURI).href;
+  // (the address alone, without the settings of this page; of connections with the time they are to leave, #470)
+  const leave = leaveOf(state.selection);
+  const url = new URL(`${here()}${leave ? `?leave=${leave}` : ''}`, document.baseURI).href;
   if (navigator.share && matchMedia('(pointer: coarse)').matches) {
     navigator.share({ title: document.title, url }).catch(() => {});
     return;
@@ -7719,6 +7739,7 @@ function select(type, id, more = {}) {
   if (state.asking && question.node.contains(document.activeElement)) panel.focus({ preventScroll: true });
   hideQuestion(true);
   closeChoice();
+  closeLeave();
   // (an address that was to load once the connection is back gives way to this; what was said of the last goes)
   state.addressPending = false;
   $('panel-said').textContent = '';
@@ -7759,6 +7780,7 @@ function select(type, id, more = {}) {
     return;
   }
   // (what the row they were opened by knew of them, until they are there: see failedHead)
+  passLeave(state.selection);
   showHeadOf(state.selection);
   // (connections take a moment to be searched for: the room of the list at once, and only after a while that they load, #430)
   if (type === 'journeys') waitForList(state.selection);
@@ -7815,10 +7837,11 @@ function showBusy(selection) {
  *   opened: the server counts that as a visit of its address, where visits
  *   are counted (#158). A trip has no address.
  */
-function selectionUrl({ type, id, line, at, route, fromTrip, arrival, near, start, goal, since, directionsAnew }, open = false, first = false, lines = state.lines, later = false) {
-  // (the connections from a stop to another, #430, from now or, for the later ones, from `since` on; not counted as a visit;
+function selectionUrl({ type, id, line, at, route, fromTrip, arrival, near, start, goal, since, leave, directionsAnew }, open = false, first = false, lines = state.lines, later = false) {
+  // (the connections from a stop to another, #430, from now, from the time chosen for them, #470, or, for the later ones, from `since` on; not counted as a visit;
   // on a wall from when one can be at the stop, #438, who leaves with the minute it is: "leave now" stays for as long)
   if (type === 'journeys' && HOME) since ??= Math.floor(now() / 60) * 60 + HOME * 60;
+  since ??= leave;
   if (type === 'journeys') return `api/journeys?${new URLSearchParams({ from: placeAsked(start), to: placeAsked(goal), change: state.change, pace: state.pace, walk: state.walk, ...(since ? { since } : {}) })}`;
   // (one of them, by its rides: not counted either)
   if (type === 'connection') return `api/connection?${new URLSearchParams({ rides: id, from: placeAsked(start), to: placeAsked(goal), pace: state.pace })}`;
@@ -7840,6 +7863,7 @@ function selectionUrl({ type, id, line, at, route, fromTrip, arrival, near, star
 async function loadSelection(first = false) {
   const selection = state.selection;
   if (!selection) return;
+  passLeave(selection);
   // (until a first answer has come, every try is the first: what failed to load opens as it would have, see "a connection lost")
   first ||= !selection.loaded;
   clearTimeout(panelTimer);
@@ -7878,7 +7902,7 @@ async function loadSelection(first = false) {
       if (wanted) {
         delete selection.linesWanted;
         state.lines = wanted;
-        if (!state.display) history.replaceState(history.state, '', `${location.pathname}${boardQuery(location.search, state.board, state.extra, state.lines)}`);
+        if (!state.display) history.replaceState(history.state, '', `${location.pathname}${boardQuery(location.search, state.board, state.extra, state.lines, leaveHere())}`);
         if (choiceDialog.open) renderChoice();
       }
       if (takeAnswer(selection, data, first)) return;
@@ -8038,7 +8062,7 @@ function takeAnswer(selection, data, first, sentAt = null) {
       // (and in the sheet to choose them in, where it is open)
       if (choiceDialog.open) renderChoice();
       // (in the address as well, which showAddress leaves where it is that of the stop already)
-      if (!state.display) history.replaceState(history.state, '', `${location.pathname}${boardQuery(location.search, state.board, state.extra, state.lines)}`);
+      if (!state.display) history.replaceState(history.state, '', `${location.pathname}${boardQuery(location.search, state.board, state.extra, state.lines, leaveHere())}`);
       loadSelection();
       return true;
     }
@@ -8068,14 +8092,15 @@ function takeAnswer(selection, data, first, sentAt = null) {
   // (and with the step of the history, for Back, Forward and a reload: never in the address, #428)
   if (selection.type === 'station' && (selection.arrival || selection.near) && here() === data.path) history.replaceState({ ...withoutArrival(history.state), ...arrivalStep(selection) }, '', location.href);
   selection.path ??= here();
+  writeLeave(selection);
   showSelection(first);
   draw();
   remember(selection);
   return false;
 }
 
-/** The settings that connections are asked for with, as they are now: the minutes to change, the walking pace and the longest walk. */
-const askedWithNow = () => `${state.change} ${state.pace} ${state.walk}`;
+/** The settings that connections are asked for with, as they are now: the minutes to change, the walking pace, the longest walk and when they are to leave. */
+const askedWithNow = (selection = state.selection) => [state.change, state.pace, state.walk, selection.leave].filter(Boolean).join(' ');
 
 /** Connections that have just come, each with when: what a board shows of them is asked for again after LATER_MS (boardNeeds). */
 function taken(data) {
@@ -8085,10 +8110,11 @@ function taken(data) {
 
 /**
  * Connections as they came, with the later ones shown before after them
- * (mergeConnections), unless those were asked for with other settings.
+ * (mergeConnections), unless those were asked for with other settings; with
+ * the time they were asked for (`leave`, #470), null for now.
  */
 function takeConnections(selection, data) {
-  const asked = askedWithNow();
+  const asked = askedWithNow(selection);
   const kept = selection.askedWith === asked ? selection.data : null;
   Object.assign(selection, { start: data.from, goal: data.to, askedWith: asked });
   // (nor those shown before, from where the visitor is, for ones they could reach at another pace, or with a longer walk: fromHere)
@@ -8096,7 +8122,7 @@ function takeConnections(selection, data) {
   // (it has answered again: that it was asked too much for the later ones is no longer so)
   selection.laterBusy = false;
   selection.boardFilled = 0;
-  return mergeConnections(kept, taken(data));
+  return { ...mergeConnections(kept, taken(data)), leave: selection.leave ?? null };
 }
 
 /**
@@ -8189,12 +8215,12 @@ function fromHere(selection) {
   const { here, seen } = selection;
   // (a connection that begins with a longer walk than they want is shown only once no later ones are looked for, fillUp, or none can be had)
   const settled = !data.later || ((selection.filled >= FILLED || Boolean(selection.laterBusy || selection.failing)) && !selection.loadingLater);
-  // (what they can still reach changes with the minute, and as one leaves: GONE_S after it)
+  // (what they can still reach changes with the minute, and as one leaves: GONE_S after it; for a time to come it is what one who sets off then can)
   const at = Math.floor(now() / GONE_S);
   // (asked for with each frame of the map)
   if (here?.data !== data || here.place !== place || here.pace !== pace || here.walk !== walk || here.settled !== settled || here.at !== at) {
     const walkTo = footWalks?.to(place, walksAsked(data), reachOf(WALKS.at(-1), pace)) ?? undefined;
-    selection.here = { data, place, pace, walk, settled, at, shown: { ...fromPlace(data, place, { pace, walk, now: now(), mine: Number(selection.mine), walkTo, seen, settled }), seen } };
+    selection.here = { data, place, pace, walk, settled, at, shown: { ...fromPlace(data, place, { pace, walk, now: Math.max(now(), data.leave ?? 0), mine: Number(selection.mine), walkTo, seen, settled }), seen } };
   }
   return selection.here.shown;
 }
@@ -8308,6 +8334,7 @@ const withoutArrival = (step) => Object.fromEntries(Object.entries(step ?? {}).f
  * @param first whether it is shown for the first time
  */
 function showSelection(first = false) {
+  if (state.selection) passLeave(state.selection);
   const { type, data } = state.selection ?? {};
   if (!data) return;
   // (long without an answer: its delays grey, as the last known, which a screen reader hears once, however the details
@@ -8482,9 +8509,17 @@ panel.addEventListener('click', (event) => {
   else if (event.target.closest('[data-focus^="where"]')) openWhere('goal', startOf(state.selection.data), { by });
   // (its first answer makes the step of the history that the question is to come back to)
   else if (event.target.closest('.ends .end') && loading) return;
+  // (the box of a list that is gone, as after Back without a connection: there is nothing to change)
+  else if (event.target.closest('.ends') && state.selection?.type !== 'journeys') return;
   else if (event.target.closest('.ends .start')) openWhere('start', state.selection.goal, { by });
   else if (event.target.closest('.ends .goal')) openWhere('goal', state.selection.start, { by });
   else if (event.target.closest('.ends .swap')) swapEnds(event.detail === 0);
+  else if (event.target.closest('.when-open')) openLeave();
+  // (the button goes: the row it was in has the keyboard then)
+  else if (event.target.closest('.to-now')) {
+    focusNext = 'when';
+    setLeave(null);
+  }
   else if (event.target.closest('[data-focus="walk"]')) showWalk();
   else if (event.target.closest('[data-ride]')) openRide(Number(event.target.closest('[data-ride]').dataset.ride));
   else if (event.target.closest('.connection [data-call]')) openStopOfConnection(event.target.closest('[data-call]'));
@@ -9021,12 +9056,13 @@ const unstored = (entry) => ({ ...entry, board: null, selection: { ...entry.sele
 /**
  * What the page holds of an address that it can show again as it was: not a
  * board (its further stops are not held so), nor a stop whose address asks
- * for other lines than it was asked for with.
+ * for other lines than it was asked for with, nor connections for another time.
  */
 function heldAt(path) {
   const held = visited.get(path) ?? heldStop([...visited.values()], path);
   if (!held || held.board !== null || readBoard(location.search) !== null) return null;
   const asked = new URLSearchParams(location.search).get('lines') ?? '';
+  if (held.selection.type === 'journeys' && !sameLeave(held.selection)) return null;
   return asked === choiceValue(held.lines) ? held : null;
 }
 
@@ -9053,6 +9089,7 @@ function showLoadingOf(path) {
   // (the details left are not open any more: no way back of theirs, no heart, board or share for them)
   state.selection = null;
   closeChoice();
+  closeLeave();
   clearTimeout(panelTimer);
   shareable(false);
   markLost(false);
@@ -9081,6 +9118,7 @@ function restore(back, path = here(), lostNow = false, connecting = false) {
   const { type, data } = back.selection;
   state.moves = (state.moves ?? 0) + 1;
   closeChoice();
+  closeLeave();
   back.selection.path = path;
   const picked = pickedQuery();
   // (where the connection is known to be lost, what is restored says so at once; else not, whatever it said before; at a
@@ -9305,6 +9343,7 @@ function addressLost(path, loaded = false) {
   }
   state.selection = null;
   closeChoice();
+  closeLeave();
   panel.hidden = false;
   askDraw();
   pickedChanged(picked);
@@ -10090,14 +10129,14 @@ function otherLinesHeld() {
 
 /**
  * What the list of connections is drawn with, beside what all details are:
- * the minutes to change and the longest walk as they are set, and whether the
- * list was asked for with others, or at another pace, and the new one is
- * still to come.
+ * the minutes to change, the longest walk and the time to leave as they are
+ * set, and whether the list was asked for with others, or at another pace, and
+ * the new one is still to come.
  */
 function journeysContext() {
-  const { askedWith, busy, loadingLater, laterBusy, ran } = state.selection ?? {};
+  const { askedWith, busy, loadingLater, laterBusy, ran, leave, over } = state.selection ?? {};
   const waiting = askedWith !== undefined && askedWith !== askedWithNow();
-  return { ...drawing(), change: state.change, walk: state.walk, settingsOpen: !settings.hidden, alone: !state.selection?.from, waiting, busy: busy ? (busy <= BUSY_MS.length || asksOn() ? 'again' : 'last') : null, loadingLater, laterBusy, ran };
+  return { ...drawing(), change: state.change, walk: state.walk, settingsOpen: !settings.hidden, alone: !state.selection?.from, waiting, busy: busy ? (busy <= BUSY_MS.length || asksOn() ? 'again' : 'last') : null, loadingLater, laterBusy, ran, leave, over };
 }
 
 /** The connections from a stop to another (#430), as panel.js draws them; as they come, a screen reader hears the first of them, or that there are none. */
@@ -10115,8 +10154,10 @@ function renderJourneys(shown, first) {
   // (where there is only the walk to there, that and that there are none)
   const heard = [':is(.row.journey, .conn) > .spoken', '.panel-empty.none'].map((part) => panelBody.querySelector(part)?.textContent).filter(Boolean).join(' ');
   const { selection } = state;
-  if (first || (selection.unheard && heard)) say([...['.ran', '.farther'].map((line) => panelHead.querySelector(line)?.textContent), heard].filter(Boolean).join(' '));
-  selection.unheard = !heard;
+  // (nor what the list was before, while that for another time is on its way, nor anything while the window to choose it in is over it)
+  const hushed = leaveDialog.open || context.waiting;
+  if (!hushed && (first || (selection.unheard && heard))) say([...['.ran', '.passed', '.farther'].map((line) => panelHead.querySelector(line)?.textContent), heard].filter(Boolean).join(' '));
+  selection.unheard = !heard || (hushed && (first || selection.unheard));
   // (those the visitor could reach from where they are stay, once they were shown, until they have left: connectionsShown)
   if (!shown.place) return;
   for (const connection of connectionsShown(shown, now())) selection.seen.add(connectionKey(connection));
@@ -10255,6 +10296,372 @@ function renderStation(board) {
     offerTip();
   }
 }
+
+// ---------- when a list of connections is to leave (#470) ----------
+
+// It is kept with the open list, `leave` of the selection in epoch seconds,
+// null for now, and in its address (?leave=, leave.js): for a reload, for Back
+// and Forward, and for those the list is shared with. It stays as the ends of
+// the list change. A screen on a wall is always from now.
+
+/** The time the address of the page asks for, as it is written there, or null. */
+const leaveAsked = () => (FIXED ? null : readLeave(location.search));
+
+/** What the address of these details says of when they are to leave: null for now, and for all but a list of connections. */
+const leaveOf = (selection) => (selection?.type === 'journeys' && selection.leave ? localOf(selection.leave) : null);
+
+/** Whether the address asks for the time these connections are for. One that has passed is now, there and here (passLeave). */
+function sameLeave(selection) {
+  const due = (local) => (local && !isOver(epochOf(local, now()), now()) ? local : null);
+  return due(leaveAsked()) === due(leaveOf(selection));
+}
+
+/** Whether the page is at the address of these details: not before they have come, nor once they are left. */
+const atTheirs = (selection) => Boolean(selection?.path) && !selection.left && selection.path === here();
+
+/** What the address of the page is to say of when it is to leave, as the page writes it anew: as the open list has it; while the page is at another address, as that has it. */
+const leaveHere = () => (atTheirs(state.selection) ? leaveOf(state.selection) : leaveAsked());
+
+/** Puts when these details are to leave into their address, or takes it out there. */
+function writeLeave(selection) {
+  if (!atTheirs(selection) || leaveAsked() === leaveOf(selection)) return;
+  if (state.display) writeAddress();
+  else history.replaceState(history.state, '', `${location.pathname}${boardQuery(location.search, state.board, state.extra, state.lines, leaveHere())}`);
+}
+
+/**
+ * Where the time chosen for these connections is over by now they are from
+ * now, and say so (`over`). The list goes on with what it has, as what leaves
+ * from that time on and has not left yet is what leaves from now on. Not
+ * while the window is open, where the rider is choosing one.
+ */
+function passLeave(selection) {
+  if (selection.type !== 'journeys' || !isOver(selection.leave ?? null, now()) || leaveDialog.open) return;
+  const current = selection.askedWith === askedWithNow(selection);
+  // (the button for now goes: the row it was in has the keyboard then)
+  if (document.activeElement?.classList.contains('to-now')) focusNext = 'when';
+  Object.assign(selection, { over: selection.leave, leave: null, unheard: true });
+  if (selection.data) selection.data = { ...selection.data, leave: null };
+  if (current) selection.askedWith = askedWithNow(selection);
+  writeLeave(selection);
+}
+
+/**
+ * The open list for another time, or for now (null): at once in its row and
+ * in its address, in the same step of the history, and asked for once the
+ * choices pause (askAfresh).
+ */
+function setLeave(leave) {
+  const { selection } = state;
+  if (selection?.type !== 'journeys' || selection.left || (selection.leave ?? null) === leave) return;
+  Object.assign(selection, { leave, over: null, ran: null, unheard: true });
+  writeLeave(selection);
+  panelBody.scrollTop = 0;
+  askAfresh();
+}
+
+// The window in which it is chosen: a dialog as that of the lines of a stop.
+// Every choice in it counts at once, and the list behind it follows.
+const leaveDialog = $('leave');
+const [leaveNow, leaveLater, leaveFields, leaveDay, leaveDayText, calendar, leaveTime, leaveShow] = ['leave-now', 'leave-later', 'leave-fields', 'leave-day', 'leave-day-text', 'leave-days', 'leave-time', 'leave-show'].map($);
+// The day that is meant for the time in the field: a time that is over today
+// is tomorrow's (leaveAt), but one typed digit by digit is so only on the way,
+// 01:00 before it is 19:00.
+let leaveDayMeant = null;
+
+closesByClick(leaveDialog, $('leave-close'));
+leaveDialog.addEventListener('close', () => {
+  const { selection } = state;
+  unfoldCalendar(false);
+  if (selection?.type === 'journeys' && !selection.left) {
+    askNow();
+    // (a screen reader hears the list now, where it has come: renderJourneys)
+    showSelection();
+  }
+  // (as with the filter of a stop: on what opened it, built anew meanwhile)
+  if (!panel.contains(document.activeElement)) (panelHead.querySelector('[data-focus="when"]') ?? panel).focus({ preventScroll: true });
+});
+
+/** Closes the window, where other details take the place of the list it was opened in. */
+function closeLeave() {
+  if (leaveDialog.open) leaveDialog.close();
+}
+
+function openLeave() {
+  const leave = state.selection?.leave ?? null;
+  leaveDayMeant = leave && dayOf(leave);
+  renderLeave();
+  leaveDialog.showModal();
+}
+
+/** Fills the window with the time that is set. */
+function renderLeave() {
+  const leave = state.selection?.leave ?? null;
+  leaveNow.setAttribute('aria-pressed', String(leave === null));
+  leaveLater.setAttribute('aria-pressed', String(leave !== null));
+  leaveFields.hidden = leave === null;
+  leaveShow.hidden = leave === null;
+  if (leave === null) return;
+  leaveDayText.textContent = firstUp(formatDayNear(leave, now()) ?? t('facts.todayMark'), language);
+  if (!calendar.hidden) renderCalendar();
+  renderLeaveTime();
+}
+
+/** Puts the time that is set into its field: left alone while that is typed into, as the same time put in anew would begin its digits again. */
+function renderLeaveTime() {
+  const time = localOf(state.selection.leave).slice(-5);
+  if (leaveTime.value !== time) leaveTime.value = time;
+}
+
+// The calendar the day is chosen in, folded out under its field: every day of
+// the timetable from today on, week after week, also from one month into the
+// next. Where there are more weeks than have room they scroll, with the month
+// at their top named above them between two arrows; its name opens all months
+// in place of the weeks. A day that is grey says why, once it is pressed.
+const [monthLine, monthBack, monthName, monthNameText, monthOn, monthSaid, weekdayNames, weekRows, allMonths, whyGrey] = ['leave-months', 'month-back', 'month-name', 'month-name-text', 'month-on', 'month-said', 'leave-weekdays', 'leave-weeks', 'leave-all', 'leave-why'].map($);
+let calendarDays = [];
+let calendarMonths = [];
+let monthShown = 0; // which of them
+let greyAsked = null; // the day of the calendar the note is about (explainGrey)
+let greyTimer = null;
+const GREY_SHOWN = 5000; // ms
+const noonOf = (day) => epochOf(`${day}T12:00`);
+const monthOf = ({ month }) => noonOf(`${month}-15`);
+
+/** Folds the calendar out, or away. */
+function unfoldCalendar(shown) {
+  forgetGrey();
+  openMonths(false);
+  calendar.hidden = !shown;
+  leaveDay.setAttribute('aria-expanded', String(shown));
+}
+
+/** Fills the calendar, with the day that is set chosen in it. */
+function renderCalendar() {
+  forgetGrey();
+  openMonths(false);
+  const chosen = dayOf(state.selection.leave);
+  const today = dayOf(now());
+  calendarDays = leaveDays(now(), state.validUntil);
+  // (the one the keyboard begins at: the last where an address asks for one beyond the timetable, the first where the window was left open over midnight)
+  const held = calendarDays.findLast((day) => day <= chosen) ?? calendarDays[0];
+  const weeks = leaveWeeks(calendarDays, weekStart());
+  calendarMonths = leaveMonths(weeks);
+  const cell = ({ day, off }) => {
+    const number = el('span', { text: String(Number(day.slice(-2))) });
+    // (those that only fill the first and the last week: not `disabled`, as a tap on one is answered)
+    if (off) return el('button', { type: 'button', role: 'gridcell', tabindex: '-1', 'aria-disabled': 'true', 'aria-label': formatWholeDate(noonOf(day)), data: { grey: day } }, [el('span', { class: 'mark' }, [number])]);
+    const begins = day === calendarDays[0] || day.endsWith('-01');
+    return el('button', {
+      type: 'button', role: 'gridcell', tabindex: day === held ? '0' : '-1', 'aria-selected': String(day === chosen), 'aria-label': formatWholeDate(noonOf(day)), ...(day === today ? { 'aria-current': 'date' } : {}), data: { day },
+    }, [el('span', { class: 'mark' }, begins ? [number, el('span', { class: 'month', text: formatMonth(noonOf(day)).replace(/\.$/, '') })] : [number])]);
+  };
+  // (not for a screen reader, which hears the weekday with every day)
+  const weekdays = (letters) => weeks[0].map(({ day }) => el('span', { text: formatWeekday(noonOf(day), letters) }));
+  weekdayNames.replaceChildren(...weekdays(false));
+  // (some languages have whole words for the short names, wider than a column on a narrow phone)
+  if ([...weekdayNames.children].some((name) => name.scrollWidth > name.clientWidth)) weekdayNames.replaceChildren(...weekdays(true));
+  weekRows.replaceChildren(...weeks.map((week) => el('div', { role: 'row' }, week.map(cell))));
+  monthLine.hidden = !calendarMonths.length;
+  weekRows.classList.toggle('more', calendarMonths.length > 0);
+  if (calendarMonths.length) showMonth(calendarMonths.findLastIndex(({ week }) => weeks[week][0].day <= held));
+}
+
+const weekHeight = () => weekRows.scrollHeight / weekRows.children.length;
+
+/** Brings a month of the calendar to its top. */
+function showMonth(which) {
+  weekRows.scrollTop = calendarMonths[which].week * weekHeight();
+  nameMonth(which);
+}
+
+/** Names the month at the top of the calendar, and its arrows after the months they go to: grey where there is none. */
+function nameMonth(which) {
+  const name = (one) => firstUp(formatMonthYear(monthOf(one)), language);
+  monthShown = which;
+  monthNameText.textContent = name(calendarMonths[which]);
+  for (const [arrow, to] of [[monthBack, which - 1], [monthOn, which + 1]]) {
+    // (not `disabled`: the keyboard stays on it as it gets to the last one)
+    arrow.setAttribute('aria-disabled', String(!calendarMonths[to]));
+    arrow.setAttribute('aria-label', name(calendarMonths[to] ?? calendarMonths[which]));
+  }
+}
+
+/** Shows all months in place of the weeks, which keep their place and their room beneath them, or the weeks again. */
+function openMonths(open) {
+  allMonths.hidden = !open;
+  calendar.classList.toggle('all', open);
+  monthName.setAttribute('aria-expanded', String(open));
+  if (!open) return;
+  allMonths.replaceChildren(...calendarMonths.map((one, which) => {
+    // (the year under the first one, under January, and under the month it is now where a whole year on it comes again)
+    const dated = which === 0 || which === 12 || one.month.endsWith('-01');
+    return el('button', {
+      type: 'button', tabindex: which === monthShown ? '0' : '-1', 'aria-label': firstUp(formatMonthYear(monthOf(one)), language), ...(which === monthShown ? { 'aria-current': 'true' } : {}), data: { month: one.month },
+    }, [el('span', { text: firstUp(formatMonthName(monthOf(one)), language) }), ...(dated ? [el('small', { text: one.month.slice(0, 4) })] : [])]);
+  }));
+}
+
+/** Goes to a month of all of them: the weeks again, with it at their top and its first day in the order of Tab. */
+function goToMonth(which) {
+  openMonths(false);
+  showMonth(which);
+  return holdDay(calendarDays.find((day) => day.startsWith(calendarMonths[which].month)));
+}
+
+/** Why a day cannot be chosen; null where nothing sure can be said, as of days beyond the year the calendar has at most. */
+function whyNot(day) {
+  const { validUntil } = state;
+  if (day < calendarDays[0]) return t('leave.dayOver');
+  if (!validUntil || validUntil > calendarDays.at(-1).replaceAll('-', '')) return null;
+  // (in many languages the date ends with a full stop itself)
+  return t('leave.until', { day: formatDayDate(noonOf(validUntil.replace(/^(\d{4})(\d\d)/, '$1-$2-'))) }).replace(/\.\.$/, '.');
+}
+
+/**
+ * Says for a moment why a day cannot be chosen, above the day that was
+ * pressed, or that where the keyboard stays, over the others: nothing moves.
+ * @param cell the day it is about
+ * @param day the one that cannot be chosen
+ */
+function explainGrey(cell, day) {
+  forgetGrey();
+  const why = whyNot(day);
+  if (why === null) return;
+  whyGrey.textContent = why;
+  whyGrey.hidden = false;
+  const [box, at] = [calendar.getBoundingClientRect(), cell.getBoundingClientRect()];
+  const room = box.width - whyGrey.offsetWidth;
+  whyGrey.style.left = `${Math.max(6, Math.min(room - 6, at.left - box.left + at.width / 2 - whyGrey.offsetWidth / 2)) - calendar.clientLeft}px`;
+  whyGrey.style.top = `${at.top - box.top - whyGrey.offsetHeight - calendar.clientTop}px`;
+  cell.setAttribute('aria-describedby', 'leave-why');
+  greyAsked = cell;
+  greyTimer = setTimeout(forgetGrey, GREY_SHOWN);
+}
+
+function forgetGrey() {
+  clearTimeout(greyTimer);
+  whyGrey.hidden = true;
+  greyAsked?.removeAttribute('aria-describedby');
+  greyAsked = null;
+}
+
+/** Puts a day of the calendar in the order of Tab, in place of the one there: one of them is, that where the keyboard is or goes to. */
+function holdDay(day) {
+  calendar.querySelector('.weeks [tabindex="0"]').setAttribute('tabindex', '-1');
+  const held = calendar.querySelector(`[data-day="${day}"]`);
+  held.setAttribute('tabindex', '0');
+  return held;
+}
+
+/** Another time chosen in the window. */
+function chooseLeave(leave) {
+  setLeave(leave);
+  renderLeave();
+}
+
+leaveNow.addEventListener('click', () => {
+  setLeave(null);
+  leaveDialog.close();
+});
+leaveLater.addEventListener('click', () => {
+  if (state.selection?.leave) return;
+  leaveDayMeant = dayOf(now());
+  chooseLeave(firstLeave(now()));
+});
+leaveDay.addEventListener('click', () => {
+  unfoldCalendar(calendar.hidden);
+  if (calendar.hidden) return;
+  renderCalendar();
+  calendar.querySelector('.weeks [tabindex="0"]').focus();
+  // (on a low screen the window scrolls: all of the calendar, not that day alone)
+  calendar.scrollIntoView({ block: 'nearest' });
+});
+// (before what the tap itself does: a note goes with any)
+leaveDialog.addEventListener('click', forgetGrey, true);
+calendar.addEventListener('click', (event) => {
+  const grey = event.target.closest('[data-grey]');
+  if (grey) explainGrey(grey, grey.dataset.grey);
+  const month = event.target.closest('[data-month]')?.dataset.month;
+  if (month) goToMonth(calendarMonths.findIndex((one) => one.month === month)).focus({ preventScroll: true });
+  const day = event.target.closest('[data-day]')?.dataset.day;
+  if (!day) return;
+  leaveDayMeant = day;
+  unfoldCalendar(false);
+  chooseLeave(leaveOn(day, localOf(state.selection.leave).slice(-5), now()));
+  leaveDay.focus();
+});
+calendar.addEventListener('keydown', (event) => {
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  const month = event.target.closest('[data-month]');
+  if (month) {
+    const all = [...allMonths.children];
+    const to = monthTowards(all.indexOf(month), event.key, all.length, rightToLeft());
+    if (to === null) return;
+    event.preventDefault();
+    month.setAttribute('tabindex', '-1');
+    all[to].setAttribute('tabindex', '0');
+    all[to].focus();
+    return;
+  }
+  const from = event.target.closest('[data-day]');
+  if (!from) return;
+  const day = dayTowards(from.dataset.day, event.key, calendarDays, weekStart(), rightToLeft());
+  if (day === null) return;
+  event.preventDefault();
+  forgetGrey();
+  holdDay(day).focus();
+  const missing = day === from.dataset.day ? dayMissing(day, event.key, calendarDays, rightToLeft()) : null;
+  if (missing) explainGrey(from, missing);
+});
+monthName.addEventListener('click', () => {
+  openMonths(allMonths.hidden);
+  if (!allMonths.hidden) allMonths.children[monthShown].focus();
+});
+for (const [arrow, by] of [[monthBack, -1], [monthOn, 1]]) {
+  arrow.addEventListener('click', () => {
+    if (!calendarMonths[monthShown + by]) return;
+    goToMonth(monthShown + by);
+    monthSaid.textContent = monthNameText.textContent;
+  });
+}
+weekRows.addEventListener('scroll', () => {
+  forgetGrey();
+  // (the week that is mostly at the top)
+  const top = Math.ceil(weekRows.scrollTop / weekHeight() - 0.5);
+  const which = calendarMonths.findLastIndex(({ week }) => week <= top);
+  if (which >= 0 && which !== monthShown) nameMonth(which);
+});
+
+/** Shuts what was opened last in the window: all months before the calendar. Says whether there was any of it, before the window itself. */
+function shutLast() {
+  if (calendar.hidden) return false;
+  const months = !allMonths.hidden;
+  if (months) openMonths(false);
+  else unfoldCalendar(false);
+  (months ? monthName : leaveDay).focus();
+  return true;
+}
+// (Back on an Android phone comes as `cancel`, and so would Escape; but the browser holds the window open only once for a
+// page until something else is pressed, and Escape twice shuts two of them)
+leaveDialog.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && shutLast()) event.preventDefault();
+});
+leaveDialog.addEventListener('cancel', (event) => {
+  if (shutLast()) event.preventDefault();
+});
+leaveTime.addEventListener('input', () => {
+  // (a field that is emptied, or not whole yet, is no time: what was set stays)
+  if (leaveTime.value) chooseLeave(leaveAt(leaveDayMeant, leaveTime.value, now()));
+});
+// (the field alone: days built anew as a finger comes down on one would lose its tap)
+leaveTime.addEventListener('blur', () => {
+  if (state.selection?.leave) renderLeaveTime();
+});
+leaveTime.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') leaveDialog.close();
+});
+leaveShow.addEventListener('click', () => leaveDialog.close());
 
 // ---------- the details as a sheet ----------
 
@@ -10675,11 +11082,11 @@ map.on('resize', () => {
 });
 
 // (the way back after a choice waits for a dialog to close, see offerLanguage)
-for (const dialog of [aboutDialog, notesDialog, choiceDialog, languagesDialog]) dialog.addEventListener('close', () => UNDO && offerLanguage());
+for (const dialog of [aboutDialog, notesDialog, choiceDialog, leaveDialog, languagesDialog]) dialog.addEventListener('close', () => UNDO && offerLanguage());
 
 // A dialog is a sheet on a narrow screen as well: its bar and its heading
 // drag it down, and let go of far enough down it closes.
-for (const [dialog, ...parts] of [[aboutDialog, $('about-handle'), $('about-title')], [notesDialog, $('notes-handle'), $('notes-title')], [choiceDialog, $('choice-handle'), $('choice-title')], [languagesDialog, $('languages-handle'), $('languages-title')]]) {
+for (const [dialog, ...parts] of [[aboutDialog, $('about-handle'), $('about-title')], [notesDialog, $('notes-handle'), $('notes-title')], [choiceDialog, $('choice-handle'), $('choice-title')], [leaveDialog, $('leave-handle'), $('leave-title')], [languagesDialog, $('languages-handle'), $('languages-title')]]) {
   let drag = null;
   const shift = (px) => { dialog.style.transform = px ? `translateY(${Math.round(px)}px)` : ''; };
   const begin = (event) => {
@@ -10784,7 +11191,7 @@ function setBoard(share, written = true) {
 /** Puts the board into the address of the page, or takes it out. */
 function writeBoard() {
   if (state.display) writeAddress();
-  else history.replaceState(history.state, '', `${location.pathname}${boardQuery(location.search, state.board, state.extra, state.lines)}`);
+  else history.replaceState(history.state, '', `${location.pathname}${boardQuery(location.search, state.board, state.extra, state.lines, leaveHere())}`);
 }
 
 
@@ -10928,7 +11335,7 @@ async function fillBoard() {
 
 /** The head of such a board as it is now: with the clock, and the note that the connection is lost. */
 function journeysBoardHeadNow(shown) {
-  return toDom(journeysBoardHead(shown, drawing(), ...boardClock(), notesList([])));
+  return toDom(journeysBoardHead(shown, { ...drawing(), leave: state.selection?.leave, over: state.selection?.over }, ...boardClock(), notesList([])));
 }
 
 /** What a board that is one list has below its head. */
@@ -11788,6 +12195,8 @@ async function loadArea() {
  */
 function showArea(area, about) {
   const again = state.areaShown;
+  // (the last day connections can be asked for, #470)
+  state.validUntil = about?.timetable?.validUntil ?? null;
   // Returning visitors get the section they last looked at.
   const saved = loadSetting('view', null);
 
@@ -12163,7 +12572,7 @@ function displaySearch(fixed, list = null) {
     walk: connections.walk ?? null,
     home: connections.home ?? null,
   };
-  return displayQuery({ fixed, language, board: state.board ?? (list ? 100 : null), stops: state.extra, lines: state.lines, settings }, MODES);
+  return displayQuery({ fixed, language, board: state.board ?? (list ? 100 : null), stops: state.extra, lines: state.lines, leave: leaveHere(), settings }, MODES);
 }
 
 /** Puts what is shown into the address, in place of the address so far: the page is not loaded again. */
@@ -12184,7 +12593,7 @@ function showDisplay() {
  * here, and with the board that is open.
  */
 function leaveDisplay() {
-  location.search = boardQuery(ASKED.language ? `?lang=${encodeURIComponent(ASKED.language)}` : '', state.board, state.extra, state.lines);
+  location.search = boardQuery(ASKED.language ? `?lang=${encodeURIComponent(ASKED.language)}` : '', state.board, state.extra, state.lines, leaveHere());
 }
 
 /**

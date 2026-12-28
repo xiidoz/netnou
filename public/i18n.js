@@ -189,8 +189,14 @@ let timeFormat;
 let dayFormat;
 let hourFormat;
 let weekdayFormat;
+let weekdayLetterFormat;
 let fullWeekdayFormat;
 let dateFormat;
+let dayDateFormat;
+let wholeDateFormat;
+let monthFormat;
+let monthNameFormat;
+let monthYearFormat;
 let partsFormat;
 let listFormat;
 // What the language's file brings for a browser without formats of that language (see formatsFrom), or null; and whether this is one.
@@ -213,6 +219,7 @@ export function formatsFrom(data, zone) {
   const two = (value) => String(value).padStart(2, '0');
   const clock = (pattern, { hour, minute }) => pattern.replace(/\{(HH|H|h|mm|a)\}/g, (_, token) => ({ HH: two(hour), H: hour, h: hour % 12 || 12, mm: two(minute), a: data.periods?.[hour < 12 ? 0 : 1] })[token]);
   const dayOfWeek = ({ year, month, day }) => new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  const dayAndMonth = ({ day, month }) => data.date.replace('{d}', day).replace('{month}', data.months[month - 1]);
   const plain = new Intl.NumberFormat('en-US', { useGrouping: false, maximumFractionDigits: 3 });
   const { group, decimal, from, minus } = data.number;
   return {
@@ -227,12 +234,13 @@ export function formatsFrom(data, zone) {
     hour: { format: (ms) => clock(data.hour, at(ms)) },
     weekday: { format: (ms) => data.days[dayOfWeek(at(ms))] },
     fullWeekday: { format: (ms) => data.weekdays[dayOfWeek(at(ms))] },
-    date: {
-      format(ms) {
-        const { day, month } = at(ms);
-        return data.date.replace('{d}', day).replace('{month}', data.months[month - 1]);
-      },
-    },
+    date: { format: (ms) => dayAndMonth(at(ms)) },
+    // (the file has no pattern of a date with a weekday: simply one after the other)
+    dayDate: { format: (ms) => `${data.days[dayOfWeek(at(ms))]} ${dayAndMonth(at(ms))}` },
+    wholeDate: { format: (ms) => `${data.weekdays[dayOfWeek(at(ms))]}, ${dayAndMonth(at(ms))}` },
+    month: { format: (ms) => data.shortMonths[at(ms).month - 1] },
+    monthName: { format: (ms) => data.monthsAlone[at(ms).month - 1] },
+    monthYear: { format: (ms) => data.monthYear.replace('{y}', at(ms).year).replace('{month}', data.monthsAlone[at(ms).month - 1]) },
     list: {
       format(items) {
         const words = [...items];
@@ -277,9 +285,21 @@ function setFormats() {
   dayFormat = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone });
   hourFormat = own?.hour ?? new Intl.DateTimeFormat(digits, { hour: 'numeric', timeZone });
   weekdayFormat = own?.weekday ?? new Intl.DateTimeFormat(digits, { weekday: 'short', timeZone });
+  weekdayLetterFormat = own?.weekday ?? new Intl.DateTimeFormat(digits, { weekday: 'narrow', timeZone });
   fullWeekdayFormat = own?.fullWeekday ?? new Intl.DateTimeFormat(digits, { weekday: 'long', timeZone });
   // (the day and the month in words, as the server writes a line's dates; the order of the visitor's region, as the time)
   dateFormat = own?.date ?? new Intl.DateTimeFormat(digits, { day: 'numeric', month: 'long', timeZone });
+  dayDateFormat = own?.dayDate ?? new Intl.DateTimeFormat(digits, { weekday: 'short', day: 'numeric', month: 'short', timeZone });
+  wholeDateFormat = own?.wholeDate ?? new Intl.DateTimeFormat(digits, { weekday: 'long', day: 'numeric', month: 'long', timeZone });
+  monthFormat = own?.month ?? new Intl.DateTimeFormat(digits, { month: 'short', timeZone });
+  monthYearFormat = own?.monthYear ?? new Intl.DateTimeFormat(digits, { month: 'long', year: 'numeric', timeZone });
+  // (as beside its year: by itself Intl has the Greek one as in "15 of February"; in Chinese and Japanese it is a mere number there)
+  monthNameFormat = own?.monthName ?? {
+    format(ms) {
+      const name = monthYearFormat.formatToParts(ms).find(({ type }) => type === 'month').value;
+      return /\p{L}/u.test(name) ? name : monthFormat.format(ms);
+    },
+  };
   partsFormat = new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
   listFormat = own?.list ?? new Intl.ListFormat(locale, { type: 'conjunction' });
 }
@@ -462,8 +482,8 @@ export const dayOf = (epoch) => dayFormat.format(epoch * 1000);
 /** The hour of a point in time given in epoch seconds, as a clock says a whole hour: "19 Uhr", "7 PM" (hoursText in panel.js). */
 export const formatHour = (epoch) => hourFormat.format(epoch * 1000);
 
-/** The day of the week of a point in time given in epoch seconds, short: "Mo", "Mon". */
-export const formatWeekday = (epoch) => weekdayFormat.format(epoch * 1000);
+/** The day of the week of a point in time given in epoch seconds, short: "Mo", "Mon"; or by its letter alone, "M", for a narrow column. */
+export const formatWeekday = (epoch, letter = false) => (letter ? weekdayLetterFormat : weekdayFormat).format(epoch * 1000);
 
 /**
  * The start of a service day where the area is, as the timetable counts its
@@ -472,9 +492,31 @@ export const formatWeekday = (epoch) => weekdayFormat.format(epoch * 1000);
  */
 export function dayStartOf(date) {
   const noon = Date.UTC(+date.slice(0, 4), +date.slice(4, 6) - 1, +date.slice(6, 8), 12);
-  const p = Object.fromEntries(partsFormat.formatToParts(noon).map(({ type, value }) => [type, +value]));
-  const offset = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - noon;
-  return (noon - offset) / 1000 - 12 * 3600;
+  return (noon - offsetAt(noon)) / 1000 - 12 * 3600;
+}
+
+/** By how much the clocks of the area are ahead of UTC at a moment, both in ms. */
+function offsetAt(ms) {
+  const p = Object.fromEntries(partsFormat.formatToParts(ms).map(({ type, value }) => [type, +value]));
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - ms;
+}
+
+/** What the clocks of the area say at a moment given in epoch seconds, by the minute: "2026-12-29T18:00", as a time field and an address have it (leave.js). */
+export const localOf = (epoch) => new Date(epoch * 1000 + offsetAt(epoch * 1000)).toISOString().slice(0, 16);
+
+/**
+ * The moment, in epoch seconds, at which the clocks of the area say that
+ * ("2026-12-29T18:00"). As they are put forward some times are skipped: one of
+ * those is as much later, 02:30 at 03:30; as they are put back some come
+ * twice: the first of the two, or the second where the first is over by `now`.
+ */
+export function epochOf(local, now = -Infinity) {
+  const said = Date.parse(`${local}:00Z`);
+  // (by what the clocks are ahead a day before: across a change that is what they were ahead until then)
+  const before = said - offsetAt(said - 86_400_000);
+  const after = said - offsetAt(said + 86_400_000);
+  const right = [before, after].filter((ms) => ms + offsetAt(ms) === said).sort((a, b) => a - b);
+  return (right.find((ms) => Math.floor(ms / 60_000) >= Math.floor(now / 60)) ?? right[0] ?? before) / 1000;
 }
 
 /** The whole days from the date of one moment to that of a later one, where the area is: which a day of 23 or 25 hours, as where the clocks change, does not upset. */
@@ -509,6 +551,47 @@ export function formatDayAhead(epoch, now) {
   const days = daysBetween(now, epoch);
   if (days <= 1) return t('departures.tomorrow');
   return (days < 7 ? fullWeekdayFormat : dateFormat).format(epoch * 1000);
+}
+
+/**
+ * The day of a chosen time beside it (#470), short: null for today, as the
+ * time alone says it, "morgen", else the weekday with the date, "Mi., 30. Dez."
+ * @param epoch, now in epoch seconds
+ */
+export function formatDayNear(epoch, now) {
+  const days = daysBetween(now, epoch);
+  if (days === 0) return null;
+  return days === 1 ? t('departures.tomorrow') : formatDayDate(epoch);
+}
+
+/** The weekday and the date of a moment, short: "Mo., 25. Jan." */
+export const formatDayDate = (epoch) => dayDateFormat.format(epoch * 1000);
+
+/** The date of a moment in full, as a screen reader says a day in a calendar: "Samstag, 2. Januar". */
+export const formatWholeDate = (epoch) => wholeDateFormat.format(epoch * 1000);
+
+/** The month of a moment, short: "Dez", "Jan". */
+export const formatMonth = (epoch) => monthFormat.format(epoch * 1000);
+
+/** The month of a moment, by its name alone: "Juni". */
+export const formatMonthName = (epoch) => monthNameFormat.format(epoch * 1000);
+
+/** The month of a moment with its year, as a heading: "Juni 2027". */
+export const formatMonthYear = (epoch) => monthYearFormat.format(epoch * 1000);
+
+/**
+ * The day a week begins with where the visitor's language is at home, 1
+ * (Monday) to 7 (Sunday): Monday where the browser does not know, and for
+ * English of no country, which many have chosen who are at home in another
+ * language.
+ */
+export function weekStart(tag = locale) {
+  try {
+    const home = new Intl.Locale(tag);
+    return (home.language === 'en' && !home.region ? null : (home.getWeekInfo?.() ?? home.weekInfo))?.firstDay ?? 1;
+  } catch {
+    return 1; // not a language tag Intl knows
+  }
 }
 
 /** Words as a list: "a, b und c". */
