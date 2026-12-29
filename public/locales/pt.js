@@ -397,6 +397,9 @@ export default {
   'connection.ran': 'Esta ligação já partiu.',
   'connection.fromNow': 'Mostrar ligações a partir de agora',
   'connection.gone': 'A ligação partilhada das {time} já partiu.',
+  'saved.save': 'Guardar ligação',
+  'saved.remove': 'Remover das guardadas',
+  'saved.saved': 'Guardada: aparece no topo da pesquisa',
 
   'address.stopTitle': 'Partidas de {stop} em direto',
   'address.stopWithTown': '{stop}, {town}',

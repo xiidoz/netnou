@@ -398,6 +398,9 @@ export default {
   'connection.ran': 'Hành trình này đã khởi hành.',
   'connection.fromNow': 'Hiện các hành trình từ bây giờ',
   'connection.gone': 'Hành trình lúc {time} được chia sẻ đã khởi hành.',
+  'saved.save': 'Lưu hành trình',
+  'saved.remove': 'Xóa khỏi mục đã lưu',
+  'saved.saved': 'Đã lưu: hiện ở đầu tìm kiếm',
 
   'address.stopTitle': 'Giờ khởi hành trực tiếp tại {stop}',
   'address.stopWithTown': '{stop}, {town}',

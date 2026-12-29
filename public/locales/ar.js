@@ -397,6 +397,9 @@ export default {
   'connection.ran': 'هذه الرحلة انطلقت بالفعل.',
   'connection.fromNow': 'عرض الرحلات من الآن',
   'connection.gone': 'رحلة الساعة {time} التي تمت مشاركتها انطلقت بالفعل.',
+  'saved.save': 'حفظ الرحلة',
+  'saved.remove': 'إزالة من المحفوظات',
+  'saved.saved': 'محفوظة: في أعلى البحث',
 
   'address.stopTitle': 'المغادرات من {stop} مباشرة',
   'address.stopWithTown': '{stop}، {town}',

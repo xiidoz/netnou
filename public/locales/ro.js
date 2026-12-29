@@ -397,6 +397,9 @@ export default {
   'connection.ran': 'Această legătură a plecat deja.',
   'connection.fromNow': 'Arată legăturile de acum',
   'connection.gone': 'Legătura distribuită de la {time} a plecat deja.',
+  'saved.save': 'Salvează legătura',
+  'saved.remove': 'Elimină din cele salvate',
+  'saved.saved': 'Salvată: apare sus în căutare',
 
   'address.stopTitle': 'Plecări din {stop} în timp real',
   'address.stopWithTown': '{stop}, {town}',

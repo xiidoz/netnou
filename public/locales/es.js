@@ -397,6 +397,9 @@ export default {
   'connection.ran': 'Este trayecto ya ha salido.',
   'connection.fromNow': 'Mostrar trayectos desde ahora',
   'connection.gone': 'El trayecto compartido de las {time} ya ha salido.',
+  'saved.save': 'Guardar trayecto',
+  'saved.remove': 'Quitar de guardados',
+  'saved.saved': 'Guardado: sale arriba en la búsqueda',
 
   'address.stopTitle': 'Salidas de {stop} en directo',
   'address.stopWithTown': '{stop}, {town}',

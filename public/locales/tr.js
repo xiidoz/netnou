@@ -397,6 +397,9 @@ export default {
   'connection.ran': 'Bu bağlantının kalkış saati geçti.',
   'connection.fromNow': 'Şimdiden itibaren bağlantıları göster',
   'connection.gone': 'Paylaşılan bağlantının kalkış saati ({time}) geçti.',
+  'saved.save': 'Bağlantıyı kaydet',
+  'saved.remove': 'Kaydedilenlerden çıkar',
+  'saved.saved': 'Kaydedildi: aramada en üstte',
 
   'address.stopTitle': '{stop}: canlı kalkışlar',
   'address.stopWithTown': '{stop}, {town}',

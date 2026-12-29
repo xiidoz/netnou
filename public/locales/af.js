@@ -397,6 +397,9 @@ export default {
   'connection.ran': 'Hierdie verbinding het reeds vertrek.',
   'connection.fromNow': 'Wys verbindings van nou af',
   'connection.gone': 'Die gedeelde verbinding van {time} het reeds vertrek.',
+  'saved.save': 'Stoor verbinding',
+  'saved.remove': 'Verwyder uit gestoorde',
+  'saved.saved': 'Gestoor: bo-aan in die soektog',
 
   'address.stopTitle': '{stop}: regstreekse vertrekke',
   'address.stopWithTown': '{stop}, {town}',

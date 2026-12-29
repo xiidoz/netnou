@@ -397,6 +397,9 @@ export default {
   'connection.ran': 'Questo collegamento è già partito.',
   'connection.fromNow': 'Mostra i collegamenti da adesso',
   'connection.gone': 'Il collegamento condiviso delle {time} è già partito.',
+  'saved.save': 'Salva collegamento',
+  'saved.remove': 'Rimuovi dai salvati',
+  'saved.saved': 'Salvato: compare in cima alla ricerca',
 
   'address.stopTitle': 'Partenze da {stop} in diretta',
   'address.stopWithTown': '{stop}, {town}',

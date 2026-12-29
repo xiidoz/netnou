@@ -398,6 +398,9 @@ export default {
   'connection.ran': 'यह सफ़र पूरा हो चुका है।',
   'connection.fromNow': 'अभी से रास्ते दिखाएँ',
   'connection.gone': '{time} का शेयर किया गया सफ़र पूरा हो चुका है।',
+  'saved.save': 'रास्ता सहेजें',
+  'saved.remove': 'सहेजे हुए से हटाएँ',
+  'saved.saved': 'सहेजा गया: खोज में सबसे ऊपर',
 
   'address.stopTitle': '{stop} से लाइव प्रस्थान',
   'address.stopWithTown': '{stop}, {town}',

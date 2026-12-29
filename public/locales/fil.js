@@ -398,6 +398,9 @@ export default {
   'connection.ran': 'Nakaalis na ang biyaheng ito.',
   'connection.fromNow': 'Ipakita ang mga biyahe mula ngayon',
   'connection.gone': 'Nakaalis na ang ibinahaging biyahe ng {time}.',
+  'saved.save': 'I-save ang biyahe',
+  'saved.remove': 'Alisin sa mga naka-save',
+  'saved.saved': 'Naka-save na: nasa itaas ng paghahanap',
 
   'address.stopTitle': 'Live na mga alis sa {stop}',
   'address.stopWithTown': '{stop}, {town}',

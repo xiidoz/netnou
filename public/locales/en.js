@@ -565,6 +565,10 @@ export default {
   'connection.ran': 'This connection has already left.',
   'connection.fromNow': 'Show connections from now',
   'connection.gone': 'The shared connection at {time} has already left.',
+  // a connection kept with the bookmark of its details (#476): its button, and what a note under it says for a moment, as panel.favourited does
+  'saved.save': 'Save connection',
+  'saved.remove': 'Remove from saved',
+  'saved.saved': 'Saved: at the top of the search',
 
   // the page of an address of a stop or a line (#37), for search engines and previews
   'address.stopTitle': '{stop} departures live',

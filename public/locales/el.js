@@ -398,6 +398,9 @@ export default {
   'connection.ran': 'Αυτό το δρομολόγιο έχει ήδη αναχωρήσει.',
   'connection.fromNow': 'Εμφάνιση δρομολογίων από τώρα',
   'connection.gone': 'Το κοινοποιημένο δρομολόγιο στις {time} έχει ήδη αναχωρήσει.',
+  'saved.save': 'Αποθήκευση δρομολογίου',
+  'saved.remove': 'Αφαίρεση από τα αποθηκευμένα',
+  'saved.saved': 'Αποθηκεύτηκε: πρώτο στην αναζήτηση',
 
   'address.stopTitle': '{stop}: αναχωρήσεις ζωντανά',
   'address.stopWithTown': '{stop}, {town}',

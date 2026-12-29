@@ -398,6 +398,9 @@ export default {
   'connection.ran': 'हा प्रवास आधीच संपला आहे.',
   'connection.fromNow': 'आतापासूनचे मार्ग दाखवा',
   'connection.gone': '{time} चा शेअर केलेला प्रवास आधीच संपला आहे.',
+  'saved.save': 'मार्ग जतन करा',
+  'saved.remove': 'जतन केलेल्यांमधून काढा',
+  'saved.saved': 'जतन केले: शोधात सर्वात वर',
 
   'address.stopTitle': '{stop} येथून लाइव्ह प्रस्थाने',
   'address.stopWithTown': '{stop}, {town}',

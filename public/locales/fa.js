@@ -398,6 +398,9 @@ export default {
   'connection.ran': 'زمان حرکت این مسیر گذشته است.',
   'connection.fromNow': 'نمایش مسیرها از اکنون',
   'connection.gone': 'زمان حرکت مسیر هم‌رسانی‌شده ({time}) گذشته است.',
+  'saved.save': 'ذخیرهٔ مسیر',
+  'saved.remove': 'حذف از ذخیره‌شده‌ها',
+  'saved.saved': 'ذخیره شد: بالای جستجو می‌آید',
 
   'address.stopTitle': 'زمان حرکت از {stop} به‌صورت زنده',
   'address.stopWithTown': '{stop}، {town}',

@@ -398,6 +398,9 @@ export default {
   'connection.ran': 'Ova je veza već krenula.',
   'connection.fromNow': 'Prikaži veze od sada',
   'connection.gone': 'Podijeljena veza u {time} već je krenula.',
+  'saved.save': 'Spremi vezu',
+  'saved.remove': 'Ukloni iz spremljenih',
+  'saved.saved': 'Spremljeno: na vrhu pretraživanja',
 
   'address.stopTitle': '{stop}: polasci uživo',
   'address.stopWithTown': '{stop}, {town}',

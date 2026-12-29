@@ -403,6 +403,9 @@ export default {
   'connection.ran': 'Diese Verbindung ist schon gefahren.',
   'connection.fromNow': 'Verbindungen ab jetzt zeigen',
   'connection.gone': 'Die geteilte Verbindung von {time} ist schon gefahren.',
+  'saved.save': 'Verbindung merken',
+  'saved.remove': 'Nicht mehr merken',
+  'saved.saved': 'Gemerkt: steht in der Suche oben',
 
   // the page of an address of a stop or a line (#37), for search engines and previews
   'address.stopTitle': 'Abfahrten {stop} live',

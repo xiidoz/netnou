@@ -398,6 +398,9 @@ export default {
   'connection.ran': 'এই যাত্রা এর মধ্যেই শেষ হয়ে গেছে।',
   'connection.fromNow': 'এখন থেকে যাত্রা দেখান',
   'connection.gone': '{time}-এর শেয়ার করা যাত্রা এর মধ্যেই শেষ হয়ে গেছে।',
+  'saved.save': 'যাত্রাটি সংরক্ষণ করুন',
+  'saved.remove': 'সংরক্ষিত থেকে সরান',
+  'saved.saved': 'সংরক্ষিত হয়েছে: খোঁজে সবার ওপরে',
 
   'address.stopTitle': '{stop} থেকে লাইভ প্রস্থান',
   'address.stopWithTown': '{stop}, {town}',

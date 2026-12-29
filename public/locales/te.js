@@ -397,6 +397,9 @@ export default {
   'connection.ran': 'ఈ ప్రయాణం ఇప్పటికే ముగిసింది.',
   'connection.fromNow': 'ఇప్పటి నుంచి మార్గాలు చూపించు',
   'connection.gone': 'షేర్ చేసిన {time} ప్రయాణం ఇప్పటికే ముగిసింది.',
+  'saved.save': 'మార్గాన్ని సేవ్ చేయి',
+  'saved.remove': 'సేవ్ చేసినవాటి నుంచి తీసివేయి',
+  'saved.saved': 'సేవ్ అయింది: శోధనలో పైన కనిపిస్తుంది',
 
   'address.stopTitle': '{stop}: బయలుదేరే సమయాలు లైవ్',
   'address.stopWithTown': '{stop}, {town}',

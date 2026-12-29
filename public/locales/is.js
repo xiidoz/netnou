@@ -398,6 +398,9 @@ export default {
   'connection.ran': 'Þessi ferð er þegar farin.',
   'connection.fromNow': 'Sýna ferðir frá núna',
   'connection.gone': 'Deilda ferðin kl. {time} er þegar farin.',
+  'saved.save': 'Vista ferð',
+  'saved.remove': 'Taka úr vistuðum',
+  'saved.saved': 'Vistað: efst í leitinni',
 
   'address.stopTitle': '{stop}: brottfarir í rauntíma',
   'address.stopWithTown': '{stop}, {town}',

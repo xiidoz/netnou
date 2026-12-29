@@ -398,6 +398,9 @@ export default {
   'connection.ran': 'Ennek az útvonalnak az indulási ideje már elmúlt.',
   'connection.fromNow': 'Útvonalak mostantól',
   'connection.gone': 'A megosztott útvonal indulási ideje ({time}) már elmúlt.',
+  'saved.save': 'Útvonal mentése',
+  'saved.remove': 'Eltávolítás a mentettek közül',
+  'saved.saved': 'Mentve: a keresésben legfelül',
 
   'address.stopTitle': '{stop}: indulások élőben',
   'address.stopWithTown': '{stop}, {town}',

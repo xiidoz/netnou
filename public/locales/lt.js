@@ -397,6 +397,9 @@ export default {
   'connection.ran': 'Šio maršruto išvykimo laikas jau praėjo.',
   'connection.fromNow': 'Rodyti maršrutus nuo dabar',
   'connection.gone': 'Bendrinto maršruto išvykimo laikas ({time}) jau praėjo.',
+  'saved.save': 'Išsaugoti maršrutą',
+  'saved.remove': 'Pašalinti iš išsaugotų',
+  'saved.saved': 'Išsaugota: paieškoje bus viršuje',
 
   'address.stopTitle': '{stop}: išvykimai realiuoju laiku',
   'address.stopWithTown': '{stop}, {town}',

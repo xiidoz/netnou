@@ -398,6 +398,9 @@ export default {
   'connection.ran': 'Denne reisen har allerede gått.',
   'connection.fromNow': 'Vis reiser fra nå',
   'connection.gone': 'Den delte reisen kl. {time} har allerede gått.',
+  'saved.save': 'Lagre reisen',
+  'saved.remove': 'Fjern fra lagrede',
+  'saved.saved': 'Lagret: står øverst i søket',
 
   'address.stopTitle': 'Avganger live fra {stop}',
   'address.stopWithTown': '{stop}, {town}',

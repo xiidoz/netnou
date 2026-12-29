@@ -398,6 +398,9 @@ export default {
   'connection.ran': '此行程已出发。',
   'connection.fromNow': '显示从现在起的路线',
   'connection.gone': '分享的{time}行程已出发。',
+  'saved.save': '保存路线',
+  'saved.remove': '取消保存',
+  'saved.saved': '已保存：显示在搜索最上方',
 
   'address.stopTitle': '{stop}实时发车',
   'address.stopWithTown': '{stop}（{town}）',

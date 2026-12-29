@@ -398,6 +398,9 @@ export default {
   'connection.ran': 'Perjalanan ini sudah berangkat.',
   'connection.fromNow': 'Tampilkan rute mulai sekarang',
   'connection.gone': 'Perjalanan pukul {time} yang dibagikan sudah berangkat.',
+  'saved.save': 'Simpan rute',
+  'saved.remove': 'Hapus dari yang disimpan',
+  'saved.saved': 'Disimpan: muncul paling atas di pencarian',
 
   'address.stopTitle': 'Keberangkatan {stop} real-time',
   'address.stopWithTown': '{stop}, {town}',

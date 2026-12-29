@@ -397,6 +397,9 @@ export default {
   'connection.ran': 'שעת היציאה של המסלול הזה כבר עברה.',
   'connection.fromNow': 'הצגת מסלולים מעכשיו',
   'connection.gone': 'שעת היציאה של המסלול ששותף ({time}) כבר עברה.',
+  'saved.save': 'שמירת המסלול',
+  'saved.remove': 'הסרה מהשמורים',
+  'saved.saved': 'נשמר: בראש החיפוש',
 
   'address.stopTitle': 'יציאות מתחנת {stop} בזמן אמת',
   'address.stopWithTown': '{stop}, {town}',

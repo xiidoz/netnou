@@ -398,6 +398,9 @@ export default {
   'connection.ran': 'Цей маршрут уже завершився.',
   'connection.fromNow': 'Показати маршрути від цього моменту',
   'connection.gone': 'Маршрут на {time}, яким поділилися, уже завершився.',
+  'saved.save': 'Зберегти маршрут',
+  'saved.remove': 'Видалити зі збережених',
+  'saved.saved': 'Збережено: у пошуку буде вгорі',
 
   'address.stopTitle': '{stop}: відправлення онлайн',
   'address.stopWithTown': '{stop}, {town}',

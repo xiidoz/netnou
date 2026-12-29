@@ -398,6 +398,9 @@ export default {
   'connection.ran': 'Ev girêdan jixwe çûye.',
   'connection.fromNow': 'Girêdanan ji niha ve nîşan bide',
   'connection.gone': 'Girêdana parvekirî ya {time} jixwe çûye.',
+  'saved.save': 'Girêdanê tomar bike',
+  'saved.remove': 'Ji tomarkiriyan derxe',
+  'saved.saved': 'Hat tomarkirin: di lêgerînê de li jor e',
 
   'address.stopTitle': 'Rêketinên {stop} bi zindî',
   'address.stopWithTown': '{stop}, {town}',

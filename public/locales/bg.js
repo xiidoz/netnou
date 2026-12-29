@@ -398,6 +398,9 @@ export default {
   'connection.ran': 'Тази връзка вече е заминала.',
   'connection.fromNow': 'Покажи връзките отсега',
   'connection.gone': 'Споделената връзка в {time} вече е заминала.',
+  'saved.save': 'Запази връзката',
+  'saved.remove': 'Премахни от запазените',
+  'saved.saved': 'Запазено: най-отгоре в търсенето',
 
   'address.stopTitle': '{stop}: заминавания на живо',
   'address.stopWithTown': '{stop}, {town}',

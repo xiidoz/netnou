@@ -800,6 +800,8 @@ button:focus-visible, select:focus-visible, .row:focus-visible, .panel:focus-vis
 /* (the gear, only where a board fills the screen: see there) */
 .board-gear { display: none; }
 .heart.on { color: var(--delay-severe); }
+/* (the bookmark of an open connection, in the same place (#476): red is the heart's) */
+.heart.saves.on { color: var(--accent); }
 /* (what says that the address was copied, where there is nothing to share it with: under the button, for a moment; a
    finger goes through it to what it lies on, the buttons above and the switches below) */
 .copied {

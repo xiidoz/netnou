@@ -397,6 +397,9 @@ export default {
   'connection.ran': 'Safari hii tayari imeondoka.',
   'connection.fromNow': 'Onyesha safari kuanzia sasa',
   'connection.gone': 'Safari iliyoshirikiwa ya {time} tayari imeondoka.',
+  'saved.save': 'Hifadhi safari',
+  'saved.remove': 'Ondoa kwenye zilizohifadhiwa',
+  'saved.saved': 'Imehifadhiwa: iko juu katika utafutaji',
 
   'address.stopTitle': '{stop}: kuondoka mubashara',
   'address.stopWithTown': '{stop}, {town}',

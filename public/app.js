@@ -12,14 +12,15 @@ import { parseAddress, placeAsked, stopPathAt, wordsOf } from './address.js';
 import { APP_NAME, browserLanguage, chooseLanguage, commaOf, dayHalves, dayOf, dayStartOf, epochOf, fieldName, formatDayAhead, formatDayDate, formatDayNear, formatHour, formatKm, formatList, formatMonth, formatMonthName, formatMonthYear, formatNight, formatNumber, formatTime, formatWeekday, formatWhen, formatWholeDate, fromAddress, isolatedEach, keepLanguage, LANGUAGES, languageToOffer, loadLanguage, localOf, nightOf, pageTexts, primaryCode, READMES, rightToLeft, sentInAnother, setTimeZone, storageWorks, storedLanguage, t, textDirection, textsOf, towards, translatePage, weekStart, withoutIsolates, withPlainMarks } from './i18n.js';
 import { languageFound, languageOrder, nameAlone, nameIn, secondName } from './languages.js';
 import { FAVOURITE_NAME_ZOOM, HEART_MIDDLE, NAME_HEIGHT, PLACES_ZOOM, RAIL_MODES, heartMark, joiningLines, mergePlaces, namePrecedence, namedAt, placeNames, stopMark, townToShow, townsAlong, withoutStyleStops } from './stops.js';
-import { favouritesFrom, isFavourite, lineFavourite, metres, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from './favourites.js';
+import { favouritesFrom, isFavourite, lineFavourite, metres, routeFavourite, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from './favourites.js';
+import { isSaved, keptOn, savedFrom, savedItem, withSaved } from './saved.js';
 import { digitsOf, glided, handOn, joinTime, numberText, numberTowards, numbersOn, pickedAt, readTyped, RINGS, splitTime, typedWhole } from './clock.js';
 import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choice.js';
 import { dayInNight, dayMissing, dayTowards, firstArrive, firstLeave, isOver, leaveAt, leaveDays, leaveMonths, leaveOn, leaveWeeks, monthTowards, readWhen, whenOf, whenWritten } from './leave.js';
 import { HELD, heldArea, heldDetails, heldLast, heldPaths, holdArea, holdDetails, holdLast } from './held.js';
 import { appendConnections, busyText, comingRides, estimated, connectionArrives, connectionHead, connectionInShort, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, boardShown, connectionTitle as connectionTitleOf, connectionWay, fromHome, fromPlace, givenLive, homeStart, outOfReach, ridesAsked, startFrom, tripsAsked, underWay, VAGUE_M, walksAsked, waysShown, wholeList, wholeWay, journeyLists, journeysBoard, journeysBoardHead, journeysHead, keepMissed, mergeConnections, prependConnections, renewConnections, renewEarlier, whereBand, whereKeys, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, reachOf, WALK, walkOf, WALKS, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, LIVE_MAX_AGE_S, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, badgeText, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, firstUp, leftFrom, lineLeftFrom, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, pointsOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
 import { BOARD_MAX, BOARD_SHARE, BOARD_STOPS, boardBlocks, boardQuery, boardShare, canBeBoard, displayQuery, ledBy, queryOf, readBoard, readDisplay, readStops } from './display.js';
-import { mdiAppleKeyboardShift, mdiArrowCollapse, mdiArrowExpand, mdiArrowRight, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiCityVariantOutline, mdiCrosshairs, mdiFullscreen, mdiFullscreenExit, mdiHeart, mdiHeartOutline, mdiMagnify, mdiMinusCircleOutline, mdiNavigation, mdiPlus } from './vendor/material-design-icons/icons.js';
+import { mdiAppleKeyboardShift, mdiArrowCollapse, mdiArrowExpand, mdiArrowRight, mdiBookmark, mdiBookmarkOutline, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiCityVariantOutline, mdiCrosshairs, mdiFullscreen, mdiFullscreenExit, mdiHeart, mdiHeartOutline, mdiMagnify, mdiMinusCircleOutline, mdiNavigation, mdiPlus } from './vendor/material-design-icons/icons.js';
 import { AttributionControl, MapLibreMap, NavigationControl } from './vendor/maplibre-gl/maplibre-gl.mjs';
 
 // The modes, each with a chip where the timetable has it. Same ids as MODES in
@@ -368,6 +369,31 @@ let favourites = (() => {
 function keepFavourites() {
   try {
     localStorage.setItem(FAVOURITES_KEY, JSON.stringify(favourites));
+  } catch {
+    // private mode or blocked storage: they last as long as the page
+  }
+}
+
+// The planned connections (#476, saved.js) are kept beside them. The page
+// writes them by itself as well, with what it learns of their delays: so they
+// are read again before each change, for what another tab has kept meanwhile.
+const SAVED_KEY = 'netnou.connections';
+let saved = storedSaved() ?? [];
+
+/** The planned connections as they are stored; null where nothing can be read. */
+function storedSaved() {
+  try {
+    return savedFrom(JSON.parse(localStorage.getItem(SAVED_KEY)));
+  } catch {
+    return null;
+  }
+}
+
+/** Changes the planned connections and stores them: change(those kept) => those to keep. */
+function keepSaved(change) {
+  saved = change(storedSaved() ?? saved);
+  try {
+    localStorage.setItem(SAVED_KEY, JSON.stringify(saved));
   } catch {
     // private mode or blocked storage: they last as long as the page
   }
@@ -7648,9 +7674,11 @@ function showBoardButton() {
   boardButton.replaceChildren(icon(on ? mdiArrowCollapse : mdiArrowExpand));
 }
 
-// The heart before the share button (#245): a stop or a line is made a
-// favourite with it, and is one no longer. A note says where a favourite is
-// to be found, for a moment, as the one of the share button does.
+// The heart before the share button (#245): a stop, a line or the connections
+// of a route (#476) are made a favourite with it, and are one no longer. An
+// open connection, which has its day and its times, has a bookmark there
+// instead: it is a plan, and goes by itself. A note says where either is to be
+// found, for a moment, as the one of the share button does.
 const favouriteButton = $('panel-favourite');
 const favouriteNote = $('panel-favourited');
 
@@ -7659,16 +7687,25 @@ function favouriteStop(stop) {
   return stop.lat !== undefined && isFavourite(favourites, 'stops', stop);
 }
 
-/** What is open as it is kept as a favourite: { kind, item } of a stop or a line, else null. */
+/** What is open as it is kept: { kind, item } of a stop, a line or a route as a favourite, or of one connection ('connections', saved.js), else null. */
 function openFavourite() {
   const selection = state.selection;
   if (!selection?.data) return null;
   if (selection.type === 'station') return { kind: 'stops', item: stopFavourite(selection.data, openStop(selection.data).modes, state.lines) };
   if (selection.type === 'line') return { kind: 'lines', item: lineFavourite(selection.data) };
+  if (selection.type === 'journeys') return { kind: 'routes', item: routeFavourite(selection.data, Boolean(selection.mine)) };
+  if (selection.type === 'connection') {
+    // (not one of another day, which would be gone again at once)
+    const item = savedItem(selection.data);
+    return isSaved(saved, item.path) || keptOn([item], now(), dayOf).length ? { kind: 'connections', item } : null;
+  }
   return null;
 }
 
-/** Shows the heart where a stop or a line is open: filled where it is a favourite. */
+/** Whether what is open is kept (openFavourite). */
+const isKept = ({ kind, item }) => (kind === 'connections' ? isSaved(saved, item.path) : isFavourite(favourites, kind, item));
+
+/** Shows the heart, or the bookmark, where what is open can be kept: filled where it is. */
 function showFavourite() {
   const open = shareButton.hidden ? null : openFavourite();
   favouriteButton.hidden = !open;
@@ -7677,28 +7714,41 @@ function showFavourite() {
     favouriteNote.hidden = true;
     return;
   }
-  const yes = isFavourite(favourites, open.kind, open.item);
-  const label = yes ? t('panel.unfavourite') : t('panel.favourite');
+  const yes = isKept(open);
+  const saves = open.kind === 'connections';
+  const label = saves ? (yes ? t('saved.remove') : t('saved.save')) : yes ? t('panel.unfavourite') : t('panel.favourite');
   favouriteButton.title = label;
   favouriteButton.setAttribute('aria-label', label);
   favouriteButton.classList.toggle('on', yes);
-  favouriteButton.replaceChildren(icon(yes ? mdiHeart : mdiHeartOutline));
+  favouriteButton.classList.toggle('saves', saves);
+  favouriteButton.replaceChildren(icon(saves ? (yes ? mdiBookmark : mdiBookmarkOutline) : yes ? mdiHeart : mdiHeartOutline));
 }
 
 favouriteButton.addEventListener('click', () => {
   const open = state.selection?.left ? null : openFavourite();
   if (!open) return;
-  const yes = !isFavourite(favourites, open.kind, open.item);
-  favourites = withFavourite(favourites, open.kind, open.item, yes);
-  // (the lines it kept, still to come where the page shows the answer it was sent with: not chosen once it is no favourite)
-  delete state.selection?.linesWanted;
-  keepFavourites();
+  const yes = !isKept(open);
+  if (open.kind === 'connections') keepSaved((kept) => withSaved(kept, open.item, yes));
+  else {
+    favourites = withFavourite(favourites, open.kind, open.item, yes);
+    // (the lines it kept, still to come where the page shows the answer it was sent with: not chosen once it is no favourite)
+    delete state.selection?.linesWanted;
+    keepFavourites();
+  }
   showFavourite();
   // (one note at a time under the buttons; none where the heart goes empty, which says it)
   copiedNote.hidden = true;
+  favouriteNote.textContent = open.kind === 'connections' ? t('saved.saved') : t('panel.favourited');
   favouriteNote.hidden = !yes;
   clearTimeout(copiedTimer);
   if (yes) copiedTimer = setTimeout(() => { favouriteNote.hidden = true; }, 2000);
+});
+
+// (another tab of the page has kept one, or has one no longer)
+window.addEventListener('storage', ({ key }) => {
+  if (key !== SAVED_KEY && key !== null) return;
+  saved = storedSaved() ?? saved;
+  showFavourite();
 });
 
 shareButton.addEventListener('click', async () => {

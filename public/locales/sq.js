@@ -397,6 +397,9 @@ export default {
   'connection.ran': 'Kjo lidhje është nisur tashmë.',
   'connection.fromNow': 'Shfaq lidhjet nga tani',
   'connection.gone': 'Lidhja e ndarë e orës {time} është nisur tashmë.',
+  'saved.save': 'Ruaj lidhjen',
+  'saved.remove': 'Hiq nga të ruajturat',
+  'saved.saved': 'U ruajt: del në krye të kërkimit',
 
   'address.stopTitle': '{stop}: nisjet në kohë reale',
   'address.stopWithTown': '{stop}, {town}',

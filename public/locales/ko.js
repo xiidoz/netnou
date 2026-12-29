@@ -398,6 +398,9 @@ export default {
   'connection.ran': '이 경로는 출발 시각이 이미 지났어요.',
   'connection.fromNow': '지금부터 경로 보기',
   'connection.gone': '공유된 {time} 경로는 출발 시각이 이미 지났어요.',
+  'saved.save': '경로 저장',
+  'saved.remove': '저장 취소',
+  'saved.saved': '저장됨: 검색 맨 위에 표시',
 
   'address.stopTitle': '{stop} 실시간 출발 정보',
   'address.stopWithTown': '{stop}, {town}',

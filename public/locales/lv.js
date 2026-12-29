@@ -397,6 +397,9 @@ export default {
   'connection.ran': 'Šis savienojums jau ir atgājis.',
   'connection.fromNow': 'Rādīt savienojumus no šī brīža',
   'connection.gone': 'Kopīgotais savienojums plkst. {time} jau ir atgājis.',
+  'saved.save': 'Saglabāt savienojumu',
+  'saved.remove': 'Noņemt no saglabātajiem',
+  'saved.saved': 'Saglabāts: meklēšanā būs augšā',
 
   'address.stopTitle': '{stop}: atiešana reāllaikā',
   'address.stopWithTown': '{stop}, {town}',

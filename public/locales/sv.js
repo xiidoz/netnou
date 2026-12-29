@@ -398,6 +398,9 @@ export default {
   'connection.ran': 'Den här resan har redan gått.',
   'connection.fromNow': 'Visa resor från nu',
   'connection.gone': 'Den delade resan kl. {time} har redan gått.',
+  'saved.save': 'Spara resan',
+  'saved.remove': 'Ta bort från sparade',
+  'saved.saved': 'Sparad: står överst i sökningen',
 
   'address.stopTitle': 'Avgångar live från {stop}',
   'address.stopWithTown': '{stop}, {town}',

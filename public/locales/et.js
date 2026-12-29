@@ -398,6 +398,9 @@ export default {
   'connection.ran': 'Selle marsruudi väljumisaeg on juba möödas.',
   'connection.fromNow': 'Näita marsruute alates praegusest',
   'connection.gone': 'Jagatud marsruudi väljumisaeg ({time}) on juba möödas.',
+  'saved.save': 'Salvesta marsruut',
+  'saved.remove': 'Eemalda salvestatutest',
+  'saved.saved': 'Salvestatud: otsingus kõige ees',
 
   'address.stopTitle': '{stop}: väljumised reaalajas',
   'address.stopWithTown': '{stop}, {town}',

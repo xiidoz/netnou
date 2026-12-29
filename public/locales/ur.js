@@ -398,6 +398,9 @@ export default {
   'connection.ran': 'یہ سفر ختم ہو چکا ہے۔',
   'connection.fromNow': 'اب سے راستے دکھائیں',
   'connection.gone': '{time} کا شیئر کیا گیا سفر ختم ہو چکا ہے۔',
+  'saved.save': 'راستہ محفوظ کریں',
+  'saved.remove': 'محفوظ شدہ سے ہٹائیں',
+  'saved.saved': 'محفوظ ہو گیا: تلاش میں سب سے اوپر',
 
   'address.stopTitle': '{stop} سے لائیو روانگیاں',
   'address.stopWithTown': '{stop}، {town}',

@@ -397,6 +397,9 @@ export default {
   'connection.ran': 'Deze verbinding is al vertrokken.',
   'connection.fromNow': 'Verbindingen vanaf nu tonen',
   'connection.gone': 'De gedeelde verbinding van {time} is al vertrokken.',
+  'saved.save': 'Verbinding bewaren',
+  'saved.remove': 'Niet meer bewaren',
+  'saved.saved': 'Bewaard: staat bovenaan bij het zoeken',
 
   'address.stopTitle': '{stop}: live vertrektijden',
   'address.stopWithTown': '{stop}, {town}',

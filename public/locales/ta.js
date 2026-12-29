@@ -397,6 +397,9 @@ export default {
   'connection.ran': 'இந்தப் பயணம் ஏற்கெனவே முடிந்துவிட்டது.',
   'connection.fromNow': 'இப்போதிலிருந்து வழிகளைக் காட்டு',
   'connection.gone': 'பகிரப்பட்ட {time} பயணம் ஏற்கெனவே முடிந்துவிட்டது.',
+  'saved.save': 'வழியைச் சேமி',
+  'saved.remove': 'சேமித்தவற்றிலிருந்து நீக்கு',
+  'saved.saved': 'சேமிக்கப்பட்டது: தேடலில் மேலே வரும்',
 
   'address.stopTitle': '{stop}: நேரலைப் புறப்பாடுகள்',
   'address.stopWithTown': '{stop}, {town}',

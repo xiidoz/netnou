@@ -398,6 +398,9 @@ export default {
   'connection.ran': 'To połączenie już odjechało.',
   'connection.fromNow': 'Pokaż połączenia od teraz',
   'connection.gone': 'Udostępnione połączenie o {time} już odjechało.',
+  'saved.save': 'Zapisz połączenie',
+  'saved.remove': 'Usuń z zapisanych',
+  'saved.saved': 'Zapisano: na górze wyszukiwania',
 
   'address.stopTitle': '{stop}: odjazdy na żywo',
   'address.stopWithTown': '{stop}, {town}',

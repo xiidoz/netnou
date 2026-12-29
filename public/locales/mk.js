@@ -398,6 +398,9 @@ export default {
   'connection.ran': 'Оваа врска веќе тргна.',
   'connection.fromNow': 'Прикажи врски отсега',
   'connection.gone': 'Споделената врска во {time} веќе тргна.',
+  'saved.save': 'Зачувај ја врската',
+  'saved.remove': 'Отстрани од зачуваните',
+  'saved.saved': 'Зачувано: најгоре во пребарувањето',
 
   'address.stopTitle': '{stop}: поаѓања во живо',
   'address.stopWithTown': '{stop}, {town}',

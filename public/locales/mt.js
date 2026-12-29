@@ -397,6 +397,9 @@ export default {
   'connection.ran': 'Din il-konnessjoni diġà telqet.',
   'connection.fromNow': 'Uri l-konnessjonijiet minn issa',
   'connection.gone': 'Il-konnessjoni maqsuma tal-{time} diġà telqet.',
+  'saved.save': 'Issejvja l-konnessjoni',
+  'saved.remove': 'Neħħi minn dawk issejvjati',
+  'saved.saved': 'Issejvjata: tidher fuq nett fit-tfittxija',
 
   'address.stopTitle': 'Tluq minn {stop} fid-dirett',
   'address.stopWithTown': '{stop}, {town}',

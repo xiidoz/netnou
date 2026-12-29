@@ -398,6 +398,9 @@ export default {
   'connection.ran': 'Denne forbindelse er allerede kørt.',
   'connection.fromNow': 'Vis forbindelser fra nu',
   'connection.gone': 'Den delte forbindelse kl. {time} er allerede kørt.',
+  'saved.save': 'Gem forbindelse',
+  'saved.remove': 'Fjern fra gemte',
+  'saved.saved': 'Gemt: står øverst i søgningen',
 
   'address.stopTitle': 'Afgange live fra {stop}',
   'address.stopWithTown': '{stop}, {town}',

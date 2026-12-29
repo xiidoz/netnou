@@ -397,6 +397,9 @@ export default {
   'connection.ran': 'Aquest trajecte ja ha sortit.',
   'connection.fromNow': 'Mostra els trajectes des d’ara',
   'connection.gone': 'El trajecte compartit de les {time} ja ha sortit.',
+  'saved.save': 'Desa el trajecte',
+  'saved.remove': 'Treu dels desats',
+  'saved.saved': 'Desat: surt a dalt de tot a la cerca',
 
   'address.stopTitle': '{stop}: sortides en directe',
   'address.stopWithTown': '{stop}, {town}',

@@ -398,6 +398,9 @@ export default {
   'connection.ran': 'Toto spojenie už odišlo.',
   'connection.fromNow': 'Zobraziť spojenia odteraz',
   'connection.gone': 'Zdieľané spojenie o {time} už odišlo.',
+  'saved.save': 'Uložiť spojenie',
+  'saved.remove': 'Odstrániť z uložených',
+  'saved.saved': 'Uložené: vo vyhľadávaní hore',
 
   'address.stopTitle': '{stop}: odchody naživo',
   'address.stopWithTown': '{stop}, {town}',

@@ -397,6 +397,9 @@ export default {
   'connection.ran': 'Wannan tafiya ta riga ta ƙare.',
   'connection.fromNow': 'Nuna hanyoyi daga yanzu',
   'connection.gone': 'Tafiyar {time} da aka raba ta riga ta ƙare.',
+  'saved.save': 'Adana hanyar tafiya',
+  'saved.remove': 'Cire daga waɗanda aka adana',
+  'saved.saved': 'An adana: a saman bincike',
 
   'address.stopTitle': '{stop}: lokutan tashi kai tsaye',
   'address.stopWithTown': '{stop}, {town}',

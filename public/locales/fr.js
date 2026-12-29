@@ -397,6 +397,9 @@ export default {
   'connection.ran': 'L’heure de départ de cet itinéraire est déjà passée.',
   'connection.fromNow': 'Afficher les itinéraires à partir de maintenant',
   'connection.gone': 'L’heure de départ de l’itinéraire partagé ({time}) est déjà passée.',
+  'saved.save': 'Enregistrer l’itinéraire',
+  'saved.remove': 'Retirer des enregistrés',
+  'saved.saved': 'Enregistré : en tête de la recherche',
 
   'address.stopTitle': '{stop} : départs en direct',
   'address.stopWithTown': '{stop}, {town}',

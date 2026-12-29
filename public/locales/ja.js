@@ -398,6 +398,9 @@ export default {
   'connection.ran': 'この経路の出発時刻は過ぎています。',
   'connection.fromNow': '今からの経路を表示',
   'connection.gone': '共有された経路（{time}発）の出発時刻は過ぎています。',
+  'saved.save': '経路を保存',
+  'saved.remove': '保存を解除',
+  'saved.saved': '保存しました：検索の一番上に表示',
 
   'address.stopTitle': '{stop}のリアルタイム発車情報',
   'address.stopWithTown': '{stop}（{town}）',

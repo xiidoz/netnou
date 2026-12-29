@@ -58,6 +58,7 @@ export const PAGE_MODULES = [
   'stops.js',
   'panel.js',
   'favourites.js',
+  'saved.js',
   'held.js',
   'choice.js',
   'languages.js',

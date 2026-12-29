@@ -398,6 +398,9 @@ export default {
   'connection.ran': 'Tämä yhteys on jo lähtenyt.',
   'connection.fromNow': 'Näytä yhteydet nyt alkaen',
   'connection.gone': 'Jaettu yhteys klo {time} on jo lähtenyt.',
+  'saved.save': 'Tallenna yhteys',
+  'saved.remove': 'Poista tallennetuista',
+  'saved.saved': 'Tallennettu: näkyy haussa ylimpänä',
 
   'address.stopTitle': '{stop}: lähdöt reaaliajassa',
   'address.stopWithTown': '{stop}, {town}',

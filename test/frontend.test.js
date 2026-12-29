@@ -2276,6 +2276,35 @@ test('the button of the board is in the corner of the details, between the heart
   assert.match(page, /<button type="button" class="board-toggle" id="panel-board" hidden aria-pressed="false" aria-label="Enlarge" data-i18n-aria-label="panel\.enlarge" title="Enlarge" data-i18n-title="panel\.enlarge" data-icon="mdiArrowExpand"><\/button>/);
 });
 
+// What is open is kept with one button in the corner (#476): a stop, a line or the way between two stops as a favourite, with
+// the heart; one connection, which has its day and its times, with a bookmark.
+test('the heart keeps a stop, a line or a route, the bookmark in its place an open connection', () => {
+  const app = withoutComments(read('app.js'));
+  const css = read('style.css');
+  const open = app.slice(app.indexOf('function openFavourite()'), app.indexOf('function showFavourite()'));
+  // (the route from wherever the visitor is where the list is from their own place)
+  assert.match(open, /type === 'journeys'\) return \{ kind: 'routes', item: routeFavourite\(selection\.data, Boolean\(selection\.mine\)\) \};/);
+  // (one that would be gone at once, as it was for another day, cannot be kept)
+  assert.match(open, /type === 'connection'\) \{\s*const item = savedItem\(selection\.data\);\s*return isSaved\(saved, item\.path\) \|\| keptOn\(\[item\], now\(\), dayOf\)\.length \? \{ kind: 'connections', item \} : null;/);
+  const show = app.slice(app.indexOf('function showFavourite()'), app.indexOf("shareButton.addEventListener('click'"));
+  assert.match(show, /saves \? \(yes \? t\('saved\.remove'\) : t\('saved\.save'\)\)/);
+  assert.match(show, /classList\.toggle\('saves', saves\)/);
+  assert.match(show, /mdiBookmark : mdiBookmarkOutline/);
+  assert.match(show, /favouriteNote\.textContent = open\.kind === 'connections' \? t\('saved\.saved'\) : t\('panel\.favourited'\)/);
+  // (red is the heart's)
+  assert.match(css, /\.heart\.saves\.on \{ color: var\(--accent\); \}/);
+});
+
+test('planned connections are kept in the browser as every tab of the page changes them', () => {
+  const app = withoutComments(read('app.js'));
+  assert.match(app, /const SAVED_KEY = 'netnou\.connections';/);
+  // (read again before each change, and as another tab writes them; where the storage is blocked they last as long as the page)
+  assert.match(app, /function keepSaved\(change\) \{\s*saved = change\(storedSaved\(\) \?\? saved\);/);
+  assert.match(app, /addEventListener\('storage', \(\{ key \}\) => \{\s*if \(key !== SAVED_KEY && key !== null\) return;\s*saved = storedSaved\(\) \?\? saved;/);
+  // (the page of the server and its worker have the module with the others)
+  assert.match(read('sw.js'), /'\/?saved\.js'/);
+});
+
 // A board that fills the screen covers the card with its gear (#438): one of its own, before the button that makes it small.
 test('a board that fills the screen has a gear of its own, which opens the same settings below it', () => {
   const page = read('index.html');

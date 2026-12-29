@@ -397,6 +397,9 @@ export default {
   'connection.ran': 'Tá an turas seo imithe cheana.',
   'connection.fromNow': 'Taispeáin turais as seo amach',
   'connection.gone': 'Tá an turas comhroinnte ({time}) imithe cheana.',
+  'saved.save': 'Sábháil an turas',
+  'saved.remove': 'Bain de na turais shábháilte',
+  'saved.saved': 'Sábháilte: ag barr an chuardaigh',
 
   'address.stopTitle': '{stop}: imeachtaí beo',
   'address.stopWithTown': '{stop}, {town}',

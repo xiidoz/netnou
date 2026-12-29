@@ -398,6 +398,9 @@ export default {
   'connection.ran': 'Ta povezava je že odpeljala.',
   'connection.fromNow': 'Prikaži povezave od zdaj',
   'connection.gone': 'Deljena povezava ob {time} je že odpeljala.',
+  'saved.save': 'Shrani povezavo',
+  'saved.remove': 'Odstrani iz shranjenih',
+  'saved.saved': 'Shranjeno: v iskanju na vrhu',
 
   'address.stopTitle': '{stop}: odhodi v živo',
   'address.stopWithTown': '{stop}, {town}',
