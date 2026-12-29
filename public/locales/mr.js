@@ -209,6 +209,8 @@ export default {
   'panel.retry': 'पुन्हा प्रयत्न करा',
   'panel.share': 'शेअर करा',
   'panel.copied': 'लिंक कॉपी झाली',
+  'share.leaves': 'प्रस्थान {when} {stop}',
+  'share.arrives': 'आगमन {when} {stop}',
   'panel.favourite': 'आवडत्यांमध्ये जोडा',
   'panel.unfavourite': 'आवडत्यांमधून काढा',
   'panel.favourited': 'आवडत्यांमध्ये जोडले: शोधात सर्वात वर',

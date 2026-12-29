@@ -208,6 +208,8 @@ export default {
   'panel.retry': 'Bain triail eile as',
   'panel.share': 'Comhroinn',
   'panel.copied': 'Seoladh cóipeáilte',
+  'share.leaves': 'Imeacht {when} {stop}',
+  'share.arrives': 'Teacht {when} {stop}',
   'panel.favourite': 'Cuir leis na ceanáin',
   'panel.unfavourite': 'Bain de na ceanáin',
   'panel.favourited': 'I measc na gceanán: ag barr an chuardaigh',

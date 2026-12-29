@@ -15,6 +15,7 @@ import zlib from 'node:zlib';
 import { FootpathsAround } from '../public/footpaths.js';
 import { LANGUAGES } from '../public/i18n.js';
 import { leavesAt } from '../public/panel.js';
+import { codeOf, lineCode, writeCode } from '../server/lib/connection-code.js';
 import { writeDataset } from '../server/lib/dataset.js';
 import { buildFootpaths, FOOT_KEYS, FOOTPATHS_FILE, footWay } from '../server/lib/footpaths.js';
 import { readPbfWays } from '../server/lib/osmpbf.js';
@@ -568,6 +569,10 @@ test('the address of the connections between two stops (#430): what it names, it
   // (as many as there are pairs of stops, each of this very minute: not for search engines)
   assert.equal(page.headers['x-robots-tag'], 'noindex');
   assert.ok(!/<link rel="canonical"/.test(html));
+  // (for a time of its own: what a messenger shows of the link says it, with the date, #477)
+  const described = async (search) => /<meta name="description" content="([^"]*)"/.exec((await request(`/stop/alpha/to/beta?${search}`)).body.toString())[1].replace('\u202f', ' ');
+  assert.deepEqual(await Promise.all(['lang=en', 'lang=en&leave=2026-12-30T18:00', 'arrive=2027-01-02T09:05', 'last=2026-12-31', 'lang=en&leave=soon'].map(described)), [
+    'Connections from Alpha to Beta', 'Leave Wed, Dec 30 at 6:00 PM', 'Ankunft Sa., 2. Jan. bis 09:05', 'Letzte Verbindung Nacht Do., 31. Dez. auf Fr', 'Connections from Alpha to Beta']);
   for (const [asked, to] of [['/stop/Alpha/to/beta', '../../../stop/alpha/to/beta'], ['/stop/alpha/to/alpha', '../../../stop/alpha'], ['/stop/alpha/to/beta/', '../../../../stop/alpha/to/beta']]) {
     const sent = await request(asked);
     assert.deepEqual([sent.status, sent.headers.location], [301, to], asked);
@@ -725,10 +730,9 @@ test('a connection is asked for by its rides, and has an address (#430)', async 
   assert.ok(running.length > 0 && running.length < vehicles.length, `${running.length} of ${vehicles.length}`);
   assert.deepEqual([...new Set(json.vehicles.map((v) => v.id))].toSorted(), running.toSorted());
   assert.ok(json.vehicles.every((v) => v.from < v.until && v.until >= json.now), JSON.stringify(json.vehicles));
-  // (its address: the day and the time it is planned to leave, in the time zone of the instance)
-  const leaves = new Date(leg.from.dep * 1000).toISOString();
-  assert.equal(first.path, `stop/alpha/to/beta/${leaves.slice(0, 10)}/${leaves.slice(11, 13)}00-u1/alpha/beta`);
-  assert.equal(json.path, first.path);
+  // (its address, a short code: from end to end with one ride, in 22 letters and digits; and that of the stop it leaves from, #477)
+  assert.match(first.path, /^c\/[0-9a-z]{22}$/);
+  assert.deepEqual([json.path, first.start, json.connection.start], [first.path, 'stop/alpha', 'stop/alpha']);
 
   const named = await get(`/api/address?path=${first.path}`);
   const { path: from } = list.from;
@@ -742,17 +746,39 @@ test('a connection is asked for by its rides, and has an address (#430)', async 
   assert.equal(page.status, 200);
   const html = page.body.toString();
   const clock = (time) => new Date(time * 1000).toISOString().slice(11, 16);
-  assert.ok(html.includes(`<title>${clock(again.connection.departure)} – ${clock(again.connection.arrival)} von Alpha nach Beta – `), /<title>.*<\/title>/.exec(html)?.[0]);
-  assert.match(html, /<base href="(\.\.\/){7}">/);
+  // (with its day, and below that its lines, how long it takes and how often one changes: what a messenger shows of the link, #477)
+  const day = new Intl.DateTimeFormat('de', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(again.connection.departure * 1000);
+  assert.ok(html.includes(`<title>${day}, ${clock(again.connection.departure)} – ${clock(again.connection.arrival)} von Alpha nach Beta – `), /<title>.*<\/title>/.exec(html)?.[0]);
+  const lasting = Math.floor(again.connection.arrival / 60) - Math.floor(again.connection.departure / 60);
+  assert.equal(/<meta name="description" content="([^"]*)"/.exec(html)[1], `U1 · ${lasting} min · ohne Umstieg`);
+  assert.match(html, /<base href="\.\.\/">/);
   assert.equal(page.headers['x-robots-tag'], 'noindex');
-  const sent = await request(`/${first.path.replace('alpha', 'Alpha')}`);
-  assert.deepEqual([sent.status, sent.headers.location], [301, `${'../'.repeat(7)}${first.path}`]);
+  // (typed in capitals, with a slash at its end, or as addresses were until #477, with all of it spelled out: sent on to its own)
+  const leaves = new Date(leg.from.dep * 1000).toISOString();
+  const spelled = `stop/alpha/to/beta/${leaves.slice(0, 10)}/${leaves.slice(11, 13)}00-u1/alpha/beta`;
+  for (const [asked, steps] of [[first.path.toUpperCase(), 1], [`${first.path}/`, 2], [spelled, 7], [spelled.replace('alpha', 'Alpha'), 7]]) {
+    const sent = await request(`/${asked}`);
+    assert.deepEqual([sent.status, sent.headers.location], [301, `${'../'.repeat(steps)}${first.path}`], asked);
+  }
+  assert.deepEqual((await get(`/api/address?path=${spelled}`)).json, named.json);
+  // (a code that is none, or cut off, or of a stop that is not there: the page says that it does not exist)
+  for (const none of ['c/x', first.path.slice(0, -1), `c/zzzzzzz${first.path.slice(9)}`]) {
+    const missing = await get(`/api/address?path=${none}`);
+    assert.deepEqual([missing.status, missing.json], [404, { error: 'not found' }], none);
+    const said = await request(`/${none}`);
+    assert.equal(said.status, 404);
+    assert.ok(said.body.includes('Diese Seite gibt es nicht.'), none);
+  }
 
   // one that has run, or that the timetable does not have (any longer): the list from now, and when it left
   const yesterday = new Date((now - 86_400) * 1000).toISOString().slice(0, 10);
   for (const [day, time] of [[yesterday, '1000'], ['2026-01-02', '1310']]) {
     const past = `stop/alpha/to/beta/${day}/${time}-u1/alpha/beta`;
     const ran = await get(`/api/address?path=${past}`);
+    // (as an address of today has it: nothing is stored of a connection, so its code can be written by hand)
+    const coded = `c/${writeCode({ from: codeOf('stop/alpha'), to: codeOf('stop/beta'), rides: [{ day: day.replaceAll('-', ''), minute: Number(time.slice(0, 2)) * 60 + Number(time.slice(2)), line: lineCode('u1'), on: null, off: null }] })}`;
+    assert.deepEqual((await get(`/api/address?path=${coded}`)).json, ran.json);
+    assert.equal((await request(`/${coded}`)).status, 200);
     assert.deepEqual([ran.status, ran.json], [200, { type: 'journeys', from: named.json.from, to: named.json.to, path: 'stop/alpha/to/beta', ran: Date.parse(`${day}T${time.slice(0, 2)}:${time.slice(2)}:00Z`) / 1000 }], past);
     // (its page stays at its address, which the page asks for)
     const old = await request(`/${past}`);
@@ -1436,11 +1462,14 @@ test('a zoomed-out map of a large instance is thinned out', async () => {
     assert.deepEqual([await walk('A100', 'A90', '&walk=5'), await walk('A100', 'A80', '&walk=5')], [[false, 9], [false, 18]]);
     // (where two walks of 10 minutes are not enough, those that begin with a longer one are there beside the connections, each
     // with its address as they have)
-    const { connections: none, also: longer, path: listed } = (await get('/api/journeys?from=A100&to=B70&walk=10')).json;
+    const { connections: none, also: longer } = (await get('/api/journeys?from=A100&to=B70&walk=10')).json;
     assert.deepEqual([none, longer.length > 0], [[], true]);
-    for (const { legs, path: address } of longer) {
+    for (const { legs, path: address, start } of longer) {
       assert.ok(legs[0].kind === 'walk' && legs[0].minutes > 10 && legs[0].minutes <= 20, `a first walk of ${legs[0].minutes} minutes`);
-      assert.ok(address.startsWith(`${listed}/`), address);
+      assert.match(address, /^c\/[0-9a-z]+$/);
+      const found = (await get(`/api/address?path=${address}`)).json;
+      assert.deepEqual([found.type, found.path], ['connection', address]);
+      assert.notEqual(start, found.from.path);
     }
 
     // A line that a visitor has picked is on the map whole, and so is a vehicle.
@@ -1608,6 +1637,16 @@ test('a visit of the page is reported to the analytics service the operator name
     assert.equal(JSON.parse(reports[4].body).payload.url, '/live/stop/alpha?lang=en');
     assert.ok(!/beta|1310/i.test(reports[4].body + reports[4].url + JSON.stringify(reports[4].headers)), reports[4].body);
     reports.length = 4;
+    // (and by its code, from which one could read where it goes: also where that names nothing, #477)
+    const code = writeCode({ from: codeOf('stop/alpha'), to: codeOf('stop/beta'), rides: [{ day: '20260102', minute: 790, line: lineCode('u1'), on: null, off: null }] });
+    for (const [asked, reported_, status] of [[code, '/live/stop/alpha?lang=en', 200], [`zzzzzzz${code.slice(7)}`, '/live/c?lang=en', 404]]) {
+      assert.equal((await request(`/c/${asked}?lang=en`, { headers: opened })).status, status);
+      await reported(5);
+      assert.equal(JSON.parse(reports[4].body).payload.url, reported_);
+      assert.ok(!(reports[4].body + reports[4].url + JSON.stringify(reports[4].headers)).includes(asked.slice(7)), reports[4].body);
+      assert.ok(!/beta/i.test(reports[4].body), reports[4].body);
+      reports.length = 4;
+    }
     // (also where the timetable does not have the one they go to, as after a new one: its page says so, and the visit nothing of it)
     assert.equal((await request('/stop/alpha/to/frauenarzt-dr-mueller?lang=en', { headers: opened })).status, 404);
     await reported(5);

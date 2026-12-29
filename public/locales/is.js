@@ -209,6 +209,8 @@ export default {
   'panel.retry': 'Reyna aftur',
   'panel.share': 'Deila',
   'panel.copied': 'Tengill afritaður',
+  'share.leaves': 'Brottför {when} {stop}',
+  'share.arrives': 'Koma {when} {stop}',
   'panel.favourite': 'Setja í uppáhald',
   'panel.unfavourite': 'Taka úr uppáhaldi',
   'panel.favourited': 'Komið í uppáhald: efst í leitinni',

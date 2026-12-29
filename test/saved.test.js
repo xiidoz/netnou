@@ -357,6 +357,18 @@ test('after a new timetable one is looked for by its address: with other rides, 
   assert.equal(back.asked[0][0], 'address');
 });
 
+test('one kept by its address of before #477 moves to its short one by itself', async () => {
+  const data = answer([ride('S1', '09:34', '10:51')]);
+  const old = { ...savedItem(data), path: 'stop/nuernberg-plaerrer/to/erlangen/2026-11-16/0934-s1/nuernberg-plaerrer/erlangen' };
+  const short = { ...data, path: 'c/1mhddt9byd565w2vg00gk0' };
+  // (it is still one after a reload of the page: only what is a connection's address is kept)
+  assert.deepEqual(savedFrom([old, savedItem(short)]).map(({ path }) => path), [old.path, short.path]);
+  const { ask } = serverOf({ connection: [OK(short), OK(short)], address: [OK({ type: 'connection', from: PLAERRER, to: ERLANGEN, rides: ridesAsked(old.connection), path: short.path })] });
+  const known = await askedAnew(old, ask);
+  assert.equal(known.path, short.path);
+  assert.deepEqual(refreshed([old], old.path, known).map(({ path }) => path), [short.path]);
+});
+
 test('a server without an answer says nothing about a kept connection', async () => {
   const [item] = saved(answer([ride('S1', '09:34', '10:51')]));
   const busy = { status: 503, data: null };

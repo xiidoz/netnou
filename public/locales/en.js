@@ -296,6 +296,9 @@ export default {
   'panel.retry': 'Try again',
   'panel.share': 'Share',
   'panel.copied': 'Address copied',
+  // the first lines of what a phone shares of a connection (#477): {when} its day, time and delay, "Wed 30 Dec, 11:05 +2", of a vehicle at the {stop}
+  'share.leaves': 'Departure {when} {stop}',
+  'share.arrives': 'Arrival {when} {stop}',
   'panel.favourite': 'Add to favourites',
   'panel.unfavourite': 'Remove from favourites',
   'panel.favourited': 'Favourited: at the top of the search',
@@ -615,7 +618,7 @@ export default {
   'address.tripDescription': '{line} to {to}, from {from} at {time} on {day}: live on the map, with its delay at every stop.',
   // the title of the page of the connections between two stops (#430)
   'address.journeysTitle': 'Connections from {from} to {to}',
-  // the title of the page of one connection (#430): {times} when it leaves and arrives, "13:41 – 14:15"
+  // the title of the page of one connection (#430): {times} its day and when it leaves and arrives, "Wed 30 Dec, 13:41 – 14:15"
   'address.connectionTitle': '{times} from {from} to {to}',
   'address.tripGone': 'This trip is not in the timetable.',
   'address.gone': 'This page does not exist.',

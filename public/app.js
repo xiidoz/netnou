@@ -18,7 +18,7 @@ import { digitsOf, glided, handOn, joinTime, numberText, numberTowards, numbersO
 import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choice.js';
 import { dayInNight, dayMissing, dayTowards, firstArrive, firstLeave, isOver, leaveAt, leaveDays, leaveMonths, leaveOn, leaveWeeks, monthTowards, readWhen, whenOf, whenWritten } from './leave.js';
 import { HELD, heldArea, heldDetails, heldLast, heldPaths, holdArea, holdDetails, holdLast } from './held.js';
-import { appendConnections, busyText, comingRides, estimated, connectionArrives, connectionHead, connectionInShort, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, boardShown, connectionTitle as connectionTitleOf, connectionWay, fromHome, fromPlace, givenLive, homeStart, outOfReach, ridesAsked, startFrom, tripsAsked, underWay, VAGUE_M, walksAsked, waysShown, wholeList, wholeWay, journeyLists, journeysBoard, journeysBoardHead, journeysHead, keepMissed, mergeConnections, prependConnections, renewConnections, renewEarlier, whereBand, whereKeys, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, reachOf, WALK, walkOf, WALKS, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, LIVE_MAX_AGE_S, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, badgeText, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, firstUp, leftFrom, lineLeftFrom, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, pointsOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns, toHtml, withItsTown } from './panel.js';
+import { appendConnections, busyText, comingRides, estimated, connectionArrives, connectionHead, connectionInShort, connectionKey, connectionMessage, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, boardShown, connectionTitle as connectionTitleOf, connectionWay, fromHome, fromPlace, givenLive, homeStart, outOfReach, ridesAsked, startFrom, tripsAsked, underWay, VAGUE_M, walksAsked, waysShown, wholeList, wholeWay, journeyLists, journeysBoard, journeysBoardHead, journeysHead, keepMissed, mergeConnections, prependConnections, renewConnections, renewEarlier, whereBand, whereKeys, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, reachOf, WALK, walkOf, WALKS, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, LIVE_MAX_AGE_S, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, badgeText, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, firstUp, leftFrom, lineLeftFrom, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, pointsOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns, toHtml, withItsTown } from './panel.js';
 import { BOARD_MAX, BOARD_SHARE, BOARD_STOPS, boardBlocks, boardQuery, boardShare, canBeBoard, displayQuery, ledBy, queryOf, readBoard, readDisplay, readStops } from './display.js';
 import { mdiAppleKeyboardShift, mdiArrowCollapse, mdiArrowExpand, mdiArrowRight, mdiBookmark, mdiBookmarkOutline, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiCityVariantOutline, mdiCrosshairs, mdiFullscreen, mdiFullscreenExit, mdiHeart, mdiHeartOutline, mdiMagnify, mdiMinusCircleOutline, mdiNavigation, mdiPlus } from './vendor/material-design-icons/icons.js';
 import { AttributionControl, MapLibreMap, NavigationControl } from './vendor/maplibre-gl/maplibre-gl.mjs';
@@ -311,7 +311,7 @@ const touchScreen = matchMedia('(pointer: coarse)');
  * whether the screen is touched, for how high the rows of a line are.
  */
 function drawing() {
-  return { t, lang: language, time: formatTime, day: dayOf, dayStart: dayStartOf, hour: formatHour, weekday: formatWeekday, dayAhead: formatDayAhead, dayNear: formatDayNear, night: nightOf, nightNear: formatNight, whenWas: formatWhen, list: formatList, now: now(), times: state.times, touch: touchScreen.matches, live: delaysLive(), stale: staleness() === 1, colorBy: state.colorBy, flags: state.flags, moving: true, favourite: favouriteStop, chosen: (stop) => stop.id === state.selection?.fromStop?.id, lost: heldShown(), laterKnown: !heldShown() || !(now() - shownAt(state.selection) > LATER_S), staleS: STALE_S };
+  return { t, lang: language, time: formatTime, day: dayOf, dayStart: dayStartOf, hour: formatHour, weekday: formatWeekday, dayAhead: formatDayAhead, dayNear: formatDayNear, dayDate: formatDayDate, night: nightOf, nightNear: formatNight, whenWas: formatWhen, list: formatList, now: now(), times: state.times, touch: touchScreen.matches, live: delaysLive(), stale: staleness() === 1, colorBy: state.colorBy, flags: state.flags, moving: true, favourite: favouriteStop, chosen: (stop) => stop.id === state.selection?.fromStop?.id, lost: heldShown(), laterKnown: !heldShown() || !(now() - shownAt(state.selection) > LATER_S), staleS: STALE_S };
 }
 
 // The icons on the page's own buttons are from Material Design Icons
@@ -7707,8 +7707,9 @@ addEventListener('popstate', () => {
   else if (!panel.hidden) closePanel();
 });
 
-// The share button: on a phone, the phone's own sheet shares the address; on
-// a computer it is copied, and a note says so for a moment.
+// The share button: on a phone, the phone's own sheet shares the address, of
+// a connection in a message that has all of its rides (connectionMessage,
+// #477); on a computer the address is copied, and a note says so for a moment.
 const shareButton = $('panel-share');
 const copiedNote = $('panel-copied');
 let copiedTimer = null;
@@ -7832,7 +7833,9 @@ shareButton.addEventListener('click', async () => {
   const when = whenIn(state.selection);
   const url = new URL(`${here()}${when ? `?${when}` : ''}`, document.baseURI).href;
   if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-    navigator.share({ title: document.title, url }).catch(() => {});
+    // (a connection as a text that says what it is, with the link in it, #477: an app takes the one or the other where it gets both)
+    const { type, data } = state.selection;
+    navigator.share(type === 'connection' && data ? { text: connectionMessage(data, url, drawing()) } : { title: document.title, url }).catch(() => {});
     return;
   }
   try {

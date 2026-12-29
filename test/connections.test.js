@@ -4,9 +4,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LANGUAGES, t as translate } from '../public/i18n.js';
+import ar from '../public/locales/ar.js';
 import de from '../public/locales/de.js';
 import en from '../public/locales/en.js';
-import { appendConnections, caughtOnlyLate, connectionHead, connectionInShort, connectionOver, connectionsShown, connectionTimeline, connectionTitle, connectionWay, estimated, fromHome, fromPlace, homeStart, journeyLists, journeysBoard, journeysBoardHead, journeysHead, keepMissed, mergeConnections, outOfReach, prependConnections, renewEarlier, renewConnections, ridesAsked, startFrom, toHtml, tripsAsked, walksAsked, whereBand, wholeWay } from '../public/panel.js';
+import { appendConnections, caughtOnlyLate, connectionHead, connectionInShort, connectionMessage, connectionOver, connectionsShown, connectionTimeline, connectionTitle, connectionWay, estimated, fromHome, fromPlace, homeStart, journeyLists, journeysBoard, journeysBoardHead, journeysHead, keepMissed, mergeConnections, outOfReach, prependConnections, renewEarlier, renewConnections, ridesAsked, startFrom, toHtml, tripsAsked, walksAsked, whereBand, wholeWay } from '../public/panel.js';
 
 const T = (hhmm, day = 16) => Date.parse(`2026-11-${day}T${hhmm}:00Z`) / 1000;
 /** A ride: line, kind, from – to as planned, with the delays in minutes (null: none reported) where it is late. */
@@ -32,7 +33,7 @@ const DIRECT = connection(ride('RE 29', 'regional', '14:10', '14:25', { late: nu
 
 const answer = (connections, more = {}) => ({ now: T('13:37'), from: { id: '1', name: 'Nürnberg Plärrer', town: 'Nürnberg', path: 'stop/a' }, to: { id: '2', name: 'Erlangen', town: 'Erlangen', path: 'stop/b' }, path: 'stop/a/to/b', connections, walk: null, later: T('14:11'), ...more });
 const words = (texts, lang) => ({ t: (key, params) => translate(key, params, texts), lang });
-const drawing = (more = {}) => ({ ...words(en, 'en'), time: (at) => new Date(at * 1000).toISOString().slice(11, 16), day: (at) => new Date(at * 1000).toISOString().slice(0, 10), dayAhead: (at, now) => (Math.floor(at / 86_400) - Math.floor(now / 86_400) === 1 ? 'tomorrow' : `on the ${new Date(at * 1000).getUTCDate()}`), dayNear: (at, now) => [null, 'tomorrow', `the ${new Date(at * 1000).getUTCDate()}`][Math.min(2, Math.floor(at / 86_400) - Math.floor(now / 86_400))], night: (at) => new Date((at - 5 * 3600) * 1000).toISOString().slice(0, 10), nightNear: (night, now) => (night === new Date((now - 5 * 3600) * 1000).toISOString().slice(0, 10) ? 'tonight' : `night of the ${night}`), whenWas: (at, now) => `${Math.floor(at / 86_400) < Math.floor(now / 86_400) ? 'yesterday, ' : ''}${new Date(at * 1000).toISOString().slice(11, 16)}`, list: (all) => all.join(' and '), now: T('13:37'), live: true, change: 1, walk: 10, ...more });
+const drawing = (more = {}) => ({ ...words(en, 'en'), time: (at) => new Date(at * 1000).toISOString().slice(11, 16), day: (at) => new Date(at * 1000).toISOString().slice(0, 10), dayAhead: (at, now) => (Math.floor(at / 86_400) - Math.floor(now / 86_400) === 1 ? 'tomorrow' : `on the ${new Date(at * 1000).getUTCDate()}`), dayNear: (at, now) => [null, 'tomorrow', `the ${new Date(at * 1000).getUTCDate()}`][Math.min(2, Math.floor(at / 86_400) - Math.floor(now / 86_400))], night: (at) => new Date((at - 5 * 3600) * 1000).toISOString().slice(0, 10), nightNear: (night, now) => (night === new Date((now - 5 * 3600) * 1000).toISOString().slice(0, 10) ? 'tonight' : `night of the ${night}`), whenWas: (at, now) => `${Math.floor(at / 86_400) < Math.floor(now / 86_400) ? 'yesterday, ' : ''}${new Date(at * 1000).toISOString().slice(11, 16)}`, dayDate: (at) => `Mon ${new Date(at * 1000).getUTCDate()} Nov`, list: (all) => all.join(' and '), now: T('13:37'), live: true, change: 1, walk: 10, ...more });
 const html = (nodes) => [nodes].flat().map(toHtml).join('');
 
 test('a ride caught only because it is late: without its delay there would be less than a minute to change to it', () => {
@@ -1039,13 +1040,63 @@ test('a connection is asked for by its rides: each by its trip and where one get
   assert.deepEqual(tripsAsked(''), []);
 });
 
-test('the title of an open connection: when it leaves and arrives, from where to where', () => {
+test('the title of an open connection: its day, when it leaves and arrives, from where to where', () => {
   const title = (lang) => connectionTitle(opened(OPEN), drawing(words(...lang)));
-  assert.equal(title([de, 'de']), '13:47 – 14:15 von Nürnberg Plärrer nach Erlangen');
-  assert.equal(title([en, 'en']), '13:47 – 14:15 from Nürnberg Plärrer to Erlangen');
+  // (the day as a date, today as well: the title goes with the link, which someone may open tomorrow, #477)
+  assert.equal(title([de, 'de']), 'Mon 16 Nov, 13:47 – 14:15 von Nürnberg Plärrer nach Erlangen');
+  assert.equal(title([en, 'en']), 'Mon 16 Nov, 13:47 – 14:15 from Nürnberg Plärrer to Erlangen');
+  // (right to left the times stay as digits are written, the first on the left)
+  assert.ok(title([ar, 'ar']).includes('Mon 16 Nov، \u206613:47 – 14:15\u2069'), JSON.stringify(title([ar, 'ar'])));
   // (with the town where the name does not say it, as the page the server sends has it)
   const data = opened(OPEN);
-  assert.equal(connectionTitle({ ...data, to: { ...data.to, name: 'Bahnhof' } }, drawing(words(de, 'de'))), '13:47 – 14:15 von Nürnberg Plärrer nach Bahnhof, Erlangen');
+  assert.equal(connectionTitle({ ...data, to: { ...data.to, name: 'Bahnhof' } }, drawing(words(de, 'de'))), 'Mon 16 Nov, 13:47 – 14:15 von Nürnberg Plärrer nach Bahnhof, Erlangen');
+});
+
+const LINK = 'https://example.org/c/1mhddt9byd';
+const ends = [{ stops: [stopAt('Plärrer'), stopAt('Steinbühl Bahnhof')] }, { stops: [stopAt('Steinbühl'), stopAt('Erlangen', { town: 'Erlangen' })] }];
+
+test('the message that goes with the link of a connection (#477): all of it in a headline, and every ride with where one gets on and off', () => {
+  const lines = (data, lang = [de, 'de'], more = {}) => connectionMessage(data, LINK, drawing({ ...words(...lang), ...more })).split('\n');
+  // (planned, with the delay beside it where one is known; each stop with its town, where its name does not say it)
+  assert.deepEqual(lines(opened(OPEN, ends)), [
+    'Mon 16 Nov, 13:47 – 14:15 von Nürnberg Plärrer nach Erlangen', '28 min · 1 Umstieg', '',
+    'Abfahrt 13:47 Plärrer, Nürnberg', 'Bus 10 nach Dutzendteich', 'Ankunft 13:49 Steinbühl Bahnhof, Nürnberg', '',
+    '1 min zu Fuß', 'Abfahrt 13:43 +8 Steinbühl, Nürnberg, Gl. 1', 'S1 nach Bamberg', 'Ankunft 14:07 +8 Erlangen', '', LINK]);
+  assert.deepEqual(lines(opened(OPEN, ends), [en, 'en']).slice(0, 8), ['Mon 16 Nov, 13:47 – 14:15 from Nürnberg Plärrer to Erlangen', '28 min · 1 change', '', 'Departure 13:47 Plärrer, Nürnberg', 'Bus 10 to Dutzendteich', 'Arrival 13:49 Steinbühl Bahnhof, Nürnberg', '', '1 min walk']);
+  // (one that begins and ends on foot: when one sets out and is there, without the words of a vehicle)
+  const s1 = legOf('S1', 'suburban', 'Steinbühl', '14:02', 'Erlangen', '14:26', { late: null, to: 'Bamberg' });
+  const onFoot = connection(walk(10), s1, walk(5));
+  assert.deepEqual(lines(opened(onFoot, [ends[1]])), [
+    'Mon 16 Nov, 13:52 – 14:31 von Nürnberg Plärrer nach Erlangen', '39 min · ohne Umstieg', '',
+    '13:52 Nürnberg Plärrer', '10 min zu Fuß', 'Abfahrt 14:02 Steinbühl, Nürnberg', 'S1 nach Bamberg', 'Ankunft 14:26 Erlangen', '5 min zu Fuß', '14:31 Erlangen', '', LINK]);
+  // (the day is in the headline, and a new one where it begins)
+  const overnight = connection(legOf('S1', 'suburban', 'A', '23:40', 'B', '23:50'), legOf('S2', 'suburban', 'B', '23:55', 'C', '00:14', { arrDay: 17, change: 5 }));
+  assert.deepEqual(lines({ ...opened(overnight), rides: undefined }).filter((line) => /^A/.test(line)), ['Abfahrt 23:40 A', 'Ankunft 23:50 B', 'Abfahrt 23:55 B', 'Ankunft Mon 17 Nov, 00:14 C']);
+  // (one stays in the vehicle that goes on under another name: nothing to get off or on for)
+  const goesOn = connection(legOf('S1', 'suburban', 'A', '14:00', 'B', '14:10', { to: 'B' }), legOf('S2', 'suburban', 'B', '14:12', 'C', '14:20', { rideOn: true, to: 'C' }));
+  assert.deepEqual(lines({ ...opened(goesOn), rides: undefined }).slice(3), ['Abfahrt 14:00 A', 'S1 nach B', 'Ankunft 14:10 B', 'S2 nach C', 'Ankunft 14:20 C', '', LINK]);
+});
+
+test('the message of a connection says what is wrong, in its headline and where it is wrong (#477)', () => {
+  const said = (data) => connectionMessage(data, LINK, drawing(words(de, 'de'))).split('\n');
+  assert.deepEqual(said(opened(OPEN, [{ ...ends[0], cancelled: true }, ends[1]])).slice(1, 7), ['28 min · 1 Umstieg · Fahrt fällt aus', '', 'Abfahrt 13:47 Plärrer, Nürnberg', 'Bus 10 nach Dutzendteich', 'Fahrt fällt aus', 'Ankunft 13:49 Steinbühl Bahnhof, Nürnberg']);
+  assert.deepEqual(said(opened(OPEN, [ends[0], { stops: [ends[1].stops[0], { ...ends[1].stops[1], skipped: true }] }])).slice(-4), ['Ankunft 14:07 +8 Erlangen', 'Erlangen entfällt', '', LINK]);
+  assert.deepEqual(said(opened(OPEN, [ends[0], { stops: [{ ...ends[1].stops[0], skipped: true }, ends[1].stops[1]] }])).slice(8, 10), ['Abfahrt 13:43 +8 Steinbühl, Nürnberg, Gl. 1', 'Steinbühl entfällt']);
+  const missed = { ...OPEN, legs: OPEN.legs.map((leg, k) => (k === 2 ? { ...leg, change: -1 } : leg)) };
+  // (without how long it takes, as the page has it: the two times are apart from each other then)
+  assert.equal(said(opened(missed, ends))[1], '1 Umstieg · Anschluss verpasst');
+  assert.deepEqual(said(opened(missed, ends)).slice(6, 10), ['', '1 min zu Fuß', 'Anschluss verpasst', 'Abfahrt 13:43 +8 Steinbühl, Nürnberg, Gl. 1']);
+  // (of one that was kept, before its rides have come: what was last known)
+  assert.equal(said({ ...opened(OPEN), rides: undefined, trouble: { what: 'cancelled' } })[1], '28 min · 1 Umstieg · Fahrt fällt aus');
+});
+
+test('the message of a connection right to left: each line by itself, with marks every program knows (#477)', () => {
+  const all = connectionMessage(opened(OPEN, ends), LINK, drawing(words(ar, 'ar'))).split('\n');
+  assert.equal(all.length, 13);
+  assert.ok(!all.some((line) => /[\u2066-\u2069]/.test(line)), JSON.stringify(all));
+  // (the time and its delay stay as digits are written, the delay after it)
+  assert.ok(all[10].includes('\u200e14:07 +8\u200e'), JSON.stringify(all[10]));
+  assert.equal(all[12], LINK);
 });
 
 test('a connection in short: its lines, as a rider says them, and when it leaves and arrives (#438)', () => {
@@ -1283,7 +1334,7 @@ test('a board has the walk alone first where the destination is that close, and 
 });
 
 test('a wall starts the connections from where the rider is at the stop most of them begin at, with the minutes they walk to it (#438)', () => {
-  const by = (stop, minutes, dep = '14:10') => ({ ...connection(ride('S1', 'suburban', dep, '14:30')), path: `stop/a/to/b/2026-11-16/${dep.replace(':', '')}-s1/${stop}/b`, legs: [...(minutes ? [{ kind: 'walk', own: true, minutes }] : []), ride('S1', 'suburban', dep, '14:30')] });
+  const by = (stop, minutes, dep = '14:10') => ({ ...connection(ride('S1', 'suburban', dep, '14:30')), start: `stop/${stop}`, legs: [...(minutes ? [{ kind: 'walk', own: true, minutes }] : []), ride('S1', 'suburban', dep, '14:30')] });
   const start = (...connections) => homeStart({ ...answer(connections), home: 5 }, T('13:37'));
   // (the nearest stop is only where the search began: to the U-Bahn it is 8 minutes, and not the 5 to that stop and 7 from there)
   assert.deepEqual(start(by('c/2', 8), by('c/2', 7), by('a', 5)), { path: 'stop/c/2/to/b', home: 8 });
@@ -1293,7 +1344,7 @@ test('a wall starts the connections from where the rider is at the stop most of 
   // (right beside the stop; and those that cannot be reached any more do not count, nor is there another stop where there are none)
   assert.deepEqual(start(by('c', 0)), { path: 'stop/c/to/b', home: 0 });
   assert.deepEqual(start(by('c', 20, '13:45'), by('c', 20, '13:46'), by('a', 5)), { path: 'stop/a/to/b', home: 5 });
-  assert.deepEqual([start(), start({ ...by('c', 8), path: undefined })], Array(2).fill({ path: 'stop/a/to/b', home: 5 }));
+  assert.deepEqual([start(), start({ ...by('c', 8), start: undefined })], Array(2).fill({ path: 'stop/a/to/b', home: 5 }));
 });
 
 test('a board without rows says why, alone in their place, and nothing on it is a button', () => {

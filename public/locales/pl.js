@@ -209,6 +209,8 @@ export default {
   'panel.retry': 'Spróbuj ponownie',
   'panel.share': 'Udostępnij',
   'panel.copied': 'Skopiowano adres',
+  'share.leaves': 'Odjazd {when} {stop}',
+  'share.arrives': 'Przyjazd {when} {stop}',
   'panel.favourite': 'Dodaj do ulubionych',
   'panel.unfavourite': 'Usuń z ulubionych',
   'panel.favourited': 'Dodano do ulubionych: na górze wyszukiwania',

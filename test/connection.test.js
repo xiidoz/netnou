@@ -3,12 +3,12 @@
 // networks of network.js.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { connectionPath, parseAddress } from '../public/address.js';
+import { parseAddress } from '../public/address.js';
 import { Addresses } from '../server/lib/addresses.js';
 import { alongRides, connectionOf, hasRun, readRides, waysOf, waysOnFoot } from '../server/lib/connection.js';
 import { answerOf } from '../server/lib/journeys-thread.js';
 import { Journeys } from '../server/lib/journeys.js';
-import { addDays, momentOf, setTimeZone } from '../server/lib/time.js';
+import { addDays, localClock, localDate, momentOf, setTimeZone } from '../server/lib/time.js';
 import { at, live, MONDAY, network } from './network.js';
 
 /** The connections a search finds, as journeys.js gives them. */
@@ -204,12 +204,11 @@ test('the rides asked for: each trip with its day, and the calls where one gets 
   assert.equal(readRides(Array(8).fill('1_20261116.0.1').join(',')).length, 8);
 });
 
-test('the address of a connection: that of the list with the day, and when and where one gets on each ride and off it (#430)', () => {
-  const rides = [{ time: '1345', line: 'U 3', on: 'stop/nuernberg-plaerrer', off: 'stop/nuernberg-hbf' }, { time: '1343', line: 'S1', on: 'stop/nuernberg-hbf', off: 'stop/erlangen/2' }];
-  const path = connectionPath('stop/nuernberg-plaerrer/to/erlangen', '2026-12-22', rides);
-  assert.equal(path, 'stop/nuernberg-plaerrer/to/erlangen/2026-12-22/1345-u-3/nuernberg-plaerrer/nuernberg-hbf/1343-s1/nuernberg-hbf/erlangen/2');
+test('the address of a connection is a short code; those written before, with all its stops, are read as well (#477)', () => {
+  assert.deepEqual(parseAddress('c/1mhddt9byd565w2vg00gk0'), { type: 'connection', code: '1mhddt9byd565w2vg00gk0' });
+  for (const wrong of ['c/', 'c/ä', 'c/1mhd/2', 'c', 'c/1mhd@49.4,11.0']) assert.equal(parseAddress(wrong), null, wrong);
   const stop = (name, number) => ({ type: 'stop', name, ...(number ? { number } : {}) });
-  assert.deepEqual(parseAddress(path), {
+  assert.deepEqual(parseAddress('stop/nuernberg-plaerrer/to/erlangen/2026-12-22/1345-u-3/nuernberg-plaerrer/nuernberg-hbf/1343-s1/nuernberg-hbf/erlangen/2'), {
     type: 'connection', from: stop('nuernberg-plaerrer'), to: stop('erlangen'), day: '2026-12-22',
     rides: [{ time: '1345', line: 'u-3', on: stop('nuernberg-plaerrer'), off: stop('nuernberg-hbf') }, { time: '1343', line: 's1', on: stop('nuernberg-hbf'), off: stop('erlangen', 2) }],
   });
@@ -220,46 +219,106 @@ test('the address of a connection: that of the list with the day, and when and w
   assert.equal(parseAddress(`stop/a/to/b/2026-12-22${'/1200-s1/a/b'.repeat(8)}`).rides.length, 8);
 });
 
+/** What the address of a connection names (Addresses.connectionNamed), in the ids of a test's network: its two ends, and each ride with its trip, its day and its two stops. */
+function named(addresses, path) {
+  const { timetable: tt } = addresses;
+  const found = addresses.connectionNamed(parseAddress(path));
+  const at = ({ t }, call) => tt.stops.id.get(tt.stationOf[tt.stopsOf(t)[call]]);
+  return found && { ends: [found.from, found.to].map((i) => tt.stations[i].id).join('-'), leaves: `${localDate(found.leaves)} ${localClock(found.leaves)}`, rides: found.rides && found.rides.map((one) => [tt.tripId(one.t), one.date, at(one, one.board), at(one, one.alight)].join(' ')) };
+}
+const pathOf = (addresses, rides, [from, to] = ['A', 'D']) => addresses.connectionPath({ from: addresses.timetable.stopIndex.get(from), to: addresses.timetable.stopIndex.get(to) }, rides);
+
 test('the address of a connection names its rides again, by when and where one gets on and off them, also in a later timetable', async () => {
-  const named = (addresses, path) => {
-    const { day, rides } = parseAddress(path);
-    const { stationOf, stops } = addresses.timetable;
-    const stop = (one) => addresses.timetable.stopIndex.get(addresses.timetable.stations[addresses.station(one)].id);
-    const found = addresses.rides(day, rides.map(({ time, line, on, off }) => ({ time, line, on: stop(on), off: stop(off) })));
-    return found && found.map(({ t, date, board, alight }) => [addresses.timetable.tripId(t), date, ...[board, alight].map((p) => stops.id.get(stationOf[addresses.timetable.stopsOf(t)[p]]))]);
-  };
   const timetable = await network({ stops: STOPS, trips: TRIPS });
   const addresses = new Addresses(timetable);
-  const pathOf = (rides) => addresses.connectionPath('stop/a/to/d', rides);
   const morning = [ride(timetable, 'a1', 0, 1), ride(timetable, 'z1', 0, 1), ride(timetable, 'c1', 0, 1)];
-  assert.equal(pathOf(morning), 'stop/a/to/d/2026-11-16/0800-4/a/b/0825-9/z/c/0842-7/c/d');
-  assert.deepEqual(named(addresses, pathOf(morning)), [['a1', MONDAY, 'A', 'B'], ['z1', MONDAY, 'Z', 'C'], ['c1', MONDAY, 'C', 'D']]);
+  const all = { ends: 'A-D', leaves: '20261116 0800', rides: [`a1 ${MONDAY} A B`, `z1 ${MONDAY} Z C`, `c1 ${MONDAY} C D`] };
+  // (the start and the end once, and between them the three stops where one changes; the one of two rides in the same place once)
+  assert.equal(pathOf(addresses, morning).length, 'c/'.length + 17 + 3 * 5 + 3 * 4);
+  assert.deepEqual(named(addresses, pathOf(addresses, morning)), all);
+  // (one that starts and ends with a walk)
+  assert.deepEqual(named(addresses, pathOf(addresses, morning, ['A2', 'D2'])), { ...all, ends: 'A2-D2' });
   // (after midnight: the day is that of the clock where one gets on first, the trip one of the service day before)
   const night = [ride(timetable, 'a2', 0, 1), ride(timetable, 'z2', 0, 2)];
-  assert.equal(pathOf(night), 'stop/a/to/d/2026-11-16/2350-4/a/b/0020-9/z/d');
-  assert.deepEqual(named(addresses, pathOf(night)), [['a2', MONDAY, 'A', 'B'], ['z2', MONDAY, 'Z', 'D']]);
-  assert.equal(pathOf(night.slice(1)), 'stop/a/to/d/2026-11-17/0020-9/z/d');
-  assert.deepEqual(named(addresses, pathOf(night.slice(1))), [['z2', MONDAY, 'Z', 'D']]);
-  // (a ride planned before the one before it gets there, caught as it runs late)
-  assert.deepEqual(named(addresses, 'stop/a/to/d/2026-11-16/0800-4/a/b/0825-9/z/c'), [['a1', MONDAY, 'A', 'B'], ['z1', MONDAY, 'Z', 'C']]);
-  // (another day, time, line or stop: none)
-  for (const none of ['2026-11-21/0800-4/a/b', '2026-11-16/0801-4/a/b', '2026-11-16/0800-9/a/b', '2026-11-16/0800-4/b/a', '2026-11-16/0800-4/a/b/0826-9/z/c']) assert.equal(named(addresses, `stop/a/to/d/${none}`), null, none);
+  assert.deepEqual(named(addresses, pathOf(addresses, night)), { ends: 'A-D', leaves: '20261116 2350', rides: [`a2 ${MONDAY} A B`, `z2 ${MONDAY} Z D`] });
+  assert.deepEqual(named(addresses, pathOf(addresses, night.slice(1), ['Z', 'D'])), { ends: 'Z-D', leaves: '20261117 0020', rides: [`z2 ${MONDAY} Z D`] });
 
   // (other ids, and a trip of another line that leaves at the same minute)
   const later = await network({ stops: STOPS, trips: [['5', 'other', ['A 08:00', 'B 08:09']], ...TRIPS.map(([line, id, ...rest]) => [line, `new-${id}`, ...rest])] });
-  assert.deepEqual(named(new Addresses(later), pathOf(morning)), [['new-a1', MONDAY, 'A', 'B'], ['new-z1', MONDAY, 'Z', 'C'], ['new-c1', MONDAY, 'C', 'D']]);
+  assert.deepEqual(named(new Addresses(later), pathOf(addresses, morning)), { ...all, rides: all.rides.map((one) => `new-${one}`) });
+  // (a timetable without one of the trips: its ends, and when it was to leave)
+  const without = await network({ stops: STOPS, trips: TRIPS.filter(([, id]) => id !== 'z1') });
+  assert.deepEqual(named(new Addresses(without), pathOf(addresses, morning)), { ...all, rides: null });
+  // (and one without its start: nothing)
+  const elsewhere = await network({ stops: { ...STOPS, A: 49.40 }, trips: TRIPS.filter(([, id]) => !id.startsWith('a')) });
+  assert.equal(named(new Addresses(elsewhere), pathOf(addresses, morning)), null);
+});
+
+test('an address of a connection as they were written until #477 names it still', async () => {
+  const timetable = await network({ stops: STOPS, trips: TRIPS });
+  const addresses = new Addresses(timetable);
+  assert.deepEqual(named(addresses, 'stop/a/to/d/2026-11-16/0800-4/a/b/0825-9/z/c/0842-7/c/d'), { ends: 'A-D', leaves: '20261116 0800', rides: [`a1 ${MONDAY} A B`, `z1 ${MONDAY} Z C`, `c1 ${MONDAY} C D`] });
+  assert.deepEqual(named(addresses, 'stop/a/to/d/2026-11-16/2350-4/a/b/0020-9/z/d').rides, [`a2 ${MONDAY} A B`, `z2 ${MONDAY} Z D`]);
+  // (another day, time, line or stop: none)
+  for (const none of ['2026-11-21/0800-4/a/b', '2026-11-16/0801-4/a/b', '2026-11-16/0800-9/a/b', '2026-11-16/0800-4/b/a', '2026-11-16/0800-4/a/nirgends', '2026-11-16/0800-4/a/b/0826-9/z/c']) assert.equal(named(addresses, `stop/a/to/d/${none}`).rides, null, none);
+  assert.equal(named(addresses, 'stop/a/to/nirgends/2026-11-16/0800-4/a/b'), null);
+});
+
+test('a connection that changes at a stop beyond the area is named by its address as well (#477)', async () => {
+  // (W and W2, 334 m from it, lie north of the area; E is a station on its edge, with one platform on either side)
+  const timetable = await network({
+    stops: { A: 49.60, D: 49.62, W: 49.75, W2: 49.753, E: 49.6995, E1: [49.6995, 'E'], E2: [49.7003, 'E'] },
+    trips: [['1', 'out', ['A 08:00', 'W 08:20']], ['2', 'back', ['W 08:30', 'D 08:50']], ['3', 'near', ['W2 08:40', 'D 09:00']], ['4', 'to-e', ['A 10:00', 'E1 10:10']], ['5', 'from-e', ['E2 10:20', 'D 10:40']]],
+  });
+  assert.ok(['W', 'W2'].every((id) => !timetable.stations.some((station) => station.id === id)));
+  const addresses = new Addresses(timetable);
+  for (const [first, second] of [['out', 'back'], ['out', 'near'], ['to-e', 'from-e']]) {
+    const rides = [ride(timetable, first, 0, 1), ride(timetable, second, 0, 1)];
+    assert.deepEqual(addresses.connectionNamed(parseAddress(pathOf(addresses, rides))).rides, rides, second);
+  }
+  assert.deepEqual(named(addresses, 'stop/a/to/d/2026-11-16/0800-1/a/w/0840-3/w2/d').rides, [`out ${MONDAY} A W`, `near ${MONDAY} W2 D`]);
+});
+
+test('stops of one name, and those whose codes are the same, are told apart by what leaves there', async () => {
+  const timetable = await network({ stops: STOPS, trips: TRIPS });
+  const addresses = new Addresses(timetable);
+  const morning = [ride(timetable, 'a1', 0, 1), ride(timetable, 'z1', 0, 1), ride(timetable, 'c1', 0, 1)];
+  const all = named(addresses, pathOf(addresses, morning));
+  // (as of a quarter of a million stops a few have: here every stop has the code of every other)
+  addresses.codes.fill(1234567);
+  delete addresses.coded;
+  assert.deepEqual(named(addresses, pathOf(addresses, morning)), all);
 });
 
 test('a ride caught only because it runs late is named by its planned time, before the ride to it has come in', async () => {
   const timetable = await network({ stops: { A: 49.40, B: 49.42, D: 49.46 }, trips: [['4', 'a1', ['A 08:00', 'B 08:10']], ['9', 'b1', ['B 07:55', 'D 08:20']]] });
   const realtime = live(timetable, { b1: { delays: [1500, 1500] } });
-  const asked = { from: 'A', to: 'D', since: '07:55', realtime };
-  const [first] = searched(timetable, asked);
+  const [first] = searched(timetable, { from: 'A', to: 'D', since: '07:55', realtime });
   const addresses = new Addresses(timetable);
-  const path = addresses.connectionPath('stop/a/to/d', ridesOf(first));
-  assert.equal(path, 'stop/a/to/d/2026-11-16/0800-4/a/b/0755-9/b/d');
-  const stop = (id) => timetable.stopIndex.get(id);
-  assert.deepEqual(addresses.rides('2026-11-16', [{ time: '0800', line: '4', on: stop('A'), off: stop('B') }, { time: '0755', line: '9', on: stop('B'), off: stop('D') }]), ridesOf(first));
+  assert.deepEqual(addresses.connectionNamed(parseAddress(pathOf(addresses, ridesOf(first)))).rides, ridesOf(first));
+});
+
+test('a ride after a long wait is named with its day: not the same one of a day before, nor none', async () => {
+  // (a bus on a Friday, and from B one that runs every day but the weekend, one that runs on the Friday as well, before one gets there)
+  const timetable = await network({ stops: { A: 49.40, B: 49.42, D: 49.46 }, trips: [['4', 'a1', ['A 13:00', 'B 13:10']], ['8', 'b1', ['B 07:30', 'D 07:40']], ['9', 'b2', ['B 11:30', 'D 11:45']]] });
+  const addresses = new Addresses(timetable);
+  const [friday, monday] = [4, 7].map((days) => addDays(MONDAY, days));
+  for (const id of ['b1', 'b2']) {
+    const rides = [ride(timetable, 'a1', 0, 1, friday), ride(timetable, id, 0, 1, monday)];
+    assert.deepEqual(addresses.connectionNamed(parseAddress(pathOf(addresses, rides))).rides, rides, id);
+  }
+});
+
+test('in the night the clocks go back, a ride of the hour that comes twice is named as the one it is', async () => {
+  // (the evening of the day before, and past midnight as the feed counts on: the second 02:30 is 26:30 and an hour)
+  const timetable = await network({ stops: { A: 49.40, B: 49.42 }, trips: [['4', 'first', ['A 26:30', 'B 26:40'], { service: 'CLOCKS' }], ['4', 'second', ['A 27:30', 'B 27:40'], { service: 'CLOCKS' }]] });
+  const addresses = new Addresses(timetable);
+  const saturday = '20261024';
+  for (const id of ['first', 'second']) {
+    const rides = [ride(timetable, id, 0, 1, saturday)];
+    const found = addresses.connectionNamed(parseAddress(pathOf(addresses, rides, ['A', 'B'])));
+    assert.deepEqual([found.rides, localClock(found.leaves)], [rides, '0230'], id);
+  }
 });
 
 test('the clock of the address is that of the instance, over a change of the clocks as well', async () => {
@@ -268,9 +327,8 @@ test('the clock of the address is that of the instance, over a change of the clo
     const timetable = await network({ stops: { A: 49.40, B: 49.42 }, trips: [['4', 'a1', ['A 08:00', 'B 08:10']]] });
     const addresses = new Addresses(timetable);
     const rides = [ride(timetable, 'a1', 0, 1)];
-    const path = addresses.connectionPath('stop/a/to/b', rides);
-    assert.equal(path, 'stop/a/to/b/2026-11-16/0800-4/a/b');
-    assert.deepEqual(addresses.rides('2026-11-16', [{ time: '0800', line: '4', on: timetable.stopIndex.get('A'), off: timetable.stopIndex.get('B') }]), rides);
+    const found = addresses.connectionNamed(parseAddress(pathOf(addresses, rides, ['A', 'B'])));
+    assert.deepEqual([localDate(found.leaves), localClock(found.leaves), found.rides], ['20261116', '0800', rides]);
   } finally {
     setTimeZone('Europe/Berlin');
   }

@@ -517,9 +517,9 @@ self.addEventListener('fetch', (event) => {
   }
   if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
   const path = url.pathname.slice(scope.pathname.length) || './';
-  // The page, and the address of a stop, a line or a trip (#37, #178), which
-  // is the page with what the server writes into it.
-  if (request.mode === 'navigate' && (path === './' || /^(stop|line|trip)\//.test(path))) {
+  // The page, and the address of a stop, a line, a trip (#37, #178) or a
+  // connection (#477), which is the page with what the server writes into it.
+  if (request.mode === 'navigate' && (path === './' || /^(stop|line|trip|c)\//.test(path))) {
     event.respondWith(start(event, path, url));
     return;
   }

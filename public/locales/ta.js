@@ -208,6 +208,8 @@ export default {
   'panel.retry': 'மீண்டும் முயல்',
   'panel.share': 'பகிர்',
   'panel.copied': 'இணைப்பு நகலெடுக்கப்பட்டது',
+  'share.leaves': 'புறப்பாடு {when} {stop}',
+  'share.arrives': 'வருகை {when} {stop}',
   'panel.favourite': 'பிடித்தவற்றில் சேர்',
   'panel.unfavourite': 'பிடித்தவற்றிலிருந்து நீக்கு',
   'panel.favourited': 'பிடித்தவற்றில் சேர்க்கப்பட்டது: தேடலில் மேலே வரும்',

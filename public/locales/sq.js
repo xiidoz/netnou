@@ -208,6 +208,8 @@ export default {
   'panel.retry': 'Provo përsëri',
   'panel.share': 'Ndaj',
   'panel.copied': 'Lidhja u kopjua',
+  'share.leaves': 'Nisja {when} {stop}',
+  'share.arrives': 'Mbërritja {when} {stop}',
   'panel.favourite': 'Shto te të preferuarat',
   'panel.unfavourite': 'Hiq nga të preferuarat',
   'panel.favourited': 'U shtua te të preferuarat: del në krye të kërkimit',

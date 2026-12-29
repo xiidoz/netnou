@@ -209,6 +209,8 @@ export default {
   'panel.retry': 'Dîsa biceribîne',
   'panel.share': 'Parve bike',
   'panel.copied': 'Lînk hate kopîkirin',
+  'share.leaves': 'Rêketin {when} {stop}',
+  'share.arrives': 'Gihîştin {when} {stop}',
   'panel.favourite': 'Têxe bijareyan',
   'panel.unfavourite': 'Ji bijareyan derxe',
   'panel.favourited': 'Bû bijare: di lêgerînê de li jor e',

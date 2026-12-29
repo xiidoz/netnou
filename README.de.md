@@ -144,8 +144,8 @@ Sekunde aus seinem Cache. Die Zahlen für ganz Deutschland stehen in
   [In Suchmaschinen gefunden werden](docs/configuration.md#being-found)
   (englisch), [Icons](docs/configuration.md#icons-of-your-own),
   [Links](docs/configuration.md#links-of-your-own).
-- Für jede Haltestelle, Linie und Fahrt eine Adresse zum Teilen, dazu eine
-  Sitemap der Haltestellen und Linien für Suchmaschinen.
+- Für jede Haltestelle, Linie, Fahrt und Verbindung eine Adresse zum Teilen,
+  dazu eine Sitemap der Haltestellen und Linien für Suchmaschinen.
 - Eine Ansicht für ein Display an der Wand: Abfahrten als große Tafel, mit
   bis zu vier Haltestellen, oder die Verbindungen zu einem Ziel
   ([Ein Display an der Wand](docs/deployment.md#a-screen-on-a-wall)).

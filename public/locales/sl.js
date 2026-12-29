@@ -209,6 +209,8 @@ export default {
   'panel.retry': 'Poskusi znova',
   'panel.share': 'Deli',
   'panel.copied': 'Naslov kopiran',
+  'share.leaves': 'Odhod {when} {stop}',
+  'share.arrives': 'Prihod {when} {stop}',
   'panel.favourite': 'Dodaj med priljubljene',
   'panel.unfavourite': 'Odstrani iz priljubljenih',
   'panel.favourited': 'Med priljubljenimi: v iskanju na vrhu',

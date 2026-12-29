@@ -208,6 +208,8 @@ export default {
   'panel.retry': 'Probeer weer',
   'panel.share': 'Deel',
   'panel.copied': 'Skakel gekopieer',
+  'share.leaves': 'Vertrek {when} {stop}',
+  'share.arrives': 'Aankoms {when} {stop}',
   'panel.favourite': 'Voeg by gunstelinge',
   'panel.unfavourite': 'Verwyder uit gunstelinge',
   'panel.favourited': 'Gunsteling: bo-aan in die soektog',

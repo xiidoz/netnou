@@ -209,6 +209,8 @@ export default {
   'panel.retry': 'Повторить',
   'panel.share': 'Поделиться',
   'panel.copied': 'Ссылка скопирована',
+  'share.leaves': 'Отправление {when} {stop}',
+  'share.arrives': 'Прибытие {when} {stop}',
   'panel.favourite': 'Добавить в избранное',
   'panel.unfavourite': 'Удалить из избранного',
   'panel.favourited': 'Добавлено в избранное: в поиске будет сверху',

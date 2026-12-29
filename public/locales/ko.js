@@ -209,6 +209,8 @@ export default {
   'panel.retry': '다시 시도',
   'panel.share': '공유',
   'panel.copied': '링크를 복사했어요',
+  'share.leaves': '출발 {when} {stop}',
+  'share.arrives': '도착 {when} {stop}',
   'panel.favourite': '즐겨찾기에 추가',
   'panel.unfavourite': '즐겨찾기에서 삭제',
   'panel.favourited': '즐겨찾기에 추가됨: 검색 맨 위에 표시',

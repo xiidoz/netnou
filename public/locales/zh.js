@@ -209,6 +209,8 @@ export default {
   'panel.retry': '重试',
   'panel.share': '分享',
   'panel.copied': '链接已复制',
+  'share.leaves': '出发 {when} {stop}',
+  'share.arrives': '到达 {when} {stop}',
   'panel.favourite': '收藏',
   'panel.unfavourite': '取消收藏',
   'panel.favourited': '已收藏：显示在搜索最上方',

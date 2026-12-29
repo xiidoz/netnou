@@ -7,11 +7,13 @@
 // name are in places apart, a trip by its line and where and when it starts.
 
 import fs from 'node:fs';
-import { connectionPath, linePath, slug, stopName, stopPath, stopPathAt, tripPath } from '../../public/address.js';
+import { linePath, slug, stopName, stopPath, stopPathAt, tripPath } from '../../public/address.js';
 import { commaOf, isolatedEach, listedIn, plainLocale, t } from '../../public/i18n.js';
+import { connectionDescription, connectionTitle } from '../../public/panel.js';
 import { townToShow } from '../../public/stops.js';
+import { codeOf, lineCode, readCode, shortOf, writeCode } from './connection-code.js';
 import { facts } from './facts.js';
-import { addDays, localClock, localDate, serviceDayStart, timeZone, weekday } from './time.js';
+import { addDays, localClock, localDate, momentOf, serviceDayStart, timeZone, weekday } from './time.js';
 import { MODES } from './timetable.js';
 
 // A stop of the name of an address with a place, as addresses were written
@@ -186,10 +188,11 @@ export class Addresses {
    * among them; and the stations of one name in a town numbered (numbers,
    * 0 for none), as they were in the timetable before (KeptNumbers), else
    * along the line on which they lie apart. In all of Germany a few hundred
-   * stations have their town after their name or a number. Lists of numbers,
-   * 1.5 MB for the quarter of a million of all of Germany, where a map of
-   * the names would take more than 100. Made when a stop is first looked for
-   * or written, in a second for all of Germany: the lines need none of it.
+   * stations have their town after their name or a number. With them the
+   * number by which the address of a connection has each (codes, #477). Lists
+   * of numbers, 3.5 MB for the quarter of a million of all of Germany, where a
+   * map of the names would take more than 100. Made when a stop is first looked
+   * for or written, in a second for all of Germany: the lines need none of it.
    */
   indexStations() {
     if (this.keyed) return;
@@ -241,6 +244,7 @@ export class Addresses {
     for (const [name, entries] of Object.entries(kept)) if (!(name in next)) next[name] = entries;
     if (JSON.stringify(next) !== JSON.stringify(kept)) this.kept.write(next);
     this.before = null;
+    this.codes = Float64Array.from(keys, (_, i) => codeOf(stopPath(nameOf(i), this.numbers[i] || 1)));
   }
 
   /** The stations whose addresses have that name: of its own, and with a town after it (renamed). */
@@ -518,75 +522,175 @@ export class Addresses {
     return tripPath(line, this.#dayOf(day), localClock(leaves), tt.stops.name[tt.stopsOf(trip)[0]]);
   }
 
-  /** A day (yyyymmdd) as an address has it. */
+  /** A day (yyyymmdd) as the address of a trip has it. */
   #dayOf(day) {
     return `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6)}`;
   }
 
-  /**
-   * The address of a connection (#430).
-   * @param list that of the connections between its two ends (journeysPath)
-   * @param rides [{ t, date, board, alight }]: trips by their numbers, on
-   *   their service days, with the calls where one gets on and off
-   */
-  connectionPath(list, rides) {
-    const tt = this.timetable;
-    const leaves = ({ t, date, board }) => serviceDayStart(date) + tt.schedDep(t, board);
-    const stop = ({ t }, call) => this.stopAddress(tt.stationOf[tt.stopsOf(t)[call]]);
-    return connectionPath(list, this.#dayOf(localDate(leaves(rides[0]))), rides.map((ride) => ({ time: localClock(leaves(ride)), line: tt.lineName(tt.tripRoute[ride.t]), on: stop(ride, ride.board), off: stop(ride, ride.alight) })));
+  /** By which number the address of a connection has the station that is stop number s of the timetable. */
+  #codeAt(s) {
+    this.indexStations();
+    const i = this.stationNumber(s);
+    return i >= 0 ? this.codes[i] : codeOf(this.stopAddress(s));
   }
 
   /**
-   * The rides that the address of a connection names (#430), as
-   * connectionPath takes them, or null where the timetable has one of them no
-   * longer: of the trips of a line of that name that are planned to leave the
-   * one stop then and call at the other after it, the one that gets there
-   * first. The first ride leaves on the day of the address; each one after it
-   * at the first such time from CAUGHT_LATE_S before the ride to it is
-   * planned to come in.
-   * @param day as parseAddress (public/address.js) has it
-   * @param rides [{ time, line, on, off }], on and off as numbers of stations
-   *   in the timetable's stops
+   * The address of a connection (#430, #477).
+   * @param ends { from, to }: the stations it is from and to, by their numbers
+   *   in the timetable's stops, as connectionOf takes them
+   * @param rides [{ t, date, board, alight }]: trips by their numbers, on
+   *   their service days, with the calls where one gets on and off
    */
-  rides(day, rides) {
+  connectionPath({ from, to }, rides) {
     const tt = this.timetable;
-    const calendar = day.replaceAll('-', '');
+    const at = ({ t }, call) => tt.stationOf[tt.stopsOf(t)[call]];
+    // (by the minutes that have gone by since midnight: an hour that comes twice, as the clocks go back, has each of them once)
+    const leaves = ({ t, date, board }) => {
+      const at = serviceDayStart(date) + tt.schedDep(t, board);
+      const day = localDate(at);
+      return { day, minute: Math.floor((at - momentOf(day, '0000')) / 60) };
+    };
+    const short = (s, known) => (s === known ? null : shortOf(this.#codeAt(s)));
+    return `c/${writeCode({
+      from: this.#codeAt(from),
+      to: this.#codeAt(to),
+      rides: rides.map((ride, k) => ({
+        ...leaves(ride),
+        line: lineCode(slug(tt.lineName(tt.tripRoute[ride.t]))),
+        on: short(at(ride, ride.board), k ? at(rides[k - 1], rides[k - 1].alight) : from),
+        off: short(at(ride, ride.alight), k === rides.length - 1 ? to : null),
+      })),
+    })}`;
+  }
+
+  /**
+   * What finds the stops by the numbers that addresses of connections have of
+   * them: the stations in the order of the short ones (coded). And the
+   * stops beyond the area, which are no stations: lines that leave the area
+   * call there, and one may change there; also those of a station on its edge.
+   * By their stations, in which patterns they are at which place (beyond:
+   * [pattern, place, …], as visitPattern and visitPosition are for those in the
+   * area), and the stations among them by their short numbers (beyondCoded).
+   * Made when a connection is first looked for by its address.
+   */
+  indexCodes() {
+    if (this.coded) return;
+    this.indexStations();
+    this.coded = orderOf(Float64Array.from(this.codes, shortOf));
+    this.beyond = new Map();
+    const { patternStart, patternStops, stationOf, stops } = this.timetable;
+    for (let pattern = 0; pattern < patternStart.length - 1; pattern++) {
+      for (let k = patternStart[pattern]; k < patternStart[pattern + 1]; k++) {
+        if (stops.region[patternStops[k]]) continue;
+        const station = stationOf[patternStops[k]];
+        const visits = this.beyond.get(station);
+        if (visits) visits.push(pattern, k - patternStart[pattern]);
+        else this.beyond.set(station, [pattern, k - patternStart[pattern]]);
+      }
+    }
+    this.beyondCoded = new Map();
+    for (const station of this.beyond.keys()) {
+      if (this.stationNumber(station) >= 0) continue;
+      const short = shortOf(this.#codeAt(station));
+      this.beyondCoded.set(short, [...(this.beyondCoded.get(short) ?? []), station]);
+    }
+  }
+
+  /** The stations that have such a short number, by their numbers in timetable.stations. */
+  #coded(short) {
+    return allAt(this.coded, (i) => shortOf(this.codes[i]), short);
+  }
+
+  /** The number that station number i has in the timetable's stops. */
+  #stopOf(i) {
+    return this.timetable.stopIndex.get(this.timetable.stations[i].id);
+  }
+
+  /**
+   * What the address of a connection names: its two ends (`from`, `to`) by
+   * their numbers in timetable.stations, when it is planned to leave
+   * (`leaves`, epoch seconds), and its rides as connectionPath takes them, or
+   * null for those where the timetable does not have one of them (any
+   * longer); null where it does not have one of the ends.
+   * @param asked a connection as parseAddress (public/address.js) has it: by
+   *   its code, or with all of it spelled out, as they were written until #477
+   */
+  connectionNamed(asked) {
+    this.indexCodes();
+    const spelled = ({ name, number }) => shortOf(codeOf(stopPath(name, number)));
+    const said = asked.code === undefined ? { ...asked, rides: asked.rides.map(({ time, line, on, off }) => ({ time, line: lineCode(line), on: spelled(on), off: spelled(off) })) } : readCode(asked.code);
+    if (!said) return null;
+    // (a code has the day of every ride, all spelled out only that of the first)
+    if (asked.code === undefined) said.rides[0].at = momentOf(said.day.replaceAll('-', ''), said.rides[0].time);
+    else for (const ride of said.rides) ride.at = momentOf(ride.day, '0000') + ride.minute * 60;
+    const [starts, goals] = [said.from, said.to].map((end) => (asked.code === undefined ? [this.station(end)].filter((i) => i >= 0) : this.#coded(shortOf(end)).filter((i) => this.codes[i] === end)));
+    if (!starts.length || !goals.length) return null;
+    const rides = this.#ridesNamed(said, starts.map((i) => this.#stopOf(i)), goals.map((i) => this.#stopOf(i)));
+    // (of the few stops of a whole country that share a number, the one that the rides start from)
+    const tt = this.timetable;
+    const own = (ends, ride, call) => (ride && ends.find((i) => this.#stopOf(i) === tt.stationOf[tt.stopsOf(ride.t)[call]])) ?? this.firstOf(ends);
+    return { from: own(starts, rides?.[0], rides?.[0].board), to: own(goals, rides?.at(-1), rides?.at(-1).alight), leaves: said.rides[0].at, rides };
+  }
+
+  /**
+   * The rides of a connection, or null where the timetable does not have one
+   * of them: of the trips of a line of that name that are planned to leave the
+   * one stop then and call at the other after it, the one that gets there
+   * first. One gets on where one got off, or first where the connection
+   * starts, and off where it ends, unless a ride says otherwise.
+   * @param said { rides } as readCode() has them, each with `at`, when it
+   *   leaves (epoch seconds), or with its `time` alone (HHMM): then at the
+   *   first such time from CAUGHT_LATE_S before the ride to it is planned to
+   *   come in
+   * @param starts, goals the stations it may start from and end at
+   */
+  #ridesNamed({ rides }, starts, goals) {
+    const tt = this.timetable;
+    const withCode = (short) => [...this.#coded(short).map((i) => this.#stopOf(i)), ...(this.beyondCoded.get(short) ?? [])];
     const found = [];
-    // (a day of 25 hours, where the clocks go back, has all its times in it)
-    let from = serviceDayStart(calendar) - 3600;
-    let until = from + 27 * 3600;
-    for (const { time, line, on, off } of rides) {
-      const ride = this.#rideNamed({ time, line, on, off }, from, until, found.length ? null : calendar);
+    let here = starts;
+    let caught = 0;
+    for (const { at, time, line, on, off } of rides) {
+      const [from, until, clock] = at === undefined ? [caught, caught + 25 * 3600, time] : [at, at + 60, null];
+      const ride = this.#rideNamed({ line, on: on === null ? here : withCode(on), off: new Set(off === null ? goals : withCode(off)) }, from, until, clock);
       if (!ride) return null;
       found.push(ride);
-      from = serviceDayStart(ride.date) + tt.schedArr(ride.t, ride.alight) - CAUGHT_LATE_S;
-      until = from + 25 * 3600;
+      here = [tt.stationOf[tt.stopsOf(ride.t)[ride.alight]]];
+      caught = serviceDayStart(ride.date) + tt.schedArr(ride.t, ride.alight) - CAUGHT_LATE_S;
     }
     return found;
   }
 
-  /** One of them, which leaves from `from` to `until`, on the day of the calendar where one is given. */
-  #rideNamed({ time, line, on, off }, from, until, calendar) {
+  /** Where trips call at a station, also beyond the area: [the pattern of their stops, its place in that], one after the other. */
+  *#visitsAt(station) {
+    const { visitStart, visitPattern, visitPosition } = this.timetable;
+    for (let visit = visitStart[station]; visit < visitStart[station + 1]; visit++) yield [visitPattern[visit], visitPosition[visit]];
+    const beyond = this.beyond.get(station) ?? [];
+    for (let k = 0; k < beyond.length; k += 2) yield [beyond[k], beyond[k + 1]];
+  }
+
+  /** One of them, which leaves one of the stations `on` from `from` to `until`, at that time of the clock where one is given (HHMM), and then calls at one of `off`. */
+  #rideNamed({ line, on, off }, from, until, clock) {
     const tt = this.timetable;
     let best = null;
-    for (let visit = tt.visitStart[on]; visit < tt.visitStart[on + 1]; visit++) {
-      const pattern = tt.visitPattern[visit];
-      const board = tt.visitPosition[visit];
-      const stops = tt.patternStops.subarray(tt.patternStart[pattern], tt.patternStart[pattern + 1]);
-      let alight = board + 1;
-      while (alight < stops.length && tt.stationOf[stops[alight]] !== off) alight++;
-      if (alight >= stops.length) continue;
-      for (let k = tt.patternFirst[pattern]; k < tt.patternFirst[pattern + 1]; k++) {
-        const t = tt.tripsOfPattern[k];
-        if (slug(tt.lineName(tt.tripRoute[t])) !== line) continue;
-        // (a trip after midnight is one of the service day before)
-        const first = addDays(localDate(from), -1);
-        for (let after = 0; after <= 2; after++) {
-          const date = addDays(first, after);
-          const leaves = serviceDayStart(date) + tt.schedDep(t, board);
-          if (leaves < from || leaves >= until || localClock(leaves) !== time || (calendar && localDate(leaves) !== calendar) || !tt.runsOn(t, date)) continue;
-          const arrives = serviceDayStart(date) + tt.schedArr(t, alight);
-          if (!best || leaves < best.leaves || (leaves === best.leaves && arrives < best.arrives)) best = { leaves, arrives, ride: { t, date, board, alight } };
+    for (const station of on) {
+      for (const [pattern, board] of this.#visitsAt(station)) {
+        const stops = tt.patternStops.subarray(tt.patternStart[pattern], tt.patternStart[pattern + 1]);
+        let alight = board + 1;
+        while (alight < stops.length && !off.has(tt.stationOf[stops[alight]])) alight++;
+        if (alight >= stops.length) continue;
+        for (let k = tt.patternFirst[pattern]; k < tt.patternFirst[pattern + 1]; k++) {
+          const t = tt.tripsOfPattern[k];
+          if (lineCode(slug(tt.lineName(tt.tripRoute[t]))) !== line) continue;
+          // (a trip after midnight is one of the service day before)
+          const first = addDays(localDate(from), -1);
+          for (let after = 0; after <= 2; after++) {
+            const date = addDays(first, after);
+            const leaves = serviceDayStart(date) + tt.schedDep(t, board);
+            if (leaves < from || leaves >= until || (clock && localClock(leaves) !== clock) || !tt.runsOn(t, date)) continue;
+            const arrives = serviceDayStart(date) + tt.schedArr(t, alight);
+            if (!best || leaves < best.leaves || (leaves === best.leaves && arrives < best.arrives)) best = { leaves, arrives, ride: { t, date, board, alight } };
+          }
         }
       }
     }
@@ -683,20 +787,12 @@ export class Addresses {
    * What the page of the connections between two stations, by their numbers,
    * says of them (#430). Of this very minute, and as many as there are pairs
    * of stops: not for search engines (unlisted).
+   * @param when the time they are for (readWhen in public/leave.js), or null for now: a preview of the link says it (#477)
    */
-  journeysWords(from, to, language, texts) {
+  journeysWords(from, to, when, language, texts) {
     const { stations } = this.timetable;
     const title = t('address.journeysTitle', { from: this.#withTown(from, texts), to: this.#withTown(to, texts) }, texts);
-    return { title, description: title, heading: t('journeys.to', { stop: stations[to].name }, texts), sub: t('board.from', { stop: stations[from].name }, texts), unlisted: true };
-  }
-
-  /** What the page of one connection between them says of it (#430), which leaves and arrives then (epoch seconds). */
-  connectionWords(from, to, { departure, arrival }, language, texts) {
-    const { stations } = this.timetable;
-    const clock = new Intl.DateTimeFormat(plainLocale(language), { timeStyle: 'short', timeZone: timeZone() });
-    const times = `${clock.format(departure * 1000)} – ${clock.format(arrival * 1000)}`;
-    const title = t('address.connectionTitle', { times, from: this.#withTown(from, texts), to: this.#withTown(to, texts) }, texts);
-    return { title, description: title, heading: times, sub: t('journeys.to', { stop: stations[to].name }, texts), unlisted: true };
+    return { title, description: when ? whenDescribed(when, language, texts) : title, heading: t('journeys.to', { stop: stations[to].name }, texts), sub: t('board.from', { stop: stations[from].name }, texts), unlisted: true };
   }
 
   /** The name of station number i with its town, where the name does not say it. */
@@ -779,6 +875,52 @@ export class Addresses {
       unlisted: true,
     };
   }
+}
+
+/**
+ * What the page of one connection says of it (#430), in a language: its
+ * title, and below it in the preview of its link its lines, how long it takes
+ * and how often one changes (#477).
+ * @param data { from, to, connection } as api/connection answers
+ */
+export function connectionWords(data, language, texts) {
+  const drawing = drawingOf(language, texts);
+  const { departure, arrival } = data.connection;
+  return {
+    title: connectionTitle(data, drawing),
+    description: connectionDescription(data, drawing),
+    heading: `${drawing.time(departure)} – ${drawing.time(arrival)}`,
+    sub: t('journeys.to', { stop: data.to.name }, texts),
+    unlisted: true,
+  };
+}
+
+/** The time that connections are asked for, in the words of their list, but always with its date: "Abfahrt Mi., 30. Dez. um 18:00" (#477). */
+function whenDescribed(when, language, texts) {
+  const { dayDate, weekday: weekdayAt, time } = drawingOf(language, texts);
+  const [kind, asked] = when.split('=');
+  const date = asked.slice(0, 10).replaceAll('-', '');
+  if (kind === 'last') {
+    const night = t('leave.night', { from: dayDate(momentOf(date, '1200')), to: weekdayAt(momentOf(addDays(date, 1), '1200')) }, texts);
+    return firstUp(t('leave.last', { night }, texts), language);
+  }
+  const at = momentOf(date, asked.slice(11).replace(':', ''));
+  return firstUp(t(kind === 'arrive' ? 'leave.arriveDay' : 'leave.dayAt', { day: dayDate(at), time: time(at) }, texts), language);
+}
+
+/** What the page's own words of a connection are made with (public/panel.js), as the page has it (drawing in public/app.js). */
+function drawingOf(language, texts) {
+  const written = (options) => {
+    const format = new Intl.DateTimeFormat(plainLocale(language), { ...options, timeZone: timeZone() });
+    return (epoch) => format.format(epoch * 1000);
+  };
+  return {
+    t: (key, params) => t(key, params, texts),
+    lang: language,
+    time: written({ timeStyle: 'short' }),
+    weekday: written({ weekday: 'short' }),
+    dayDate: written({ weekday: 'short', day: 'numeric', month: 'short' }),
+  };
 }
 
 /** A name, or a list of names of one kind: with the kind before it where it is a number, as "Tram 5" and "U1". */

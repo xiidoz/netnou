@@ -209,6 +209,8 @@ export default {
   'panel.retry': 'Coba lagi',
   'panel.share': 'Bagikan',
   'panel.copied': 'Tautan disalin',
+  'share.leaves': 'Keberangkatan {when} {stop}',
+  'share.arrives': 'Kedatangan {when} {stop}',
   'panel.favourite': 'Tambahkan ke favorit',
   'panel.unfavourite': 'Hapus dari favorit',
   'panel.favourited': 'Difavoritkan: muncul paling atas di pencarian',

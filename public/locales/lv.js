@@ -208,6 +208,8 @@ export default {
   'panel.retry': 'Mēģināt vēlreiz',
   'panel.share': 'Kopīgot',
   'panel.copied': 'Adrese nokopēta',
+  'share.leaves': 'Atiešana {when} {stop}',
+  'share.arrives': 'Ierašanās {when} {stop}',
   'panel.favourite': 'Pievienot izlasei',
   'panel.unfavourite': 'Noņemt no izlases',
   'panel.favourited': 'Pievienots izlasei: meklēšanā būs augšā',

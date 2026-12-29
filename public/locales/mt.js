@@ -208,6 +208,8 @@ export default {
   'panel.retry': 'Erġa’ pprova',
   'panel.share': 'Aqsam',
   'panel.copied': 'Indirizz ikkupjat',
+  'share.leaves': 'Tluq {when} {stop}',
+  'share.arrives': 'Wasla {when} {stop}',
   'panel.favourite': 'Żid mal-favoriti',
   'panel.unfavourite': 'Neħħi mill-favoriti',
   'panel.favourited': 'Mal-favoriti: jidher fuq nett fit-tfittxija',

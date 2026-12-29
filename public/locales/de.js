@@ -212,6 +212,8 @@ export default {
   'panel.retry': 'Nochmal versuchen',
   'panel.share': 'Teilen',
   'panel.copied': 'Adresse kopiert',
+  'share.leaves': 'Abfahrt {when} {stop}',
+  'share.arrives': 'Ankunft {when} {stop}',
   'panel.favourite': 'Favorisieren',
   'panel.unfavourite': 'Aus Favoriten entfernen',
   'panel.favourited': 'Favorisiert: steht in der Suche oben',

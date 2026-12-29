@@ -209,6 +209,8 @@ export default {
   'panel.retry': '再試行',
   'panel.share': '共有',
   'panel.copied': 'リンクをコピーしました',
+  'share.leaves': '出発 {when} {stop}',
+  'share.arrives': '到着 {when} {stop}',
   'panel.favourite': 'お気に入りに追加',
   'panel.unfavourite': 'お気に入りから削除',
   'panel.favourited': 'お気に入りに追加しました：検索の一番上に表示',

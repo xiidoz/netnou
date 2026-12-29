@@ -209,6 +209,8 @@ export default {
   'panel.retry': 'Thử lại',
   'panel.share': 'Chia sẻ',
   'panel.copied': 'Đã sao chép liên kết',
+  'share.leaves': 'Khởi hành {when} {stop}',
+  'share.arrives': 'Đến nơi {when} {stop}',
   'panel.favourite': 'Thêm vào yêu thích',
   'panel.unfavourite': 'Xóa khỏi yêu thích',
   'panel.favourited': 'Đã thêm vào yêu thích: hiện ở đầu tìm kiếm',
