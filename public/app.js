@@ -13,7 +13,7 @@ import { APP_NAME, browserLanguage, chooseLanguage, commaOf, dayHalves, dayOf, d
 import { languageFound, languageOrder, nameAlone, nameIn, secondName } from './languages.js';
 import { FAVOURITE_NAME_ZOOM, HEART_MIDDLE, NAME_HEIGHT, PLACES_ZOOM, RAIL_MODES, heartMark, joiningLines, mergePlaces, namePrecedence, namedAt, placeNames, stopMark, townToShow, townsAlong, withoutStyleStops } from './stops.js';
 import { favouritesFrom, isFavourite, lineFavourite, metres, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from './favourites.js';
-import { digitsOf, glided, handOn, joinTime, numberText, numberTowards, numbersOn, pickedAt, readTyped, RINGS, splitTime, turnAt, typedWhole } from './clock.js';
+import { digitsOf, glided, handOn, joinTime, numberText, numberTowards, numbersOn, pickedAt, readTyped, RINGS, splitTime, typedWhole } from './clock.js';
 import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choice.js';
 import { dayInNight, dayMissing, dayTowards, firstArrive, firstLeave, isOver, leaveAt, leaveDays, leaveMonths, leaveOn, leaveWeeks, monthTowards, readWhen, whenOf, whenWritten } from './leave.js';
 import { HELD, heldArea, heldDetails, heldLast, heldPaths, holdArea, holdDetails, holdLast } from './held.js';
@@ -10827,7 +10827,7 @@ let dialNumbered = null; // what its numbers are drawn for (drawDial)
 let dialHeld = 0; // which of them is in the order of Tab
 let hand = null; // where the hand is drawn, and where it is to be ({ turn, far }, clock.js)
 let handTo = null;
-let handQuick = false; // whether it follows a finger
+let handQuick = false; // whether a finger moves it on
 let handFrame = null; // the frame it is drawn in next, while it glides
 let handDrawn = null; // when it was drawn last
 let handThere = null; // what is to come once it has arrived: that what was picked counts
@@ -10905,11 +10905,10 @@ function drawDial(halves) {
     node.setAttribute('tabindex', k === dialHeld ? '0' : '-1');
     node.setAttribute('aria-pressed', String(numbers[k].value === value));
   });
-  // (a finger that moves has the hand under it, also between two numbers: followFinger)
-  if (!dialFinger?.moved) moveHand(handOn(clockPart, value, halves));
+  moveHand(handOn(clockPart, value, halves), Boolean(dialFinger?.moved));
 }
 
-/** Has the hand glide to another place, or right behind a finger (`quick`); as the clock opens, and for whoever wants less motion, it is there at once. */
+/** Has the hand glide to another number, sooner there as a finger moves over them (`quick`); as the clock opens, and for whoever wants less motion, it is there at once. */
 function moveHand(to, quick = false) {
   handTo = to;
   handQuick = quick;
@@ -10988,14 +10987,10 @@ function typeInto(field) {
 function followFinger({ clientX, clientY }) {
   const box = dial.getBoundingClientRect();
   const [x, y] = [((clientX - box.left) / box.width) * 2 - 1, ((clientY - box.top) / box.height) * 2 - 1];
-  const halves = dayHalves();
-  const value = pickedAt(x, y, clockPart, halves, clockTime.hour, dialFinger.moved);
-  if (value === null) return;
-  if (value !== clockTime[clockPart]) {
-    clockTime = { ...clockTime, [clockPart]: value };
-    drawClock();
-  }
-  if (dialFinger.moved) moveHand({ turn: turnAt(x, y), far: handOn(clockPart, value, halves).far }, true);
+  const value = pickedAt(x, y, clockPart, dayHalves(), clockTime.hour, dialFinger.moved);
+  if (value === null || value === clockTime[clockPart]) return;
+  clockTime = { ...clockTime, [clockPart]: value };
+  drawClock();
 }
 
 /**
@@ -11004,8 +10999,6 @@ function followFinger({ clientX, clientY }) {
  * for. After an hour the dial is for the minutes.
  */
 function pickNumber() {
-  // (from between two numbers, where a finger was lifted, or from another one)
-  moveHand(handOn(clockPart, clockTime[clockPart], dayHalves()));
   handThere = () => {
     if (clockPart === 'hour') clockPart = 'minute';
     chooseTime(joinTime(clockTime));
@@ -11081,6 +11074,7 @@ dialNumbers.addEventListener('click', (event) => {
   const number = event.target.closest('[data-value]');
   if (!number || event.timeStamp - dialLifted < 700) return;
   clockTime = { ...clockTime, [clockPart]: Number(number.dataset.value) };
+  drawClock();
   pickNumber();
 });
 dialNumbers.addEventListener('keydown', (event) => {

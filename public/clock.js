@@ -38,9 +38,6 @@ export function numbersOn(part, halves, hour) {
   return Array.from({ length: 24 }, (_, value) => ({ value, text: value ? String(value) : '00', at: value % 12, inner: value === 0 || value > 12 }));
 }
 
-/** How far around the dial a point is, 0 at the top and 0.25 at the right. */
-export const turnAt = (x, y) => (Math.atan2(x, -y) / (2 * Math.PI) + 1) % 1;
-
 /**
  * What a finger on the dial picks; null where it is in the middle.
  * @param x how far it is from the middle to the right, 1 at the edge
@@ -50,7 +47,8 @@ export const turnAt = (x, y) => (Math.atan2(x, -y) / (2 * Math.PI) + 1) % 1;
 export function pickedAt(x, y, part, halves, hour, exact = false) {
   const far = Math.hypot(x, y);
   if (far < MIDDLE) return null;
-  const turn = turnAt(x, y);
+  // (how far around: 0 at the top, 0.25 at the right)
+  const turn = (Math.atan2(x, -y) / (2 * Math.PI) + 1) % 1;
   if (part === 'minute' && exact) return Math.round(turn * 60) % 60;
   const at = Math.round(turn * 12) % 12;
   const inner = part === 'hour' && !halves && far < (RINGS.outer + RINGS.inner) / 2;
@@ -64,9 +62,9 @@ export function handOn(part, value, halves) {
 }
 
 // How hard the hand is drawn to where it is to be (per second), as by a spring that does not swing: it is there in about
-// a third of a second, and behind a finger by so little that the finger is over it.
+// a third of a second; under a finger that moves in half of that, so that it is not left behind, and is seen to glide.
 const DRAWN = 22;
-const DRAWN_QUICK = 70;
+const DRAWN_QUICK = 40;
 
 /**
  * The hand a moment later, on its way to where it is to be: it sets off
@@ -76,7 +74,7 @@ const DRAWN_QUICK = 70;
  * @param hand where it is, { turn, far }, with how fast it moves (`speed`) once it does
  * @param to where it is to be; what is returned once it is there
  * @param ms how much later
- * @param quick whether it follows a finger
+ * @param quick whether a finger moves it on from number to number
  */
 export function glided(hand, to, ms, quick = false) {
   const drawn = quick ? DRAWN_QUICK : DRAWN;

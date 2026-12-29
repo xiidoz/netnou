@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import vm from 'node:vm';
-import { digitsOf, glided, handOn, joinTime, numberText, numberTowards, numbersOn, pickedAt, readTyped, RINGS, splitTime, turnAt, typedWhole } from '../public/clock.js';
+import { digitsOf, glided, handOn, joinTime, numberText, numberTowards, numbersOn, pickedAt, readTyped, RINGS, splitTime, typedWhole } from '../public/clock.js';
 import { boardQuery, displayQuery } from '../public/display.js';
 import { dayOf, epochOf, formatDayAhead, formatDayDate, formatDayNear, formatMonth, formatMonthName, formatMonthYear, formatNight, formatTime, formatWeekday, formatWholeDate, localOf, nightOf, setTimeZone, weekStart } from '../public/i18n.js';
 import { dayInNight, dayMissing, dayTowards, firstArrive, firstLeave, isOver, leaveAt, leaveDays, leaveMonths, leaveOn, leaveWeeks, monthTowards, readWhen, whenOf, whenWritten } from '../public/leave.js';
@@ -583,7 +583,7 @@ function leaveWindow({ leave = null, when = leave && { kind: 'leave', at: leave 
   const context = {
     $: (id) => nodes[id], state: { selection: { type, when }, validUntil: until }, now: () => page.now, closesByClick: (one, button) => { button.handlers.click = () => one.close(); },
     setTimeout: (run) => { page.later = run; return 1; }, clearTimeout: () => { page.later = null; },
-    localOf, dayOf, epochOf, nightOf, firstArrive, firstLeave, leaveAt, leaveDays, leaveMonths, leaveOn, leaveWeeks, dayInNight, dayMissing, dayTowards, monthTowards, isOver, formatTime: (epoch) => localOf(epoch).slice(-5), digitsOf, handOn, joinTime, numberText, numberTowards, numbersOn, pickedAt, readTyped, RINGS, splitTime, turnAt, typedWhole, glided, calmMotion: () => !glides, requestAnimationFrame: (run) => { page.frame = run; return 1; }, cancelAnimationFrame: () => { page.frame = null; }, dayHalves: () => halves, fieldName: (part) => part, touchScreen: { matches: touch }, formatMonthName, formatMonthYear, formatDayDate, formatDayNear, formatNight: (night, now) => (night === nightOf(now) ? 'tonight' : `night of ${night}`), formatMonth, formatWeekday, formatWholeDate, weekStart: () => first, rightToLeft: () => false, firstUp: (text) => text[0].toUpperCase() + text.slice(1), language: 'en', t: (key, { day } = {}) => ({ 'facts.todayMark': 'today', 'departures.tomorrow': 'tomorrow', 'leave.until': `until ${day}.`, 'leave.dayOver': 'over' })[key], el: build,
+    localOf, dayOf, epochOf, nightOf, firstArrive, firstLeave, leaveAt, leaveDays, leaveMonths, leaveOn, leaveWeeks, dayInNight, dayMissing, dayTowards, monthTowards, isOver, formatTime: (epoch) => localOf(epoch).slice(-5), digitsOf, handOn, joinTime, numberText, numberTowards, numbersOn, pickedAt, readTyped, RINGS, splitTime, typedWhole, glided, calmMotion: () => !glides, requestAnimationFrame: (run) => { page.frame = run; return 1; }, cancelAnimationFrame: () => { page.frame = null; }, dayHalves: () => halves, fieldName: (part) => part, touchScreen: { matches: touch }, formatMonthName, formatMonthYear, formatDayDate, formatDayNear, formatNight: (night, now) => (night === nightOf(now) ? 'tonight' : `night of ${night}`), formatMonth, formatWeekday, formatWholeDate, weekStart: () => first, rightToLeft: () => false, firstUp: (text) => text[0].toUpperCase() + text.slice(1), language: 'en', t: (key, { day } = {}) => ({ 'facts.todayMark': 'today', 'departures.tomorrow': 'tomorrow', 'leave.until': `until ${day}.`, 'leave.dayOver': 'over' })[key], el: build,
     setWhen: (value) => { context.state.selection.when = value; page.asked += 1; }, askNow: () => { page.now_ = true; }, showSelection: () => { page.drawn += 1; }, panel: { contains: () => false, focus: () => { page.focused = 'panel'; } }, panelHead: { querySelector: () => element({ name: 'when' }) }, document: {},
   };
   vm.runInNewContext(`${part('const leaveDialog = ', '// ---------- the details as a sheet')}\nObject.assign(page, { openLeave, closeLeave });`, Object.assign(context, { page }));
@@ -1088,25 +1088,36 @@ test('the hand glides to the hour that is tapped, and only then it counts and th
   assert.ok(rest.every((turn, k) => { const by = Math.abs(turn - (rest[k - 1] ?? way.at(-1))); return Math.min(by, 1 - by) < 1 / 12; }), rest.join());
 });
 
-test('the hand follows a finger that moves between the numbers too, and glides to the one it is lifted from', () => {
+test('the hand goes from number to number as a finger moves over them, and glides on the way', () => {
   const page = leaveWindow({ leave: EVENING, touch: true, glides: true });
   page.openLeave();
   page.press('leave-time-open');
   page.down([6, INNER], [6.3, INNER], [7.4, INNER]);
+  const way = page.frames();
+  assert.ok(way.length > 4 && way.every((turn, k) => turn >= (way[k - 1] ?? 0.5) && turn - (way[k - 1] ?? 0.5) < 1 / 36), way.join());
+  // (on the number, wherever between two the finger is, and it stays there until the finger is nearer to another one)
+  assert.deepEqual([page.above(), page.hand()], ['19*:00', Number((7 / 12).toFixed(4))]);
+  page.at([6.6, INNER], 'pointermove');
+  assert.deepEqual([page.frames(), page.hand()], [[], Number((7 / 12).toFixed(4))]);
+  page.up([6.6, INNER]);
   page.frames();
-  assert.deepEqual([page.above(), page.hand()], ['19*:00', Number((7.4 / 12).toFixed(4))]);
-  page.up([7.4, INNER]);
-  assert.ok(page.frames().some((turn) => Math.abs(turn - 7 / 12) < 0.001));
   assert.equal(page.set(), '2026-12-28T19:00');
   // (the numbers stay the ones they are while the hand is moved over them)
   const [first] = page.numbers();
   page.down([1, OUTER], [2, OUTER], [3.2, OUTER]);
-  assert.deepEqual([page.above(), page.numbers()[0] === first], ['19:16*', true]);
-  page.up([3.2, OUTER]);
+  page.frames();
+  assert.deepEqual([page.above(), page.numbers()[0] === first, page.hand()], ['19:16*', true, Number((16 / 60).toFixed(4))]);
+  // (lifted on the way it goes on as it was, not beyond the minute)
+  page.at([4, OUTER], 'pointermove');
+  page.frames(3);
+  page.up([4, OUTER]);
+  const rest = page.frames();
+  assert.ok(rest.length > 0 && rest.every((turn) => turn <= 20 / 60 + 0.0001), rest.join());
+  assert.equal(page.set(), '2026-12-28T19:20');
   // (shut on the way, nothing of it is left)
   page.press('leave-time-open');
   page.press('leave-time-open');
-  assert.deepEqual([page.hand(), page.above()], [Number((7 / 12).toFixed(4)), '19*:16']);
+  assert.deepEqual([page.hand(), page.above()], [Number((7 / 12).toFixed(4)), '19*:20']);
 });
 
 test('what is pressed while the hand is on its way finds the number that was picked: it counts first', () => {

@@ -2,7 +2,7 @@
 // public/clock.js), and what the language says of its hours (public/i18n.js).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { digitsOf, glided, handOn, joinTime, numberTowards, numbersOn, numberText, pickedAt, readTyped, RINGS, splitTime, turnAt, typedWhole } from '../public/clock.js';
+import { digitsOf, glided, handOn, joinTime, numberTowards, numbersOn, numberText, pickedAt, readTyped, RINGS, splitTime, typedWhole } from '../public/clock.js';
 import { dayHalves, fieldName, loadLanguage } from '../public/i18n.js';
 
 const HALVES = ['AM', 'PM'];
@@ -59,8 +59,6 @@ test('the hand points at what is picked, on its ring, and from one number to the
   assert.deepEqual(handOn('hour', 18, HALVES), { turn: 0.5, far: outer });
   assert.deepEqual(handOn('minute', 45, null), { turn: 0.75, far: outer });
   assert.deepEqual(handOn('minute', 33, null), { turn: 0.55, far: outer });
-  // (where a finger is on the way around)
-  assert.deepEqual([turnAt(0, -1), turnAt(1, 0), turnAt(0, 0.4), turnAt(-1, 0)], [0, 0.25, 0.5, 0.75]);
 });
 
 test('the hand glides to where it is to be: the short way around, without a leap, not beyond it, and it comes to rest there', () => {
@@ -80,9 +78,12 @@ test('the hand glides to where it is to be: the short way around, without a leap
   assert.ok(turned(over).every((by) => by >= 0), 'back the way it came');
   assert.ok(Math.abs(turned(over).reduce((sum, by) => sum + by, 0) - 0.1) < 1e-9);
   assert.ok(half.every(({ far }) => far >= RINGS.inner && far <= RINGS.outer + 1e-9));
-  // (as smooth where the frames are further apart, and closer behind a finger that is followed)
+  // (as smooth where the frames are further apart, and sooner there for a finger that moves on)
   assert.ok(Math.abs(way({ turn: 0, far: 0.82 }, { turn: 0.25, far: 0.82 }, 16)[6].turn - way({ turn: 0, far: 0.82 }, { turn: 0.25, far: 0.82 }, 32)[3].turn) < 1e-9);
-  assert.ok(way({ turn: 0, far: 0.82 }, { turn: 0.25, far: 0.82 }, 16, true).length < way({ turn: 0, far: 0.82 }, { turn: 0.25, far: 0.82 }).length / 2);
+  // (from an hour to the next: nearly all of it within a tenth of a second, and in small steps all the same)
+  const next = way({ turn: 0, far: 0.82 }, { turn: 1 / 12, far: 0.82 }, 16, true);
+  assert.ok(next.length < way({ turn: 0, far: 0.82 }, { turn: 1 / 12, far: 0.82 }).length * 0.7 && next[7].turn > 0.9 / 12, next.map(({ turn }) => turn).join());
+  assert.ok(Math.max(...turned(next)) < 1 / 36);
 });
 
 test('a time of day taken apart, put together, and as it stands above the clock', () => {
