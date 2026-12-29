@@ -536,7 +536,12 @@ test('a favourite is the stop of its name nearest its place, as the list has it 
   });
   assert.deepEqual(search(index, '', { favourites: found.stops }).map((stop) => stop.name), ['Nürnberg Plärrer', 'Hersbruck Plärrer']);
   assert.deepEqual(searchLines(index, '', { favourites: found.lines }).map((line) => `${line.name} ${line.agency}`), ['490 Landkreis Neuburg-Schrobenhausen']);
-  assert.deepEqual(favouritesIn(index), { stops: [], lines: [] });
+  assert.deepEqual(favouritesIn(index), { stops: [], lines: [], routes: [] });
+  // (a route by its two ends, one of them being where the visitor is; one without a stop the timetable has is not listed, #476)
+  const [plaerrer, hersbruck] = keptStops('Nürnberg Plärrer', 'Hersbruck Plärrer');
+  const gone = { name: 'Nürnberg Westring', lat: 49.46, lon: 11.05 };
+  const { stops: [i, j] } = favouritesIn(index, { stops: [plaerrer, hersbruck] });
+  assert.deepEqual(favouritesIn(index, { routes: [{ from: plaerrer, to: hersbruck }, { from: null, to: { ...plaerrer, lat: 49.4485 } }, { from: gone, to: plaerrer }, { from: null, to: gone }] }).routes, [{ from: i, to: j }, { from: null, to: i }]);
 });
 
 test('a line kept as the kind the timetable data gives it is the bus the page shows it as (#358)', () => {

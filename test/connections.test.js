@@ -1140,9 +1140,9 @@ test('a connection has not run while its first ride, very late, is still to come
   assert.doesNotMatch(head('14:35'), /alert|min/);
 });
 
-test('the list in place of a shared connection that has run says when that left', () => {
+test('the list in place of a connection that has run says when that left, whether it was shared or kept', () => {
   const head = (more) => html(journeysHead(answer([DIRECT]), drawing(more)));
-  assert.match(head({ ran: T('13:47') }), /<p class="ran">The shared connection at 13:47 has already left\.<\/p>/);
+  assert.match(head({ ran: T('13:47') }), /<p class="ran">The connection at 13:47 has already left\.<\/p>/);
   assert.doesNotMatch(head(), /class="ran"/);
 });
 

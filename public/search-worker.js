@@ -4,9 +4,12 @@
 // and what is typed still goes nowhere but into this browser.
 //
 // The page asks with { turn, query, near, view, limits, modeNames, favourites }
-// (and `from`, the stop one starts from, where it is to be gone to another)
-// and is answered with one of
-//   { turn, towns, lines, stops, nearby }   what was found
+// (and `from`, the stop one starts from, where it is to be gone to another,
+// and `above`, how many rows the page lists above what is found) and is
+// answered with one of
+//   { turn, towns, lines, stops, nearby, routes }   what was found, and the
+//     routes among the favourites (#476), whatever is typed, with their stops
+//     as the list has them: { from, to }, `from` null where the visitor is
 //   { turn, failed: true }   the list could not be loaded
 // With { of, around, except, modeNames, lost } it asks for the stops around the
 // visitor, but for the one they go to (#430), and is answered with
@@ -203,7 +206,7 @@ async function answer() {
       }
       continue;
     }
-    const { turn, query, near, view = null, limits, modeNames, favourites: kept, lost = false, from = null } = asked;
+    const { turn, query, near, view = null, limits, modeNames, favourites: kept, lost = false, from = null, above = 0 } = asked;
     asked = null;
     await ready(modeNames, lost);
     if (asked) continue;
@@ -215,15 +218,16 @@ async function answer() {
     const key = JSON.stringify(kept ?? null);
     if (favourites.of !== key || !favourites.in) favourites = { of: key, in: favouritesIn(index, kept ?? undefined) };
     const { stops, lines } = favourites.in;
+    const routes = favourites.in.routes.map((route) => ({ from: route.from === null ? null : stopOf(index, route.from), to: stopOf(index, route.to) }));
     const found = { towns: searchTowns(index, query, { near, limit: limits.towns }), lines: searchLines(index, query, { near, limit: limits.lines, favourites: lines }), stops: search(index, query, { near, view, limit: limits.stops, favourites: stops, from }) };
     // (with nothing typed, as many below the favourites as the list has room for, and none that is one of them; not where one
     // looks for a stop to go to)
     let suggested = [];
     if (!wordsOf(query).length && limits.stops > 0 && !from) {
       places ??= placesOf(index);
-      suggested = nearby(places, near, { limit: nearbyBeside(found.lines.length + found.stops.length), except: stops }).map((i) => stopOf(index, i));
+      suggested = nearby(places, near, { limit: nearbyBeside(above + routes.length + found.lines.length + found.stops.length), except: stops }).map((i) => stopOf(index, i));
     }
-    postMessage({ turn, ...found, nearby: suggested });
+    postMessage({ turn, ...found, nearby: suggested, routes });
   }
 }
 

@@ -128,7 +128,7 @@ test('the thread the page starts is a script of its own that is precached', () =
 // the search found, which opens by its place, opens what the page holds of it.
 test('the search is told whether the connection is known to be lost, and a stop it found opens what the page holds of it without one', () => {
   const app = withoutComments(read('app.js'));
-  assert.match(app, /finder\.postMessage\(\{ turn, query: search\.field\.value, near: from && state\.asking\.end === 'goal' \? null : near, view, limits, modeNames: modeNames\(\), favourites, lost: connectionLost\(\), from \}\);/);
+  assert.match(app, /finder\.postMessage\(\{ turn, query: search\.field\.value, near: from && state\.asking\.end === 'goal' \? null : near, view, limits, modeNames: modeNames\(\), favourites, lost: connectionLost\(\), from, above: search === cardSearch && !state\.adding && savedShown\(\)\.length \? 1 : 0 \}\);/);
   assert.match(app, /selection\.type === 'station' && Boolean\(selection\.at\?\.name\) && board === null && kept\.data\?\.name === selection\.at\.name\s*&& metres\(kept\.data\.lat, kept\.data\.lon, selection\.at\.lat, selection\.at\.lon\) <= SAME_PLACE_M\);\s*const held = \[\.\.\.visited\]\.find\(\(\[, kept\]\) => same\(kept\)\);/);
   // (at the same place: a stop of the same name 300 m away is another, #299)
   assert.match(app, /const SAME_PLACE_M = 25;/);
@@ -177,7 +177,7 @@ test('while the connection fails, the page tries again 2, 4 and 8 s after a try 
   assert.match(app, /const step = RETRY_MS\[Math\.min\(tries, RETRY_MS\.length\) - 1\];\s*return Math\.max\(0, begun \+ step \* \(0\.8 \+ Math\.random\(\) \* 0\.4\) - Date\.now\(\)\);/);
   assert.match(app, /function failingNow\(\) \{\s*return connectionLost\(\) \|\| Boolean\(state\.selection\?\.failing\);/);
   // (the tries in a row while no answer comes at all: the details' sooner only then, not for an answer that is an error)
-  assert.match(app, /answered = true;\s*await further;\s*if \(state\.selection !== selection \|\| selection\.turn !== turn\) return;\s*selection\.unanswered = false;\s*detailTries = 0;\s*if \(connectionLost\(\)\) poll\(\);\s*if \(data\) \{/);
+  assert.match(app, /answered = true;\s*await further;\s*if \(state\.selection !== selection \|\| selection\.turn !== turn\) return;\s*selection\.unanswered = false;\s*detailTries = 0;\s*if \(connectionLost\(\)\) poll\(\);\s*const another = [^;]*;\s*if \(data && !another\) \{/);
   assert.match(app, /if \(state\.selection === selection && selection\.turn === turn\) \{\s*if \(!answered\) selection\.unanswered = true;\s*disconnected\(selection\);\s*\}/);
   // (the map's own count, which its answers end, as they end the details': the connection has worked since)
   assert.match(app, /delay = RETRY_LOADING_MS;\s*mapTries = 0;\s*detailTries = 0;\s*\} else if \(res\.ok\) \{\s*mapTries = 0;\s*detailTries = 0;/);
@@ -576,7 +576,7 @@ test('"Where to?" is a step of its own that Back ends alone, and that the list o
   // (that one's own step, not of one that has not loaded and has none: the stop it was opened from keeps its own)
   assert.match(app, /const held = !list \|\| Boolean\(list\.loaded\) \|\| stepHeld;\s*const go = \(\) => \{\s*stepHeld = held;\s*select\('journeys', null, \{ \.\.\.ends, when: list\?\.when, from \}\);\s*\};\s*hideQuestion\(\);\s*if \(list\) goStepBack\(go\);\s*else go\(\);/);
   // (the same list again: the step that was held for it is the one it is at, and what is opened from it gets one of its own)
-  assert.match(app, /if \(path === here\(\)\) \{\s*stepHeld = false;\s*return;\s*\}/);
+  assert.match(app, /if \(path === here\(\)[^{]*\) \{\s*stepHeld = false;\s*return;\s*\}/);
 });
 
 test('what is opened over "Where to?" or closed with it leaves its step, and Back brings the question again with what was typed (#445)', () => {
@@ -740,9 +740,9 @@ test('a connection of the list opens at once as the list has it, at its address,
   assert.match(app, /select\('connection', ridesAsked\(connection\), \{ start: from, goal: to, mine: state\.selection\.mine, fit: true, from: sheetName\(\), answer: \{ now: at, realtimeAt: connection\.noRealtime \? null : data\.realtimeAt, from, to, list: data\.path, path: connection\.path, connection \} \}\);/);
   assert.match(app, /if \(type === 'connection'\) return `api\/connection\?\$\{new URLSearchParams\(\{ rides: id, from: placeAsked\(start\), to: placeAsked\(goal\), change: state\.change, pace: state\.pace, walk: state\.walk \}\)\}`;/);
   // (its trips gone with a new timetable: found again by its address)
-  assert.match(app, /else if \(selection\.type === 'connection' && selection\.data && res\.status === 404\) \{\s*visited\.delete\(selection\.path\);\s*state\.selection = null;\s*openAddress\(\);\s*return;/);
+  assert.match(app, /else if \(another \|\| \(selection\.type === 'connection' && selection\.data && res\.status === 404\)\) \{\s*visited\.delete\(selection\.path\);\s*state\.selection = null;\s*openAddress\(\);\s*return;/);
   // (the way back says what it leads to, which its own name does not)
-  assert.match(app, /'aria-label': state\.selection\.type === 'connection' \? t\('connection\.back', \{ stop: state\.selection\.goal\.name \}\) : t\('panel\.back', \{ name: from \}\)/);
+  assert.match(app, /'aria-label': state\.selection\.type === 'connection' && !fromSaved\(\) \? t\('connection\.back', \{ stop: state\.selection\.goal\.name \}\) : t\('panel\.back', \{ name: from \}\)/);
 });
 
 test('an open connection keeps its title to its times, which is what is shared, and opens again at its next stop (#430)', () => {
@@ -1511,8 +1511,8 @@ test('a connection says that it has run only where it is shown anew after that, 
   // (which is heard as well)
   assert.match(app, /if \(first && context\.ran\) say\(t\('connection\.ran'\)\);/);
   assert.match(app, /ran: state\.selection\.ran && over/);
-  // (the list is one step back where it was opened from it; else it takes this step)
-  assert.match(app, /function connectionsFromNow\(\) \{\s*const \{ start, goal, mine, from \} = state\.selection;\s*if \(from\) \{\s*history\.back\(\);\s*return;\s*\}\s*stepHeld = true;\s*select\('journeys', null, \{ start, goal, mine \}\);/);
+  // (the list is one step back where it was opened from it; else it takes this step, also that of one opened from those kept, #476)
+  assert.match(app, /function connectionsFromNow\(\) \{\s*const \{ start, goal, mine, from \} = state\.selection;\s*if \(from && !fromSaved\(\)\) \{\s*history\.back\(\);\s*return;\s*\}\s*stepHeld = true;\s*select\('journeys', null, \{ start, goal, mine, from \}\);/);
   // (and the address of one whose live data is gone opens the list, which says so)
   assert.match(app, /select\('journeys', null, \{ start: found\.from, goal: found\.to, when, mine: history\.state\?\.mine, ran: found\.ran, counted: loaded, addressed: true/);
 });
@@ -1544,7 +1544,7 @@ test('what a search for connections comes to is heard, once: that it takes a whi
   assert.match(app, /if \(!hushed && \(first \|\| \(selection\.unheard && heard\)\)\) say\(\[\.\.\.\['\.ran', '\.passed', '\.farther'\]\.map\(\(line\) => panelHead\.querySelector\(line\)\?\.textContent\), heard\]\.filter\(Boolean\)\.join\(' '\)\);\s*selection\.unheard = !heard \|\| \(hushed && \(first \|\| selection\.unheard\)\);/);
   assert.match(app, /said\.textContent = t\('panel\.loading'\);\s*say\(t\('panel\.loading'\)\);/);
   // (back from one of them by the keyboard: on its row)
-  assert.match(app, /if \(selection\.type === 'connection' && selection\.data\) return \(\) => \[\.\.\.panelBody\.querySelectorAll\('\[data-journey\]'\)\]\.find\(\(node\) => node\.dataset\.journey === connectionKey\(selection\.data\.connection\)\);/);
+  assert.match(app, /if \(selection\.type === 'connection' && selection\.data\) return \(\) => \[\.\.\.panelBody\.querySelectorAll\('\[data-journey\]'\)\]\.find\(\(node\) => node\.dataset\.journey === connectionKey\(selection\.data\.connection\)\)/);
 });
 
 test('the page says "offline" of its own connection, not a word that connections to travel have as well (#430)', async () => {
@@ -1824,8 +1824,8 @@ test('the script takes a title and a description of the operator\'s own for the 
   assert.match(app, /querySelector\('meta\[name="description"\]'\)\.content = withPlainMarks\(area\.siteDescription\[language\] \?\? page\.description\);/);
   // (and nowhere else does it set either: the title is that, or the one of the stop, the line or the trip whose address the page
   // is at, #37, also where the page opened them with the answer it was sent with before it knew this, #333; the page's own
-  // where its address names nothing now, #362; and that of a connection with each answer, by its times of now, #430)
-  assert.deepEqual(app.match(/document\.title = [^;]+;/g), ['document.title = withPlainMarks(title ?? pageTitle);', 'document.title = withPlainMarks(pageTitle);', 'document.title = withPlainMarks(detailsTitle({ ...selection, data }));', 'document.title = withPlainMarks(here() && open?.data && !open.left && open.path === here() ? detailsTitle(open) : pageTitle);']);
+  // where its address names nothing now, #362; and that of a connection with each answer, by its times of now, #430; and the list of those kept its own name, #476)
+  assert.deepEqual(app.match(/document\.title = [^;]+;/g), ['document.title = withPlainMarks(title ?? pageTitle);', 'document.title = withPlainMarks(pageTitle);', 'document.title = withPlainMarks(detailsTitle({ ...selection, data }));', "document.title = withPlainMarks(`${t('saved.title')} – ${siteName}`);", 'document.title = withPlainMarks(here() && open?.data && !open.left && open.path === here() ? detailsTitle(open) : pageTitle);']);
   assert.equal(app.match(/meta\[name="description"\]/g).length, 1);
 });
 
@@ -2276,6 +2276,103 @@ test('the button of the board is in the corner of the details, between the heart
   assert.match(page, /<button type="button" class="board-toggle" id="panel-board" hidden aria-pressed="false" aria-label="Enlarge" data-i18n-aria-label="panel\.enlarge" title="Enlarge" data-i18n-title="panel\.enlarge" data-icon="mdiArrowExpand"><\/button>/);
 });
 
+// The help says what the heart and the bookmark keep (#476), each with its sign, tapped on a phone and clicked with a mouse.
+test('the help has a line for the bookmark below that of the heart, in every language', async () => {
+  const html = read('index.html');
+  const app = read('app.js');
+  assert.match(html, /<li><span class="sign" data-icon="mdiHeart"><\/span>.*<\/li>\n\s*<li><span class="sign" data-icon="mdiBookmark"><\/span><p><b id="use-bookmark" data-i18n="about\.useBookmark">Tap the bookmark:<\/b> <span data-i18n="about\.useBookmarkText">/);
+  assert.match(app, /\$\('use-bookmark'\)\.textContent = t\('about\.useBookmarkMouse'\);/);
+  assert.match(en['about.useFavouriteText'], /^makes a stop, a line or a connection from A to B a favourite\./);
+  const { 'about.useFavouriteText': heart, 'about.useBookmark': tap, 'about.useBookmarkMouse': click, 'about.useBookmarkText': bookmark, 'connection.gone': gone } = (await import(new URL('locales/de.js', publicDir))).default;
+  assert.deepEqual([tap, click], ['Lesezeichen antippen:', 'Lesezeichen anklicken:']);
+  assert.match(heart, /^favorisiert eine Haltestelle, eine Linie oder eine Verbindung von A nach B\./);
+  assert.equal(bookmark, 'merkt eine Verbindung mit Tag und Uhrzeit. Sie steht bis zum Ende ihres Tages in der Suche ganz oben.');
+  assert.equal(gone, 'Die Verbindung von {time} ist schon gefahren.');
+});
+
+// What is open is kept with one button in the corner (#476): a stop, a line or the way between two stops as a favourite, with
+// the heart; one connection, which has its day and its times, with a bookmark.
+test('the heart keeps a stop, a line or a route, the bookmark in its place an open connection', () => {
+  const app = withoutComments(read('app.js'));
+  const css = read('style.css');
+  const open = app.slice(app.indexOf('function openFavourite()'), app.indexOf('function showFavourite()'));
+  // (the route from wherever the visitor is where the list is from their own place)
+  assert.match(open, /type === 'journeys'\) return \{ kind: 'routes', item: routeFavourite\(selection\.data, Boolean\(selection\.mine\)\) \};/);
+  // (one that would be gone at once, as it was for another day, cannot be kept)
+  assert.match(open, /type === 'connection'\) \{\s*const item = savedItem\(selection\.data\);\s*return isSaved\(saved, item\.path\) \|\| keptOn\(\[item\], now\(\), dayOf\)\.length \? \{ kind: 'connections', item \} : null;/);
+  const show = app.slice(app.indexOf('function showFavourite()'), app.indexOf("shareButton.addEventListener('click'"));
+  assert.match(show, /saves \? \(yes \? t\('saved\.remove'\) : t\('saved\.save'\)\)/);
+  assert.match(show, /classList\.toggle\('saves', saves\)/);
+  assert.match(show, /mdiBookmark : mdiBookmarkOutline/);
+  assert.match(show, /favouriteNote\.textContent = open\.kind === 'connections' \? t\('saved\.saved'\) : t\('panel\.favourited'\)/);
+  // (red is the heart's)
+  assert.match(css, /\.heart\.saves\.on \{ color: var\(--accent\); \}/);
+});
+
+test('planned connections are kept in the browser as every tab of the page changes them', () => {
+  const app = withoutComments(read('app.js'));
+  assert.match(app, /const SAVED_KEY = 'netnou\.connections';/);
+  // (read again before each change, and as another tab writes them; where the storage is blocked they last as long as the page)
+  assert.match(app, /function keepSaved\(change\) \{\s*saved = change\(\(savedUnwritten \? null : storedSaved\(\)\) \?\? saved\);/);
+  assert.match(app, /addEventListener\('storage', \(\{ key \}\) => \{\s*if \(key !== SAVED_KEY && key !== null\) return;\s*saved = storedSaved\(\) \?\? saved;/);
+  // (the page of the server and its worker have the module with the others)
+  assert.match(read('sw.js'), /'\/?saved\.js'/);
+});
+
+test('the list of the connections kept is a step of the history at the address of the map, which nobody else can open', () => {
+  const app = withoutComments(read('app.js'));
+  assert.match(app, /if \(type === 'saved'\) \{\s*beginSaved\(state\.selection\);\s*return;\s*\}/);
+  assert.match(app, /history\[stepHeld \? 'replaceState' : 'pushState'\]\(\{ saved: true \}, '', new URL\(boardQuery\(location\.search, null\), document\.baseURI\)\);/);
+  // (Back and a reload open it again; closed, the map has a step of its own)
+  assert.match(app, /if \(here\(\)\) openAddress\(\);\s*else if \(savedStep\(\)\) openSaved\(true\);\s*else if \(!panel\.hidden\) closePanel\(\);/);
+  assert.match(app, /if \(path === here\(\) && !\(history\.state\?\.saved && state\.areaShown\)\) \{\s*stepHeld = false;/);
+  // (nothing is asked for it as for other details, whose answers the page would take for a stop's)
+  assert.match(app, /if \(selection\.type === 'saved'\) \{\s*renewSaved\(\);\s*return;\s*\}/);
+  // (nor on a display, where nobody plans)
+  assert.match(app, /const savedShown = \(\) => \(state\.display \|\| FIXED \|\| !state\.areaShown \? \[\] : keptOn\(saved, now\(\), dayOf\)\);/);
+});
+
+test('what is known of a kept connection comes from the server alone, never from what the page opened it with', () => {
+  const app = withoutComments(read('app.js'));
+  assert.match(app, /if \(sentAt === null && selection\.type === 'connection' && isSaved\(saved, data\.path\)\) keepSaved\(\(kept\) => refreshed\(kept, data\.path, savedItem\(data\)\)\);/);
+});
+
+test('a kept connection opens as itself, and the list of them is there again whatever happens on the way', () => {
+  const app = withoutComments(read('app.js'));
+  // (its trips those of another one by now, as a new timetable gives the ids anew: looked for by its address, not shown as that one)
+  assert.match(app, /const another = selection\.type === 'connection' && data && selection\.data && data\.path !== selection\.data\.path;\s*if \(data && !another\) \{/);
+  assert.match(app, /\} else if \(another \|\| \(selection\.type === 'connection' && selection\.data && res\.status === 404\)\) \{\s*visited\.delete\(selection\.path\);/);
+  // (a route from where the visitor is asks for that also where the destination is a favourite with lines of its own, whose answer is the second)
+  assert.match(app, /remember\(selection\);\s*if \(selection\.whence\) askWhence\(selection\);/);
+  // (a cancelled one has the way on to those from now: the list it was opened from has none)
+  assert.match(app, /ran: state\.selection\.ran && over, alone: !state\.selection\.from \|\| fromSaved\(\) \}/);
+  // (the list is no answer that could fail: the card says that the connection is lost)
+  assert.match(app, /const answered = state\.selection && state\.selection\.type !== 'saved' \? state\.selection : null;\s*if \(state\.online && answered\?\.loaded && !panel\.hidden && !answered\.failing && !answered\.left\) disconnected\(answered\);/);
+  assert.match(app, /if \(went && \(panel\.hidden \|\| !answered\)\) \$\('status-said'\)/);
+  // (back from what did not load, and to a step of it before the page knows what it has)
+  assert.match(app, /if \(back\.selection\.type === 'saved'\) \{\s*openSaved\(true\);\s*return;\s*\}\s*restore\(back\);/);
+  assert.match(app, /if \(!state\.areaShown \|\| here\(\) \|\| !history\.state\?\.saved \|\| state\.board !== null\) return false;/);
+  assert.match(app, /if \(path === here\(\) && !\(history\.state\?\.saved && state\.areaShown\)\) \{/);
+});
+
+test('nothing kept is lost to a wrong clock, a full storage or an answer that did not come', () => {
+  const app = withoutComments(read('app.js'));
+  // (none goes before the server has said what time it is)
+  assert.match(app, /if \(state\.online && keptOn\(saved, now\(\), dayOf\)\.length < saved\.length\) keepSaved/);
+  // (what could not be stored is not read again)
+  assert.match(app, /saved = change\(\(savedUnwritten \? null : storedSaved\(\)\) \?\? saved\);\s*try \{\s*localStorage\.setItem\(SAVED_KEY, JSON\.stringify\(saved\)\);\s*savedUnwritten = false;\s*\} catch \{\s*savedUnwritten = true;/);
+  // (one that leaves later is asked for once with the list open: once it was answered)
+  assert.match(app, /if \(known\) \{\s*state\.selection\?\.asked\?\.add\(path\);/);
+});
+
+test('the next connection kept is below the search on the header card, out of the way while there is none', () => {
+  const page = read('index.html');
+  assert.match(page, /<div class="next" id="saved-next" hidden><\/div>/);
+  // (as narrow as the card is, however long the name of the stop; out of sight on a folded card with the rest)
+  assert.match(read('style.css'), /\n\.next \{ min-width: 0; \}/);
+  assert.ok(page.indexOf('id="saved-next"') > page.indexOf('id="search-note"') && page.indexOf('id="saved-next"') < page.indexOf('class="chips-row"'));
+});
+
 // A board that fills the screen covers the card with its gear (#438): one of its own, before the button that makes it small.
 test('a board that fills the screen has a gear of its own, which opens the same settings below it', () => {
   const page = read('index.html');
@@ -2335,7 +2432,7 @@ test('without a connection the card says it, and the map goes on with what it ha
   assert.match(css, /\.status\[data-state="error"\] \{ color: var\(--text\); \}/);
   // (outside the card, which hides what it holds where it is folded)
   assert.match(read('index.html'), /<p class="spoken" id="map-said" role="status"><\/p>\s*<!--[^]*?-->\s*<p class="spoken" id="status-said" role="status"><\/p>/);
-  assert.match(app, /const went = !state\.lost;\s*state\.lost = true;[^]*?if \(went && \(panel\.hidden \|\| !state\.selection\)\) \$\('status-said'\)\.textContent = t\('status\.noConnection'\);/);
+  assert.match(app, /const went = !state\.lost;\s*state\.lost = true;[^]*?if \(went && \(panel\.hidden \|\| !answered\)\) \$\('status-said'\)\.textContent = t\('status\.noConnection'\);/);
   // (a server that loads its timetable is a connection: not lost, and what was said of a loss emptied unread, as on an answer)
   assert.match(app, /state\.lost = false;\s*\$\('status-said'\)\.textContent = '';\s*showBanner\(loadingText\(data\), true\);/);
   // (and what the server said as it loaded its timetable goes as the connection does; that the map cannot be drawn stays)

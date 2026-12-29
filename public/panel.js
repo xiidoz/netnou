@@ -15,7 +15,7 @@ import { journeysPath, parseAddress, stopPath } from './address.js';
 import { metres as metresBetween } from './favourites.js';
 import { commaOf, isolatedEach, textDirection, timeRange, towards } from './i18n.js';
 import { HEART_MIDDLE, heartMark, stopMark, townToShow, townsAlong } from './stops.js';
-import { mdiAlert, mdiChevronDown, mdiChevronRight, mdiChevronUp, mdiClockOutline, mdiClose, mdiFilterVariant, mdiHeart, mdiInformationOutline, mdiLocationEnter, mdiLocationExit, mdiMapMarker, mdiSwapVertical, mdiWalk } from './vendor/material-design-icons/icons.js';
+import { mdiAlert, mdiBookmark, mdiChevronDown, mdiChevronRight, mdiChevronUp, mdiClockOutline, mdiClose, mdiFilterVariant, mdiHeart, mdiInformationOutline, mdiLocationEnter, mdiLocationExit, mdiMapMarker, mdiSwapVertical, mdiWalk } from './vendor/material-design-icons/icons.js';
 
 // The kinds of transport, as the API names them; any other is drawn as "other".
 const KINDS = ['subway', 'tram', 'bus', 'suburban', 'regional', 'longdistance', 'ferry', 'cable', 'other'];
@@ -635,7 +635,7 @@ function arrivalRow(arrival, context) {
 // ---------- the connections from a stop to another (#430) ----------
 
 /** When a ride is shown to leave where one gets on, and to get to where one gets off (leavesAt). */
-const rideLeaves = ({ from }) => leavesAt({ planned: from.dep, delay: from.depDelay });
+export const rideLeaves = ({ from }) => leavesAt({ planned: from.dep, delay: from.depDelay });
 const rideArrives = ({ until }) => leavesAt({ planned: until.arr, delay: until.arrDelay });
 const minutesOf = (seconds) => Math.floor(seconds / 60);
 
@@ -926,7 +926,7 @@ export function startFrom(position, goal, near, pace, walkTo = () => undefined) 
 }
 
 const firstRide = ({ legs }) => legs.find((leg) => leg.kind === 'ride');
-const hasLeft = (at, now) => at < now - GONE_S;
+export const hasLeft = (at, now) => at < now - GONE_S;
 // (a night ends with a pause of more than two hours, AROUND_THE_CLOCK_S in server/lib/facts.js)
 const PAUSE_S = 2 * 3600;
 // (what goes once a day leaves next at the same time of day: "until 14:15", without its day, would be read as that very one)
@@ -971,7 +971,7 @@ const byTimetable = (data, now) => {
 };
 
 /** The same of a connection that is open: more than an hour ahead, as within the hour (MINUTES_MAX) its delays are to be expected. */
-const connectionByTimetable = (connection, now) => connectionLeaves(connection) - now > MINUTES_MAX * 60 && !delaysKnown([connection]);
+export const connectionByTimetable = (connection, now) => connectionLeaves(connection) - now > MINUTES_MAX * 60 && !delaysKnown([connection]);
 
 /** Words with some of them in bold, as they are shown, and the same as a text: `say` puts them together, with a mark in place of each of these first. */
 function inBold(say, ...words) {
@@ -1079,7 +1079,7 @@ function lasts(leaves, arrives, { t }) {
  * tight, as at a run they may still catch it. And spoken.
  * @param far whether it says so above an hour as well, in hours: on a board, which is read hours before
  */
-function until(connection, { t, now }, far = false) {
+export function until(connection, { t, now }, far = false) {
   if (outOfReach(connection, now)) return { shown: [t('journeys.tight')], said: t('journeys.tight'), kind: 'tight' };
   const walks = connection.legs[0].kind === 'walk';
   const kind = walks ? 'go' : null;
@@ -1110,8 +1110,10 @@ function until(connection, { t, now }, far = false) {
  *   says it in its head (journeysBoard). It counts in when to set off and in
  *   what one still catches, not in the times, which are those of what is seen
  * @param far as until takes it
+ * @param kept of one a visitor has kept (saved.js): { note, quiet }, how it stands in words, or null, and whether it says nothing
+ *   of when it leaves, as it has left or does not run
  */
-function journeyParts(connection, context, { unseen = false, far = false } = {}) {
+function journeyParts(connection, context, { unseen = false, far = false, kept = null } = {}) {
   const { t, time, lang } = context;
   const live = context.live && !connection.noRealtime;
   const late = caughtOnlyLate(connection, context.now);
@@ -1132,21 +1134,23 @@ function journeyParts(connection, context, { unseen = false, far = false } = {})
   }).slice(unseen ? 1 : 0);
   const seen = { legs: steps.map(({ leg }) => leg) };
   const [leaves, arrives] = [connectionLeaves(seen), connectionArrives(connection)];
-  const [long, when] = [lasts(leaves, arrives, context), until(connection, context, far)];
+  const [long, when] = [lasts(leaves, arrives, context), kept?.quiet ? { shown: [], said: '', kind: null } : until(connection, context, far)];
   const changes = t('journeys.changes', { count: connection.changes });
   const way = firstUp(steps.map(({ said }) => said).join(`${commaOf(lang)}${t('journeys.then')} `), lang);
   const first = firstRide(connection);
   const board = seen.legs[0].kind === 'walk' ? `${t('board.from', { stop: first.from.name })} ${time(rideLeaves(first))}` : null;
-  const missed = worstMissed(connection, context);
+  const missed = kept?.note ? null : worstMissed(connection, context);
+  // (a mark at one that is kept, in the list it was found in)
+  const marked = !kept && Boolean(context.saved?.(connection.path));
   const saying = (last) => t('journeys.rowSaid', { way, dep: time(leaves), arr: time(arrives), duration: long.said, changes, when: last });
   // (above an hour without when it leaves, which the time says)
-  const last = [when.said, board, missed?.said].filter(Boolean).map((part) => firstUp(part, lang)).join(betweenSentences(context));
+  const last = [when.said, board, missed?.said, kept?.note, marked && t('saved.mark')].filter(Boolean).map((part) => firstUp(part, lang)).join(betweenSentences(context));
   const sentence = saying(last);
-  return { steps, late, missed, times: timeRange(time(leaves), time(arrives), lang, '', ' – '), arrives: time(arrives), long: long.shown, changes, first, board, when, sentence: last ? sentence : sentence.replace(/([.。।۔])\s*[.。।۔]$/, '$1') };
+  return { steps, late, missed, marked, times: timeRange(time(leaves), time(arrives), lang, '', ' – '), arrives: time(arrives), long: long.shown, changes, first, board, when, sentence: last ? sentence : sentence.replace(/([.。।۔])\s*[.。।۔]$/, '$1') };
 }
 
 /** What parts two sentences in a language: as it parts those of a row. */
-const betweenSentences = ({ t }) => /[.。।۔]\s*(?=\ue000)/.exec(t('journeys.rowSaid', { way: '', dep: '', arr: '', duration: '', changes: '', when: '\ue000' }))?.[0] ?? '. ';
+export const betweenSentences = ({ t }) => /[.。।۔]\s*(?=\ue000)/.exec(t('journeys.rowSaid', { way: '', dep: '', arr: '', duration: '', changes: '', when: '\ue000' }))?.[0] ?? '. ';
 
 /** The times of a row (timeRange) with the second one in bold: a rider who has to be there by a time looks for that. */
 function arrivalBold(times, arrives) {
@@ -1154,8 +1158,8 @@ function arrivalBold(times, arrives) {
   return [times.slice(0, at), h('b', {}, arrives), times.slice(at + arrives.length)];
 }
 
-/** The steps of a way, each with the arrow that leads to it, so that none is left at the end of a line. */
-const wayOfSteps = (steps, name = () => 'step') => h('span', { class: 'way', 'aria-hidden': 'true' }, steps.map(({ shown }, k) => h('span', { class: name(k) }, k ? iconOf(mdiChevronRight, { class: 'icon then' }) : null, shown)));
+/** The steps of a way, each with the arrow that leads to it, so that none is left at the end of a line, and what comes after them. */
+const wayOfSteps = (steps, name = () => 'step', ...more) => h('span', { class: 'way', 'aria-hidden': 'true' }, steps.map(({ shown }, k) => h('span', { class: name(k) }, k ? iconOf(mdiChevronRight, { class: 'icon then' }) : null, shown)), more);
 
 /**
  * The row of a connection (journeyParts), in two lines: its way; then when it leaves and arrives, both with
@@ -1165,17 +1169,23 @@ const wayOfSteps = (steps, name = () => 'step') => h('span', { class: 'way', 'ar
  * the right in how many minutes it leaves, or one sets off. Said as one
  * sentence.
  * @param by when one has to be there: the arrival of one that is in time is in bold
+ * @param kept of one a visitor has kept (savedLists in saved.js): { path, route, routeSaid, note, wrong, quiet }, its address, by
+ *   which it is opened, from where to where it goes, above its row as the list has them for several ways, and spoken; and how it
+ *   stands (journeyParts), red where something is `wrong` with it
  */
-function journeyRow(connection, context, by = null) {
-  const { steps, times, arrives, long, changes, board, missed, when, sentence } = journeyParts(connection, context);
+export function journeyRow(connection, context, { by = null, kept = null } = {}) {
+  const { steps, times, arrives, long, changes, board, missed, marked, when, sentence } = journeyParts(connection, context, { kept });
   const inTime = by !== null && minutesOf(connectionArrives(connection)) <= minutesOf(by);
-  return h('button', { type: 'button', class: 'row journey', 'data-journey': connectionKey(connection), 'data-focus': `journey ${connectionKey(connection)}` },
-    wayOfSteps(steps),
+  const which = kept ? { 'data-saved': kept.path, 'data-focus': `saved ${kept.path}` } : { 'data-journey': connectionKey(connection), 'data-focus': `journey ${connectionKey(connection)}` };
+  return h('button', { type: 'button', class: 'row journey', ...which },
+    kept ? h('span', { class: 'route', 'aria-hidden': 'true' }, kept.route) : null,
+    wayOfSteps(steps, undefined, marked ? h('span', { class: 'kept' }, iconOf(mdiBookmark)) : null),
     h('span', { class: 'when', 'aria-hidden': 'true' }, inTime ? arrivalBold(times, arrives) : times, ['', long, changes].join(' · ')),
     board ? h('span', { class: 'board', 'aria-hidden': 'true' }, board) : null,
     missed ? h('span', { class: 'missed', 'aria-hidden': 'true' }, missed.shown) : null,
+    kept?.note ? h('span', { class: kept.wrong ? 'stands alert' : 'stands', 'aria-hidden': 'true' }, kept.note) : null,
     h('span', { class: when.kind ? `minutes ${when.kind}` : 'minutes', 'aria-hidden': 'true' }, when.shown),
-    h('span', { class: 'spoken' }, sentence));
+    h('span', { class: 'spoken' }, kept ? `${kept.routeSaid}${betweenSentences(context)}${sentence}` : sentence));
 }
 
 /** What a row says of the walk alone to a destination in walking distance: how long it is, and how far. */
@@ -1217,7 +1227,7 @@ function inParts(shown, rows, context, { when }, { end, after }, leavesOf = conn
 
 /** The names that these connections have in two kinds: their badges say their kind, as those of a stop that has a name in two. */
 const namesInTwo = (shown) => twoKinds([], shown.flatMap(({ legs }) => legs.filter((leg) => leg.kind === 'ride')));
-const withKinds = (shown, context) => ({ ...context, twoKinds: namesInTwo(shown) });
+export const withKinds = (shown, context) => ({ ...context, twoKinds: namesInTwo(shown) });
 
 /** That the server has too many questions for connections just now, and that the page asks again by itself, where it does. */
 export const busyText = (again, { t }) => (again ? `${t('journeys.busy')} ${t('journeys.again')}` : t('journeys.busy'));
@@ -1250,7 +1260,7 @@ export function journeyLists(data, context) {
   const planned = byTimetable(data, context.now);
   const drawn = withKinds(shown, planned ? { ...context, live: false } : context);
   const about = aboutTime(data, shown, context);
-  const rows = shown.map((connection) => h('li', {}, journeyRow(connection, drawn, data.when?.kind === 'arrive' ? data.when.at : null)));
+  const rows = shown.map((connection) => h('li', {}, journeyRow(connection, drawn, { by: data.when?.kind === 'arrive' ? data.when.at : null })));
   const { walk } = data;
   const onFoot = walk ? h('li', {}, h('button', { type: 'button', class: 'row journey walk-only', 'data-focus': 'walk' }, walkAlone(walk, context))) : null;
   const list = (part) => h('ul', context.waiting ? { class: 'rows journeys waiting', 'aria-busy': 'true' } : { class: 'rows journeys' }, part);
@@ -1481,6 +1491,27 @@ function troubles({ connection: { legs }, rides }) {
 }
 
 /**
+ * The first of what an open connection cannot keep (troubles): { what }, 'cancelled', 'skipped' with the name of the stop that
+ * is left out (`stop`), or 'missed'; null where it keeps all. Until the server has said its rides, what was last known (`trouble`,
+ * of one a visitor has kept, saved.js).
+ */
+export function firstTrouble(data) {
+  for (const [k, { cancelled, from, until, missed }] of troubles(data)) {
+    if (cancelled) return { what: 'cancelled' };
+    if (from || until) return { what: 'skipped', stop: data.connection.legs[k][from ? 'from' : 'until'].name };
+    if (missed) return { what: 'missed' };
+  }
+  return data.rides ? null : data.trouble ?? null;
+}
+
+/** The same in words, or null: "Trip cancelled", "Erlangen skipped", "Connection missed". */
+export function troubleSaid(trouble, { t }) {
+  if (!trouble) return null;
+  if (trouble.what === 'cancelled') return t('trip.cancelled');
+  return trouble.what === 'skipped' ? `${trouble.stop} ${t('stop.skipped')}` : t('connection.missed');
+}
+
+/**
  * The rides of an open connection still to come that one only catches because
  * they are late (caughtOnlyLate): without those one misses all the same, and
  * without the first once one is to have set out for it; from where the visitor
@@ -1498,11 +1529,13 @@ const warned = (text, { t }) => [warningSign(null, { t }), h('span', {}, text)];
 
 /** The title of the page with a connection open (#430), as the server writes it (connectionWords in server/lib/addresses.js). */
 export function connectionTitle({ from, to, connection }, { t, time }) {
-  const said = ({ name, town }) => {
-    const shown = townToShow(name, town);
-    return shown ? t('address.stopWithTown', { stop: name, town: shown }) : name;
-  };
-  return t('address.connectionTitle', { times: `${time(connectionLeaves(connection))} – ${time(connectionArrives(connection))}`, from: said(from), to: said(to) });
+  return t('address.connectionTitle', { times: `${time(connectionLeaves(connection))} – ${time(connectionArrives(connection))}`, from: withItsTown(from, { t }), to: withItsTown(to, { t }) });
+}
+
+/** The name of a stop with its town, where the name does not say it: "Bahnhof, Erlangen". */
+export function withItsTown({ name, town }, { t }) {
+  const shown = townToShow(name, town);
+  return shown ? t('address.stopWithTown', { stop: name, town: shown }) : name;
 }
 
 /**
@@ -1672,11 +1705,7 @@ export function connectionHead(data, context, ...more) {
   const lasting = [...wrong.values()].some(({ missed }) => missed) ? null : long;
   const said = [day && firstUp(day, lang), lasting?.said, changes].filter(Boolean);
   const shown = [day ? [day, ' · '] : null, lasting ? [lasting.shown, ' · '] : null, changes];
-  const problem = connectionOver(connection, now) ? null : [...wrong].map(([k, { cancelled, from, until, missed }]) => {
-    if (cancelled) return t('trip.cancelled');
-    if (from || until) return `${connection.legs[k][from ? 'from' : 'until'].name} ${t('stop.skipped')}`;
-    return missed ? t('connection.missed') : null;
-  }).find(Boolean);
+  const problem = connectionOver(connection, now) ? null : troubleSaid(firstTrouble(data), context);
   if (problem) {
     shown.push(' · ', h('span', { class: 'alert' }, warned(problem, context)));
     said.push(problem);
@@ -2110,7 +2139,7 @@ export function hoursText(from, to, context) {
 
 // (the first letter of a text as a capital, or small, by the rules of its language: Turkish "ilk" is "İlk", "İlk" is "ilk")
 export const firstUp = (text, lang) => text.charAt(0).toLocaleUpperCase(lang) + text.slice(1);
-const firstDown = (text, lang) => text.charAt(0).toLocaleLowerCase(lang) + text.slice(1);
+export const firstDown = (text, lang) => text.charAt(0).toLocaleLowerCase(lang) + text.slice(1);
 
 // (a short part of a line kept whole where the line breaks, "letzte Fahrt 01:04" not after "letzte")
 const whole = (text) => text.replace(/ /g, '\u00a0');

@@ -508,6 +508,14 @@ button { font: inherit; color: inherit; }
 /* (how far a stop is, where none is near enough to walk to) */
 .search-results .away { flex: none; margin-inline-start: auto; color: var(--text-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .search-results .away + .favourite { margin-inline-start: 0; }
+/* (what the visitor has kept, before the favourites (#476): the bookmark in its colour, and that the row leads to a list) */
+.search-results .bookmark { color: var(--accent); }
+.search-results :is(.bookmark, .route .sign) .icon { width: 20px; height: 20px; }
+.search-results .more { display: grid; flex: none; margin-inline-start: auto; color: var(--text-muted); }
+.search-results .more .icon { width: 20px; height: 20px; }
+.in-town .town .delay { font-size: inherit; }
+.in-town .town.stale .delay { color: var(--text-muted); }
+.in-town .town .alert { color: var(--delay-severe-text); font-weight: 600; }
 /* Where the visitor is, to start from there (#430), as the dot the map has for it: before the favourites, and below it what
    there is to say of it, as that the page may not ask. While it is looked for the crosshair of the map's button turns. */
 span.here { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--location); box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgb(0 0 0 / 0.2); }
@@ -586,6 +594,25 @@ span.here { display: inline-block; flex: none; width: 12px; height: 12px; border
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 /* the arrows at the ends of the row where it scrolls, see the small screens below */
 /* (min-width: or the card would grow as wide as the row instead of the row scrolling) */
+/* The next connection the visitor has kept (#476), below the search on the
+   header card: when it leaves and arrives, and below that where it goes; on
+   the right in how many minutes it leaves, as in a list of connections. */
+.next { min-width: 0; }
+.next[hidden] { display: none; }
+.saved-next { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 48px; margin: 0; padding: 6px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.3; text-align: start; cursor: pointer; }
+.saved-next:hover { background: var(--bg-subtle); }
+.saved-next > .icon { flex: none; width: 20px; height: 20px; color: var(--accent); }
+.saved-next .what { display: grid; flex: 1; min-width: 0; }
+.saved-next .when { font-weight: 650; font-variant-numeric: tabular-nums; }
+.saved-next .to { overflow: hidden; color: var(--text-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.saved-next .alert { color: var(--delay-severe-text); font-weight: 600; }
+.saved-next.stale .delay { color: var(--text-muted); }
+.saved-next .minutes { flex: none; font-weight: 650; font-variant-numeric: tabular-nums; text-align: end; }
+.saved-next .minutes .in { color: var(--text-muted); font-size: 14px; font-weight: 400; }
+.saved-next .minutes.go { max-width: 96px; }
+.saved-next .minutes.go .in { display: block; font-size: 13px; line-height: 1.2; }
+.saved-next .minutes.tight { color: var(--delay-severe-text); }
+
 .chips-row { position: relative; min-width: 0; }
 .chips-more { display: none; }
 
@@ -800,6 +827,8 @@ button:focus-visible, select:focus-visible, .row:focus-visible, .panel:focus-vis
 /* (the gear, only where a board fills the screen: see there) */
 .board-gear { display: none; }
 .heart.on { color: var(--delay-severe); }
+/* (the bookmark of an open connection, in the same place (#476): red is the heart's) */
+.heart.saves.on { color: var(--accent); }
 /* (what says that the address was copied, where there is nothing to share it with: under the button, for a moment; a
    finger goes through it to what it lies on, the buttons above and the switches below) */
 .copied {
@@ -1399,6 +1428,28 @@ summary.days-head .icon { align-self: center; width: 20px; height: 20px; color: 
 .row.journey:has(.board) .missed { grid-row: 4; }
 :is(.row.journey, .connection, .conns) .missed b { font-weight: 650; }
 :is(.row.journey, .connection) .missed { text-wrap: pretty; }
+/* (that it is kept, in the list it was found in: a bookmark after its way, as the page has one at the top of it once open, #476) */
+.row.journey .way .kept { display: grid; margin-inline-start: 4px; color: var(--accent); }
+.row.journey .way .kept .icon { width: 16px; height: 16px; }
+/* The list of those kept (#476): each with where it goes from and to above its way, over the whole width, and below all
+   else how it stands. One that has left or that the timetable does not have any more is quiet, and the latter has its
+   bookmark beside it, to be taken back. */
+.rows.saved .row.journey { grid-template-rows: none; grid-auto-rows: auto; }
+.rows.saved .row.journey .route { grid-row: 1; grid-column: 1 / -1; font-weight: 650; line-height: 1.3; }
+.rows.saved .row.journey .way { grid-row: 2; }
+.rows.saved .row.journey .when { grid-row: 3; }
+.rows.saved .row.journey .board { grid-row: 4; }
+.rows.saved .row.journey .minutes { grid-row: 2 / 4; }
+.rows.saved .row.journey:has(.board) .minutes { grid-row: 2 / 5; }
+.rows.saved .row.journey .stands { grid-row: 5; grid-column: 1 / -1; font-size: 14px; line-height: 1.3; }
+.rows.saved .row.journey .stands.alert { color: var(--delay-severe-text); font-weight: 650; }
+.rows.saved .past :is(.route, .when, .board, .stands) { color: var(--text-muted); }
+#panel .rows.saved .stale .flag { background: var(--delay-none); }
+.rows.saved > li { position: relative; }
+.rows.saved > li:has(.unsave) .row.journey { padding-inline-end: 56px; }
+.unsave { position: absolute; top: 50%; inset-inline-end: 6px; display: grid; place-items: center; width: 44px; height: 44px; margin-top: -22px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--accent); cursor: pointer; }
+.unsave:hover { background: var(--bg-subtle); }
+.unsave .icon { width: 20px; height: 20px; }
 .row.journey.walk-only { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto; align-items: center; }
 .row.journey.walk-only .icon { width: 22px; height: 22px; }
 /* (above one for another time the way to the earlier ones, and below any list that to the later ones: each a row of it, to be tapped all along, its sign and its words where those of the others begin) */

@@ -63,6 +63,7 @@ const SHELL = [
   'leave.js',
   'nearby.js',
   'panel.js',
+  'saved.js',
   'search.js',
   'search-worker.js',
   'stops.js',

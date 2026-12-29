@@ -42,8 +42,13 @@ Ein Fahrzeug kann also etwas vor oder hinter seiner Markierung sein.
   eigenen Fahrzeuge auf der Karte, und ihre Haltestellen der Reihe nach mit
   den Fahrzeugen dazwischen. Bevor man etwas tippt, schlägt die Suche die
   großen Haltestellen in der Nähe der Karte vor.
-- **Herz antippen:** favorisiert eine Haltestelle oder Linie. Favoriten
-  stehen in der Suche ganz oben, schon bevor man etwas tippt.
+- **Herz antippen:** favorisiert eine Haltestelle, eine Linie oder die
+  Verbindungen von einer Haltestelle zu einer anderen. Favoriten stehen in
+  der Suche ganz oben, schon bevor man etwas tippt.
+- **Lesezeichen antippen:** merkt eine Verbindung für später, zum Beispiel
+  alle einer geplanten Reise. Sie stehen in der Suche ganz oben, und die
+  nächste steht ab drei Stunden vor der Abfahrt auch direkt unter dem
+  Suchfeld, mit ihrer Verspätung.
 - **Verkehrsmittel antippen** (U-Bahn, Tram, Bus …): blendet sie aus und
   wieder ein, zum Beispiel um nur die Züge zu sehen.
 - **Teilen:** ein Link zu Haltestelle, Linie, Fahrt oder Verbindung, zum

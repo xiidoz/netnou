@@ -227,7 +227,10 @@ export default {
   'about.useSearchText': 'a town, a stop or a line. A line then shows only its own vehicles.',
   'about.useFavourite': 'Tap the heart:',
   'about.useFavouriteMouse': 'Click the heart:',
-  'about.useFavouriteText': 'makes a stop or a line a favourite. Favourites come first in the search, even before anything is typed.',
+  'about.useFavouriteText': 'makes a stop, a line or a connection from A to B a favourite. Favourites come first in the search, even before anything is typed.',
+  'about.useBookmark': 'Tap the bookmark:',
+  'about.useBookmarkMouse': 'Click the bookmark:',
+  'about.useBookmarkText': 'saves a connection with its day and time. It stays at the top of the search until the end of that day.',
   // (the chips with the kinds of transport and their numbers)
   'about.useModes': 'Tap a kind of transport:',
   'about.useModesMouse': 'Click a kind of transport:',
@@ -564,7 +567,19 @@ export default {
   // a shared connection opened after it has run, the button below it, and the list opened in its place once its trips are gone
   'connection.ran': 'This connection has already left.',
   'connection.fromNow': 'Show connections from now',
-  'connection.gone': 'The shared connection at {time} has already left.',
+  'connection.gone': 'The connection at {time} has already left.',
+  // a connection kept with the bookmark of its details (#476): its button, and what a note under it says for a moment, as panel.favourited does
+  'saved.save': 'Save connection',
+  'saved.remove': 'Remove from saved',
+  'saved.saved': 'Saved: at the top of the search',
+  // the connections kept, as a row at the top of the search and the heading of their list; and the next of them in that row: {when} is "Today 09:34"
+  'saved.title': 'Saved connections',
+  'saved.next': '{when} to {stop}',
+  // what a kept one says for itself in the list: it has run; or a new timetable does not have it
+  'saved.left': 'Already left',
+  'saved.gone': 'No longer in the timetable',
+  // spoken: the bookmark at a kept connection in the list it was found in
+  'saved.mark': 'Saved',
 
   // the page of an address of a stop or a line (#37), for search engines and previews
   'address.stopTitle': '{stop} departures live',

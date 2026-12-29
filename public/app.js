@@ -12,14 +12,15 @@ import { parseAddress, placeAsked, stopPathAt, wordsOf } from './address.js';
 import { APP_NAME, browserLanguage, chooseLanguage, commaOf, dayHalves, dayOf, dayStartOf, epochOf, fieldName, formatDayAhead, formatDayDate, formatDayNear, formatHour, formatKm, formatList, formatMonth, formatMonthName, formatMonthYear, formatNight, formatNumber, formatTime, formatWeekday, formatWhen, formatWholeDate, fromAddress, isolatedEach, keepLanguage, LANGUAGES, languageToOffer, loadLanguage, localOf, nightOf, pageTexts, primaryCode, READMES, rightToLeft, sentInAnother, setTimeZone, storageWorks, storedLanguage, t, textDirection, textsOf, towards, translatePage, weekStart, withoutIsolates, withPlainMarks } from './i18n.js';
 import { languageFound, languageOrder, nameAlone, nameIn, secondName } from './languages.js';
 import { FAVOURITE_NAME_ZOOM, HEART_MIDDLE, NAME_HEIGHT, PLACES_ZOOM, RAIL_MODES, heartMark, joiningLines, mergePlaces, namePrecedence, namedAt, placeNames, stopMark, townToShow, townsAlong, withoutStyleStops } from './stops.js';
-import { favouritesFrom, isFavourite, lineFavourite, metres, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from './favourites.js';
+import { favouritesFrom, isFavourite, lineFavourite, metres, routeFavourite, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from './favourites.js';
+import { askedAnew, foundIn, isSaved, keptOn, namesMatch, onCard, refreshed, savedFound, savedFrom, savedItem, savedLine, savedLists, savedNext, SOON_S, stateOf, withSaved } from './saved.js';
 import { digitsOf, glided, handOn, joinTime, numberText, numberTowards, numbersOn, pickedAt, readTyped, RINGS, splitTime, typedWhole } from './clock.js';
 import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choice.js';
 import { dayInNight, dayMissing, dayTowards, firstArrive, firstLeave, isOver, leaveAt, leaveDays, leaveMonths, leaveOn, leaveWeeks, monthTowards, readWhen, whenOf, whenWritten } from './leave.js';
 import { HELD, heldArea, heldDetails, heldLast, heldPaths, holdArea, holdDetails, holdLast } from './held.js';
-import { appendConnections, busyText, comingRides, estimated, connectionArrives, connectionHead, connectionInShort, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, boardShown, connectionTitle as connectionTitleOf, connectionWay, fromHome, fromPlace, givenLive, homeStart, outOfReach, ridesAsked, startFrom, tripsAsked, underWay, VAGUE_M, walksAsked, waysShown, wholeList, wholeWay, journeyLists, journeysBoard, journeysBoardHead, journeysHead, keepMissed, mergeConnections, prependConnections, renewConnections, renewEarlier, whereBand, whereKeys, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, reachOf, WALK, walkOf, WALKS, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, LIVE_MAX_AGE_S, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, badgeText, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, firstUp, leftFrom, lineLeftFrom, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, pointsOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns } from './panel.js';
+import { appendConnections, busyText, comingRides, estimated, connectionArrives, connectionHead, connectionInShort, connectionKey, connectionLeaves, connectionOver, connectionsShown, connectionTimeline, boardShown, connectionTitle as connectionTitleOf, connectionWay, fromHome, fromPlace, givenLive, homeStart, outOfReach, ridesAsked, startFrom, tripsAsked, underWay, VAGUE_M, walksAsked, waysShown, wholeList, wholeWay, journeyLists, journeysBoard, journeysBoardHead, journeysHead, keepMissed, mergeConnections, prependConnections, renewConnections, renewEarlier, whereBand, whereKeys, CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, readChange, stepChange, kmMinutes, PACE, paceOf, PACES, stepPace, reachOf, WALK, walkOf, WALKS, DELAY_MAJOR_S, DELAY_MINOR_S, DELAY_SEVERE_S, LINE_CANVAS_PX, LIVE_MAX_AGE_S, MINUTES_MAX, NOTE_CHARS, badge as badgeOf, badgeText, choiceChip as choiceChipOf, clockOf, delayCell as delayCellOf, delayClass, delayNode as delayNodeOf, delaySum as delaySumOf, unknownDelay as unknownDelayOf, delayFlag, delayText, departureLists, departureRow as departureRowOf, departuresShown, heldDepartures, firstUp, leftFrom, lineLeftFrom, nextOfWay, departuresSub as departuresSubOf, leavesAt, lineBadge, kindInfo, lineHead, lineLists, listedText, lineSaid as lineSaidOf, lineStops, lineTimetable, leftAlready, GONE_S, whenBack, minutesNode as minutesNodeOf, placeByStops, pointsOf, twoKinds, vehicleSpot, VEHICLE_R, panelHead as panelHeadOf, stopHeading, stopRing, stopSaid, stopSign, stopToday, tallMark, tomorrowAt as tomorrowAtOf, untilText as untilTextOf, vehicleLabel, vehicleName, warningSign as warningSignOf, warns, toHtml, withItsTown } from './panel.js';
 import { BOARD_MAX, BOARD_SHARE, BOARD_STOPS, boardBlocks, boardQuery, boardShare, canBeBoard, displayQuery, ledBy, queryOf, readBoard, readDisplay, readStops } from './display.js';
-import { mdiAppleKeyboardShift, mdiArrowCollapse, mdiArrowExpand, mdiArrowRight, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiCityVariantOutline, mdiCrosshairs, mdiFullscreen, mdiFullscreenExit, mdiHeart, mdiHeartOutline, mdiMagnify, mdiMinusCircleOutline, mdiNavigation, mdiPlus } from './vendor/material-design-icons/icons.js';
+import { mdiAppleKeyboardShift, mdiArrowCollapse, mdiArrowExpand, mdiArrowRight, mdiBookmark, mdiBookmarkOutline, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiCityVariantOutline, mdiCrosshairs, mdiFullscreen, mdiFullscreenExit, mdiHeart, mdiHeartOutline, mdiMagnify, mdiMinusCircleOutline, mdiNavigation, mdiPlus } from './vendor/material-design-icons/icons.js';
 import { AttributionControl, MapLibreMap, NavigationControl } from './vendor/maplibre-gl/maplibre-gl.mjs';
 
 // The modes, each with a chip where the timetable has it. Same ids as MODES in
@@ -240,6 +241,10 @@ const NOTE_MS = 6000; // a note on what the visitor just did goes away after thi
 const TOWN_LIMIT = 3;
 const LINE_LIMIT = 3;
 const SEARCH_LIMIT = 8;
+const KEPT_LIMIT = 3; // of what the visitor has kept, connections and routes each, once something is typed
+// The sign of a route in the search, drawn as the band of a list of
+// connections has its ends: a ring, dots, a pin.
+const ROUTE_SIGN = 'M12 0.9a3.7 3.7 0 0 0 0 7.4 3.7 3.7 0 0 0 0-7.4zM12 2.9a1.7 1.7 0 0 1 0 3.4 1.7 1.7 0 0 1 0-3.4zM11 9.6h2v2h-2zM11 12.6h2v2h-2zM12 15.6a3.4 3.4 0 0 0-3.4 3.4C8.6 21.2 12 24 12 24s3.4-2.8 3.4-5a3.4 3.4 0 0 0-3.4-3.4z';
 const SEARCH_ZOOM = 16;
 const LINE_ZOOM = 15;
 const TOWN_ZOOM = 14;
@@ -371,6 +376,34 @@ function keepFavourites() {
   } catch {
     // private mode or blocked storage: they last as long as the page
   }
+}
+
+// The planned connections (#476, saved.js) are kept beside them. The page
+// writes them by itself as well, with what it learns of their delays: so they
+// are read again before each change, for what another tab has kept meanwhile.
+const SAVED_KEY = 'netnou.connections';
+let saved = storedSaved() ?? [];
+
+/** The planned connections as they are stored; null where nothing can be read. */
+function storedSaved() {
+  try {
+    return savedFrom(JSON.parse(localStorage.getItem(SAVED_KEY)));
+  } catch {
+    return null;
+  }
+}
+
+/** Changes the planned connections and stores them: change(those kept) => those to keep. */
+let savedUnwritten = false; // whether the browser would not store them last: what it has is not read again then
+function keepSaved(change) {
+  saved = change((savedUnwritten ? null : storedSaved()) ?? saved);
+  try {
+    localStorage.setItem(SAVED_KEY, JSON.stringify(saved));
+    savedUnwritten = false;
+  } catch {
+    savedUnwritten = true; // private mode, blocked or full storage: they last as long as the page
+  }
+  showSaved();
 }
 
 // The texts come first: the map takes those of its controls when it is created.
@@ -4757,7 +4790,7 @@ function ask(search) {
   const limits = from || state.adding ? { towns: 0, lines: 0, stops: SEARCH_LIMIT } : { towns: TOWN_LIMIT, lines: LINE_LIMIT, stops: SEARCH_LIMIT };
   // (and the favourites, which come first, and are what it lists with nothing typed, with stations near the map below them;
   // and whether the connection is known to be lost: it searches the list it keeps then, without waiting for the network, #367)
-  finder.postMessage({ turn, query: search.field.value, near: from && state.asking.end === 'goal' ? null : near, view, limits, modeNames: modeNames(), favourites, lost: connectionLost(), from });
+  finder.postMessage({ turn, query: search.field.value, near: from && state.asking.end === 'goal' ? null : near, view, limits, modeNames: modeNames(), favourites, lost: connectionLost(), from, above: search === cardSearch && !state.adding && savedShown().length ? 1 : 0 });
 }
 
 /** The list the thread has is not the server's any more: it loads it again with the next question. */
@@ -4794,12 +4827,15 @@ const nameInTown = (name, town, props = {}) =>
  * Shows the towns, the lines and the stops found below a field, or a note
  * in their place; with nothing typed, the favourites and the stations near
  * the map suggested below them (`nearby`, #257), and above them what the
- * question where from has of the visitor's own place (placeRows).
+ * question where from has of the visitor's own place (placeRows). Before all
+ * of these what the visitor has kept (#476): the planned connections, as one
+ * row that opens their list, and the favourite routes (`routes`); of both,
+ * once something is typed, those that go from there or to there (keptFound).
  */
-function listResults(search, towns, lines, stops, note = '', nearby = []) {
+function listResults(search, towns, lines, stops, note = '', nearby = [], routes = []) {
   const { field, results } = search;
   const found = (search.found = []);
-  search.listed = [towns, lines, stops, note, nearby];
+  search.listed = [towns, lines, stops, note, nearby, routes];
   const option = (choose, props, children) => {
     found.push(choose);
     return el('li', { id: `${results.id}-${found.length - 1}`, role: 'option', 'aria-selected': 'false', onclick: choose, ...props }, children);
@@ -4820,6 +4856,14 @@ function listResults(search, towns, lines, stops, note = '', nearby = []) {
   };
   const { own, around } = search === goalSearch && !field.value.trim() ? placeRows(option, stopRow) : { own: [], around: [] };
   if (around.length) stops = stops.filter((stop) => !around.some((other) => sameStop(stop, other)));
+  const context = drawing();
+  const typed = field.value.trim();
+  const kept = keptFound(search, routes);
+  const bookmark = () => el('span', { class: 'sign bookmark' }, [icon(mdiBookmark)]);
+  const savedRows = typed ? kept.planned.map((item) => option(() => { leaveSearch(''); openSavedOne(item.path); }, { class: 'in-town kept' }, [bookmark(), toDom(savedFound(item, context))]))
+    : kept.planned.length ? [option(() => { leaveSearch(''); openSaved(); }, { class: 'in-town kept' }, [bookmark(), toDom(savedLine(kept.planned, context)), el('span', { class: 'more' }, [icon(mdiChevronRight)])])] : [];
+  const routeRows = kept.routes.map((route) => option(() => chooseRoute(route), { class: 'route' }, [el('span', { class: 'sign' }, [icon(ROUTE_SIGN)]), el('span', { class: 'name', text: routeName(route) }), ...heart({ favourite: true })]));
+  if (search === cardSearch) savedInSearch = savedLook(kept.planned, typed);
   // A town has a sign where a stop has its dots, and below its name its
   // district where another town has the name too (#24).
   const townRows = towns.map((town) => option(() => chooseTown(town), { class: `place${town.district ? ' in-town' : ''}` }, [
@@ -4830,7 +4874,6 @@ function listResults(search, towns, lines, stops, note = '', nearby = []) {
   // and as there with its kind where the lines found have the number in two
   // kinds, "Tram 10" and "Bus 10" (lineBadge, #322); a screen reader hears it
   // with its kind wherever the name is a number.
-  const context = drawing();
   const both = twoKinds([], lines.map(({ name, mode }) => ({ line: name, mode })));
   const lineRows = lines.map((line) => option(() => chooseLine(line), { class: 'line' }, [
     toDom(lineBadge(line.name, line.mode, context, both.has(line.name))),
@@ -4840,9 +4883,11 @@ function listResults(search, towns, lines, stops, note = '', nearby = []) {
   const stopRows = stops.map((stop) => stopRow(stop));
   const nearbyRows = nearby.map((stop) => stopRow(stop));
   // (each kind under its heading where more than one kind was found; the stations suggested always under theirs, which says why they are there)
-  const kinds = [around, towns, lines, stops, nearby].filter((list) => list.length).length;
+  // (what is kept stands above them without one, until it is what was typed for)
+  const keptRows = [...savedRows, ...routeRows];
+  const kinds = [around, typed ? keptRows : [], towns, lines, stops, nearby].filter((list) => list.length).length;
   const heading = (list, text, always = false) => ((kinds > 1 || always) && list.length ? [el('li', { class: 'search-heading', role: 'presentation', text })] : []);
-  results.replaceChildren(...own, ...heading(towns, t('search.towns')), ...townRows, ...heading(lines, t('search.lines')), ...lineRows, ...heading(stops, t('search.stops')), ...stopRows, ...heading(nearby, t('search.nearby'), true), ...nearbyRows);
+  results.replaceChildren(...own, ...(typed ? heading(keptRows, t('where.what')) : []), ...keptRows, ...heading(towns, t('search.towns')), ...townRows, ...heading(lines, t('search.lines')), ...lineRows, ...heading(stops, t('search.stops')), ...stopRows, ...heading(nearby, t('search.nearby'), true), ...nearbyRows);
   search.note.textContent = note;
   setActive(search, -1);
   // (where a stop is added to a board, what it is added to is said above, also before anything is typed)
@@ -4855,6 +4900,15 @@ function listResults(search, towns, lines, stops, note = '', nearby = []) {
   const lineBadges = [...results.querySelectorAll('.line .badge')];
   if (lineBadges.length > 1) results.style.setProperty('--line-badge', `${Math.max(...lineBadges.map((node) => node.getBoundingClientRect().width))}px`);
   field.setAttribute('aria-expanded', String(found.length > 0));
+}
+
+/** What a visitor has kept that a field lists: of the planned connections and the favourite routes, that of the card, not where it adds a stop to a board; once something is typed, those it finds, a few of the first. */
+function keptFound(search, routes) {
+  if (search !== cardSearch || !search.turn || state.adding) return { planned: [], routes: [] };
+  const typed = search.field.value.trim();
+  if (!typed) return { planned: savedShown(), routes };
+  const names = ({ from, to }) => [from ? from.name : t('place.mine'), from?.town, to.name, to.town].filter(Boolean);
+  return { planned: foundIn(savedShown(), typed).slice(0, KEPT_LIMIT), routes: routes.filter((route) => namesMatch(typed, names(route))).slice(0, KEPT_LIMIT) };
 }
 
 function runSearch(search = cardSearch) {
@@ -4872,7 +4926,7 @@ function answered(data) {
     nearAsked.delete(data.of);
     return;
   }
-  const { turn: of, failed = false, towns = [], lines, stops, nearby = [] } = data;
+  const { turn: of, failed = false, towns = [], lines, stops, nearby = [], routes = [] } = data;
   // (whatever it was asked: it has the list now, or has not)
   finderHasList = !failed;
   // (typed on meanwhile, or its field shut)
@@ -4880,7 +4934,11 @@ function answered(data) {
   if (!search) return;
   const typed = search.field.value.trim() !== '';
   if (failed) listResults(search, [], [], [], typed ? t('search.failed') : '');
-  else listResults(search, towns, lines, stops, !typed || towns.length || lines.length || stops.length ? '' : search === goalSearch ? t('where.none') : t('search.none'), nearby);
+  else {
+    const kept = keptFound(search, routes);
+    const any = towns.length || lines.length || stops.length || kept.planned.length || kept.routes.length;
+    listResults(search, towns, lines, stops, !typed || any ? '' : search === goalSearch ? t('where.none') : t('search.none'), nearby, routes);
+  }
   if (search === goalSearch) sayFound(!failed && typed ? stops.length : 0);
 }
 
@@ -4974,6 +5032,40 @@ function leaveSearch(text) {
 function chooseLine(line) {
   leaveSearch(line.name);
   selectLine(line);
+}
+
+/** From where to where a favourite route goes, or from wherever the visitor is. */
+const routeName = ({ from, to }) => towards(withItsTown(to, { t }), from ? withItsTown(from, { t }) : t('place.mine'));
+
+/**
+ * The connections of a favourite route (#476), from now; of one from wherever
+ * the visitor is, from there, where that is known at once. Else the stop it
+ * goes to opens, with the question where from over it, which looks for them
+ * (askWhence).
+ */
+async function chooseRoute({ from, to }) {
+  leaveSearch(routeName({ from, to }));
+  if (from) {
+    select('journeys', null, { start: from, goal: to });
+    return;
+  }
+  const { moves, position } = state;
+  if (position && !position.stale) {
+    const found = await Promise.race([startNear(to), new Promise((done) => setTimeout(done, WHENCE_MS))]);
+    if (state.moves !== moves || state.asking || stepBack) return;
+    if (found?.start) {
+      select('journeys', null, { start: found.start, goal: to, mine: found.mine });
+      return;
+    }
+  }
+  select('station', null, { at: to, whence: CAN_LOCATE });
+}
+
+/** The question where from over a stop that has just opened for a route from where the visitor is, looking for them at once. */
+function askWhence(selection) {
+  delete selection.whence;
+  openWhere('start', startOf(selection.data), { by: 'whence', focus: false });
+  askOwn(true);
 }
 
 /**
@@ -5614,6 +5706,7 @@ if (!matchMedia('(pointer: coarse)').matches) {
   $('use-departure').textContent = t('about.useDepartureMouse');
   $('use-modes').textContent = t('about.useModesMouse');
   $('use-favourite').textContent = t('about.useFavouriteMouse');
+  $('use-bookmark').textContent = t('about.useBookmarkMouse');
 }
 
 /** A dialog closes with its button, and with a click beside it. */
@@ -6659,7 +6752,8 @@ function showAddress(path, title, from = null, fromStop = null, more = {}) {
     servedAt = null;
   }
   // (the step held for them is the one they are at)
-  if (path === here()) {
+  // (the list of the connections kept is at that of the map: closed, the map has a step of its own)
+  if (path === here() && !(history.state?.saved && state.areaShown)) {
     stepHeld = false;
     return;
   }
@@ -6680,7 +6774,10 @@ function showAddress(path, title, from = null, fromStop = null, more = {}) {
  */
 async function openAddress(loaded = false) {
   const path = here();
-  if (!path) return true;
+  if (!path) {
+    if (loaded && savedStep() && !state.selection) openSaved(true);
+    return true;
+  }
   // (what the visitor does meanwhile, as opening other details, wins over an answer that comes after it: see "a connection lost")
   const moves = state.moves;
   // (where the connection is known to be lost, what the page holds of the address at once, not after a question that hangs)
@@ -7606,6 +7703,7 @@ addEventListener('popstate', () => {
   // (what the search was to add a stop to is gone)
   if (state.adding) closeSearch();
   if (here()) openAddress();
+  else if (savedStep()) openSaved(true);
   else if (!panel.hidden) closePanel();
 });
 
@@ -7648,9 +7746,11 @@ function showBoardButton() {
   boardButton.replaceChildren(icon(on ? mdiArrowCollapse : mdiArrowExpand));
 }
 
-// The heart before the share button (#245): a stop or a line is made a
-// favourite with it, and is one no longer. A note says where a favourite is
-// to be found, for a moment, as the one of the share button does.
+// The heart before the share button (#245): a stop, a line or the connections
+// of a route (#476) are made a favourite with it, and are one no longer. An
+// open connection, which has its day and its times, has a bookmark there
+// instead: it is a plan, and goes by itself. A note says where either is to be
+// found, for a moment, as the one of the share button does.
 const favouriteButton = $('panel-favourite');
 const favouriteNote = $('panel-favourited');
 
@@ -7659,16 +7759,25 @@ function favouriteStop(stop) {
   return stop.lat !== undefined && isFavourite(favourites, 'stops', stop);
 }
 
-/** What is open as it is kept as a favourite: { kind, item } of a stop or a line, else null. */
+/** What is open as it is kept: { kind, item } of a stop, a line or a route as a favourite, or of one connection ('connections', saved.js), else null. */
 function openFavourite() {
   const selection = state.selection;
   if (!selection?.data) return null;
   if (selection.type === 'station') return { kind: 'stops', item: stopFavourite(selection.data, openStop(selection.data).modes, state.lines) };
   if (selection.type === 'line') return { kind: 'lines', item: lineFavourite(selection.data) };
+  if (selection.type === 'journeys') return { kind: 'routes', item: routeFavourite(selection.data, Boolean(selection.mine)) };
+  if (selection.type === 'connection') {
+    // (not one of another day, which would be gone again at once)
+    const item = savedItem(selection.data);
+    return isSaved(saved, item.path) || keptOn([item], now(), dayOf).length ? { kind: 'connections', item } : null;
+  }
   return null;
 }
 
-/** Shows the heart where a stop or a line is open: filled where it is a favourite. */
+/** Whether what is open is kept (openFavourite). */
+const isKept = ({ kind, item }) => (kind === 'connections' ? isSaved(saved, item.path) : isFavourite(favourites, kind, item));
+
+/** Shows the heart, or the bookmark, where what is open can be kept: filled where it is. */
 function showFavourite() {
   const open = shareButton.hidden ? null : openFavourite();
   favouriteButton.hidden = !open;
@@ -7677,28 +7786,44 @@ function showFavourite() {
     favouriteNote.hidden = true;
     return;
   }
-  const yes = isFavourite(favourites, open.kind, open.item);
-  const label = yes ? t('panel.unfavourite') : t('panel.favourite');
+  const yes = isKept(open);
+  // (what it says of the details that were open before, as one goes back from a connection to its list)
+  if (!yes) favouriteNote.hidden = true;
+  const saves = open.kind === 'connections';
+  const label = saves ? (yes ? t('saved.remove') : t('saved.save')) : yes ? t('panel.unfavourite') : t('panel.favourite');
   favouriteButton.title = label;
   favouriteButton.setAttribute('aria-label', label);
   favouriteButton.classList.toggle('on', yes);
-  favouriteButton.replaceChildren(icon(yes ? mdiHeart : mdiHeartOutline));
+  favouriteButton.classList.toggle('saves', saves);
+  favouriteButton.replaceChildren(icon(saves ? (yes ? mdiBookmark : mdiBookmarkOutline) : yes ? mdiHeart : mdiHeartOutline));
 }
 
 favouriteButton.addEventListener('click', () => {
   const open = state.selection?.left ? null : openFavourite();
   if (!open) return;
-  const yes = !isFavourite(favourites, open.kind, open.item);
-  favourites = withFavourite(favourites, open.kind, open.item, yes);
-  // (the lines it kept, still to come where the page shows the answer it was sent with: not chosen once it is no favourite)
-  delete state.selection?.linesWanted;
-  keepFavourites();
+  const yes = !isKept(open);
+  if (open.kind === 'connections') keepSaved((kept) => withSaved(kept, open.item, yes));
+  else {
+    favourites = withFavourite(favourites, open.kind, open.item, yes);
+    // (the lines it kept, still to come where the page shows the answer it was sent with: not chosen once it is no favourite)
+    delete state.selection?.linesWanted;
+    keepFavourites();
+  }
   showFavourite();
   // (one note at a time under the buttons; none where the heart goes empty, which says it)
   copiedNote.hidden = true;
+  favouriteNote.textContent = open.kind === 'connections' ? t('saved.saved') : t('panel.favourited');
   favouriteNote.hidden = !yes;
   clearTimeout(copiedTimer);
   if (yes) copiedTimer = setTimeout(() => { favouriteNote.hidden = true; }, 2000);
+});
+
+// (another tab of the page has kept one, or has one no longer)
+window.addEventListener('storage', ({ key }) => {
+  if (key !== SAVED_KEY && key !== null) return;
+  saved = storedSaved() ?? saved;
+  showFavourite();
+  showSaved();
 });
 
 shareButton.addEventListener('click', async () => {
@@ -7773,6 +7898,11 @@ function select(type, id, more = {}) {
   shareable(false);
   panel.hidden = false;
   markLost();
+  // (the connections kept are in the page: see "connections kept")
+  if (type === 'saved') {
+    beginSaved(state.selection);
+    return;
+  }
   // (the page of an address, with their first answer in it, #333: shown as it came, the map on them once it is there, and
   // asked for anew at once; a connection as its list has it, #430, whose map waits for its rides, see fitConnection)
   if (more.answer) {
@@ -7866,6 +7996,10 @@ async function loadSelection(first = false) {
   const selection = state.selection;
   if (!selection) return;
   passWhen(selection);
+  if (selection.type === 'saved') {
+    renewSaved();
+    return;
+  }
   // (until a first answer has come, every try is the first: what failed to load opens as it would have, see "a connection lost")
   first ||= !selection.loaded;
   clearTimeout(panelTimer);
@@ -7894,7 +8028,9 @@ async function loadSelection(first = false) {
     selection.unanswered = false;
     detailTries = 0;
     if (connectionLost()) poll();
-    if (data) {
+    // (a connection's trips are those of another one by now, as a new timetable gives their ids anew: never shown as the one that is open)
+    const another = selection.type === 'connection' && data && selection.data && data.path !== selection.data.path;
+    if (data && !another) {
       // (asked with a favourite's lines that are not wanted any more, as its heart was taken away meanwhile: asked again with
       // those chosen, rather than shown as theirs)
       if (wanted && selection.linesWanted !== wanted) {
@@ -7908,7 +8044,7 @@ async function loadSelection(first = false) {
         if (choiceDialog.open) renderChoice();
       }
       if (takeAnswer(selection, data, first)) return;
-    } else if (selection.type === 'connection' && selection.data && res.status === 404) {
+    } else if (another || (selection.type === 'connection' && selection.data && res.status === 404)) {
       // (its trips are in the timetable no more, as after a new one: its address, which finds it by its lines and times, asked
       // again, and not answered with what the page holds of it)
       visited.delete(selection.path);
@@ -8029,6 +8165,8 @@ function takeAnswer(selection, data, first, sentAt = null) {
     data.linesDay = data.today ? { date: data.today.date, last: data.today.last } : null;
   }
   selection.data = data;
+  // (one that is kept, as it is now)
+  if (sentAt === null && selection.type === 'connection' && isSaved(saved, data.path)) keepSaved((kept) => refreshed(kept, data.path, savedItem(data)));
   delete selection.fromNow;
   // (the start of a list from an arrival, which moves only earlier: asked for with it from now on, #428)
   if (selection.arrival && data.arrival?.start) selection.arrival.since = data.arrival.start;
@@ -8100,6 +8238,7 @@ function takeAnswer(selection, data, first, sentAt = null) {
   showSelection(first);
   draw();
   remember(selection);
+  if (selection.whence) askWhence(selection);
   return false;
 }
 
@@ -8334,12 +8473,13 @@ function openStopOfConnection(row) {
  */
 function connectionsFromNow() {
   const { start, goal, mine, from } = state.selection;
-  if (from) {
+  // (from the list it was opened from, which is there again; the connections kept are no such list, and stay the way back)
+  if (from && !fromSaved()) {
     history.back();
     return;
   }
   stepHeld = true;
-  select('journeys', null, { start, goal, mine });
+  select('journeys', null, { start, goal, mine, from });
 }
 
 /** The walk to the destination, where one gets there on foot as well, on the map, which the card and the sheet make room for. */
@@ -8416,6 +8556,7 @@ function showSelection(first = false) {
   if (heldShown(state.selection) && type === 'trip') shown = { ...shown, now: now() };
   if (heldShown(state.selection) && type === 'line') shown = { ...shown, counted: false };
   if (type === 'trip') renderTrip(shown, first);
+  else if (type === 'saved') renderSaved(first);
   else if (type === 'journeys') renderJourneys(shown, first);
   else if (type === 'connection') renderConnection(shown, first);
   // (a line the page was sent with is put on the map once the map is there: placeSent)
@@ -8513,7 +8654,7 @@ function openedBy(selection) {
   // (from the stop they were opened from by the button for which of the two it is)
   if (selection.type === 'journeys') return () => panelBody.querySelector(`[data-focus="${sameStop(selection.goal, state.selection.data) ? 'whence' : 'where'}"]`);
   // (an open connection by its row in the list; what it opened by that row of it, where a stop may be on two)
-  if (selection.type === 'connection' && selection.data) return () => [...panelBody.querySelectorAll('[data-journey]')].find((node) => node.dataset.journey === connectionKey(selection.data.connection));
+  if (selection.type === 'connection' && selection.data) return () => [...panelBody.querySelectorAll('[data-journey]')].find((node) => node.dataset.journey === connectionKey(selection.data.connection)) ?? panelBody.querySelector(`[data-saved="${CSS.escape(selection.path ?? '')}"]`);
   if (selection.row !== undefined || selection.ride !== undefined) return () => panelBody.querySelector(`[data-focus="${selection.row ?? `ride ${selection.ride}`}"]`);
   const id = selection.type === 'trip' ? selection.id : selection.id ?? selection.data?.id;
   if (id === null || id === undefined) return null;
@@ -8579,6 +8720,8 @@ panel.addEventListener('click', (event) => {
   else if (event.target.closest('[data-focus="walk"]')) showWalk();
   else if (event.target.closest('[data-ride]')) openRide(Number(event.target.closest('[data-ride]').dataset.ride));
   else if (event.target.closest('.connection [data-call]')) openStopOfConnection(event.target.closest('[data-call]'));
+  else if (event.target.closest('[data-unsave]')) takeBackSaved(event.target.closest('[data-unsave]').dataset.unsave);
+  else if (event.target.closest('[data-saved]')) openSavedOne(event.target.closest('[data-saved]').dataset.saved);
   else if (event.target.closest('[data-journey]')) openConnection(event.target.closest('[data-journey]').dataset.journey);
   else if (event.target.closest('.later')) loadLaterConnections(event.detail === 0);
   else if (event.target.closest('.earlier')) loadEarlierConnections(event.detail === 0);
@@ -8647,6 +8790,175 @@ function showDay(days) {
 
 const platformText = (platform) => (platform ? t('stop.platform', { platform }) : '');
 
+// Connections kept (#476)
+//
+// The connections a visitor keeps with the bookmark of an open one (saved.js)
+// are one row at the top of the search (listResults), which opens their list;
+// and the next of them is on the header card, from three hours before it
+// leaves until it has arrived. The list is no answer of the server's, but in
+// the page, and has no address that could be shared: it is at that of the
+// map, and its step in the history says what it is, so that Back and a reload
+// open it again. What the page knows of them is asked anew: of the one on the
+// card each minute, as an open connection is; with the list open of all that
+// leave within those hours, and of the others once.
+
+/** Those the page shows: not one whose day is over, which goes from the browser as well (renewSaved); none before it knows what time it is where the area is, nor on a display, where nobody plans. */
+const savedShown = () => (state.display || FIXED || !state.areaShown ? [] : keptOn(saved, now(), dayOf));
+
+/** Whether the page is at the step of their list (beginSaved), and there are any; a step whose list is empty by now is one of the map. */
+function savedStep() {
+  if (!state.areaShown || here() || !history.state?.saved || state.board !== null) return false;
+  if (savedShown().length) return true;
+  history.replaceState(null, '', new URL(boardQuery(location.search, null), document.baseURI));
+  return false;
+}
+
+/** Whether the open details were opened from their list, whose name is that of their way back. */
+const fromSaved = () => state.selection?.from === t('saved.title');
+
+/** Opens their list. @param addressed at the step of the history it has already */
+const openSaved = (addressed = false) => select('saved', null, { addressed });
+
+function beginSaved(selection) {
+  Object.assign(selection, { data: { saved: true }, loaded: true, opening: false, path: '', asked: new Set(), back: null });
+  if (!selection.addressed) {
+    history[stepHeld ? 'replaceState' : 'pushState']({ saved: true }, '', new URL(boardQuery(location.search, null), document.baseURI));
+    stepHeld = false;
+  }
+  servedAt = null;
+  document.title = withPlainMarks(`${t('saved.title')} – ${siteName}`);
+  holdLast('');
+  showSelection(true);
+  draw();
+  renewSaved();
+}
+
+function renderSaved(first) {
+  const { scrollTop } = panelBody;
+  const lists = savedLists(savedShown(), drawing());
+  state.selection.drawn = lists.map(toHtml).join('');
+  fillPanel([toDom(panelHeadOf(t('saved.title')))], ...lists.map((node) => toDom(node)));
+  panelBody.scrollTop = first ? 0 : scrollTop;
+}
+
+/** What the search shows of them, to tell whether that has changed. */
+const savedLook = (planned, typed) => (!planned.length ? '' : typed ? planned.map((item) => toHtml(savedFound(item, drawing()))).join('') : toHtml(savedLine(planned, drawing())));
+let savedInSearch = ''; // as the search shows them now
+
+/**
+ * Brings what the page shows of them in line with what it knows and with the
+ * clock: the next one on the card, their list where it is open, and the row
+ * of the search. Each only where it says something else than before: a finger
+ * may be on it.
+ */
+function showSaved() {
+  const { selection } = state;
+  const shown = savedShown();
+  const next = $('saved-next');
+  const item = onCard(shown, now());
+  const node = item && savedNext(item, drawing());
+  const html = node ? toHtml(node) : '';
+  if (html !== next.dataset.drawn) {
+    const focused = next.contains(document.activeElement);
+    next.dataset.drawn = html;
+    next.hidden = !node;
+    next.replaceChildren(...(node ? [toDom(node)] : []));
+    if (focused) next.firstChild?.focus({ preventScroll: true });
+  }
+  if (selection?.type === 'saved' && !selection.left) {
+    // (the last one taken back, or the day of all of them over)
+    if (!shown.length) closePanel();
+    else if (savedLists(shown, drawing()).map(toHtml).join('') !== selection.drawn) showSelection();
+  }
+  if (searchBox.classList.contains('open') && cardSearch.listed && savedLook(keptFound(cardSearch, []).planned, searchField.value.trim()) !== savedInSearch) {
+    const { active } = cardSearch;
+    listResults(cardSearch, ...cardSearch.listed);
+    setActive(cardSearch, active);
+  }
+}
+
+/** Takes back one that cannot be opened, as the timetable does not have it, in its row of the list. */
+function takeBackSaved(path) {
+  const focused = panelBody.contains(document.activeElement);
+  keepSaved((kept) => withSaved(kept, { path }, false));
+  if (focused && !panel.hidden && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true });
+}
+
+/**
+ * Opens one of them, as it was last known, and asks for it as it is now; one
+ * the timetable does not have any more as the connections around its time, or
+ * from now on where that is past.
+ */
+function openSavedOne(path) {
+  const item = saved.find((one) => one.path === path);
+  const { selection } = state;
+  // (open already, as from the card beside it)
+  if (!item || (selection?.type === 'connection' && selection.path === path && !selection.left)) return;
+  const from = selection?.type === 'saved' ? sheetName() : null;
+  const { from: start, to: goal, connection, trouble, troubleAt, now: at, realtimeAt } = item;
+  if (item.gone) {
+    const leaves = connectionLeaves(connection);
+    select('journeys', null, { start, goal, when: leaves > now() ? { kind: 'leave', at: leaves } : null, from });
+    return;
+  }
+  const known = trouble ? { trouble: { what: trouble, stop: troubleAt } } : {};
+  select('connection', ridesAsked(connection), { start, goal, fit: true, from, answer: { now: at, realtimeAt, from: start, to: goal, path, connection, ...known } });
+}
+
+$('saved-next').addEventListener('click', (event) => {
+  const next = event.target.closest('[data-saved]');
+  if (next) openSavedOne(next.dataset.saved);
+});
+
+const savedAsked = new Map(); // when each was asked for last, by its address, in ms
+let askingSaved = false;
+
+/** The next of them to be asked anew (see above), or null: each a minute after it was last, the one that is open not beside itself, nor one that has arrived. */
+function savedDue() {
+  const { selection } = state;
+  const at = now();
+  const shown = savedShown().filter((item) => stateOf(item, at) !== 'over');
+  const ones = selection?.type === 'saved' ? shown.filter((item) => connectionLeaves(item.connection) - at <= SOON_S || !selection.asked.has(item.path)) : [onCard(shown, at)].filter(Boolean);
+  return ones.find(({ path }) => Date.now() - (savedAsked.get(path) ?? -Infinity) >= JOURNEYS_REFRESH_MS && !(selection?.type === 'connection' && selection.path === path)) ?? null;
+}
+
+/** Asks for those of them that are due, one after the other; and has those go whose day is over. */
+async function renewSaved() {
+  if (askingSaved || document.hidden || connectionLost() || !state.areaShown || state.display || FIXED) return;
+  // (by the clock of the server: that of the phone may be a day off)
+  if (state.online && keptOn(saved, now(), dayOf).length < saved.length) keepSaved((kept) => keptOn(kept, now(), dayOf));
+  const answerOf = async (url) => {
+    const res = await askServer(url);
+    return { status: res.status, data: res.ok ? await res.json() : null };
+  };
+  const ask = {
+    connection: (id, start, goal) => answerOf(selectionUrl({ type: 'connection', id, start, goal })),
+    address: (path) => answerOf(`api/address?path=${encodeURIComponent(path)}`),
+  };
+  askingSaved = true;
+  try {
+    for (let item = savedDue(); item; item = savedDue()) {
+      const { path } = item;
+      savedAsked.set(path, Date.now());
+      try {
+        const known = await askedAnew(item, ask);
+        if (known) {
+          state.selection?.asked?.add(path);
+          savedAsked.set(known.path, Date.now());
+          keepSaved((kept) => refreshed(kept, path, known));
+        }
+      } catch (err) {
+        // (without a connection: with the map's next answer again)
+        savedAsked.delete(path);
+        console.warn('kept connection not asked for:', err);
+        return;
+      }
+    }
+  } finally {
+    askingSaved = false;
+  }
+}
+
 // The way back. There always is one: the device's Back, through the steps
 // showAddress makes. What is opened from other details shows it above its
 // name, "‹ Nürnberg Plärrer", named after those details, and takes the same
@@ -8665,6 +8977,7 @@ function sheetName() {
   // (also while they load, where another end can be asked for already)
   if (type === 'journeys') return t('journeys.to', { stop: (data?.to ?? goal).name });
   if (!data) return null;
+  if (type === 'saved') return t('saved.title');
   const said = (name, mode) => { const words = lineSaid(name, mode); return `${words.charAt(0).toUpperCase()}${words.slice(1)}`; };
   if (type === 'connection') return connectionTimes(fromHere(state.selection));
   if (type === 'trip') return towards(data.to, said(data.line, data.mode));
@@ -8692,7 +9005,7 @@ function showWayBack() {
   const head = panelHead.querySelector('.panel-head');
   if (!from || !head || state.board !== null || state.display) return;
   // (from details that did not load, whose address the page never went to: back to those they were opened from)
-  head.prepend(el('button', { type: 'button', class: 'panel-back', 'aria-label': state.selection.type === 'connection' ? t('connection.back', { stop: state.selection.goal.name }) : t('panel.back', { name: from }), data: { focus: 'back' }, onclick: (event) => {
+  head.prepend(el('button', { type: 'button', class: 'panel-back', 'aria-label': state.selection.type === 'connection' && !fromSaved() ? t('connection.back', { stop: state.selection.goal.name }) : t('panel.back', { name: from }), data: { focus: 'back' }, onclick: (event) => {
     if (state.selection?.left) return;
     // (by the keyboard, Escape too: on what the details left were opened by, once those they go back to are there; fillPanel)
     if (event.detail === 0 && (panel.contains(document.activeElement) || document.activeElement === document.body)) focusBack = openedBy(state.selection);
@@ -9241,6 +9554,11 @@ function backFromFailed() {
     openAddress();
     return;
   }
+  // (the list of the connections kept is at the step the page is still at)
+  if (back.selection.type === 'saved') {
+    openSaved(true);
+    return;
+  }
   restore(back);
 }
 
@@ -9309,6 +9627,10 @@ async function startHeld() {
   const atMap = !here();
   // (a screen on a wall, at the map, is set up to show the map)
   if (atMap && OPENED_AS_DISPLAY) return;
+  if (atMap && savedStep() && !state.selection) {
+    openSaved(true);
+    return;
+  }
   const path = atMap ? await heldLast() : here();
   // (what was opened meanwhile, by a tap or by the map's first answer, stands)
   const passed = () => Boolean(state.selection) || state.addressOpened || here() !== (atMap ? '' : path);
@@ -10101,7 +10423,7 @@ let goneDrawn = 0; // when tickTimes() last drew the details anew for a departur
 
 /** The minutes in the lists of departures and the clock of a board, as time goes on. */
 function tickTimes() {
-  if (panel.hidden) return;
+  if (panel.hidden || state.selection?.type === 'saved') return;
   // (long without an answer: its delays grey, which the note says, and a screen reader hears once: showSelection; and the
   // note anew where the last delay it speaks of has gone, as when a line's vehicles leave its stops; see "a connection
   // lost")
@@ -10201,7 +10523,7 @@ function otherLinesHeld() {
 function journeysContext() {
   const { askedWith, busy, loadingLater, laterBusy, loadingEarlier, earlierBusy, ran, when, over, asking } = state.selection ?? {};
   const waiting = askedWith !== undefined && askedWith !== askedWithNow();
-  return { ...drawing(), change: state.change, walk: state.walk, settingsOpen: !settings.hidden, alone: !state.selection?.from, waiting, busy: busy ? (busy <= BUSY_MS.length || asksOn() ? 'again' : 'last') : null, loadingLater, laterBusy, loadingEarlier, earlierBusy, ran, when, over, asking: Boolean(asking) };
+  return { ...drawing(), saved: state.display ? null : (path) => isSaved(saved, path), change: state.change, walk: state.walk, settingsOpen: !settings.hidden, alone: !state.selection?.from, waiting, busy: busy ? (busy <= BUSY_MS.length || asksOn() ? 'again' : 'last') : null, loadingLater, laterBusy, loadingEarlier, earlierBusy, ran, when, over, asking: Boolean(asking) };
 }
 
 /** The connections from a stop to another (#430), as panel.js draws them; as they come, a screen reader hears the first of them, or that there are none. */
@@ -10294,7 +10616,7 @@ function renderConnection(shown, first) {
   if (shown.vehicles) state.selection.along = shown.vehicles;
   const over = connectionOver(shown.connection, now());
   state.selection.ran ??= over;
-  const context = { ...drawing(), change: state.change, ran: state.selection.ran && over, alone: !state.selection.from };
+  const context = { ...drawing(), change: state.change, ran: state.selection.ran && over, alone: !state.selection.from || fromSaved() };
   fillPanel([toDom(connectionHead(shown, context, notesList([])))], toDom(connectionTimeline(shown, context)));
   if (first && !over && panelBody.querySelector('.row.stop.past')) showRows(panelBody.querySelector('.row.stop:not(.past)'));
   else panelBody.scrollTop = scrollTop;
@@ -12938,6 +13260,7 @@ async function poll() {
       const back = !state.online && !state.addressPending && (selection?.failing || !selection?.loaded);
       const due = delaysDue(selection) && !selection.left;
       if (selection && !selection.asking && (back || due)) setTimeout(loadSelection);
+      setTimeout(renewSaved);
       state.online = true;
       state.polled = true;
       // (a part of the map's setup that failed after the area came, as a style still on its way then at a start without a
@@ -12964,7 +13287,9 @@ async function poll() {
     // Not only a failed request ends up here but any error in the code above.
     console.warn('poll failed:', err);
     // (open details say it at once, as the card does, not after a question of their own that may hang: see "a connection lost")
-    if (state.online && state.selection?.loaded && !panel.hidden && !state.selection.failing && !state.selection.left) disconnected(state.selection);
+    // (not the list of the connections kept, which is no answer: the card says it)
+    const answered = state.selection && state.selection.type !== 'saved' ? state.selection : null;
+    if (state.online && answered?.loaded && !panel.hidden && !answered.failing && !answered.left) disconnected(answered);
     const went = !state.lost;
     state.lost = true;
     state.online = false;
@@ -12973,7 +13298,7 @@ async function poll() {
     $('status-text').textContent = t('status.noConnection');
     // (the card says it, and the map goes on with what it has, not covered by a banner that says it too, #382; a screen
     // reader hears it once as it goes, politely: not where open details say it themselves, nor again when they close)
-    if (went && (panel.hidden || !state.selection)) $('status-said').textContent = t('status.noConnection');
+    if (went && (panel.hidden || !answered)) $('status-said').textContent = t('status.noConnection');
     // (what the server said as it loaded its timetable is not known to hold any more: the card says what does)
     if (state.bannerOfServer) showBanner(null);
     // (no area yet: the map at the area as held meanwhile, #366)
@@ -13232,6 +13557,7 @@ function init() {
   nextFrame();
   setInterval(updateStatus, 1000);
   setInterval(tickTimes, 1000);
+  setInterval(showSaved, 1000);
   showDisplay();
   if (FIXED) startFixed();
   poll();

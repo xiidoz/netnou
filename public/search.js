@@ -671,17 +671,18 @@ function find(index, forms, level, near, limit) {
 }
 
 /**
- * The stops and the lines of the list that are the visitor's favourites
- * (favourites.js): for each one kept, the stop of its name nearest its
- * place, and the line of its name, mode and operator nearest its place, as
+ * The stops, the lines and the routes of the list that are the visitor's
+ * favourites (favourites.js): for each one kept, the stop of its name nearest
+ * its place, and the line of its name, mode and operator nearest its place, as
  * api/address finds them. One that is no longer in the timetable is not found.
- * @param favourites { stops, lines } as favouritesFrom gives them
- * @returns { stops, lines }: their numbers in the list, in the order they were marked
+ * @param favourites { stops, lines, routes } as favouritesFrom gives them
+ * @returns { stops, lines, routes }: their numbers in the list, in the order they were marked; of a route those of its two stops,
+ *   { from, to }, `from` null where it is from where the visitor is
  */
-export function favouritesIn(index, { stops = [], lines = [] } = {}) {
-  const found = { stops: [], lines: [] };
+export function favouritesIn(index, { stops = [], lines = [], routes = [] } = {}) {
+  const found = { stops: [], lines: [], routes: [] };
   const reach = STOP_REACH_M / 111_320; // (in degrees of latitude: most stops are not looked at closer)
-  for (const kept of stops) {
+  const stopIn = (kept) => {
     let best = -1;
     let nearest = STOP_REACH_M;
     for (let i = 0; i < index.count; i++) {
@@ -691,7 +692,15 @@ export function favouritesIn(index, { stops = [], lines = [] } = {}) {
       best = i;
       nearest = apart;
     }
+    return best;
+  };
+  for (const kept of stops) {
+    const best = stopIn(kept);
     if (best >= 0 && !found.stops.includes(best)) found.stops.push(best);
+  }
+  for (const kept of routes) {
+    const [from, to] = [kept.from && stopIn(kept.from), stopIn(kept.to)];
+    if (from !== -1 && to >= 0) found.routes.push({ from, to });
   }
   const all = index.lines;
   for (const kept of lines) {

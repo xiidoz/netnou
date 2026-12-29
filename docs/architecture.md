@@ -140,7 +140,8 @@ Page (`public/`):
 | `clock.js` | the clock a time of day is chosen on where the screen is touched (#470): its dial with one ring or two, what a finger on it picks, and the time as it is typed |
 | `leave.js` | what time a list of connections is for (#470): when they are to leave, by when to be there, or the night whose last ones they are, as the address has it, the days to choose from and their calendar, and when a time is over (`readWhen`, `whenOf`, `leaveDays`, `leaveWeeks`, `isOver`) |
 | `choice.js` | the lines and directions of a stop chosen to be shown (#164): their keys, as the address and `/api/departures` take them, and what a tap does; for the page and the server |
-| `favourites.js` | the stops and lines a visitor marks with the heart (#245): what is kept of them in the browser, and when a stop or a line of another timetable is the one kept |
+| `favourites.js` | the stops, the lines and the routes a visitor marks with the heart (#245, #476): what is kept of them in the browser, and when a stop or a line of another timetable is the one kept |
+| `saved.js` | the connections a visitor keeps with the bookmark (#476): what is kept of them in the browser and for how long, how one stands, what the server says of it now, and how they are drawn in their list, in the search and on the header card |
 | `panel.js` | what the details of a stop and of a line list, as a tree of elements: the page makes it into its own, the server writes it into the page of an address as it is at that moment (#254); for the page and the server |
 | `search.js` | finding stops, lines and towns by name: matching and order, the favourites first, without the page around it |
 | `footpaths.js` | the shortest ways on foot in a network of footpaths (`FootNetwork`), for the server and the page, and for the page the walks from where its visitor is (`WalksFrom`); loaded with the first connections from there |
@@ -1457,6 +1458,33 @@ otherwise a server would load a file written by older code:
   has no stations to take them from when zoomed out. An open favourite has
   its ring in the shape of the heart, at the same distance all round, cut
   once on a canvas of its own. A screen on a wall shows none.
+  A list of connections has the heart too: its route
+  ([#476](https://github.com/xiidoz/netnou/issues/476)) is kept by the names
+  and the places of its two stops, or, where it starts at the visitor's own
+  place, by its destination alone, and starts from wherever they are when it
+  is opened. The routes come before the lines, without a heading; opened,
+  each is the connections from now.
+- **Kept connections**
+  ([#476](https://github.com/xiidoz/netnou/issues/476)). The bookmark at the
+  top of an open connection keeps it in the browser (`netnou.connections`),
+  under its address, with all that its list drew of it: it can be drawn
+  without the server. It stays until the end of the day it leaves on, or
+  until it has arrived. They are one row at the top of the search, which
+  names the next of them; the row opens their list, by day. From three hours
+  before it leaves until it arrives the next one is on the header card, below
+  the search. The list has no address, since nobody else could open it: it is
+  a step of the history at the address of the map, whose state says what it
+  is, so that Back and a reload open it again. One that has left says so in
+  the list and still opens until it has arrived; after that it opens the
+  connections from now on.
+  What is known of them is asked anew by their rides, as an open connection
+  is, one after the other: of the one on the card each minute, with the list
+  open of all that leave within those three hours each minute and of the
+  others once. Where a new timetable has given the trips other ids, or
+  their ids to other trips, the address finds the connection by its lines and
+  times; where it is not in the
+  timetable any more, the row says so, and opens the connections around its
+  time. A screen on a wall shows none.
 - **Stations near the map**
   ([#257](https://github.com/xiidoz/netnou/issues/257)). Below the
   favourites, with nothing typed, the search suggests stations a rider is

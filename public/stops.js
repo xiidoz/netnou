@@ -231,7 +231,7 @@ export function withoutStyleStops(style) {
 export const fold = (text) => text.toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/\p{M}/gu, '');
 
 /** The words of a text, folded: "Halle(Saale)Hbf" has "halle", "saale" and "hbf". */
-const foldedWords = (text) => fold(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+export const foldedWords = (text) => fold(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
 /**
  * The town of a stop to show beside its name, if the name does not say it:
