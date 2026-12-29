@@ -7708,9 +7708,8 @@ addEventListener('popstate', () => {
 });
 
 // The share button: on a phone, the phone's own sheet shares the address, of
-// a connection in a message that says when and where it leaves and arrives
-// (connectionMessage, #477); on a computer the address is copied, and a note
-// says so for a moment.
+// a connection in a message that has all of its rides (connectionMessage,
+// #477); on a computer the address is copied, and a note says so for a moment.
 const shareButton = $('panel-share');
 const copiedNote = $('panel-copied');
 let copiedTimer = null;

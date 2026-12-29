@@ -988,10 +988,12 @@ otherwise a server would load a file written by older code:
   button beside the close button of the details passes the address on: on a
   phone with the phone's own sheet, on a computer copied, which a note says
   for two seconds. Of an open connection a phone passes on a message with the
-  link in it (`connectionMessage`, #477): when and where the first ride
-  leaves and the last one arrives, with the delays known by then, the lines,
-  and what is wrong if anything is. As one text, as many a messenger takes
-  the link alone where it is given beside a text. The title of a connection
+  link in it (`connectionMessage`, #477): the title of the connection as its
+  headline, with how long it takes and how often one changes, then each ride
+  with when and where one gets on and off, its line and direction, the walks
+  between them, the delays known by then, and what is wrong, so that it can be
+  read without a network. As one text, as many a messenger takes the link alone
+  where it is given beside a text. The title of a connection
   has its date, and a preview of its link its lines, how long it takes and
   how often one changes (`connectionWords`); that of a list for a chosen time
   that time. Installed as an app, the page has no address bar of its

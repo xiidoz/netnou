@@ -1552,37 +1552,85 @@ export function connectionDescription({ connection }, context) {
 }
 
 /**
- * What a phone shares of an open connection (#477), so that someone who gets
- * it knows what it is about without opening the link: where and when the
- * first ride leaves and the last one arrives, as planned with the delay known
- * by now, the lines, what is wrong with it if anything is, and the link. As
- * one text: many an app takes the link alone where it is given beside it.
+ * What a phone shares of an open connection (#477): all of it as text, to be
+ * read without the link, as by someone in a train without a signal. Its
+ * headline is the title of the page (connectionTitle), with how long it takes,
+ * how often one changes and what is wrong, as in the head of the page. Then
+ * for each ride when and where one gets on, its line and where that goes, and
+ * when and where one gets off, as planned with the delay known by now; the
+ * walks between them, and what is wrong where it is wrong. The link is its
+ * last line, in the one text: many an app takes the link alone where it is
+ * given beside it.
  *
- *     Abfahrt Mi., 30. Dez., 11:05 Rothenburg ob der Tauber
- *     Ankunft 12:25 +8 Nürnberg Plärrer
- *     RB82, RE80, IC 61, U3
+ *     Mi., 30. Dez., 13:47 – 14:27 von Nürnberg Plärrer nach Erlangen
+ *     40 min · 1 Umstieg
+ *
+ *     Abfahrt 13:47 Plärrer, Nürnberg
+ *     Bus 10 nach Dutzendteich
+ *     Ankunft 13:49 Steinbühl Bahnhof, Nürnberg
+ *
+ *     1 min zu Fuß
+ *     Abfahrt 13:55 +8 Steinbühl, Nürnberg, Gl. 1
+ *     S1 nach Bamberg
+ *     Ankunft 14:19 +8 Erlangen
+ *
  *     https://…/c/…
  *
- * A walk before or after is not in it, as the time beside a stop is when a
- * vehicle leaves there or gets there.
- * @param data as api/connection answers
+ * Where one sets out or gets to on foot the time stands alone, as "Abfahrt"
+ * and "Ankunft" are those of a vehicle.
+ * @param data as api/connection answers, as the link has it, without the walk from where the visitor is (fromPlace); without its `rides`, as the page has it from the list, without the towns of the stops
  */
 export function connectionMessage(data, url, context) {
   const { t, time, day, dayDate, lang } = context;
-  const rides = data.connection.legs.filter((leg) => leg.kind === 'ride');
-  const [first, last] = [rides[0], rides.at(-1)];
-  const at = (planned, delay, withDay) => {
+  const { connection, connection: { legs }, rides } = data;
+  const comma = commaOf(lang);
+  const wrong = troubles(data);
+  const [leaves, arrives] = [connectionLeaves(connection), connectionArrives(connection)];
+  // (the day is in the headline, and beside a time where another one begins)
+  let dayBefore = day(leaves);
+  const at = (planned, delay = null) => {
+    const newDay = day(planned) !== dayBefore;
+    dayBefore = day(planned);
     const late = Math.round((delay ?? 0) / 60) !== 0;
-    return [withDay ? dayDate(planned) : null, late ? timeRange(time(planned), delayText(delay), lang, '', ' ') : time(planned)].filter(Boolean).join(commaOf(lang));
+    return [newDay ? dayDate(planned) : null, late ? timeRange(time(planned), delayText(delay), lang, '', ' ') : time(planned)].filter(Boolean).join(comma);
   };
   // (the towns are with the stops of the rides, which come after the connection itself)
-  const stop = ({ name }, of) => withItsTown({ name, town: of?.town ?? null }, { t });
-  return [
-    t('share.leaves', { when: at(first.from.dep, first.from.depDelay, true), stop: stop(first.from, data.rides?.[0]?.stops[0]) }),
-    t('share.arrives', { when: at(last.until.arr, last.until.arrDelay, day(last.until.arr) !== day(first.from.dep)), stop: stop(last.until, data.rides?.at(-1)?.stops.at(-1)) }),
-    connectionLines(data.connection, context),
-    troubleSaid(firstTrouble(data), context),
-  ].filter(Boolean).map(withPlainMarks).concat(url).join('\n');
+  const stop = ({ name }, called) => withItsTown({ name, town: called?.town ?? null }, { t });
+  const onFoot = (when, place) => `${at(when)} ${withItsTown(place, { t })}`;
+  const skipped = (is, { name }) => (is ? troubleSaid({ what: 'skipped', stop: name }, context) : null);
+
+  // (a change that is missed leaves the two times apart from each other: no word of how long it takes, as in connectionHead)
+  const lasting = [...wrong.values()].some(({ missed }) => missed) ? null : lasts(leaves, arrives, context).shown;
+  const inShort = [lasting, t('journeys.changes', { count: connection.changes }), troubleSaid(firstTrouble(data), context)].filter(Boolean);
+  const headline = [connectionTitle(data, context), isolatedEach(inShort, lang).join(' · ')];
+
+  // one block for each ride, with the walk that leads to it
+  const blocks = [];
+  let number = 0;
+  legs.forEach((leg, k) => {
+    const goesOn = leg.rideOn && k > 0;
+    if (!goesOn && (leg.kind === 'walk' ? legs[k + 1] : legs[k - 1]?.kind !== 'walk')) blocks.push([]);
+    const block = blocks.at(-1);
+    if (leg.kind === 'walk') {
+      if (!k) block.push(onFoot(leaves, data.from));
+      block.push(t('walk.minutes', { count: leg.minutes }));
+      if (!legs[k + 1]) block.push(onFoot(arrives, data.to));
+      return;
+    }
+    const stops = rides?.[number++]?.stops;
+    const { cancelled, from, until, missed } = wrong.get(k);
+    if (!goesOn) {
+      const platform = leg.from.platform ? t('stop.platform', { platform: leg.from.platform }) : null;
+      block.push(missed ? troubleSaid({ what: 'missed' }, context) : null,
+        t('share.leaves', { when: at(leg.from.dep, leg.from.depDelay), stop: [stop(leg.from, stops?.[0]), platform].filter(Boolean).join(comma) }),
+        skipped(from, leg.from));
+    }
+    block.push(firstUp(t('choice.direction', { line: lineSaid(leg.line, leg.mode, context, leg.twoKinds), to: leg.to }), lang),
+      cancelled ? troubleSaid({ what: 'cancelled' }, context) : null,
+      t('share.arrives', { when: at(leg.until.arr, leg.until.arrDelay), stop: stop(leg.until, stops?.at(-1)) }),
+      skipped(until, leg.until));
+  });
+  return [...[headline, ...blocks].map((block) => block.filter(Boolean).map(withPlainMarks).join('\n')), url].join('\n\n');
 }
 
 /** The name of a stop with its town, where the name does not say it: "Bahnhof, Erlangen". */

@@ -1055,33 +1055,48 @@ test('the title of an open connection: its day, when it leaves and arrives, from
 const LINK = 'https://example.org/c/1mhddt9byd';
 const ends = [{ stops: [stopAt('Plärrer'), stopAt('Steinbühl Bahnhof')] }, { stops: [stopAt('Steinbühl'), stopAt('Erlangen', { town: 'Erlangen' })] }];
 
-test('the message that goes with the link of a connection (#477): when and where the first ride leaves and the last arrives, the lines, the link', () => {
+test('the message that goes with the link of a connection (#477): all of it in a headline, and every ride with where one gets on and off', () => {
   const lines = (data, lang = [de, 'de'], more = {}) => connectionMessage(data, LINK, drawing({ ...words(...lang), ...more })).split('\n');
   // (planned, with the delay beside it where one is known; each stop with its town, where its name does not say it)
-  assert.deepEqual(lines(opened(OPEN, ends)), ['Abfahrt Mon 16 Nov, 13:47 Plärrer, Nürnberg', 'Ankunft 14:07 +8 Erlangen', 'Bus 10, S1', LINK]);
-  assert.deepEqual(lines(opened(OPEN, ends), [en, 'en']), ['Departure Mon 16 Nov, 13:47 Plärrer, Nürnberg', 'Arrival 14:07 +8 Erlangen', 'Bus 10, S1', LINK]);
-  // (one that begins and ends on foot: where one gets on and off, as that is what departs and arrives)
-  const onFoot = connection(walk(10), legOf('S1', 'suburban', 'Steinbühl', '14:02', 'Erlangen', '14:26', { late: null }), walk(5));
-  assert.deepEqual(lines(opened(onFoot, [ends[1]])), ['Abfahrt Mon 16 Nov, 14:02 Steinbühl, Nürnberg', 'Ankunft 14:26 Erlangen', 'S1', LINK]);
-  // (there the next day: that day as well)
-  const overnight = connection(legOf('S1', 'suburban', 'Steinbühl', '23:50', 'Erlangen', '00:14', { arrDay: 17, late: 0 }));
-  assert.deepEqual(lines(opened(overnight, [ends[1]])).slice(0, 2), ['Abfahrt Mon 16 Nov, 23:50 Steinbühl, Nürnberg', 'Ankunft Mon 17 Nov, 00:14 Erlangen']);
-  // (from the list, before its rides have come: the names alone)
-  assert.deepEqual(lines({ ...opened(OPEN), rides: undefined })[0], 'Abfahrt Mon 16 Nov, 13:47 Plärrer');
+  assert.deepEqual(lines(opened(OPEN, ends)), [
+    'Mon 16 Nov, 13:47 – 14:15 von Nürnberg Plärrer nach Erlangen', '28 min · 1 Umstieg', '',
+    'Abfahrt 13:47 Plärrer, Nürnberg', 'Bus 10 nach Dutzendteich', 'Ankunft 13:49 Steinbühl Bahnhof, Nürnberg', '',
+    '1 min zu Fuß', 'Abfahrt 13:43 +8 Steinbühl, Nürnberg, Gl. 1', 'S1 nach Bamberg', 'Ankunft 14:07 +8 Erlangen', '', LINK]);
+  assert.deepEqual(lines(opened(OPEN, ends), [en, 'en']).slice(0, 8), ['Mon 16 Nov, 13:47 – 14:15 from Nürnberg Plärrer to Erlangen', '28 min · 1 change', '', 'Departure 13:47 Plärrer, Nürnberg', 'Bus 10 to Dutzendteich', 'Arrival 13:49 Steinbühl Bahnhof, Nürnberg', '', '1 min walk']);
+  // (one that begins and ends on foot: when one sets out and is there, without the words of a vehicle)
+  const s1 = legOf('S1', 'suburban', 'Steinbühl', '14:02', 'Erlangen', '14:26', { late: null, to: 'Bamberg' });
+  const onFoot = connection(walk(10), s1, walk(5));
+  assert.deepEqual(lines(opened(onFoot, [ends[1]])), [
+    'Mon 16 Nov, 13:52 – 14:31 von Nürnberg Plärrer nach Erlangen', '39 min · ohne Umstieg', '',
+    '13:52 Nürnberg Plärrer', '10 min zu Fuß', 'Abfahrt 14:02 Steinbühl, Nürnberg', 'S1 nach Bamberg', 'Ankunft 14:26 Erlangen', '5 min zu Fuß', '14:31 Erlangen', '', LINK]);
+  // (the day is in the headline, and a new one where it begins)
+  const overnight = connection(legOf('S1', 'suburban', 'A', '23:40', 'B', '23:50'), legOf('S2', 'suburban', 'B', '23:55', 'C', '00:14', { arrDay: 17, change: 5 }));
+  assert.deepEqual(lines({ ...opened(overnight), rides: undefined }).filter((line) => /^A/.test(line)), ['Abfahrt 23:40 A', 'Ankunft 23:50 B', 'Abfahrt 23:55 B', 'Ankunft Mon 17 Nov, 00:14 C']);
+  // (one stays in the vehicle that goes on under another name: nothing to get off or on for)
+  const goesOn = connection(legOf('S1', 'suburban', 'A', '14:00', 'B', '14:10', { to: 'B' }), legOf('S2', 'suburban', 'B', '14:12', 'C', '14:20', { rideOn: true, to: 'C' }));
+  assert.deepEqual(lines({ ...opened(goesOn), rides: undefined }).slice(3), ['Abfahrt 14:00 A', 'S1 nach B', 'Ankunft 14:10 B', 'S2 nach C', 'Ankunft 14:20 C', '', LINK]);
 });
 
-test('the message of a connection where something is wrong says so (#477)', () => {
-  const data = opened(OPEN, [{ ...ends[0], cancelled: true }, ends[1]]);
-  assert.deepEqual(connectionMessage(data, LINK, drawing(words(de, 'de'))).split('\n').slice(2), ['Bus 10, S1', 'Fahrt fällt aus', LINK]);
+test('the message of a connection says what is wrong, in its headline and where it is wrong (#477)', () => {
+  const said = (data) => connectionMessage(data, LINK, drawing(words(de, 'de'))).split('\n');
+  assert.deepEqual(said(opened(OPEN, [{ ...ends[0], cancelled: true }, ends[1]])).slice(1, 7), ['28 min · 1 Umstieg · Fahrt fällt aus', '', 'Abfahrt 13:47 Plärrer, Nürnberg', 'Bus 10 nach Dutzendteich', 'Fahrt fällt aus', 'Ankunft 13:49 Steinbühl Bahnhof, Nürnberg']);
+  assert.deepEqual(said(opened(OPEN, [ends[0], { stops: [ends[1].stops[0], { ...ends[1].stops[1], skipped: true }] }])).slice(-4), ['Ankunft 14:07 +8 Erlangen', 'Erlangen entfällt', '', LINK]);
+  assert.deepEqual(said(opened(OPEN, [ends[0], { stops: [{ ...ends[1].stops[0], skipped: true }, ends[1].stops[1]] }])).slice(8, 10), ['Abfahrt 13:43 +8 Steinbühl, Nürnberg, Gl. 1', 'Steinbühl entfällt']);
+  const missed = { ...OPEN, legs: OPEN.legs.map((leg, k) => (k === 2 ? { ...leg, change: -1 } : leg)) };
+  // (without how long it takes, as the page has it: the two times are apart from each other then)
+  assert.equal(said(opened(missed, ends))[1], '1 Umstieg · Anschluss verpasst');
+  assert.deepEqual(said(opened(missed, ends)).slice(6, 10), ['', '1 min zu Fuß', 'Anschluss verpasst', 'Abfahrt 13:43 +8 Steinbühl, Nürnberg, Gl. 1']);
+  // (of one that was kept, before its rides have come: what was last known)
+  assert.equal(said({ ...opened(OPEN), rides: undefined, trouble: { what: 'cancelled' } })[1], '28 min · 1 Umstieg · Fahrt fällt aus');
 });
 
 test('the message of a connection right to left: each line by itself, with marks every program knows (#477)', () => {
   const all = connectionMessage(opened(OPEN, ends), LINK, drawing(words(ar, 'ar'))).split('\n');
-  assert.equal(all.length, 4);
+  assert.equal(all.length, 13);
   assert.ok(!all.some((line) => /[\u2066-\u2069]/.test(line)), JSON.stringify(all));
   // (the time and its delay stay as digits are written, the delay after it)
-  assert.ok(all[1].includes('\u200e14:07 +8\u200e'), JSON.stringify(all[1]));
-  assert.equal(all[3], LINK);
+  assert.ok(all[10].includes('\u200e14:07 +8\u200e'), JSON.stringify(all[10]));
+  assert.equal(all[12], LINK);
 });
 
 test('a connection in short: its lines, as a rider says them, and when it leaves and arrives (#438)', () => {
