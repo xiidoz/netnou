@@ -23,10 +23,10 @@ import { Snapshot } from './snapshot.js';
 import { setTimeZone } from './time.js';
 import { Schedule } from './timetable.js';
 
-const { shared, timeZone } = workerData;
+const { shared, timeZone, rideKinds } = workerData;
 // (the zone is module state and so of each thread: service days begin by it)
 setTimeZone(timeZone);
-const journeys = new Journeys(new Schedule(datasetFrom(shared, { lists: ['dates'] })));
+const journeys = new Journeys(new Schedule(datasetFrom(shared, { lists: ['dates'] })), rideKinds);
 let realtime = null;
 
 parentPort.on('message', (message) => {

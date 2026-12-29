@@ -144,6 +144,19 @@ test('to be there by a time, those before one and the last ones of a night are q
   }
 });
 
+test('a search without a kind of transport is a question of its own, and the thread knows the kinds of the trips (#457)', async () => {
+  const timetable = load();
+  const { thread, seen } = watched(() => timetable);
+  try {
+    const q = question(timetable, '08:00');
+    const [all, bus, subway] = await Promise.all([[], ['bus'], ['subway']].map((without) => thread.ask({ ...q, without }, null)));
+    assert.deepEqual([all, bus, subway].map(({ connections }) => connections.length), [5, 5, 0]);
+    assert.equal(seen.questions.length, 3);
+  } finally {
+    thread.reset();
+  }
+});
+
 test('the thread says as well what missing the changes of a connection leaves (#470)', async () => {
   const timetable = load();
   const { thread, seen } = watched(() => timetable);

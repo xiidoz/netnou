@@ -283,10 +283,10 @@ Worth watching:
   keeps nothing of either. Where the report is to say whether the page
   started, it holds them in memory until that is known, for 30 seconds at
   most
-  ([Counting visits](configuration.md#counting-visits)). The page stores eleven settings in the browser's
+  ([Counting visits](configuration.md#counting-visits)). The page stores twelve settings in the browser's
   `localStorage` (`netnou.lang`, `netnou.theme`, `netnou.flags`,
   `netnou.hiddenModes`, `netnou.colorBy`, `netnou.view`, `netnou.times`,
-  `netnou.clock`, `netnou.change`, `netnou.pace`, `netnou.walk`), whether it has shown its one tip
+  `netnou.clock`, `netnou.change`, `netnou.pace`, `netnou.walk`, `netnou.without`), whether it has shown its one tip
   (`netnou.tipped`), whether the visitor wants no more offers of the browser's
   language (`netnou.offerLanguage`), the stops and lines the visitor made favourites
   (`netnou.favourites`: their names, places, modes and operators, the
@@ -405,10 +405,12 @@ https://example.org/stop/nuernberg-plaerrer/to/erlangen?display=fixed&change=3&p
 | `change=<minutes>` | the least time to change, from 1 to 60 minutes | 3 minutes |
 | `pace=<km/h>` | how fast one walks: 3, 4, 5, 6 or 7 | 5 km/h |
 | `walk=<minutes>` | the longest walk: 5, 10, 15, 20 or 30 minutes | 10 minutes |
+| `without=<kind>,…` | the kinds of transport to leave out: `subway`, `tram`, `bus`, `suburban`, `regional`, `longdistance` (long-distance trains), `ferry`, `cable`, `other`, `coach` (long-distance buses) | none left out |
 | `home=<minutes>` | how long the walk from the screen to the stop is, from 1 to 99 minutes: the board says it once at its top and counts it in when to leave, and leaves out what can no longer be reached | no walk: the minutes are those until the connection leaves the stop |
 
-To set it up, open the connections, and set the minutes to change and the
-longest walk in their list. Where the screen hangs at home and you are there,
+To set it up, open the connections, and set what they are searched with: the
+round button with the sliders beside the time has the kinds of transport,
+the minutes to change, the walking pace and the longest walk. Where the screen hangs at home and you are there,
 choose "Mein Standort" ("My location") as their start. Then press "Als
 Wandbildschirm" as above, from the list or from its board; from the list they
 fill the screen. The page works out the walk and starts from the stop most of

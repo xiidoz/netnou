@@ -20,6 +20,7 @@
 import { CHANGE_MIN, countedMetres, ONCE_A_DAY_S, PACE, PACES, paceOf, reachOf, WALK, walkOf, WALKS, walkSeconds } from '../../public/panel.js';
 import { AROUND_THE_CLOCK_S } from './facts.js';
 import { addDays, localClock, localDate, momentOf, serviceDayStart } from './time.js';
+import { RIDES } from './timetable.js';
 
 /** How many connections one answer holds. */
 export const COUNT = 5;
@@ -157,9 +158,15 @@ function legsKey(legs) {
 }
 
 export class Journeys {
-  /** @param schedule a Schedule (timetable.js), or a Timetable */
-  constructor(schedule) {
+  /**
+   * @param schedule a Schedule (timetable.js), or a Timetable
+   * @param rideKinds the kind of each route of the feed as its place in RIDES,
+   *   for the searches that leave some out (`without`): a Timetable has it,
+   *   a Schedule does not
+   */
+  constructor(schedule, rideKinds = schedule.rideKinds) {
     this.schedule = schedule;
+    this.rideKinds = rideKinds ?? null;
     const { patternStart, patternStops, stationOf, tripPattern, tripStart, tripProfile, profileStart, profileTimes } = schedule;
     const patternCount = patternStart.length - 1;
     const tripCount = tripPattern.length;
@@ -192,9 +199,10 @@ export class Journeys {
       for (let p = 0; p < patternCount; p++) ofPattern.subarray(first[p], first[p + 1]).sort((a, b) => tripStart[a] - tripStart[b] || a - b);
     }
 
-    // Routes. A trip joins the first route of its pattern none of whose trips
-    // it overtakes: leaving no stop and getting to none before the trip
-    // ahead of it does. Trips of one set of running times never overtake.
+    // Routes. A trip joins the first route of its pattern that is of its kind
+    // and none of whose trips it overtakes: leaving no stop and getting to none
+    // before the trip ahead of it does. Trips of one set of running times never
+    // overtake. (Of one kind each, a search leaves out a kind by its routes.)
     const keepsBehind = (ahead, behind, n) => {
       if (tripProfile[ahead] === tripProfile[behind]) return true;
       const a = profileStart[tripProfile[ahead]];
@@ -214,7 +222,7 @@ export class Journeys {
       for (let k = first[p]; k < first[p + 1]; k++) {
         const t = ofPattern[k];
         let r = 0;
-        while (r < lastOf.length && !keepsBehind(lastOf[r], t, n)) r++;
+        while (r < lastOf.length && (this.#kindOf(lastOf[r]) !== this.#kindOf(t) || !keepsBehind(lastOf[r], t, n))) r++;
         lastOf[r] = t;
         routeOfTrip[t] = routeCount + r;
       }
@@ -233,6 +241,7 @@ export class Journeys {
       const next = this.routeTripStart.slice(0, routeCount);
       for (let k = 0; k < tripCount; k++) this.routeTrips[next[routeOfTrip[ofPattern[k]]]++] = ofPattern[k];
     }
+    this.routeKind = Uint8Array.from({ length: routeCount }, (_, r) => this.#kindOf(this.routeTrips[this.routeTripStart[r]]));
 
     // Each station's visits: the patterns that call at it and where.
     const visits = new Int32Array(this.stationCount + 1);
@@ -585,6 +594,24 @@ export class Journeys {
     return this.patternRouteStart[pattern + 1] - 1;
   }
 
+  /** The kind of trip t, as its place in RIDES. */
+  #kindOf(t) {
+    return this.rideKinds ? this.rideKinds[this.schedule.tripRoute[t]] : 0;
+  }
+
+  /**
+   * What a search without some kinds (`without`, of RIDES) leaves out: marks
+   * in `runs` the routes with a trip on any of its days that it does not, and
+   * returns whether it leaves out trip t.
+   */
+  #leaveOut(without, runs, days) {
+    const out = new Uint8Array(RIDES.length);
+    if (this.rideKinds) for (const kind of without) if (RIDES.includes(kind)) out[RIDES.indexOf(kind)] = 1;
+    runs.fill(0);
+    for (const { index } of days) for (let r = 0; r < this.routeCount; r++) if (index.start[r + 1] > index.start[r] && !out[this.routeKind[r]]) runs[r] = 1;
+    return (t) => out[this.#kindOf(t)] === 1;
+  }
+
   /** The trip the vehicle of trip t runs next on service day `date` (by its block_id), or -1. */
   #nextInBlock(t, date) {
     const block = this.schedule.tripBlock?.[t] ?? -1;
@@ -643,10 +670,11 @@ export class Journeys {
    * @param arriveBy only journeys that arrive by then are looked for (epoch
    *   seconds), or null
    * @param rides the most rides to look for
+   * @param without the kinds of transport not to ride, of RIDES (timetable.js)
    * @param apart a journey with more rides is looked for only where it
    *   arrives this many seconds earlier than the last one found, at least
    */
-  search({ from, to, since, change, pace, longest = WALK, first: firstWalk = longest, realtime = null, arriveBy = null, rides = MAX_RIDES, apart = 0 }) {
+  search({ from, to, since, change, pace, longest = WALK, first: firstWalk = longest, realtime = null, arriveBy = null, rides = MAX_RIDES, apart = 0, without = [] }) {
     const s = this.schedule;
     const origin = this.cid[s.stationOf[from]];
     const target = this.cid[s.stationOf[to]];
@@ -676,8 +704,7 @@ export class Journeys {
       const index = this.dayIndex(date);
       if (index) days.push({ date, base: serviceDayStart(date) - since, index, live: realtime ? realtime.day(date) : -1 });
     }
-    runs.fill(0);
-    for (const { index } of days) for (let r = 0; r < this.routeCount; r++) if (index.start[r + 1] > index.start[r]) runs[r] = 1;
+    const leftOut = this.#leaveOut(without, runs, days);
     const rowOf = (dayAt, t) => (dayAt.live < 0 ? -1 : realtime.row(dayAt.live, t));
     const arrOf = (dayAt, t, row, p) => dayAt.base + plannedArr(t, p) + (row < 0 ? 0 : realtime.arrDelay(row, p) ?? 0);
     const depOf = (dayAt, t, row, p) => dayAt.base + plannedDep(t, p) + (row < 0 ? 0 : realtime.depDelay(row, p) ?? 0);
@@ -855,7 +882,7 @@ export class Journeys {
           const c = stationAt[base + p];
           if (t >= 0 && !passes(row, p)) {
             arrive(c, tripAt + profileTimes[times + 2 * p] + (row < 0 ? 0 : realtime.arrDelay(row, p) ?? 0), t, dayAt, boardAt, p);
-            if (p === n - 1 && tripBlock?.[t] >= 0) this.#rideOn(k, t, days, dayAt, boardAt, { rowOf, arrOf, passes, cancelled, arrive, rideOns });
+            if (p === n - 1 && tripBlock?.[t] >= 0) this.#rideOn(k, t, days, dayAt, boardAt, { rowOf, arrOf, passes, cancelled, leftOut, arrive, rideOns });
           } else if (t >= 0 && laterCallingAt(r, boardAt, boardReady, p)) {
             // (the trip passes this stop: the first one after it from where the rider got on that calls here)
             arrive(c, arrOf(days[found.day], found.t, found.row, p), found.t, found.day, boardAt, p);
@@ -950,11 +977,11 @@ export class Journeys {
     return answer;
   }
 
-  #listed({ from, to, since, change, pace, longest = WALK, realtime = null, arriveBy = null, before = null, night = null }) {
+  #listed({ from, to, since, change, pace, longest = WALK, realtime = null, arriveBy = null, before = null, night = null, without = [] }) {
     const s = this.schedule;
     const near = this.walksOf(s.stationOf[from]).find((walk) => walk.station === s.stationOf[to]);
     const allTheWay = near ? { metres: near.metres, seconds: walkSeconds(near.metres, pace) } : null;
-    const asked = { from, to, change, pace, longest, realtime };
+    const asked = { from, to, change, pace, longest, realtime, without };
     const walkWithin = (minutes) => (allTheWay && allTheWay.seconds <= minutes * 60 ? allTheWay : null);
     const further = Math.min(2 * longest, WALKS.at(-1));
     const asOf = since;
@@ -1127,13 +1154,14 @@ export class Journeys {
    * leaves that night still and waits for the morning on the way.
    *
    * It is said to somebody who may then not get home, so it has to be true:
-   * any other way counts, from where they get on as from where they got off,
-   * with a walk as long as one can set and the least time to change. That
-   * night ends at midnight, or AROUND_THE_CLOCK_S after the connection is
-   * there where that is later (or that is after midnight, before DAWN). A
-   * search back from the destination tells that for all the changes of a
-   * connection at once: first within AROUND_THE_CLOCK_S, as mostly there is
-   * another one soon, then in ever longer stretches until that night ends.
+   * any other way counts, also by a kind of transport they leave out, from
+   * where they get on as from where they got off, with a walk as long as one
+   * can set and the least time to change. That night ends at midnight, or
+   * AROUND_THE_CLOCK_S after the connection is there where that is later (or
+   * that is after midnight, before DAWN). A search back from the destination
+   * tells that for all the changes of a connection at once: first within
+   * AROUND_THE_CLOCK_S, as mostly there is another one soon, then in ever
+   * longer stretches until that night ends.
    * When one is there (`arrival`) is by what the rider has set, as the page
    * then lists the next one; where that has none within a day, by any other way.
    * Nothing is said on the last day of the timetable, which does not know what
@@ -1141,9 +1169,9 @@ export class Journeys {
    * @param changes [{ from: the stop one gets on at, off: the one got off
    *   at, arrived: when, dep: when the ride leaves; since, arrival: when its
    *   connection leaves and is there }]
-   * @param change the least time to change they have set, and `longest` the longest walk
+   * @param change the least time to change they have set, `longest` the longest walk, and `without` the kinds they leave out
    */
-  missed({ from: start, to, changes, change: least, pace, longest = WALK, realtime = null }) {
+  missed({ from: start, to, changes, change: least, pace, longest = WALK, realtime = null, without = [] }) {
     const { stationOf } = this.schedule;
     const asked = { to, change: CHANGE_MIN * 60, pace, longest: WALKS.at(-1), realtime };
     const left = new Map(); // change → where one still is, and from when on, too late for it
@@ -1176,7 +1204,7 @@ export class Journeys {
       const next = this.#firstThere({ ...asked, from }, since, change.arrival);
       if (!next) return { until: null };
       // (with these none is there sooner)
-      const usual = this.#firstThere({ ...asked, change: least, longest, from }, since, next.arrival - 60);
+      const usual = this.#firstThere({ ...asked, change: least, longest, without, from }, since, next.arrival - 60);
       const { arrival } = usual?.arrival - change.dep < ONCE_A_DAY_S ? usual : next;
       if (!this.#endsNight(change.dep, next.departure) || waits(next, change.arrival - change.dep)) return { arrival };
       // (one with fewer changes may leave before it, and be there later)
@@ -1219,7 +1247,7 @@ export class Journeys {
    * more that night (`stranded`, missed). Mostly another of them leaves the
    * same station later, and is there soon after: that spares the search.
    */
-  #strand(connections, { from, to, change: least, pace, longest, realtime = null }) {
+  #strand(connections, { from, to, change: least, pace, longest, realtime = null, without }) {
     const { stationOf } = this.schedule;
     const boarded = new Map(); // station → [{ dep, arrival }], of the connections: when one leaves there, and is at the end
     for (const { legs, arrival } of connections) {
@@ -1239,7 +1267,7 @@ export class Journeys {
       alone.get(key).rides.push(ride);
     }
     if (!alone.size) return;
-    const found = this.missed({ from, to, change: least, pace, longest, realtime, changes: [...alone.values()].map(({ change }) => change) });
+    const found = this.missed({ from, to, change: least, pace, longest, realtime, without, changes: [...alone.values()].map(({ change }) => change) });
     [...alone.values()].forEach(({ rides }, k) => found[k] && rides.forEach((ride) => (ride.stranded = found[k])));
   }
 
@@ -1332,7 +1360,7 @@ export class Journeys {
    *   be there in time, as a list; of those one can get to leaving `from` at
    *   `since` (missed)
    */
-  latestDeparture({ from, to, since, arriveBy, rides, change, pace, longest = WALK, first: firstWalk = longest, realtime = null, after = null, places = null }) {
+  latestDeparture({ from, to, since, arriveBy, rides, change, pace, longest = WALK, first: firstWalk = longest, realtime = null, after = null, places = null, without = [] }) {
     const s = this.schedule;
     const origin = this.cid[s.stationOf[from]];
     const target = this.cid[s.stationOf[to]];
@@ -1361,8 +1389,7 @@ export class Journeys {
       const index = this.dayIndex(date);
       if (index) days.push({ date, base: serviceDayStart(date) - since, index, live: realtime ? realtime.day(date) : -1 });
     }
-    runs.fill(0);
-    for (const { index } of days) for (let r = 0; r < this.routeCount; r++) if (index.start[r + 1] > index.start[r]) runs[r] = 1;
+    const leftOut = this.#leaveOut(without, runs, days);
     const rowOf = (dayAt, t) => (dayAt.live < 0 ? -1 : realtime.row(dayAt.live, t));
     const depOf = (dayAt, t, row, p) => dayAt.base + plannedDep(t, p) + (row < 0 ? 0 : realtime.depDelay(row, p) ?? 0);
     const passes = (row, p) => row >= 0 && realtime.skipped(row, p);
@@ -1513,7 +1540,7 @@ export class Journeys {
           }
         }
         // (the trip taken from its second stop on, and one could have been on its vehicle before: #rideOn the other way round)
-        if (t >= 0 && tripBlock?.[t] >= 0) this.#rideBack(t, days, dayAt, { rowOf, depOf, passes, cancelled, getOn });
+        if (t >= 0 && tripBlock?.[t] >= 0) this.#rideBack(t, days, dayAt, { rowOf, depOf, passes, cancelled, leftOut, getOn });
       }
       for (let m = 0; m < previous; m++) alightable[prevList[m]] = 0;
       // Got on at a station: off a vehicle there the minutes to change before,
@@ -1552,10 +1579,11 @@ export class Journeys {
    * Riding on: where trip t gets to its last stop, the trips its vehicle runs
    * next (#nextInBlock) take the rider on without a change, in the same round.
    */
-  #rideOn(k, t, days, dayAt, boardAt, { rowOf, arrOf, passes, cancelled, arrive, rideOns }) {
+  #rideOn(k, t, days, dayAt, boardAt, { rowOf, arrOf, passes, cancelled, leftOut, arrive, rideOns }) {
     const { date } = days[dayAt];
     const { stationOf } = this.schedule;
     for (let next = this.#nextInBlock(t, date); next >= 0; next = this.#nextInBlock(next, date)) {
+      if (leftOut(next)) return;
       const row = rowOf(days[dayAt], next);
       if (row >= 0 && cancelled(row)) return;
       const stops = this.schedule.stopsOf(next);
@@ -1573,10 +1601,11 @@ export class Journeys {
    * before it (#previousInBlock) and stayed on – as #rideOn takes a rider on
    * from a trip that gets to its last stop. Gets on (getOn) at their stops.
    */
-  #rideBack(t, days, dayAt, { rowOf, depOf, passes, cancelled, getOn }) {
+  #rideBack(t, days, dayAt, { rowOf, depOf, passes, cancelled, leftOut, getOn }) {
     const { date } = days[dayAt];
     const { stationOf } = this.schedule;
     for (let before = this.#previousInBlock(t, date); before >= 0; before = this.#previousInBlock(before, date)) {
+      if (leftOut(before)) return;
       const row = rowOf(days[dayAt], before);
       // (a cancelled trip takes nobody on; nor one that passes its last stop, but the trips before it go through)
       if (row >= 0 && cancelled(row)) return;

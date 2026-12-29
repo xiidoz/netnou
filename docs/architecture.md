@@ -109,6 +109,7 @@ Server (`server/`):
 | `lib/kept-routes.js` | the routes of the hops, kept from one import to the next by the places of their stops (`KeptRoutes`) |
 | `lib/towns.js` | which town a station is in: the towns among the borders of the extracts with their districts (`townsAmong`), kept between imports, and the town around a place (`townsOf`) |
 | `lib/timetable.js` | the loaded dataset and the queries of the API (`Timetable`), and the part of it that realtime data is matched against (`Schedule`); finds the trains that run coupled (`findSharedWays`) |
+| `lib/coaches.js` | tells the long-distance buses from the others by where they go (`findCoaches`) |
 | `lib/realtime.js` | says when the realtime feed is fetched (`RealtimePoller`), matches it to the trips and gives the portions of a coupled train the same delays where they share their way |
 | `lib/realtime-worker.js` | the thread that fetches the feed, reads it and matches it |
 | `lib/journeys.js` | the search for connections (`Journeys`): the routes of the timetable with their trips in order, lower bounds of the time to a destination, the earliest arrivals by number of rides with live data, and the connections of an answer, each from its latest departure |
@@ -721,6 +722,17 @@ comes in, so each is looked for from three hours before that.
   without the minutes to change. A station from which the destination cannot
   be reached before the best arrival found so far is not looked into. The bounds are kept for the
   last four searches.
+- **Without some kinds of transport.** What a rider leaves out
+  ([#457](https://github.com/xiidoz/netnou/issues/457)) is left out route by
+  route: a route of the search has trips of one kind alone, and a stop has no
+  routes but those that are ridden. One stays on a vehicle only as far as it is
+  of a kind that is ridden. The lower bounds still count every kind: they are
+  only lower for it, and kept for whoever searches next. Without long-distance
+  trains the way across a country is much longer than its bound, and the
+  search looks at more of it: 3 to 10 seconds between cities far apart in all
+  of Germany. The long-distance buses are a kind of their own here
+  (`RIDES`), and are told by their stops: the feed gives them the route type
+  of a bus, and a list of operators would be out of date with the next one.
 - **Each connection from its latest departure.** A search back from the
   arrival finds the latest one can leave. It looks only at stations one
   could get to in time leaving no earlier than the latest departure found so
@@ -742,11 +754,11 @@ comes in, so each is looked for from three hours before that.
   more is there before five; else it is the last that is, as a night bus.
 - **What a missed change leaves.** `missed` looks for any other way from the
   stop one gets on at and the one got off at, with the least time to change
-  and the longest walk there is, whatever the rider has set: it is said to
-  somebody who may then not get home, so it has to be true. So does walking the
-  rest, even where that is further than from the start. One search back
-  from the destination tells it for all changes of a connection. An open
-  connection asks for it again as it goes on, and is answered without it where
+  and the longest walk there is and by every kind of transport, whatever the
+  rider has set: it is said to somebody who may then not get home, so it has
+  to be true. So does walking the rest, even where that is further than from
+  the start. One search back from the destination tells it for all changes of
+  a connection. An open connection asks for it again as it goes on, and is answered without it where
   the search is busy for longer than 0.4 seconds: the page then keeps what the
   list said (`keepMissed`).
 - **For one who starts near the stop.** A connection that walks to another
@@ -1175,8 +1187,14 @@ otherwise a server would load a file written by older code:
   from now on, asked again every minute, as often as the realtime feed is
   fetched. The later ones a visitor has asked for stay after the new answer
   as they came (`mergeConnections`), unless they were for other minutes to
-  change, another walking pace or another longest walk; each day to come has
-  its own heading. A
+  change, another walking pace, another longest walk or other kinds of
+  transport; each day to come has its own heading. These four are set in a
+  sheet of their own ([#457](https://github.com/xiidoz/netnou/issues/457)),
+  which opens from a button beside the time and from the settings, and the
+  list is asked for once it closes. Its button has a dot where one of them
+  differs from the usual, and the head of the list says which, but for the
+  walking pace. A kind of transport left out stays in a
+  connection that is opened from a link or was kept. A
   ride has its delay as the flag a vehicle has on the map, and the sign of a
   warning where one only catches it because it is late: without its delay
   less than a minute would be left to change to it, after the ride and the

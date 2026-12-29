@@ -346,8 +346,9 @@ function loadSetting(key, fallback) {
 }
 
 function saveSetting(key, value) {
-  // (a display keeps what is set in its address, see writeAddress)
+  // (a display keeps what is set in its address, see writeAddress; what its connections are searched with goes from there into it again)
   if (state.display) {
+    if (ASKED) ASKED.settings[key] = value;
     writeAddress();
     return;
   }
@@ -472,6 +473,8 @@ const state = {
   change: readChange(loadSetting('change', CHANGE_DEFAULT)) ?? CHANGE_DEFAULT, // the minutes a rider wants at a stop to change, see there
   pace: paceOf(loadSetting('pace', PACE)), // the pace a rider walks at, in km/h, see there
   walk: walkOf(loadSetting('walk', WALK)), // the longest walk they want, in minutes, see there
+  without: [], // the kinds of transport they leave out of connections, of RIDES, see there
+  rides: null, // those the timetable has, from the server: a chip for each of them in the sheet for connections
   clock: loadSetting('clock', true) !== false, // the board of a stop has a clock
   board: null, // the share of the screen in percent the open stop takes as a board, or null for its details (see "the board")
   extra: [], // the further stops on the board of the open stop: [{ path, joined }], see "a board of several stops"
@@ -4973,26 +4976,25 @@ window.visualViewport?.addEventListener('scroll', fitSearchDrop);
 // (the press that shuts it: its click goes nowhere, the map's included, whose tap is that very click)
 document.addEventListener('pointerdown', (event) => {
   // (and that of the question where to go: a press beside the details)
-  if (goalKeyboard && event.pointerType !== 'mouse' && document.activeElement === goalSearch.field && !panel.contains(event.target)) swallowClick(true);
+  if (goalKeyboard && event.pointerType !== 'mouse' && document.activeElement === goalSearch.field && !panel.contains(event.target)) swallowClick();
   if (!keyboardUp || event.pointerType === 'mouse' || document.activeElement !== searchField || !searchBox.classList.contains('open') || searchBox.contains(event.target)) return;
   // (the keyboard goes with the field's focus; nor is it left on what was pressed, which did nothing)
-  swallowClick(true);
+  swallowClick();
 }, true);
 
 /**
  * The click of the press that has begun goes nowhere, the map's included,
- * whose tap is that very click: of a press that shuts what a finger types
- * into, the list of the search or the settings with the minutes to change
- * (#428), which takes what was typed and is not to do more.
- * @param blur whether the focus goes from what has it then
+ * whose tap is that very click: of a press that shuts the list of a search
+ * a finger types into, and is not to do more. The focus goes from what has it
+ * then, and the keyboard with it.
  */
-function swallowClick(blur) {
+function swallowClick() {
   const swallow = (click) => {
     stop();
     if (click.detail === 0) return;
     click.stopPropagation();
     click.preventDefault();
-    if (blur && document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   };
   const stop = () => {
     document.removeEventListener('click', swallow, true);
@@ -5380,7 +5382,7 @@ let tipWaiting = false; // offered before the map had its buttons, and given onc
 function offerTip() {
   // (not while the connection is lost: it says that the map shows the vehicle, #382; at a later landing at a stop)
   if (ASKED || state.display || state.board !== null || state.adding || state.asking || state.banner || state.note || OFFERING || UNDO || connectionLost()) return;
-  if (aboutDialog.open || notesDialog.open || choiceDialog.open || leaveDialog.open || settingsButton.getAttribute('aria-expanded') === 'true') return;
+  if (aboutDialog.open || notesDialog.open || choiceDialog.open || leaveDialog.open || travelDialog.open || settingsButton.getAttribute('aria-expanded') === 'true') return;
   if (loadSetting('tipped', false) === true) return;
   // (not before the map has its buttons: it goes beside them, see placeBubble; a page sent with its stop is drawn before)
   tipWaiting = !map.getContainer().querySelector('.maplibregl-ctrl-bottom-right > .maplibregl-ctrl-group');
@@ -5572,7 +5574,7 @@ let chainOrigin = UNDO?.origin ?? null;
 
 async function offerLanguage() {
   if (offerMade || (!OFFERING && !UNDO) || (state.board !== null && !UNDO)) return;
-  if (aboutDialog.open || notesDialog.open || choiceDialog.open || leaveDialog.open || languagesDialog.open || settingsButton.getAttribute('aria-expanded') === 'true') return;
+  if (aboutDialog.open || notesDialog.open || choiceDialog.open || leaveDialog.open || travelDialog.open || languagesDialog.open || settingsButton.getAttribute('aria-expanded') === 'true') return;
   offerMade = true;
   if (UNDO) {
     showOffer(UNDO.back, UNDO.texts.now, UNDO.texts.back, null, UNDO.texts.close);
@@ -5625,7 +5627,7 @@ document.addEventListener('pointerdown', (event) => offer.hidden || offerWaits()
 document.addEventListener('keydown', (event) => {
   if (offer.hidden || event.key !== 'Escape') return;
   // (an Escape meant for a dialog or the settings goes there, unless the bubble has the keyboard)
-  const under = aboutDialog.open || notesDialog.open || choiceDialog.open || leaveDialog.open || languagesDialog.open || !settings.hidden;
+  const under = aboutDialog.open || notesDialog.open || choiceDialog.open || leaveDialog.open || travelDialog.open || languagesDialog.open || !settings.hidden;
   if (under && !offer.contains(document.activeElement)) return;
   // (out of sight, under a sheet risen high or the keys of the map: Escape is for what is seen, and the bubble stays for
   // when there is room for it again)
@@ -5725,25 +5727,18 @@ function closesByClick(dialog, button) {
 // and so does Escape (see the detail panel for the key).
 const settings = $('settings');
 const settingsButton = $('settings-open');
-// (what a step by − or + has set, for a screen reader: they keep the focus, and say only what they do)
-const settingsSaid = $('settings-said');
-// (what in the details opens them at one of their rows, and which of it did, #428, #430: found anew, as the details are drawn anew)
-// (and the gear of a board that fills the screen, #438)
-const SETTINGS_LINKS = '.arrival .least, .journey-facts .link, .board-gear';
+// (what in the details opens them as well, found anew, as the details are drawn anew: the gear of a board that fills the screen, #438)
 let settingsFrom = null;
 
 function showSettings(open) {
-  // (a figure typed and not yet taken counts as they close: the digit pad of an iPhone has no Enter)
-  if (!open) takeChange();
-  // (opened by the minutes to change of a list from an arrival: the keyboard back to them as they close, #428)
-  // (or by those of a list of connections, or its longest walk, #430, #449)
+  // (the clock is one on a board: chosen while one is open)
+  if (open) $('clock-setting').hidden = state.board === null;
+  // (opened by the gear of a board: the keyboard back to it as they close)
   const opener = settingsFrom && panel.querySelector(settingsFrom);
   const back = !open && opener && (settings.contains(document.activeElement) || document.activeElement === document.body);
   if (!open) settingsFrom = null;
   settings.hidden = !open;
-  settingsSaid.textContent = '';
-  settingsButton.setAttribute('aria-expanded', String(open));
-  for (const link of panel.querySelectorAll(SETTINGS_LINKS)) link.setAttribute('aria-expanded', String(open));
+  for (const button of [settingsButton, boardGear]) button.setAttribute('aria-expanded', String(open));
   if (back) opener.focus({ preventScroll: true });
   // (the way back after a choice waits for the settings to close, see offerLanguage)
   if (!open && UNDO) offerLanguage();
@@ -5759,35 +5754,11 @@ boardGear.addEventListener('click', (event) => {
   // (they are before it in the page: the next Tab would not lead to them)
   if (open) (event.detail === 0 ? languageOpen : settings).focus({ preventScroll: true });
 });
-/**
- * The minutes to change of a list from a trip's arrival, and those of a list
- * of connections and its longest walk (#430, #449), open the settings with their
- * row in view (#428), also where the settings scroll, as on a phone held
- * sideways; by the keyboard or a mouse, the focus goes into their field, by a
- * finger to their row, which a screen reader then reads (a finger does not
- * get the digit pad before it taps the field), and back to what opened them
- * as they close. Open, they close.
- */
-function openSettingsAt(field, opener, event) {
-  if (!settings.hidden) {
-    showSettings(false);
-    return;
-  }
-  settingsFrom = opener;
-  showSettings(true);
-  const row = field.closest('.setting');
-  row.tabIndex = -1;
-  row.scrollIntoView({ block: 'nearest' });
-  (event.detail === 0 || event.pointerType === 'mouse' ? field : row).focus({ preventScroll: true });
-}
 // (as it begins, and before anything else hears of it: the map keeps some of what happens on it to itself)
 document.addEventListener('pointerdown', (event) => {
-  // (not for the list of languages, which opens over them and goes back to them)
-  // (nor for what in the details opens and closes them itself)
-  if (settings.hidden || settings.contains(event.target) || settingsButton.contains(event.target) || languagesDialog.contains(event.target) || event.target.closest?.(SETTINGS_LINKS)) return;
-  // (a finger typing the minutes to change has no Enter on an iPhone: its press beside them takes them, and does no more,
-  // as the details stay open with the list they are for, #428)
-  if (document.activeElement === changeField && event.pointerType !== 'mouse') swallowClick(false);
+  // (not for the list of languages, nor for what connections are searched with, which open over them and go back to them)
+  // (nor for what opens and closes them itself)
+  if (settings.hidden || [settings, settingsButton, boardGear, languagesDialog, travelDialog].some((node) => node.contains(event.target))) return;
   showSettings(false);
 }, true);
 
@@ -6075,12 +6046,105 @@ async function chooseFromList(code) {
   }
 }
 
+// ---------- what connections are searched with (#457) ----------
+
+// The kinds of transport, the minutes to change, the walking pace and the
+// longest walk: a sheet as that for the time of a list. It opens from the
+// settings, over them, and goes back to them; from the button beside the time
+// of a list of connections; and from what the head of the list, or an arrival,
+// says of it, with that row in view. A list is asked for again once it closes:
+// a rider often sets more than one of them, and each is another search.
+const travelDialog = $('travel');
+const travelOpen = $('travel-open');
+// (what a step by − or + has set, for a screen reader: they keep the focus, and say only what they do)
+const travelSaid = $('travel-said');
+let travelFrom = null; // what in the details opened it, by its data-focus
+
+/**
+ * Opens it.
+ * @param from what in the details opens it, or null where the settings do
+ * @param field what of it that is for: its row comes into view and gets the
+ *   focus, by the keyboard or a mouse the field itself (a finger does not get
+ *   the digit pad before it taps the field)
+ */
+function openTravel(from, event, field = null) {
+  travelFrom = from;
+  showRides();
+  travelDialog.showModal();
+  travelDialog.querySelector('.dialog-body').scrollTop = 0;
+  if (!field) return;
+  const row = field.closest('.setting');
+  row.tabIndex = -1;
+  row.scrollIntoView({ block: 'nearest' });
+  (event.detail === 0 || event.pointerType === 'mouse' ? field : row).focus({ preventScroll: true });
+}
+travelOpen.addEventListener('click', (event) => openTravel(null, event));
+closesByClick(travelDialog, $('travel-close'));
+travelDialog.addEventListener('close', () => {
+  // (a figure typed and not yet taken counts: the digit pad of an iPhone has no Enter)
+  takeChange();
+  travelSaid.textContent = '';
+  $('travel-least').hidden = true;
+  askNow();
+  // (a screen reader hears the list now, where it has come: renderJourneys)
+  if (ofJourney(state.selection) && state.selection.data && !state.selection.left) showSelection();
+  if (!travelFrom && !settings.hidden) return travelOpen.focus({ preventScroll: true });
+  // (what opened it, built anew meanwhile, or gone where all is as usual again: then the button that always does)
+  if (!panel.hidden && !panel.contains(document.activeElement)) (panel.querySelector(`[data-focus="${travelFrom}"]`) ?? panelHead.querySelector('.tune') ?? panel).focus({ preventScroll: true });
+});
+
+// The kinds of transport a rider leaves out: those of the modes, with the
+// long-distance buses apart from the others, as a ticket for local transport
+// is none for them. On the map they are buses like the others.
+const RIDES = [...MODES, 'coach'];
+const rideChips = new Map([...document.querySelectorAll('#travel-modes [data-ride]')].map((chip) => [chip.dataset.ride, chip]));
+{
+  const kept = loadSetting('without', []);
+  if (Array.isArray(kept)) state.without = RIDES.filter((kind) => kept.includes(kind));
+}
+/** The kinds the timetable has: the page came with a chip for each of them (server/lib/page.js). */
+const ridesThere = () => state.rides ?? RIDES.filter((kind) => !rideChips.get(kind).hidden);
+/** The kinds left out of a search: of those there are, and none where that would be all of them, as in another timetable. */
+function leftOut() {
+  const there = ridesThere();
+  const out = there.filter((kind) => state.without.includes(kind));
+  return out.length < there.length ? out : [];
+}
+function showRides() {
+  const [there, out] = [ridesThere(), leftOut()];
+  for (const [kind, chip] of rideChips) {
+    chip.hidden = !there.includes(kind);
+    chip.setAttribute('aria-pressed', String(!out.includes(kind)));
+  }
+  // (nothing to choose from with one kind alone)
+  $('travel-modes').hidden = there.length < 2;
+}
+/** Leaves out these of the kinds the timetable has. Those left out that it does not have stay so for one that does. */
+function setWithout(out) {
+  const there = ridesThere();
+  state.without = RIDES.filter((kind) => (there.includes(kind) ? out : state.without).includes(kind));
+  showRides();
+  saveSetting('without', state.without);
+  if (ofJourney(state.selection)) askAfresh();
+}
+for (const [kind, chip] of rideChips) {
+  chip.addEventListener('click', () => {
+    const [there, out] = [ridesThere(), leftOut()];
+    // (one stays on: without any there is nothing to search with)
+    const last = !out.includes(kind) && out.length === there.length - 1;
+    $('travel-least').hidden = !last;
+    travelSaid.textContent = last ? t('travel.least') : '';
+    if (!last) setWithout(there.filter((other) => out.includes(other) !== (other === kind)));
+  });
+}
+showRides();
+
 // The minutes a rider wants at a stop to change (#428), from CHANGE_MIN to
 // CHANGE_MAX, CHANGE_DEFAULT unless set: the departures of a stop opened from a
-// trip start at its arrival and these. A spin button in the settings, kept
+// trip start at its arrival and these. A spin button in the sheet above, kept
 // in the browser: − and + count at once, Up and Down by one, Page Up and
 // Page Down by five (stepChange); a figure typed in the digits of any script
-// counts on Enter, when the field is left and when the settings close
+// counts on Enter, when the field is left and when the sheet closes
 // (readChange); anything else goes back to the figure before. A tap selects
 // the figure, so that typing replaces it. The figure shows as the rows show
 // figures, with the unit before or after it as the language writes it.
@@ -6088,7 +6152,7 @@ const changeField = $('change');
 // (how long they, the walking pace or the longest walk rest before the list from the arrival is asked for with them)
 const ASK_MS = 300;
 let askTimer = null;
-let askWaits = null; // what is asked for then: until it is, or something else is
+let askWaits = null; // what asks for it then, and for which details (`selection`): until it has, or something else is to
 const changeLess = $('change-less');
 const changeMore = $('change-more');
 // (the unit read with the figure as its description too: some screen readers read the figure alone, not aria-valuetext)
@@ -6121,8 +6185,9 @@ function setChange(change) {
 /**
  * Asks for the open list of a stop with the stops close by, or of the
  * connections from it (#430), again, once the minutes to change, the walking
- * pace or the longest walk are set anew: one from an arrival starts afresh,
- * from the arrival and these, not from the start it had.
+ * pace, the longest walk or the kinds of transport left out are set anew: one
+ * from an arrival starts afresh, from the arrival and these, not from the start
+ * it had. A screen reader hears the connections that come then (renderJourneys).
  */
 function askAfresh() {
   const selection = state.selection;
@@ -6132,6 +6197,11 @@ function askAfresh() {
   selection.turn = (selection.turn ?? 0) + 1;
   delete selection.laterAt;
   delete selection.busy;
+  if (selection.type === 'journeys') {
+    selection.unheard = true;
+    // (also where the first of them stays the same: see say)
+    say(lostSince() ?? '');
+  }
   // (at another pace, or with another longest walk, other stops are close by, and the lines to choose from with them)
   if (selection.arrival || selection.near) selection.directionsAnew = true;
   if (selection.arrival) {
@@ -6141,13 +6211,14 @@ function askAfresh() {
   // (connections still on their way for the first time: their head alone, with what they are asked for with now)
   if (selection.data) showSelection();
   else showHeadOf(selection);
-  // (asked once the steps pause: Up held from 1 to 60 is one question, not 59)
+  // (asked once the steps pause: Up held from 1 to 60 is one question, not 59; and what connections are searched with once its sheet closes, see also loadSelection)
   clearTimeout(askTimer);
-  askWaits = () => {
+  const ask = () => {
     askWaits = null;
     if (state.selection === selection && (selection.arrival || selection.near || ofJourney(selection)) && !selection.left) loadSelection();
   };
-  askTimer = setTimeout(askWaits, ASK_MS);
+  askWaits = Object.assign(ask, { selection });
+  if (!travelDialog.open) askTimer = setTimeout(ask, ASK_MS);
 }
 /** Asks at once what waits for the next change of a setting (askAfresh), where none is to come. */
 function askNow() {
@@ -6187,14 +6258,14 @@ for (const [button, step] of [[changeLess, -1], [changeMore, 1]]) {
   button.addEventListener('click', () => {
     if (button.getAttribute('aria-disabled') === 'true') return;
     setChange(Math.min(CHANGE_MAX, Math.max(CHANGE_MIN, state.change + step)));
-    settingsSaid.textContent = t('change.said', { count: state.change });
+    travelSaid.textContent = t('change.said', { count: state.change });
   });
 }
 showChange();
 
 // The pace a rider walks at from stop to stop (#430): five steps by name,
 // each no more than slower or faster than the usual one, with its speed and
-// the time it takes for 1 km beneath. A spin button in the settings, kept in
+// the time it takes for 1 km beneath. A spin button in the sheet, kept in
 // the browser: − and +, Up and Down go a step, Home and End to the slowest and
 // the fastest (stepPace).
 const paceField = $('pace');
@@ -6228,7 +6299,7 @@ for (const [button, key] of [[paceLess, 'ArrowDown'], [paceMore, 'ArrowUp']]) {
   button.addEventListener('click', () => {
     if (button.getAttribute('aria-disabled') === 'true') return;
     setPace(stepPace(state.pace, key));
-    settingsSaid.textContent = paceField.getAttribute('aria-valuetext');
+    travelSaid.textContent = paceField.getAttribute('aria-valuetext');
   });
 }
 showPace();
@@ -6253,7 +6324,7 @@ function showWalkReach() {
       if (walk === state.walk) return;
       state.walk = walk;
       show();
-      settingsSaid.textContent = $('longest-reach').textContent;
+      travelSaid.textContent = $('longest-reach').textContent;
       saveSetting('walk', walk);
       if (state.selection?.arrival || state.selection?.near || ofJourney(state.selection)) askAfresh();
     });
@@ -6652,7 +6723,7 @@ $('panel-close').addEventListener('click', closePanel);
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
   // Escape closes what is on top: a dialog lies over all else and closes by itself, then the settings, then the details.
-  if (aboutDialog.open || notesDialog.open || choiceDialog.open || leaveDialog.open || languagesDialog.open) return;
+  if (aboutDialog.open || notesDialog.open || choiceDialog.open || leaveDialog.open || travelDialog.open || languagesDialog.open) return;
   if (!settings.hidden) {
     const fromDetails = settingsFrom && panel.querySelector(settingsFrom);
     showSettings(false);
@@ -7977,9 +8048,9 @@ function selectionUrl({ type, id, line, at, route, fromTrip, arrival, near, star
   // on a wall from when one can be at the stop, #438, who leaves with the minute it is: "leave now" stays for as long)
   if (type === 'journeys' && HOME && !before && (when?.kind ?? 'leave') === 'leave') since ??= (when?.at ?? Math.floor(now() / 60) * 60) + HOME * 60;
   const which = since ? { since } : before ? { before, ...(when?.kind === 'arrive' ? { arrive: when.at } : {}) } : !when ? {} : when.kind === 'last' ? { last: when.night.replaceAll('-', '') } : when.kind === 'arrive' ? { arrive: when.at } : { since: when.at };
-  if (type === 'journeys') return `api/journeys?${new URLSearchParams({ from: placeAsked(start), to: placeAsked(goal), change: state.change, pace: state.pace, walk: state.walk, ...which })}`;
+  if (type === 'journeys') return `api/journeys?${new URLSearchParams({ from: placeAsked(start), to: placeAsked(goal), ...setNow(), ...which })}`;
   // (one of them, by its rides: not counted either)
-  if (type === 'connection') return `api/connection?${new URLSearchParams({ rides: id, from: placeAsked(start), to: placeAsked(goal), change: state.change, pace: state.pace, walk: state.walk })}`;
+  if (type === 'connection') return `api/connection?${new URLSearchParams({ rides: id, from: placeAsked(start), to: placeAsked(goal), ...setNow() })}`;
   if (type === 'trip') return `api/trip?id=${encodeURIComponent(id)}${open ? '&open=1' : ''}`;
   // (a line is its name, its mode and its operator together, and its place where lines of the name are in places
   // apart, #152; where it runs is asked for until it is known, #148)
@@ -7999,6 +8070,8 @@ async function loadSelection(first = false) {
   const selection = state.selection;
   if (!selection) return;
   passWhen(selection);
+  // (nor for their refresh with half of what a rider is about to set: once the sheet closes, see askAfresh)
+  if (travelDialog.open && askWaits?.selection === selection) return;
   if (selection.type === 'saved') {
     renewSaved();
     return;
@@ -8245,8 +8318,11 @@ function takeAnswer(selection, data, first, sentAt = null) {
   return false;
 }
 
-/** The settings that connections are asked for with, as they are now: the minutes to change, the walking pace, the longest walk and the time they are for. */
-const askedWithNow = (selection = state.selection) => [state.change, state.pace, state.walk, whenWritten(selection.when ?? null)].filter(Boolean).join(' ');
+/** What a rider has set for connections, as the server takes it: the minutes to change, the walking pace, the longest walk, and the kinds of transport left out where there are any. */
+const setNow = () => ({ change: state.change, pace: state.pace, walk: state.walk, ...(leftOut().length ? { without: leftOut().join() } : {}) });
+
+/** The settings that connections are asked for with, as they are now, and the time they are for. */
+const askedWithNow = (selection = state.selection) => [...Object.values(setNow()), whenWritten(selection.when ?? null)].filter(Boolean).join(' ');
 
 /** Connections that have just come, each with when: what a board shows of them is asked for again after LATER_MS (boardNeeds). */
 function taken(data) {
@@ -8702,9 +8778,9 @@ panel.addEventListener('click', (event) => {
     const line = JSON.parse(toLine.dataset.line);
     selectLine(line, { from: sheetName(), fromStop: lineLeftFrom(line, state.selection?.data?.lines, stopOpen()) });
   } else if (view) showView(view.dataset.view);
-  else if (event.target.closest('.arrival .least')) openSettingsAt(changeField, '.arrival .least', event);
-  else if (event.target.closest('.journey-facts .least')) openSettingsAt(changeField, '.journey-facts .least', event);
-  else if (event.target.closest('.journey-facts .longest')) openSettingsAt(document.querySelector('[data-walk-choice][aria-pressed="true"]'), '.journey-facts .longest', event);
+  else if (event.target.closest('.arrival .least, .journey-facts .least')) openTravel(by, event, changeField);
+  else if (event.target.closest('.journey-facts .longest')) openTravel(by, event, document.querySelector('[data-walk-choice][aria-pressed="true"]'));
+  else if (event.target.closest('.journey-facts .without')) openTravel(by, event, rideChips.get(leftOut()[0]));
   else if (event.target.closest('[data-focus^="whence"]')) openWhence(by);
   else if (event.target.closest('[data-focus^="where"]')) openWhere('goal', startOf(state.selection.data), { by });
   // (its first answer makes the step of the history that the question is to come back to)
@@ -8714,6 +8790,7 @@ panel.addEventListener('click', (event) => {
   else if (event.target.closest('.ends .start')) openWhere('start', state.selection.goal, { by });
   else if (event.target.closest('.ends .goal')) openWhere('goal', state.selection.start, { by });
   else if (event.target.closest('.ends .swap')) swapEnds(event.detail === 0);
+  else if (event.target.closest('.ends .tune')) openTravel(by, event);
   else if (event.target.closest('.when-open')) openLeave();
   // (the button goes: the row it was in has the keyboard then)
   else if (event.target.closest('.to-now')) {
@@ -8729,7 +8806,11 @@ panel.addEventListener('click', (event) => {
   else if (event.target.closest('.later')) loadLaterConnections(event.detail === 0);
   else if (event.target.closest('.earlier')) loadEarlierConnections(event.detail === 0);
   else if (event.target.closest('.from-now')) connectionsFromNow();
-  else if (event.target.closest('[data-focus="other"]')) openWhere('goal', state.selection.start, { typed: state.selection.goal.name, by });
+  // (the button goes with the next answer: the one that opens what connections are searched with has the keyboard then)
+  else if (event.target.closest('[data-focus="all"]')) {
+    focusNext = 'tune';
+    setWithout([]);
+  } else if (event.target.closest('[data-focus="other"]')) openWhere('goal', state.selection.start, { typed: state.selection.goal.name, by });
   else if (event.target.closest('.arrival .clear')) departuresFromNow();
   else if (event.target.closest('.choice-open')) openChoice();
   else if (event.target.closest('.choice-clear')) applyChoice([]);
@@ -10519,14 +10600,14 @@ function otherLinesHeld() {
 
 /**
  * What the list of connections is drawn with, beside what all details are:
- * the minutes to change, the longest walk and the time it is for as they are
+ * what it is searched with (setNow) and the time it is for as they are
  * set, and whether the list was asked for with others, or at another pace, and
  * the new one is still to come.
  */
 function journeysContext() {
   const { askedWith, busy, loadingLater, laterBusy, loadingEarlier, earlierBusy, ran, when, over, asking } = state.selection ?? {};
   const waiting = askedWith !== undefined && askedWith !== askedWithNow();
-  return { ...drawing(), saved: state.display ? null : (path) => isSaved(saved, path), change: state.change, walk: state.walk, settingsOpen: !settings.hidden, alone: !state.selection?.from, waiting, busy: busy ? (busy <= BUSY_MS.length || asksOn() ? 'again' : 'last') : null, loadingLater, laterBusy, loadingEarlier, earlierBusy, ran, when, over, asking: Boolean(asking) };
+  return { ...drawing(), saved: state.display ? null : (path) => isSaved(saved, path), change: state.change, pace: state.pace, walk: state.walk, without: leftOut(), alone: !state.selection?.from, waiting, busy: busy ? (busy <= BUSY_MS.length || asksOn() ? 'again' : 'last') : null, loadingLater, laterBusy, loadingEarlier, earlierBusy, ran, when, over, asking: Boolean(asking) };
 }
 
 /** The connections from a stop to another (#430), as panel.js draws them; as they come, a screen reader hears the first of them, or that there are none. */
@@ -10544,8 +10625,8 @@ function renderJourneys(shown, first) {
   }
   const heard = listHeard();
   const { selection } = state;
-  // (nor what the list was before, while that for another time is on its way, nor anything while the window to choose it in is over it)
-  const hushed = leaveDialog.open || context.waiting;
+  // (nor what the list was before, while that for another time is on its way, nor anything while the window to choose it in, or what it is searched with, is over it)
+  const hushed = leaveDialog.open || travelDialog.open || context.waiting;
   if (!hushed && (first || (selection.unheard && heard))) say([...['.ran', '.passed', '.farther'].map((line) => panelHead.querySelector(line)?.textContent), heard].filter(Boolean).join(' '));
   selection.unheard = !heard || (hushed && (first || selection.unheard));
   // (those the visitor could reach from where they are stay, once they were shown, until they have left: connectionsShown)
@@ -10577,7 +10658,7 @@ function listHeard() {
  * to the ways again either way, in what the sheet leaves of it (fitList).
  */
 function showEnd(selection, { waiting }) {
-  if (waiting || leaveDialog.open) return;
+  if (waiting || leaveDialog.open || travelDialog.open) return;
   const end = panelBody.querySelector('.rows-end');
   if (!end) {
     if (lowerSheet()) selection.fit = true;
@@ -10722,8 +10803,8 @@ function renderStation(board) {
   const notYet = state.selection?.failing
     ? [el('p', { class: 'panel-empty', text: t('panel.loadFailed') }), retryButton(() => state.selection?.asking?.catch(() => {}) ?? loadSelection())]
     : [el('p', { class: 'panel-empty', text: t('panel.loading') })];
-  // (from a trip's arrival: with the minutes to change, and whether the settings they open are open, #428)
-  const around = state.selection?.arrival && !FIXED ? { ...drawn, change: state.change, settingsOpen: !settings.hidden } : drawn;
+  // (from a trip's arrival: with the minutes to change, #428)
+  const around = state.selection?.arrival && !FIXED ? { ...drawn, change: state.change } : drawn;
   const listed = waiting ? notYet : (state.view === 'lines' ? lineLists : departureLists)(board, around).map((node) => toDom(node));
   // (what leaves it today, #289: not on a screen on a wall, which shows its departures alone)
   const today = FIXED ? null : stopToday(board.today, drawn);
@@ -10847,9 +10928,10 @@ leaveDialog.addEventListener('close', () => {
   if (!panel.contains(document.activeElement)) (panelHead.querySelector('[data-focus="when"]') ?? panel).focus({ preventScroll: true });
 });
 
-/** Closes the window, where other details take the place of the list it was opened in. */
+/** Closes the window, where other details take the place of the list it was opened in; and that with what connections are searched with, unless the settings opened it. */
 function closeLeave() {
   if (leaveDialog.open) leaveDialog.close();
+  if (travelDialog.open && travelFrom) travelDialog.close();
 }
 
 function openLeave() {
@@ -11866,11 +11948,11 @@ map.on('resize', () => {
 });
 
 // (the way back after a choice waits for a dialog to close, see offerLanguage)
-for (const dialog of [aboutDialog, notesDialog, choiceDialog, leaveDialog, languagesDialog]) dialog.addEventListener('close', () => UNDO && offerLanguage());
+for (const dialog of [aboutDialog, notesDialog, choiceDialog, leaveDialog, travelDialog, languagesDialog]) dialog.addEventListener('close', () => UNDO && offerLanguage());
 
 // A dialog is a sheet on a narrow screen as well: its bar and its heading
 // drag it down, and let go of far enough down it closes.
-for (const [dialog, ...parts] of [[aboutDialog, $('about-handle'), $('about-title')], [notesDialog, $('notes-handle'), $('notes-title')], [choiceDialog, $('choice-handle'), $('choice-title')], [leaveDialog, $('leave-handle'), $('leave-title')], [languagesDialog, $('languages-handle'), $('languages-title')]]) {
+for (const [dialog, ...parts] of [[aboutDialog, $('about-handle'), $('about-title')], [notesDialog, $('notes-handle'), $('notes-title')], [choiceDialog, $('choice-handle'), $('choice-title')], [leaveDialog, $('leave-handle'), $('leave-title')], [travelDialog, $('travel-handle'), $('travel-title')], [languagesDialog, $('languages-handle'), $('languages-title')]]) {
   let drag = null;
   const shift = (px) => { dialog.style.transform = px ? `translateY(${Math.round(px)}px)` : ''; };
   const begin = (event) => {
@@ -12138,7 +12220,7 @@ async function fillBoard() {
 
 /** The head of such a board as it is now: with the clock, and the note that the connection is lost. */
 function journeysBoardHeadNow(shown) {
-  return toDom(journeysBoardHead(shown, { ...drawing(), when: state.selection?.when, over: state.selection?.over }, ...boardClock(), notesList([])));
+  return toDom(journeysBoardHead(shown, { ...drawing(), without: leftOut(), when: state.selection?.when, over: state.selection?.over }, ...boardClock(), notesList([])));
 }
 
 /** What a board that is one list has below its head. */
@@ -13249,6 +13331,7 @@ async function poll() {
       if (wasLive !== (realtimeState() === 'live') && state.selection?.data && !state.selection.left && !panel.hidden) showSelection();
       state.counts = data.counts;
       state.kinds = data.kinds ?? null;
+      state.rides = data.rides ?? null;
       state.loaded = request;
       // (zoomed out, an instance with very many vehicles shows a share of them: "How it works" says so from then on)
       state.thinned = Object.keys(data.thinned).length > 0;
@@ -13391,7 +13474,7 @@ function displaySearch(fixed, list = null) {
   // (the map goes to the ways of connections unless the rider has moved it, fitList: where it is then is not said, as it may be
   // another place on another screen; nor by a wall whose connections are not there yet, unless its address says so)
   const follows = selection ? selection.type === 'journeys' && !selection.left && !selection.kept : Boolean(state.display) && !state.viewAsked && parseAddress(here())?.type === 'journeys';
-  const connections = ASKED?.settings ?? (list ? { change: state.change, pace: state.pace, walk: state.walk, home: list.home || null } : {});
+  const connections = ASKED?.settings ?? (list ? { change: state.change, pace: state.pace, walk: state.walk, without: leftOut(), home: list.home || null } : {});
   const settings = {
     view: follows ? null : { lat: center.lat, lon: center.lng, zoom: map.getZoom() },
     theme: state.theme,
@@ -13403,6 +13486,7 @@ function displaySearch(fixed, list = null) {
     change: connections.change ?? null,
     pace: connections.pace ?? null,
     walk: connections.walk ?? null,
+    without: connections.without ?? [],
     home: connections.home ?? null,
   };
   return displayQuery({ fixed, language, board: state.board ?? (list ? 100 : null), stops: state.extra, lines: state.lines, when: whenHere(), settings }, MODES);

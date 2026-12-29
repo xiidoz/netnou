@@ -322,7 +322,7 @@ button { font: inherit; color: inherit; }
 }
 /* Where the screen, or a visitor's large letters, leave the settings no room, they scroll in their box, whose tip stays.
    A shade at the foot says that more follows: it stays where it is, and the end of what scrolls, which is as light as
-   the box, comes over it. */
+   the box, comes over it. So does the sheet for connections (#457). */
 .bubble-body {
   --bubble-top: 46px;
   max-height: calc(100dvh - 2 * var(--gap) - var(--safe-top) - var(--safe-bottom) - var(--bubble-top));
@@ -330,8 +330,8 @@ button { font: inherit; color: inherit; }
   border-radius: inherit;
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: linear-gradient(var(--bg), var(--bg)) bottom / 100% 12px no-repeat local, linear-gradient(to top, color-mix(in srgb, var(--text-muted) 45%, transparent), transparent) bottom / 100% 12px no-repeat scroll;
 }
+.bubble-body, #travel .dialog-body { background: linear-gradient(var(--bg), var(--bg)) bottom / 100% 12px no-repeat local, linear-gradient(to top, color-mix(in srgb, var(--text-muted) 45%, transparent), transparent) bottom / 100% 12px no-repeat scroll; }
 .bubble::before {
   content: "";
   position: absolute;
@@ -399,11 +399,12 @@ button { font: inherit; color: inherit; }
 .stepper .steps > [data-current] { visibility: visible; }
 /* Beneath a setting, what it means. */
 .setting > .under { color: var(--text-muted); line-height: 1.35; text-align: center; font-variant-numeric: tabular-nums; }
-/* At the foot, below a line, what is not a setting but something to do: the page as a screen on a wall. */
-.setting.wall { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+/* At the foot, below a line, what opens something else: what connections are searched with (#457), and the page as a screen on a wall. */
+.setting.apart { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.setting.wall { margin-top: 8px; }
 .setting.wall > :first-child { color: var(--text); }
 .wall-start {
-  padding: 5px 10px;
+  padding: 5px 8px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--bg);
@@ -430,7 +431,8 @@ button { font: inherit; color: inherit; }
 .language-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .language-sign, .language-arrow { display: inline-flex; color: var(--text-muted); }
 .language-names { flex: 1; min-width: 0; display: grid; }
-#language-also { color: var(--text-muted); font-size: 12px; }
+#language-also, .language-names .about { color: var(--text-muted); font-size: 12px; }
+.setting.apart > .language-open { color: var(--text); }
 
 /* ---------- search ---------- */
 
@@ -1486,21 +1488,23 @@ summary.days-head .icon { align-self: center; width: 20px; height: 20px; color: 
 .ends .when-open .down { width: 18px; height: 18px; margin-inline-start: -6px; color: var(--text-muted); }
 .to-now { position: relative; flex: none; margin-inline: 4px 8px; padding: 4px 12px; border: 0; border-radius: 999px; background: var(--bg-subtle); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .to-now:hover { color: var(--accent); }
-.ends :is(.end, .swap, .when-open):hover { background: var(--bg-subtle); }
+.ends :is(.end, .swap, .tune, .when-open):hover { background: var(--bg-subtle); }
 .ends .name { min-width: 0; overflow-wrap: anywhere; }
 .ends .in-town { display: grid; }
 .ends .icon { flex: none; width: 20px; height: 20px; }
 .ends .ring { flex: none; width: 12px; height: 12px; margin-inline: 4px; border: 2.5px solid var(--text); border-radius: 50%; }
 .ends .here { margin-inline: 4px; }
-.ends .swap { position: relative; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--bg-subtle); color: var(--text); cursor: pointer; }
-.ends .swap:hover { color: var(--accent); }
-.ends .swap .icon { width: 22px; height: 22px; }
-/* (what they are searched with: links to the settings, each whole on one line; below the box, their room for a finger clear
-   of it, or where it is as usual at the end of the list) */
+.ends :is(.swap, .tune) { position: relative; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--bg-subtle); color: var(--text); cursor: pointer; }
+.ends :is(.swap, .tune):hover { color: var(--accent); }
+.ends :is(.swap, .tune) .icon { width: 22px; height: 22px; }
+/* (what they are searched with, #457, beside the time they are for: a dot at the sign where any of it is not as usual) */
+.ends .tune.set::before { content: ""; position: absolute; top: 0; inset-inline-end: 0; width: 9px; height: 9px; border: 2px solid var(--bg); border-radius: 50%; background: var(--accent); }
+/* (what of it leaves out connections: links to the sheet with all of it, below the box, their room for a finger clear of it) */
 .journey-facts { color: var(--text-muted); line-height: 1.5; }
 .panel-head .journey-facts { margin-top: 11px; }
-.journey-facts.at-end { margin: 0; padding: 14px 14px 18px; font-size: 13px; text-align: center; }
 .journey-facts .link { position: relative; color: var(--accent); font: inherit; white-space: nowrap; text-underline-offset: 2px; }
+/* (many kinds left out take more than a line) */
+.journey-facts .without { white-space: normal; text-align: start; }
 
 .row.stop { grid-template-columns: 32px var(--time-width) var(--late-width) 1fr auto; }
 /* (a stop whose mark needs it as high as one with its town below its name) */
@@ -1885,9 +1889,9 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
   .where .panel-back::after { inset: -8px; }
   .where .panel-back::before { content: none; }
 }
-/* (the minutes to change and the longest walk of a list of connections, side by side or one below the other) */
+/* (the minutes to change, the longest walk and what is left out of a list of connections, side by side or one below the other) */
 .journey-facts .link::after { left: -4px; right: -4px; top: calc(50% - 22px); height: 44px; }
-.ends .swap::after { content: ""; position: absolute; inset: -4px; }
+.ends :is(.swap, .tune)::after { content: ""; position: absolute; inset: -4px; }
 /* (the way back to now, in a row as high as a finger needs) */
 .to-now::after { content: ""; position: absolute; top: calc(50% - 22px); height: 44px; inset-inline: -4px -8px; }
 /* (the chips of the lines to choose, in rows 15 px apart and 6 px side by side) */
@@ -2107,7 +2111,7 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
   /* (a finger on these moves the sheet, not the page under it: the bar, the head and the buttons in its corner, and the
      headings of the dialogs) */
   .handle, #panel-head, .where > .panel-head, .panel > .heart, .panel > .board-toggle, .panel > .board-gear, .panel > .share, .panel > .close,
-  #about-title, #notes-title, #choice-title, #leave-title { touch-action: none; }
+  #about-title, #notes-title, #choice-title, #leave-title, #travel-title, #languages-title { touch-action: none; }
   /* (while it moves, its stroke darkens wherever the finger took it, as when it is held; a dialog's as well) */
   .panel.dragging .handle::before, .dialog.dragging .handle::before { background: var(--text-muted); }
   /* The button to close is in sight on the sheets, as on a board and on a
@@ -2161,6 +2165,18 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
   .dialog .dialog-body { padding-top: 2px; }
   .banner { bottom: auto; top: 50%; }
 }
+
+/* ---------- what connections are searched with (#457) ---------- */
+
+/* The rows as the settings have them, further apart and higher: a sheet has the room. The kinds of transport are the
+   chips of the card, in as many rows as they need, 44 px from one to the next. */
+#travel .setting { margin-top: 16px; font-size: 14px; }
+#travel .segmented { font-size: 14px; }
+#travel .segmented button { min-height: 36px; }
+#travel .setting > .under { font-size: 13px; }
+.ride-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ride-chips .chip { position: relative; min-height: 36px; padding-inline: 10px 12px; font-size: 14px; }
+.ride-chips .chip::after { content: ""; position: absolute; inset: -4px; }
 
 /* ---------- when a list of connections is to be for (#470) ---------- */
 

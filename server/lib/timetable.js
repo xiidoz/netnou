@@ -21,6 +21,7 @@
 
 import { bearing, choiceKey, inChoice } from '../../public/choice.js';
 import { leavesAt } from '../../public/panel.js';
+import { findCoaches } from './coaches.js';
 import { NETS } from './network.js';
 import { searchList } from './search-list.js';
 import { addDays, localDate, serviceDayStart } from './time.js';
@@ -30,6 +31,8 @@ import { platformsByStation } from './walks.js';
 // 'cable' stands for cable cars and monorails, funiculars and rack railways
 // with them: all that the feed of Germany gives the route type of a funicular.
 export const MODES = ['subway', 'tram', 'bus', 'suburban', 'regional', 'longdistance', 'ferry', 'cable', 'other'];
+/** The kinds a rider can leave out of a search for connections (#457): the modes, with the long-distance buses apart from the others (coaches.js). Part of the API as well. */
+export const RIDES = [...MODES, 'coach'];
 // The OSM network (see network.js) a mode travels on.
 export const NET_OF_MODE = { bus: 'road', tram: 'tram', subway: 'subway', suburban: 'rail', regional: 'rail', longdistance: 'rail', ferry: 'ferry', cable: 'cable' };
 
@@ -691,6 +694,10 @@ export class Timetable extends Schedule {
     const run = new Uint8Array(this.routeModes.length);
     for (const route of this.tripRoute) run[route] = 1;
     this.kinds = MODES.filter((mode) => this.routeModes.some((kind, r) => run[r] && kind === mode));
+    // The kind each route is for a rider who leaves some out, as its place in RIDES, and which of them there are.
+    const coach = findCoaches(this, this.routes, this.routeModes);
+    this.rideKinds = Uint8Array.from(this.routeModes, (mode, r) => RIDES.indexOf(coach[r] ? 'coach' : mode));
+    this.rides = RIDES.filter((_, kind) => this.rideKinds.some((of, r) => run[r] && of === kind));
     this.tripsOnDate = new Map();
 
     // How long a trip runs, from its first departure to its last arrival, and
