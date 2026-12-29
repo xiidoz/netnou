@@ -12,7 +12,7 @@
 
 import { parseAddress } from './address.js';
 import { commaOf, towards } from './i18n.js';
-import { betweenSentences, connectionArrives, connectionByTimetable, connectionLeaves, connectionOver, delayClass, delayText, firstDown, firstTrouble, firstUp, h, hasLeft, iconOf, journeyRow, keepMissed, lineSaid, ridesAsked, troubleSaid, until, withItsTown, withKinds } from './panel.js';
+import { betweenSentences, connectionArrives, connectionByTimetable, connectionLeaves, connectionOver, delayClass, delayText, firstDown, firstTrouble, firstUp, h, hasLeft, iconOf, journeyRow, keepMissed, lineSaid, ridesAsked, troubleSaid, underWay, until, withItsTown, withKinds } from './panel.js';
 import { foldedWords } from './stops.js';
 import { mdiBookmark } from './vendor/material-design-icons/icons.js';
 
@@ -23,12 +23,14 @@ const RIDING_S = 3600;
 
 const TROUBLES = ['cancelled', 'skipped', 'missed'];
 const isObject = (value) => value !== null && typeof value === 'object';
-const isTime = Number.isFinite;
-const isDelay = (value) => value === null || value === undefined || isTime(value);
-const isPlace = (place) => isObject(place) && typeof place.name === 'string' && isTime(place.lat) && isTime(place.lon);
+const isNumber = Number.isFinite;
+// (in s: one that no calendar has stops everything that draws it)
+const isTime = (value) => isNumber(value) && value > 0 && value < 1e10;
+const isDelay = (value) => value === null || value === undefined || (isNumber(value) && Math.abs(value) < 1e6);
+const isPlace = (place) => isObject(place) && typeof place.name === 'string' && isNumber(place.lat) && isNumber(place.lon);
 const isRide = ({ trip, line, mode, from, until }) => [trip, line, mode].every((text) => typeof text === 'string') && isObject(from) && isObject(until)
-  && typeof from.name === 'string' && typeof until.name === 'string' && isTime(from.dep) && isTime(until.arr) && isTime(from.call) && isTime(until.call) && isDelay(from.depDelay) && isDelay(until.arrDelay);
-const isLeg = (leg) => isObject(leg) && (leg.kind === 'walk' ? isTime(leg.minutes) : leg.kind === 'ride' && isRide(leg));
+  && typeof from.name === 'string' && typeof until.name === 'string' && isTime(from.dep) && isTime(until.arr) && isNumber(from.call) && isNumber(until.call) && isDelay(from.depDelay) && isDelay(until.arrDelay);
+const isLeg = (leg) => isObject(leg) && (leg.kind === 'walk' ? isDelay(leg.minutes ?? NaN) : leg.kind === 'ride' && isRide(leg));
 const isConnection = (connection) => isObject(connection) && Array.isArray(connection.legs) && connection.legs.every(isLeg) && connection.legs.some(({ kind }) => kind === 'ride');
 const isItem = (item) => isObject(item) && typeof item.path === 'string' && parseAddress(item.path)?.type === 'connection' && isPlace(item.from) && isPlace(item.to) && isConnection(item.connection) && isTime(item.now);
 
@@ -156,10 +158,13 @@ export async function askedAnew(item, ask) {
 
 // ---------- how they are drawn ----------
 
-/** From where to where one goes, or how it stands, in the words of the page; null where there is nothing to say. */
+/** How one stands in the list and in what is typed for: as it does (stateOf), and 'left' as well once its first ride has, while it is on its way. */
+const stateListed = (item, now) => stateOf(item, now) ?? (underWay(item.connection, now) ? 'left' : null);
+
+/** How one stands, in the words of the page; null where there is nothing to say. */
 function standsSaid(item, state, { t }) {
   if (state === 'gone') return t('saved.gone');
-  if (state === 'over') return t('saved.left');
+  if (state === 'over' || state === 'left') return t('saved.left');
   return troubleSaid(state && { what: state, stop: item.troubleAt }, { t });
 }
 
@@ -172,8 +177,8 @@ const isLive = ({ connection, realtimeAt }, state, now) => realtimeAt !== null &
 /** Whether what is known of its delays is a while old: they are drawn grey then, as of details whose connection is lost. */
 const isOld = (item, { now, staleS }) => now - item.now > staleS;
 
-/** The day one leaves on, as it begins a line: "Heute", "Morgen", "Fr., 8. Jan.". */
-const dayOfIt = ({ connection }, { t, lang, now, dayNear }) => firstUp(dayNear(connectionLeaves(connection), now) ?? t('facts.todayMark'), lang);
+/** The day of a time, as it begins a line: "Heute", "Morgen", "Fr., 8. Jan.". */
+const dayOfIt = (at, { t, lang, now, dayNear }) => firstUp(dayNear(at, now) ?? t('facts.todayMark'), lang);
 
 /**
  * The list of them, by day, each as connections have a row everywhere
@@ -189,8 +194,8 @@ export function savedLists(saved, context) {
   const drawn = withKinds(saved.map(({ connection }) => connection), context);
   const rowOf = (item) => {
     const { path, from, to, connection } = item;
-    const state = stateOf(item, now);
-    const past = state === 'gone' || state === 'over';
+    const state = stateListed(item, now);
+    const past = ['gone', 'over', 'left'].includes(state);
     const kept = {
       path, route: towards(withItsTown(to, context), withItsTown(from, context)),
       routeSaid: [firstUp(t('board.from', { stop: withItsTown(from, context) }), lang), firstDown(t('journeys.to', { stop: withItsTown(to, context) }), lang)].join(commaOf(lang)),
@@ -202,7 +207,7 @@ export function savedLists(saved, context) {
   };
   const days = [];
   for (const item of inOrder(saved)) {
-    const name = dayOfIt(item, context);
+    const name = dayOfIt(connectionLeaves(item.connection), context);
     if (days.at(-1)?.name !== name) days.push({ name, rows: [] });
     days.at(-1).rows.push(rowOf(item));
   }
@@ -210,10 +215,11 @@ export function savedLists(saved, context) {
 }
 
 /** A time as planned with its delay after it, "09:34 +3"; without one that is on time, and with the "?" where none is reported but could be. */
-function withDelay(at, delay, live, { time }) {
+function withDelay(at, delay, live, context) {
+  const { time } = context;
   const late = Math.round((delay ?? 0) / 60) * 60;
   const text = late ? delayText(delay) : live && (delay === null || delay === undefined) ? '?' : null;
-  return { planned: time(at - late), shown: [time(at - late), text ? [' ', h('span', { class: 'delay', 'data-delay': late ? delayClass(delay) : 'none' }, text)] : null] };
+  return { day: dayOfIt(at - late, context), planned: time(at - late), shown: [time(at - late), text ? [' ', h('span', { class: 'delay', 'data-delay': late ? delayClass(delay) : 'none' }, text)] : null] };
 }
 
 /** The first and the last ride of a connection, whose delays are those of when it leaves and arrives. */
@@ -230,8 +236,8 @@ function lateSaid({ connection }, { t, lang, ...context }) {
 /** When the next one leaves and where it goes, spoken: "Heute 09:34 nach Erlangen", with its delay and how it stands. */
 function nextSaid(item, state, context) {
   const { t, lang, now } = context;
-  const { planned } = withDelay(connectionLeaves(item.connection), endsOf(item.connection)[0].from.depDelay, false, context);
-  return [t('saved.next', { when: `${dayOfIt(item, context)} ${planned}`, stop: withItsTown(item.to, context) }), standsSaid(item, state, context), lateSaid(item, context),
+  const { day, planned } = withDelay(connectionLeaves(item.connection), endsOf(item.connection)[0].from.depDelay, false, context);
+  return [t('saved.next', { when: `${day} ${planned}`, stop: withItsTown(item.to, context) }), standsSaid(item, state, context), lateSaid(item, context),
     isQuiet(item, state, now) ? null : until(item.connection, context).said].filter(Boolean).map((part) => firstUp(part, lang));
 }
 
@@ -264,18 +270,17 @@ export function savedLine(saved, context) {
   const { t, now } = context;
   const next = nextSaved(saved, now);
   return h('span', { class: 'name' }, h('span', { class: 'stop' }, t('saved.title')),
-    next ? leavesOn(next, context, (when) => t('saved.next', { when, stop: withItsTown(next.to, context) })) : null);
+    next ? leavesOn(next, stateOf(next, now), context, (when) => t('saved.next', { when, stop: withItsTown(next.to, context) })) : null);
 }
 
 /** When one leaves, as the small print of a row says it, with its day, its delay and what is wrong with it before that: `around(when)` puts words around it. */
-function leavesOn(item, context, around = (when) => when) {
-  const state = stateOf(item, context.now);
-  const { shown } = withDelay(connectionLeaves(item.connection), endsOf(item.connection)[0].from.depDelay, isLive(item, state, context.now), context);
+function leavesOn(item, state, context, around = (when) => when) {
+  const { day, shown } = withDelay(connectionLeaves(item.connection), endsOf(item.connection)[0].from.depDelay, isLive(item, state, context.now), context);
   const wrong = standsSaid(item, state, context);
   const [before, after = ''] = around('\ue000').split('\ue000');
-  return h('span', { class: isOld(item, context) ? 'town stale' : 'town' }, wrong ? [h('span', { class: state === 'gone' || state === 'over' ? null : 'alert' }, wrong), ' · '] : null, before, dayOfIt(item, context), ' ', shown, after);
+  return h('span', { class: isOld(item, context) ? 'town stale' : 'town' }, wrong ? [h('span', { class: ['gone', 'over', 'left'].includes(state) ? null : 'alert' }, wrong), ' · '] : null, before, day, ' ', shown, after);
 }
 
 /** What the row of one says that was typed for: from where to where it goes, and below it when. */
 export const savedFound = (item, context) => h('span', { class: 'name' },
-  h('span', { class: 'stop' }, towards(withItsTown(item.to, context), withItsTown(item.from, context))), leavesOn(item, context));
+  h('span', { class: 'stop' }, towards(withItsTown(item.to, context), withItsTown(item.from, context))), leavesOn(item, stateListed(item, context.now), context));

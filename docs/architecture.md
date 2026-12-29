@@ -1474,12 +1474,15 @@ otherwise a server would load a file written by older code:
   before it leaves until it arrives the next one is on the header card, below
   the search. The list has no address, since nobody else could open it: it is
   a step of the history at the address of the map, whose state says what it
-  is, so that Back and a reload open it again.
+  is, so that Back and a reload open it again. One that has left says so in
+  the list and still opens until it has arrived; after that it opens the
+  connections from now on.
   What is known of them is asked anew by their rides, as an open connection
   is, one after the other: of the one on the card each minute, with the list
   open of all that leave within those three hours each minute and of the
-  others once. Where a new timetable has given the trips other ids, the
-  address finds the connection by its lines and times; where it is not in the
+  others once. Where a new timetable has given the trips other ids, or
+  their ids to other trips, the address finds the connection by its lines and
+  times; where it is not in the
   timetable any more, the row says so, and opens the connections around its
   time. A screen on a wall shows none.
 - **Stations near the map**

@@ -197,7 +197,7 @@ test('each says how it stands: what is wrong in place of nothing, what is over o
   assert.match(html(over), /^<li class="past">/);
   assert.match(spoken(over)[0], /ohne Umstieg\. Schon gefahren\.$/);
   // (under way: it has left, and nothing says in how many minutes)
-  assert.match(seen(row(at({}), T('10:00'))), /ohne Umstieg$/);
+  assert.match(seen(row(at({}), T('10:00'))), /ohne Umstieg Schon gefahren$/);
 });
 
 test('delays that were last heard of a while ago are drawn as such, and none is promised where none can be known', () => {
@@ -259,6 +259,39 @@ test('a kept connection has its bookmark in the list it was found in too, beside
   assert.match(kept, /<span class="way" aria-hidden="true">.*<span class="kept"><svg/);
   assert.match(kept, /In 14 Minuten\. Gemerkt\./);
   assert.doesNotMatch(other, /class="kept"|Gemerkt/);
+});
+
+test('one that has left says so while it runs, unless there is more to say of it; the card does not', () => {
+  const now = T('10:00');
+  const [item] = saved(answer([ride('S1', '09:34', '10:51', { late: 3 })]));
+  const list = savedLists([known(item, now)], drawing(now));
+  assert.match(seen(list), /ohne Umstieg Schon gefahren$/);
+  assert.match(html(list), /<li class="past">/);
+  assert.match(html(list), /\+3/);
+  assert.match(seen(savedLists([{ ...known(item, now), trouble: 'missed' }], drawing(now))), /ohne Umstieg Anschluss verpasst$/);
+  assert.equal(seen(savedFound(known(item, now), drawing(now))), 'Nürnberg Plärrer → Erlangen Schon gefahren · Heute 09:34 +3');
+  assert.doesNotMatch(html(savedNext(known(item, now), drawing(now))), /Schon gefahren/);
+  // (not before its first ride does, where it begins with a walk)
+  const [walked] = saved(answer([{ kind: 'walk', from: { station: 'x', name: 'X' }, to: { station: 'a', name: 'Ab' }, metres: 600, minutes: 9 }, ride('S1', '10:05', '10:51')]));
+  assert.doesNotMatch(seen(savedLists([known(walked, now)], drawing(now))), /Schon gefahren/);
+});
+
+test('the day beside a planned time is the day of that, however late it leaves', () => {
+  const now = T('23:30');
+  const [item] = saved(answer([ride('S1', '23:55', '00:51', { late: 10, off: 17 })]));
+  assert.equal(seen(savedLine([known(item, now)], drawing(now))), 'Gemerkte Verbindungen Heute 23:55 +10 nach Erlangen');
+  assert.match(spoken(savedNext(known(item, now), drawing(now)))[0], /Heute 23:55 nach Erlangen/);
+  // (in the list the times are as they are now, and the day with them)
+  assert.match(seen(savedLists([known(item, now)], drawing(now))), /^Morgen .*00:05 – 01:01/);
+});
+
+test('a time no calendar has is no time: what was written by hand cannot stop the page', () => {
+  const [item] = saved(answer([ride('S1', '09:34', '10:51')]));
+  const [leg] = item.connection.legs;
+  const kept = (more) => savedFrom([more]).length;
+  assert.equal(kept(item), 1);
+  assert.deepEqual([kept({ ...item, now: 1e18 }), kept({ ...item, connection: { ...item.connection, legs: [{ ...leg, from: { ...leg.from, dep: 1e18 } }] } }), kept({ ...item, connection: { ...item.connection, legs: [{ ...leg, until: { ...leg.until, arrDelay: 1e300 } }] } })], [0, 0, 0]);
+  assert.equal(savedFrom([{ ...item, realtimeAt: 1e18 }])[0].realtimeAt, null);
 });
 
 test('two that a new timetable has made one are kept once, where the one asked for was', () => {

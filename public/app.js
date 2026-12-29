@@ -394,12 +394,14 @@ function storedSaved() {
 }
 
 /** Changes the planned connections and stores them: change(those kept) => those to keep. */
+let savedUnwritten = false; // whether the browser would not store them last: what it has is not read again then
 function keepSaved(change) {
-  saved = change(storedSaved() ?? saved);
+  saved = change((savedUnwritten ? null : storedSaved()) ?? saved);
   try {
     localStorage.setItem(SAVED_KEY, JSON.stringify(saved));
+    savedUnwritten = false;
   } catch {
-    // private mode or blocked storage: they last as long as the page
+    savedUnwritten = true; // private mode, blocked or full storage: they last as long as the page
   }
   showSaved();
 }
@@ -6750,7 +6752,7 @@ function showAddress(path, title, from = null, fromStop = null, more = {}) {
   }
   // (the step held for them is the one they are at)
   // (the list of the connections kept is at that of the map: closed, the map has a step of its own)
-  if (path === here() && !history.state?.saved) {
+  if (path === here() && !(history.state?.saved && state.areaShown)) {
     stepHeld = false;
     return;
   }
@@ -8025,7 +8027,9 @@ async function loadSelection(first = false) {
     selection.unanswered = false;
     detailTries = 0;
     if (connectionLost()) poll();
-    if (data) {
+    // (a connection's trips are those of another one by now, as a new timetable gives their ids anew: never shown as the one that is open)
+    const another = selection.type === 'connection' && data && selection.data && data.path !== selection.data.path;
+    if (data && !another) {
       // (asked with a favourite's lines that are not wanted any more, as its heart was taken away meanwhile: asked again with
       // those chosen, rather than shown as theirs)
       if (wanted && selection.linesWanted !== wanted) {
@@ -8039,7 +8043,7 @@ async function loadSelection(first = false) {
         if (choiceDialog.open) renderChoice();
       }
       if (takeAnswer(selection, data, first)) return;
-    } else if (selection.type === 'connection' && selection.data && res.status === 404) {
+    } else if (another || (selection.type === 'connection' && selection.data && res.status === 404)) {
       // (its trips are in the timetable no more, as after a new one: its address, which finds it by its lines and times, asked
       // again, and not answered with what the page holds of it)
       visited.delete(selection.path);
@@ -8233,7 +8237,7 @@ function takeAnswer(selection, data, first, sentAt = null) {
   showSelection(first);
   draw();
   remember(selection);
-  if (first && selection.whence) askWhence(selection);
+  if (selection.whence) askWhence(selection);
   return false;
 }
 
@@ -8802,7 +8806,7 @@ const savedShown = () => (state.display || FIXED || !state.areaShown ? [] : kept
 
 /** Whether the page is at the step of their list (beginSaved), and there are any; a step whose list is empty by now is one of the map. */
 function savedStep() {
-  if (here() || !history.state?.saved || state.board !== null) return false;
+  if (!state.areaShown || here() || !history.state?.saved || state.board !== null) return false;
   if (savedShown().length) return true;
   history.replaceState(null, '', new URL(boardQuery(location.search, null), document.baseURI));
   return false;
@@ -8920,7 +8924,8 @@ function savedDue() {
 /** Asks for those of them that are due, one after the other; and has those go whose day is over. */
 async function renewSaved() {
   if (askingSaved || document.hidden || connectionLost() || !state.areaShown || state.display || FIXED) return;
-  if (keptOn(saved, now(), dayOf).length < saved.length) keepSaved((kept) => keptOn(kept, now(), dayOf));
+  // (by the clock of the server: that of the phone may be a day off)
+  if (state.online && keptOn(saved, now(), dayOf).length < saved.length) keepSaved((kept) => keptOn(kept, now(), dayOf));
   const answerOf = async (url) => {
     const res = await askServer(url);
     return { status: res.status, data: res.ok ? await res.json() : null };
@@ -8934,10 +8939,10 @@ async function renewSaved() {
     for (let item = savedDue(); item; item = savedDue()) {
       const { path } = item;
       savedAsked.set(path, Date.now());
-      state.selection?.asked?.add(path);
       try {
         const known = await askedAnew(item, ask);
         if (known) {
+          state.selection?.asked?.add(path);
           savedAsked.set(known.path, Date.now());
           keepSaved((kept) => refreshed(kept, path, known));
         }
@@ -9546,6 +9551,11 @@ function backFromFailed() {
   // (a board, which opening them closed: opened anew from its address)
   if (!back || back.board !== null) {
     openAddress();
+    return;
+  }
+  // (the list of the connections kept is at the step the page is still at)
+  if (back.selection.type === 'saved') {
+    openSaved(true);
     return;
   }
   restore(back);
@@ -10605,7 +10615,7 @@ function renderConnection(shown, first) {
   if (shown.vehicles) state.selection.along = shown.vehicles;
   const over = connectionOver(shown.connection, now());
   state.selection.ran ??= over;
-  const context = { ...drawing(), change: state.change, ran: state.selection.ran && over, alone: !state.selection.from };
+  const context = { ...drawing(), change: state.change, ran: state.selection.ran && over, alone: !state.selection.from || fromSaved() };
   fillPanel([toDom(connectionHead(shown, context, notesList([])))], toDom(connectionTimeline(shown, context)));
   if (first && !over && panelBody.querySelector('.row.stop.past')) showRows(panelBody.querySelector('.row.stop:not(.past)'));
   else panelBody.scrollTop = scrollTop;
@@ -13276,7 +13286,9 @@ async function poll() {
     // Not only a failed request ends up here but any error in the code above.
     console.warn('poll failed:', err);
     // (open details say it at once, as the card does, not after a question of their own that may hang: see "a connection lost")
-    if (state.online && state.selection?.loaded && !panel.hidden && !state.selection.failing && !state.selection.left) disconnected(state.selection);
+    // (not the list of the connections kept, which is no answer: the card says it)
+    const answered = state.selection && state.selection.type !== 'saved' ? state.selection : null;
+    if (state.online && answered?.loaded && !panel.hidden && !answered.failing && !answered.left) disconnected(answered);
     const went = !state.lost;
     state.lost = true;
     state.online = false;
@@ -13285,7 +13297,7 @@ async function poll() {
     $('status-text').textContent = t('status.noConnection');
     // (the card says it, and the map goes on with what it has, not covered by a banner that says it too, #382; a screen
     // reader hears it once as it goes, politely: not where open details say it themselves, nor again when they close)
-    if (went && (panel.hidden || !state.selection)) $('status-said').textContent = t('status.noConnection');
+    if (went && (panel.hidden || !answered)) $('status-said').textContent = t('status.noConnection');
     // (what the server said as it loaded its timetable is not known to hold any more: the card says what does)
     if (state.bannerOfServer) showBanner(null);
     // (no area yet: the map at the area as held meanwhile, #366)
