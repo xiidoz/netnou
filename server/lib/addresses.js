@@ -9,10 +9,11 @@
 import fs from 'node:fs';
 import { linePath, slug, stopName, stopPath, stopPathAt, tripPath } from '../../public/address.js';
 import { commaOf, isolatedEach, listedIn, plainLocale, t } from '../../public/i18n.js';
+import { connectionDescription, connectionTitle } from '../../public/panel.js';
 import { townToShow } from '../../public/stops.js';
 import { codeOf, lineCode, readCode, shortOf, writeCode } from './connection-code.js';
 import { facts } from './facts.js';
-import { addDays, localClock, localDate, serviceDayStart, timeZone, weekday } from './time.js';
+import { addDays, localClock, localDate, momentOf, serviceDayStart, timeZone, weekday } from './time.js';
 import { MODES } from './timetable.js';
 
 // A stop of the name of an address with a place, as addresses were written
@@ -781,20 +782,12 @@ export class Addresses {
    * What the page of the connections between two stations, by their numbers,
    * says of them (#430). Of this very minute, and as many as there are pairs
    * of stops: not for search engines (unlisted).
+   * @param when the time they are for (readWhen in public/leave.js), or null for now: a preview of the link says it (#477)
    */
-  journeysWords(from, to, language, texts) {
+  journeysWords(from, to, when, language, texts) {
     const { stations } = this.timetable;
     const title = t('address.journeysTitle', { from: this.#withTown(from, texts), to: this.#withTown(to, texts) }, texts);
-    return { title, description: title, heading: t('journeys.to', { stop: stations[to].name }, texts), sub: t('board.from', { stop: stations[from].name }, texts), unlisted: true };
-  }
-
-  /** What the page of one connection between them says of it (#430), which leaves and arrives then (epoch seconds). */
-  connectionWords(from, to, { departure, arrival }, language, texts) {
-    const { stations } = this.timetable;
-    const clock = new Intl.DateTimeFormat(plainLocale(language), { timeStyle: 'short', timeZone: timeZone() });
-    const times = `${clock.format(departure * 1000)} – ${clock.format(arrival * 1000)}`;
-    const title = t('address.connectionTitle', { times, from: this.#withTown(from, texts), to: this.#withTown(to, texts) }, texts);
-    return { title, description: title, heading: times, sub: t('journeys.to', { stop: stations[to].name }, texts), unlisted: true };
+    return { title, description: when ? whenDescribed(when, language, texts) : title, heading: t('journeys.to', { stop: stations[to].name }, texts), sub: t('board.from', { stop: stations[from].name }, texts), unlisted: true };
   }
 
   /** The name of station number i with its town, where the name does not say it. */
@@ -877,6 +870,52 @@ export class Addresses {
       unlisted: true,
     };
   }
+}
+
+/**
+ * What the page of one connection says of it (#430), in a language: its
+ * title, and below it in the preview of its link its lines, how long it takes
+ * and how often one changes (#477).
+ * @param data { from, to, connection } as api/connection answers
+ */
+export function connectionWords(data, language, texts) {
+  const drawing = drawingOf(language, texts);
+  const { departure, arrival } = data.connection;
+  return {
+    title: connectionTitle(data, drawing),
+    description: connectionDescription(data, drawing),
+    heading: `${drawing.time(departure)} – ${drawing.time(arrival)}`,
+    sub: t('journeys.to', { stop: data.to.name }, texts),
+    unlisted: true,
+  };
+}
+
+/** The time that connections are asked for, in the words of their list, but always with its date: "Abfahrt Mi., 30. Dez. um 18:00" (#477). */
+function whenDescribed(when, language, texts) {
+  const { dayDate, weekday: weekdayAt, time } = drawingOf(language, texts);
+  const [kind, asked] = when.split('=');
+  const date = asked.slice(0, 10).replaceAll('-', '');
+  if (kind === 'last') {
+    const night = t('leave.night', { from: dayDate(momentOf(date, '1200')), to: weekdayAt(momentOf(addDays(date, 1), '1200')) }, texts);
+    return firstUp(t('leave.last', { night }, texts), language);
+  }
+  const at = momentOf(date, asked.slice(11).replace(':', ''));
+  return firstUp(t(kind === 'arrive' ? 'leave.arriveDay' : 'leave.dayAt', { day: dayDate(at), time: time(at) }, texts), language);
+}
+
+/** What the page's own words of a connection are made with (public/panel.js), as the page has it (drawing in public/app.js). */
+function drawingOf(language, texts) {
+  const written = (options) => {
+    const format = new Intl.DateTimeFormat(plainLocale(language), { ...options, timeZone: timeZone() });
+    return (epoch) => format.format(epoch * 1000);
+  };
+  return {
+    t: (key, params) => t(key, params, texts),
+    lang: language,
+    time: written({ timeStyle: 'short' }),
+    weekday: written({ weekday: 'short' }),
+    dayDate: written({ weekday: 'short', day: 'numeric', month: 'short' }),
+  };
 }
 
 /** A name, or a list of names of one kind: with the kind before it where it is a number, as "Tram 5" and "U1". */

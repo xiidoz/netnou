@@ -1526,9 +1526,28 @@ function needingDelay({ connection }, wrong, { now }) {
 
 const warned = (text, { t }) => [warningSign(null, { t }), h('span', {}, text)];
 
-/** The title of the page with a connection open (#430), as the server writes it (connectionWords in server/lib/addresses.js). */
-export function connectionTitle({ from, to, connection }, { t, time }) {
-  return t('address.connectionTitle', { times: `${time(connectionLeaves(connection))} – ${time(connectionArrives(connection))}`, from: withItsTown(from, { t }), to: withItsTown(to, { t }) });
+/**
+ * The title of the page with a connection open (#430), as the server writes it
+ * as well (connectionWords in server/lib/addresses.js): "Mi., 30. Dez., 13:47 –
+ * 14:15 von Nürnberg Plärrer nach Erlangen". With its day as a date, today as
+ * well, as it goes with the link, which may be opened another day (#477).
+ */
+export function connectionTitle({ from, to, connection }, { t, time, dayDate, lang }) {
+  const [leaves, arrives] = [connectionLeaves(connection), connectionArrives(connection)];
+  const times = `${dayDate(leaves)}${commaOf(lang)}${timeRange(time(leaves), time(arrives), lang, '', ' – ')}`;
+  return t('address.connectionTitle', { times, from: withItsTown(from, { t }), to: withItsTown(to, { t }) });
+}
+
+/** The lines of a connection for what leaves the page with its link (#477): "Bus 36, S1, RE 10". */
+export function connectionLines({ legs }, context) {
+  return isolatedEach(legs.filter((leg) => leg.kind === 'ride').map((leg) => lineSaid(leg.line, leg.mode, context, leg.twoKinds)), context.lang).join(commaOf(context.lang));
+}
+
+/** What a preview of the link of a connection says below its title (#477): its lines, how long it takes and how often one changes. */
+export function connectionDescription({ connection }, context) {
+  const { t, lang } = context;
+  const lasting = lasts(connectionLeaves(connection), connectionArrives(connection), context).shown;
+  return [connectionLines(connection, context), ...isolatedEach([lasting, t('journeys.changes', { count: connection.changes })], lang)].join(' · ');
 }
 
 /** The name of a stop with its town, where the name does not say it: "Bahnhof, Erlangen". */

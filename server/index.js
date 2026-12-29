@@ -8,12 +8,13 @@ import { readChoice } from '../public/choice.js';
 import { readDisplay, readStops } from '../public/display.js';
 import { reachStep, squareOf } from '../public/footpaths.js';
 import { t, textsIn } from '../public/i18n.js';
+import { readWhen } from '../public/leave.js';
 import { nearby, placesOf } from '../public/nearby.js';
 import { CHANGE_DEFAULT, CHANGE_MAX, CHANGE_MIN, startOf } from '../public/panel.js';
 import { kilometres } from '../public/search.js';
 import { townToShow } from '../public/stops.js';
 import { loadConfig, parseBox, parsePlace } from './config.js';
-import { Addresses, KeptNumbers, stopTitle } from './lib/addresses.js';
+import { Addresses, connectionWords, KeptNumbers, stopTitle } from './lib/addresses.js';
 import { alongRides, connectionOf, hasRun, readRides, waysOf, waysOnFoot } from './lib/connection.js';
 import { facts } from './lib/facts.js';
 import { FeedUpdater } from './lib/feed.js';
@@ -577,6 +578,13 @@ function connectionsAnswer(answer, ends, now) {
   return { ...given, connections: addressed(connections, answer.connections), also: addressed(also, answer.also ?? []), list };
 }
 
+/** The connection an address names (addressed), with its two ends, as api/connection answers. */
+function foundConnection({ from, to, connection }) {
+  const ends = endsOf(stopOf(from), stopOf(to));
+  const { connections: [given] } = connectionsAnswer({ timetable, connections: [connection], walk: null, later: null }, ends, Date.now() / 1000);
+  return { ...ends, connection: given };
+}
+
 /** Of lines by their index, the names that more than one kind of them has. */
 function twoKinds(indexes) {
   const kinds = new Map();
@@ -640,7 +648,7 @@ function serveAddress(req, res, url) {
       return res.end();
     } else {
       const { found } = named;
-      Object.assign(address, named.type === 'journeys' ? addressesNow().journeysWords(found.from.found, found.to.found, language, words) : named.type === 'connection' ? addressesNow().connectionWords(found.from.found, found.to.found, found.connection, language, words) : named.type === 'stop' ? addressesNow().stationWords(found, language, words) : named.type === 'line' ? addressesNow().lineWords(found, language, words) : addressesNow().tripWords(found.trip, found.date, language, words));
+      Object.assign(address, named.type === 'journeys' ? addressesNow().journeysWords(found.from.found, found.to.found, readWhen(url.search), language, words) : named.type === 'connection' ? connectionWords(foundConnection(found), language, words) : named.type === 'stop' ? addressesNow().stationWords(found, language, words) : named.type === 'line' ? addressesNow().lineWords(found, language, words) : addressesNow().tripWords(found.trip, found.date, language, words));
       // (the departures of a stop and the vehicles of a line as its details show them now, #254; and the answer they are
       // made of, as the page would ask for it, which it takes as its first, #333)
       const at = { language, texts: words, timeZone: timeZone(), now: Math.floor(Date.now() / 1000), fixed: readDisplay(url.search, MODES)?.fixed ?? false };

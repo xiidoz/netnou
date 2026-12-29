@@ -311,7 +311,7 @@ const touchScreen = matchMedia('(pointer: coarse)');
  * whether the screen is touched, for how high the rows of a line are.
  */
 function drawing() {
-  return { t, lang: language, time: formatTime, day: dayOf, dayStart: dayStartOf, hour: formatHour, weekday: formatWeekday, dayAhead: formatDayAhead, dayNear: formatDayNear, night: nightOf, nightNear: formatNight, whenWas: formatWhen, list: formatList, now: now(), times: state.times, touch: touchScreen.matches, live: delaysLive(), stale: staleness() === 1, colorBy: state.colorBy, flags: state.flags, moving: true, favourite: favouriteStop, chosen: (stop) => stop.id === state.selection?.fromStop?.id, lost: heldShown(), laterKnown: !heldShown() || !(now() - shownAt(state.selection) > LATER_S), staleS: STALE_S };
+  return { t, lang: language, time: formatTime, day: dayOf, dayStart: dayStartOf, hour: formatHour, weekday: formatWeekday, dayAhead: formatDayAhead, dayNear: formatDayNear, dayDate: formatDayDate, night: nightOf, nightNear: formatNight, whenWas: formatWhen, list: formatList, now: now(), times: state.times, touch: touchScreen.matches, live: delaysLive(), stale: staleness() === 1, colorBy: state.colorBy, flags: state.flags, moving: true, favourite: favouriteStop, chosen: (stop) => stop.id === state.selection?.fromStop?.id, lost: heldShown(), laterKnown: !heldShown() || !(now() - shownAt(state.selection) > LATER_S), staleS: STALE_S };
 }
 
 // The icons on the page's own buttons are from Material Design Icons

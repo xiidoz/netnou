@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LANGUAGES, t as translate } from '../public/i18n.js';
+import ar from '../public/locales/ar.js';
 import de from '../public/locales/de.js';
 import en from '../public/locales/en.js';
 import { appendConnections, caughtOnlyLate, connectionHead, connectionInShort, connectionOver, connectionsShown, connectionTimeline, connectionTitle, connectionWay, estimated, fromHome, fromPlace, homeStart, journeyLists, journeysBoard, journeysBoardHead, journeysHead, keepMissed, mergeConnections, outOfReach, prependConnections, renewEarlier, renewConnections, ridesAsked, startFrom, toHtml, tripsAsked, walksAsked, whereBand, wholeWay } from '../public/panel.js';
@@ -32,7 +33,7 @@ const DIRECT = connection(ride('RE 29', 'regional', '14:10', '14:25', { late: nu
 
 const answer = (connections, more = {}) => ({ now: T('13:37'), from: { id: '1', name: 'Nürnberg Plärrer', town: 'Nürnberg', path: 'stop/a' }, to: { id: '2', name: 'Erlangen', town: 'Erlangen', path: 'stop/b' }, path: 'stop/a/to/b', connections, walk: null, later: T('14:11'), ...more });
 const words = (texts, lang) => ({ t: (key, params) => translate(key, params, texts), lang });
-const drawing = (more = {}) => ({ ...words(en, 'en'), time: (at) => new Date(at * 1000).toISOString().slice(11, 16), day: (at) => new Date(at * 1000).toISOString().slice(0, 10), dayAhead: (at, now) => (Math.floor(at / 86_400) - Math.floor(now / 86_400) === 1 ? 'tomorrow' : `on the ${new Date(at * 1000).getUTCDate()}`), dayNear: (at, now) => [null, 'tomorrow', `the ${new Date(at * 1000).getUTCDate()}`][Math.min(2, Math.floor(at / 86_400) - Math.floor(now / 86_400))], night: (at) => new Date((at - 5 * 3600) * 1000).toISOString().slice(0, 10), nightNear: (night, now) => (night === new Date((now - 5 * 3600) * 1000).toISOString().slice(0, 10) ? 'tonight' : `night of the ${night}`), whenWas: (at, now) => `${Math.floor(at / 86_400) < Math.floor(now / 86_400) ? 'yesterday, ' : ''}${new Date(at * 1000).toISOString().slice(11, 16)}`, list: (all) => all.join(' and '), now: T('13:37'), live: true, change: 1, walk: 10, ...more });
+const drawing = (more = {}) => ({ ...words(en, 'en'), time: (at) => new Date(at * 1000).toISOString().slice(11, 16), day: (at) => new Date(at * 1000).toISOString().slice(0, 10), dayAhead: (at, now) => (Math.floor(at / 86_400) - Math.floor(now / 86_400) === 1 ? 'tomorrow' : `on the ${new Date(at * 1000).getUTCDate()}`), dayNear: (at, now) => [null, 'tomorrow', `the ${new Date(at * 1000).getUTCDate()}`][Math.min(2, Math.floor(at / 86_400) - Math.floor(now / 86_400))], night: (at) => new Date((at - 5 * 3600) * 1000).toISOString().slice(0, 10), nightNear: (night, now) => (night === new Date((now - 5 * 3600) * 1000).toISOString().slice(0, 10) ? 'tonight' : `night of the ${night}`), whenWas: (at, now) => `${Math.floor(at / 86_400) < Math.floor(now / 86_400) ? 'yesterday, ' : ''}${new Date(at * 1000).toISOString().slice(11, 16)}`, dayDate: (at) => `Mon ${new Date(at * 1000).getUTCDate()} Nov`, list: (all) => all.join(' and '), now: T('13:37'), live: true, change: 1, walk: 10, ...more });
 const html = (nodes) => [nodes].flat().map(toHtml).join('');
 
 test('a ride caught only because it is late: without its delay there would be less than a minute to change to it', () => {
@@ -1039,13 +1040,16 @@ test('a connection is asked for by its rides: each by its trip and where one get
   assert.deepEqual(tripsAsked(''), []);
 });
 
-test('the title of an open connection: when it leaves and arrives, from where to where', () => {
+test('the title of an open connection: its day, when it leaves and arrives, from where to where', () => {
   const title = (lang) => connectionTitle(opened(OPEN), drawing(words(...lang)));
-  assert.equal(title([de, 'de']), '13:47 – 14:15 von Nürnberg Plärrer nach Erlangen');
-  assert.equal(title([en, 'en']), '13:47 – 14:15 from Nürnberg Plärrer to Erlangen');
+  // (the day as a date, today as well: the title goes with the link, which someone may open tomorrow, #477)
+  assert.equal(title([de, 'de']), 'Mon 16 Nov, 13:47 – 14:15 von Nürnberg Plärrer nach Erlangen');
+  assert.equal(title([en, 'en']), 'Mon 16 Nov, 13:47 – 14:15 from Nürnberg Plärrer to Erlangen');
+  // (right to left the times stay as digits are written, the first on the left)
+  assert.ok(title([ar, 'ar']).includes('Mon 16 Nov، \u206613:47 – 14:15\u2069'), JSON.stringify(title([ar, 'ar'])));
   // (with the town where the name does not say it, as the page the server sends has it)
   const data = opened(OPEN);
-  assert.equal(connectionTitle({ ...data, to: { ...data.to, name: 'Bahnhof' } }, drawing(words(de, 'de'))), '13:47 – 14:15 von Nürnberg Plärrer nach Bahnhof, Erlangen');
+  assert.equal(connectionTitle({ ...data, to: { ...data.to, name: 'Bahnhof' } }, drawing(words(de, 'de'))), 'Mon 16 Nov, 13:47 – 14:15 von Nürnberg Plärrer nach Bahnhof, Erlangen');
 });
 
 test('a connection in short: its lines, as a rider says them, and when it leaves and arrives (#438)', () => {

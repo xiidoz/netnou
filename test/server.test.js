@@ -569,6 +569,10 @@ test('the address of the connections between two stops (#430): what it names, it
   // (as many as there are pairs of stops, each of this very minute: not for search engines)
   assert.equal(page.headers['x-robots-tag'], 'noindex');
   assert.ok(!/<link rel="canonical"/.test(html));
+  // (for a time of its own: what a messenger shows of the link says it, with the date, #477)
+  const described = async (search) => /<meta name="description" content="([^"]*)"/.exec((await request(`/stop/alpha/to/beta?${search}`)).body.toString())[1].replace('\u202f', ' ');
+  assert.deepEqual(await Promise.all(['lang=en', 'lang=en&leave=2026-12-30T18:00', 'arrive=2027-01-02T09:05', 'last=2026-12-31', 'lang=en&leave=soon'].map(described)), [
+    'Connections from Alpha to Beta', 'Leave Wed, Dec 30 at 6:00 PM', 'Ankunft Sa., 2. Jan. bis 09:05', 'Letzte Verbindung Nacht Do., 31. Dez. auf Fr', 'Connections from Alpha to Beta']);
   for (const [asked, to] of [['/stop/Alpha/to/beta', '../../../stop/alpha/to/beta'], ['/stop/alpha/to/alpha', '../../../stop/alpha'], ['/stop/alpha/to/beta/', '../../../../stop/alpha/to/beta']]) {
     const sent = await request(asked);
     assert.deepEqual([sent.status, sent.headers.location], [301, to], asked);
@@ -742,7 +746,11 @@ test('a connection is asked for by its rides, and has an address (#430)', async 
   assert.equal(page.status, 200);
   const html = page.body.toString();
   const clock = (time) => new Date(time * 1000).toISOString().slice(11, 16);
-  assert.ok(html.includes(`<title>${clock(again.connection.departure)} – ${clock(again.connection.arrival)} von Alpha nach Beta – `), /<title>.*<\/title>/.exec(html)?.[0]);
+  // (with its day, and below that its lines, how long it takes and how often one changes: what a messenger shows of the link, #477)
+  const day = new Intl.DateTimeFormat('de', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(again.connection.departure * 1000);
+  assert.ok(html.includes(`<title>${day}, ${clock(again.connection.departure)} – ${clock(again.connection.arrival)} von Alpha nach Beta – `), /<title>.*<\/title>/.exec(html)?.[0]);
+  const lasting = Math.floor(again.connection.arrival / 60) - Math.floor(again.connection.departure / 60);
+  assert.equal(/<meta name="description" content="([^"]*)"/.exec(html)[1], `U1 · ${lasting} min · ohne Umstieg`);
   assert.match(html, /<base href="\.\.\/">/);
   assert.equal(page.headers['x-robots-tag'], 'noindex');
   // (typed in capitals, with a slash at its end, or as addresses were until #477, with all of it spelled out: sent on to its own)
