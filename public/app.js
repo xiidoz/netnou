@@ -5706,6 +5706,7 @@ if (!matchMedia('(pointer: coarse)').matches) {
   $('use-departure').textContent = t('about.useDepartureMouse');
   $('use-modes').textContent = t('about.useModesMouse');
   $('use-favourite').textContent = t('about.useFavouriteMouse');
+  $('use-bookmark').textContent = t('about.useBookmarkMouse');
 }
 
 /** A dialog closes with its button, and with a click beside it. */

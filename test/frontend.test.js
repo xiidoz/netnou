@@ -2276,6 +2276,20 @@ test('the button of the board is in the corner of the details, between the heart
   assert.match(page, /<button type="button" class="board-toggle" id="panel-board" hidden aria-pressed="false" aria-label="Enlarge" data-i18n-aria-label="panel\.enlarge" title="Enlarge" data-i18n-title="panel\.enlarge" data-icon="mdiArrowExpand"><\/button>/);
 });
 
+// The help says what the heart and the bookmark keep (#476), each with its sign, tapped on a phone and clicked with a mouse.
+test('the help has a line for the bookmark below that of the heart, in every language', async () => {
+  const html = read('index.html');
+  const app = read('app.js');
+  assert.match(html, /<li><span class="sign" data-icon="mdiHeart"><\/span>.*<\/li>\n\s*<li><span class="sign" data-icon="mdiBookmark"><\/span><p><b id="use-bookmark" data-i18n="about\.useBookmark">Tap the bookmark:<\/b> <span data-i18n="about\.useBookmarkText">/);
+  assert.match(app, /\$\('use-bookmark'\)\.textContent = t\('about\.useBookmarkMouse'\);/);
+  assert.match(en['about.useFavouriteText'], /^makes a stop, a line or a connection from A to B a favourite\./);
+  const { 'about.useFavouriteText': heart, 'about.useBookmark': tap, 'about.useBookmarkMouse': click, 'about.useBookmarkText': bookmark, 'connection.gone': gone } = (await import(new URL('locales/de.js', publicDir))).default;
+  assert.deepEqual([tap, click], ['Lesezeichen antippen:', 'Lesezeichen anklicken:']);
+  assert.match(heart, /^favorisiert eine Haltestelle, eine Linie oder eine Verbindung von A nach B\./);
+  assert.equal(bookmark, 'merkt eine Verbindung mit Tag und Uhrzeit. Sie steht bis zum Ende ihres Tages in der Suche ganz oben.');
+  assert.equal(gone, 'Die Verbindung von {time} ist schon gefahren.');
+});
+
 // What is open is kept with one button in the corner (#476): a stop, a line or the way between two stops as a favourite, with
 // the heart; one connection, which has its day and its times, with a bookmark.
 test('the heart keeps a stop, a line or a route, the bookmark in its place an open connection', () => {

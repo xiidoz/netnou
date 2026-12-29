@@ -227,7 +227,10 @@ export default {
   'about.useSearchText': 'a town, a stop or a line. A line then shows only its own vehicles.',
   'about.useFavourite': 'Tap the heart:',
   'about.useFavouriteMouse': 'Click the heart:',
-  'about.useFavouriteText': 'makes a stop or a line a favourite. Favourites come first in the search, even before anything is typed.',
+  'about.useFavouriteText': 'makes a stop, a line or a connection from A to B a favourite. Favourites come first in the search, even before anything is typed.',
+  'about.useBookmark': 'Tap the bookmark:',
+  'about.useBookmarkMouse': 'Click the bookmark:',
+  'about.useBookmarkText': 'saves a connection with its day and time. It stays at the top of the search until the end of that day.',
   // (the chips with the kinds of transport and their numbers)
   'about.useModes': 'Tap a kind of transport:',
   'about.useModesMouse': 'Click a kind of transport:',
@@ -564,7 +567,7 @@ export default {
   // a shared connection opened after it has run, the button below it, and the list opened in its place once its trips are gone
   'connection.ran': 'This connection has already left.',
   'connection.fromNow': 'Show connections from now',
-  'connection.gone': 'The shared connection at {time} has already left.',
+  'connection.gone': 'The connection at {time} has already left.',
   // a connection kept with the bookmark of its details (#476): its button, and what a note under it says for a moment, as panel.favourited does
   'saved.save': 'Save connection',
   'saved.remove': 'Remove from saved',
