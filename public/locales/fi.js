@@ -401,6 +401,11 @@ export default {
   'saved.save': 'Tallenna yhteys',
   'saved.remove': 'Poista tallennetuista',
   'saved.saved': 'Tallennettu: näkyy haussa ylimpänä',
+  'saved.title': 'Tallennetut yhteydet',
+  'saved.next': '{when}, määränpää {stop}',
+  'saved.left': 'Jo lähtenyt',
+  'saved.gone': 'Ei enää aikataulussa',
+  'saved.mark': 'Tallennettu',
 
   'address.stopTitle': '{stop}: lähdöt reaaliajassa',
   'address.stopWithTown': '{stop}, {town}',

@@ -401,6 +401,11 @@ export default {
   'saved.save': 'Αποθήκευση δρομολογίου',
   'saved.remove': 'Αφαίρεση από τα αποθηκευμένα',
   'saved.saved': 'Αποθηκεύτηκε: πρώτο στην αναζήτηση',
+  'saved.title': 'Αποθηκευμένα δρομολόγια',
+  'saved.next': '{when} προς {stop}',
+  'saved.left': 'Έχει ήδη αναχωρήσει',
+  'saved.gone': 'Δεν υπάρχει πια στο ωράριο',
+  'saved.mark': 'Αποθηκευμένο',
 
   'address.stopTitle': '{stop}: αναχωρήσεις ζωντανά',
   'address.stopWithTown': '{stop}, {town}',

@@ -401,6 +401,11 @@ export default {
   'saved.save': '경로 저장',
   'saved.remove': '저장 취소',
   'saved.saved': '저장됨: 검색 맨 위에 표시',
+  'saved.title': '저장한 경로',
+  'saved.next': '{when}, 도착지 {stop}',
+  'saved.left': '이미 출발했어요',
+  'saved.gone': '시간표에 더 이상 없어요',
+  'saved.mark': '저장됨',
 
   'address.stopTitle': '{stop} 실시간 출발 정보',
   'address.stopWithTown': '{stop}, {town}',

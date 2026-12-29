@@ -400,6 +400,11 @@ export default {
   'saved.save': 'Guardar ligação',
   'saved.remove': 'Remover das guardadas',
   'saved.saved': 'Guardada: aparece no topo da pesquisa',
+  'saved.title': 'Ligações guardadas',
+  'saved.next': '{when} para {stop}',
+  'saved.left': 'Já partiu',
+  'saved.gone': 'Já não está no horário',
+  'saved.mark': 'Guardada',
 
   'address.stopTitle': 'Partidas de {stop} em direto',
   'address.stopWithTown': '{stop}, {town}',

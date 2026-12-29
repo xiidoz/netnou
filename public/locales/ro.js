@@ -400,6 +400,11 @@ export default {
   'saved.save': 'Salvează legătura',
   'saved.remove': 'Elimină din cele salvate',
   'saved.saved': 'Salvată: apare sus în căutare',
+  'saved.title': 'Legături salvate',
+  'saved.next': '{when} spre {stop}',
+  'saved.left': 'A plecat deja',
+  'saved.gone': 'Nu mai e în orar',
+  'saved.mark': 'Salvată',
 
   'address.stopTitle': 'Plecări din {stop} în timp real',
   'address.stopWithTown': '{stop}, {town}',

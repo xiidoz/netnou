@@ -401,6 +401,11 @@ export default {
   'saved.save': 'Gem forbindelse',
   'saved.remove': 'Fjern fra gemte',
   'saved.saved': 'Gemt: står øverst i søgningen',
+  'saved.title': 'Gemte forbindelser',
+  'saved.next': '{when} til {stop}',
+  'saved.left': 'Allerede kørt',
+  'saved.gone': 'Ikke længere i køreplanen',
+  'saved.mark': 'Gemt',
 
   'address.stopTitle': 'Afgange live fra {stop}',
   'address.stopWithTown': '{stop}, {town}',

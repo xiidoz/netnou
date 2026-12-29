@@ -400,6 +400,11 @@ export default {
   'saved.save': 'Enregistrer l’itinéraire',
   'saved.remove': 'Retirer des enregistrés',
   'saved.saved': 'Enregistré : en tête de la recherche',
+  'saved.title': 'Itinéraires enregistrés',
+  'saved.next': '{when} vers {stop}',
+  'saved.left': 'Déjà parti',
+  'saved.gone': 'Ne figure plus dans les horaires',
+  'saved.mark': 'Enregistré',
 
   'address.stopTitle': '{stop} : départs en direct',
   'address.stopWithTown': '{stop}, {town}',

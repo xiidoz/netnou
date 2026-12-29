@@ -401,6 +401,11 @@ export default {
   'saved.save': 'Сачувај везу',
   'saved.remove': 'Уклони из сачуваних',
   'saved.saved': 'Сачувано: на врху претраге',
+  'saved.title': 'Сачуване везе',
+  'saved.next': '{when} до {stop}',
+  'saved.left': 'Већ кренула',
+  'saved.gone': 'Више није у реду вожње',
+  'saved.mark': 'Сачувано',
 
   'address.stopTitle': '{stop}: поласци уживо',
   'address.stopWithTown': '{stop}, {town}',

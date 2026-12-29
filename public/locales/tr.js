@@ -400,6 +400,11 @@ export default {
   'saved.save': 'Bağlantıyı kaydet',
   'saved.remove': 'Kaydedilenlerden çıkar',
   'saved.saved': 'Kaydedildi: aramada en üstte',
+  'saved.title': 'Kaydedilen bağlantılar',
+  'saved.next': '{when}, varış: {stop}',
+  'saved.left': 'Çoktan kalktı',
+  'saved.gone': 'Artık tarifede yok',
+  'saved.mark': 'Kaydedildi',
 
   'address.stopTitle': '{stop}: canlı kalkışlar',
   'address.stopWithTown': '{stop}, {town}',

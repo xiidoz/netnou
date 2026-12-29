@@ -401,6 +401,11 @@ export default {
   'saved.save': 'Shrani povezavo',
   'saved.remove': 'Odstrani iz shranjenih',
   'saved.saved': 'Shranjeno: v iskanju na vrhu',
+  'saved.title': 'Shranjene povezave',
+  'saved.next': '{when} do {stop}',
+  'saved.left': 'Že odpeljala',
+  'saved.gone': 'Ni je več v voznem redu',
+  'saved.mark': 'Shranjeno',
 
   'address.stopTitle': '{stop}: odhodi v živo',
   'address.stopWithTown': '{stop}, {town}',

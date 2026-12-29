@@ -401,6 +401,11 @@ export default {
   'saved.save': 'Сохранить маршрут',
   'saved.remove': 'Удалить из сохранённых',
   'saved.saved': 'Сохранено: в поиске будет сверху',
+  'saved.title': 'Сохранённые маршруты',
+  'saved.next': '{when} до {stop}',
+  'saved.left': 'Уже завершён',
+  'saved.gone': 'Больше нет в расписании',
+  'saved.mark': 'Сохранено',
 
   'address.stopTitle': '{stop}: отправления онлайн',
   'address.stopWithTown': '{stop}, {town}',

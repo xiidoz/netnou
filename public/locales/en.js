@@ -569,6 +569,14 @@ export default {
   'saved.save': 'Save connection',
   'saved.remove': 'Remove from saved',
   'saved.saved': 'Saved: at the top of the search',
+  // the connections kept, as a row at the top of the search and the heading of their list; and the next of them in that row: {when} is "Today 09:34"
+  'saved.title': 'Saved connections',
+  'saved.next': '{when} to {stop}',
+  // what a kept one says for itself in the list: it has run; or a new timetable does not have it
+  'saved.left': 'Already left',
+  'saved.gone': 'No longer in the timetable',
+  // spoken: the bookmark at a kept connection in the list it was found in
+  'saved.mark': 'Saved',
 
   // the page of an address of a stop or a line (#37), for search engines and previews
   'address.stopTitle': '{stop} departures live',

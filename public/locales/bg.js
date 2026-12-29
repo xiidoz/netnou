@@ -401,6 +401,11 @@ export default {
   'saved.save': 'Запази връзката',
   'saved.remove': 'Премахни от запазените',
   'saved.saved': 'Запазено: най-отгоре в търсенето',
+  'saved.title': 'Запазени връзки',
+  'saved.next': '{when} до {stop}',
+  'saved.left': 'Вече е заминала',
+  'saved.gone': 'Вече не е в разписанието',
+  'saved.mark': 'Запазено',
 
   'address.stopTitle': '{stop}: заминавания на живо',
   'address.stopWithTown': '{stop}, {town}',

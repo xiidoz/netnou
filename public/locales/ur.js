@@ -401,6 +401,11 @@ export default {
   'saved.save': 'راستہ محفوظ کریں',
   'saved.remove': 'محفوظ شدہ سے ہٹائیں',
   'saved.saved': 'محفوظ ہو گیا: تلاش میں سب سے اوپر',
+  'saved.title': 'محفوظ راستے',
+  'saved.next': '{when}، {stop} تک',
+  'saved.left': 'ختم ہو چکا ہے',
+  'saved.gone': 'اب ٹائم ٹیبل میں نہیں ہے',
+  'saved.mark': 'محفوظ',
 
   'address.stopTitle': '{stop} سے لائیو روانگیاں',
   'address.stopWithTown': '{stop}، {town}',

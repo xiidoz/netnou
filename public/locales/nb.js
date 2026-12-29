@@ -401,6 +401,11 @@ export default {
   'saved.save': 'Lagre reisen',
   'saved.remove': 'Fjern fra lagrede',
   'saved.saved': 'Lagret: står øverst i søket',
+  'saved.title': 'Lagrede reiser',
+  'saved.next': '{when} til {stop}',
+  'saved.left': 'Har allerede gått',
+  'saved.gone': 'Ikke lenger i rutetabellen',
+  'saved.mark': 'Lagret',
 
   'address.stopTitle': 'Avganger live fra {stop}',
   'address.stopWithTown': '{stop}, {town}',

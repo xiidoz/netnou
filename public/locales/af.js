@@ -400,6 +400,11 @@ export default {
   'saved.save': 'Stoor verbinding',
   'saved.remove': 'Verwyder uit gestoorde',
   'saved.saved': 'Gestoor: bo-aan in die soektog',
+  'saved.title': 'Gestoorde verbindings',
+  'saved.next': '{when} na {stop}',
+  'saved.left': 'Reeds vertrek',
+  'saved.gone': 'Nie meer in die rooster nie',
+  'saved.mark': 'Gestoor',
 
   'address.stopTitle': '{stop}: regstreekse vertrekke',
   'address.stopWithTown': '{stop}, {town}',

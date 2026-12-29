@@ -401,6 +401,11 @@ export default {
   'saved.save': '保存路线',
   'saved.remove': '取消保存',
   'saved.saved': '已保存：显示在搜索最上方',
+  'saved.title': '已保存的路线',
+  'saved.next': '{when} 前往{stop}',
+  'saved.left': '已出发',
+  'saved.gone': '时刻表中已没有',
+  'saved.mark': '已保存',
 
   'address.stopTitle': '{stop}实时发车',
   'address.stopWithTown': '{stop}（{town}）',

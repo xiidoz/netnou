@@ -400,6 +400,11 @@ export default {
   'saved.save': 'Verbinding bewaren',
   'saved.remove': 'Niet meer bewaren',
   'saved.saved': 'Bewaard: staat bovenaan bij het zoeken',
+  'saved.title': 'Bewaarde verbindingen',
+  'saved.next': '{when} naar {stop}',
+  'saved.left': 'Al vertrokken',
+  'saved.gone': 'Niet meer in de dienstregeling',
+  'saved.mark': 'Bewaard',
 
   'address.stopTitle': '{stop}: live vertrektijden',
   'address.stopWithTown': '{stop}, {town}',

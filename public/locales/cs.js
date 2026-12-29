@@ -401,6 +401,11 @@ export default {
   'saved.save': 'Uložit spojení',
   'saved.remove': 'Odebrat z uložených',
   'saved.saved': 'Uloženo: ve vyhledávání nahoře',
+  'saved.title': 'Uložená spojení',
+  'saved.next': '{when} do {stop}',
+  'saved.left': 'Už odjelo',
+  'saved.gone': 'Už není v jízdním řádu',
+  'saved.mark': 'Uloženo',
 
   'address.stopTitle': '{stop}: odjezdy živě',
   'address.stopWithTown': '{stop}, {town}',

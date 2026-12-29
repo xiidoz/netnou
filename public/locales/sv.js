@@ -401,6 +401,11 @@ export default {
   'saved.save': 'Spara resan',
   'saved.remove': 'Ta bort från sparade',
   'saved.saved': 'Sparad: står överst i sökningen',
+  'saved.title': 'Sparade resor',
+  'saved.next': '{when} till {stop}',
+  'saved.left': 'Har redan gått',
+  'saved.gone': 'Finns inte längre i tidtabellen',
+  'saved.mark': 'Sparad',
 
   'address.stopTitle': 'Avgångar live från {stop}',
   'address.stopWithTown': '{stop}, {town}',

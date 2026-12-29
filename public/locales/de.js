@@ -406,6 +406,11 @@ export default {
   'saved.save': 'Verbindung merken',
   'saved.remove': 'Nicht mehr merken',
   'saved.saved': 'Gemerkt: steht in der Suche oben',
+  'saved.title': 'Gemerkte Verbindungen',
+  'saved.next': '{when} nach {stop}',
+  'saved.left': 'Schon gefahren',
+  'saved.gone': 'Nicht mehr im Fahrplan',
+  'saved.mark': 'Gemerkt',
 
   // the page of an address of a stop or a line (#37), for search engines and previews
   'address.stopTitle': 'Abfahrten {stop} live',

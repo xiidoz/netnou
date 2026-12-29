@@ -401,6 +401,11 @@ export default {
   'saved.save': 'Uložiť spojenie',
   'saved.remove': 'Odstrániť z uložených',
   'saved.saved': 'Uložené: vo vyhľadávaní hore',
+  'saved.title': 'Uložené spojenia',
+  'saved.next': '{when} do {stop}',
+  'saved.left': 'Už odišlo',
+  'saved.gone': 'Už nie je v cestovnom poriadku',
+  'saved.mark': 'Uložené',
 
   'address.stopTitle': '{stop}: odchody naživo',
   'address.stopWithTown': '{stop}, {town}',

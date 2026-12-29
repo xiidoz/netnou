@@ -401,6 +401,11 @@ export default {
   'saved.save': 'Útvonal mentése',
   'saved.remove': 'Eltávolítás a mentettek közül',
   'saved.saved': 'Mentve: a keresésben legfelül',
+  'saved.title': 'Mentett útvonalak',
+  'saved.next': '{when}, úti cél: {stop}',
+  'saved.left': 'Már elindult',
+  'saved.gone': 'Már nem szerepel a menetrendben',
+  'saved.mark': 'Mentve',
 
   'address.stopTitle': '{stop}: indulások élőben',
   'address.stopWithTown': '{stop}, {town}',

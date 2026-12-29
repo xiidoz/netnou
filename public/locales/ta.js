@@ -400,6 +400,11 @@ export default {
   'saved.save': 'வழியைச் சேமி',
   'saved.remove': 'சேமித்தவற்றிலிருந்து நீக்கு',
   'saved.saved': 'சேமிக்கப்பட்டது: தேடலில் மேலே வரும்',
+  'saved.title': 'சேமித்த வழிகள்',
+  'saved.next': '{when}, {stop} நோக்கி',
+  'saved.left': 'ஏற்கெனவே முடிந்துவிட்டது',
+  'saved.gone': 'இனி கால அட்டவணையில் இல்லை',
+  'saved.mark': 'சேமிக்கப்பட்டது',
 
   'address.stopTitle': '{stop}: நேரலைப் புறப்பாடுகள்',
   'address.stopWithTown': '{stop}, {town}',

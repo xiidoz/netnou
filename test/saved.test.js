@@ -3,7 +3,11 @@
 // next, and when one goes by itself.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { inOrder, isSaved, keptOn, namesMatch, nextSaved, onCard, refreshed, savedFrom, savedItem, SOON_S, stateOf, withSaved } from '../public/saved.js';
+import { t as translate } from '../public/i18n.js';
+import de from '../public/locales/de.js';
+import en from '../public/locales/en.js';
+import { journeyLists, toHtml } from '../public/panel.js';
+import { inOrder, isSaved, keptOn, namesMatch, nextSaved, onCard, refreshed, savedFrom, savedItem, savedLine, savedLists, savedNext, SOON_S, stateOf, withSaved } from '../public/saved.js';
 
 const T = (hhmm, day = 16) => Date.parse(`2026-11-${day}T${hhmm}:00Z`) / 1000;
 const day = (at) => new Date(at * 1000).toISOString().slice(0, 10);
@@ -142,4 +146,117 @@ test('what is typed finds what is kept by the names of its ends: each word begin
   for (const typed of ['roth', 'Nürnberg', 'nurnberg', 'nuernberg pl', 'plaerrer rothenburg', 'TAUBER', 'ob d']) assert.ok(namesMatch(typed, names), typed);
   for (const typed of ['', '  ', '-', 'erlangen', 'enburg', 'nürnberg erlangen']) assert.ok(!namesMatch(typed, names), typed);
   assert.ok(!namesMatch('x', []));
+});
+
+// ---------- how they are drawn ----------
+
+const words = { de, en };
+const daysTo = (at, now) => Math.floor(at / 86_400) - Math.floor(now / 86_400);
+const drawing = (now, more = {}, lang = 'de') => ({
+  t: (key, params) => translate(key, params, words[lang]), lang, time: (at) => new Date(at * 1000).toISOString().slice(11, 16), day,
+  night: (at) => day(at - 5 * 3600), dayNear: (at, from) => (daysTo(at, from) === 0 ? null : daysTo(at, from) === 1 ? 'morgen' : `am ${new Date(at * 1000).getUTCDate()}.`), dayAhead: (at) => day(at), now, live: true, staleS: 120, ...more,
+});
+const html = (nodes) => [nodes].flat().map(toHtml).join('');
+/** What is seen of a drawing, without what is only spoken; and what a screen reader hears of it. */
+const seen = (nodes) => html(nodes).replace(/<span class="spoken">.*?<\/span>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const spoken = (nodes) => [...html(nodes).matchAll(/<span class="spoken">(.*?)<\/span>/g)].map(([, text]) => text);
+const known = (item, now) => ({ ...item, now, realtimeAt: now });
+
+test('the list has them by day, each with where it goes above its row, as connections have everywhere', () => {
+  const now = T('09:20');
+  const [today, late, tomorrow, later] = saved(answer([ride('S1', '09:34', '10:51', { late: 3 })]), answer([ride('S1', '12:34', '13:51')]), answer([ride('S1', '09:34', '10:51', { on: 17 })]), answer([ride('S1', '09:34', '10:51', { on: 19 })]));
+  const lists = savedLists([later, tomorrow, late, known(today, now)], drawing(now));
+  assert.deepEqual(lists.map(({ tag }) => tag), ['h2', 'ul', 'h2', 'ul', 'h2', 'ul']);
+  assert.deepEqual(lists.filter(({ tag }) => tag === 'h2').map(seen), ['Heute', 'Morgen', 'Am 19.']);
+  assert.deepEqual(lists.filter(({ tag }) => tag === 'ul').map(({ children }) => children.length), [2, 1, 1]);
+  // (the time as it leaves now, as in every list of connections; in how many minutes only within the hour)
+  assert.equal(seen(lists[1].children[0]), 'Nürnberg Plärrer → Erlangen S1 +3 09:37 – 10:54 · 1 h 17 min · ohne Umstieg in 17 min');
+  assert.equal(seen(lists[1].children[1]), 'Nürnberg Plärrer → Erlangen S1 12:34 – 13:51 · 1 h 17 min · ohne Umstieg');
+  assert.match(html(lists[1].children[0]), new RegExp(`<button type="button" class="row journey" data-saved="${today.path}" data-focus="saved ${today.path}">`));
+  assert.equal(spoken(lists[1].children[0])[0], 'Ab Nürnberg Plärrer, nach Erlangen. S1 mit 3 Minuten Verspätung. Ab 09:37, an 10:54, 1 Stunde 17 Minuten, ohne Umstieg. In 17 Minuten.');
+  assert.deepEqual(savedLists([], drawing(now)), []);
+});
+
+test('each says how it stands: what is wrong in place of nothing, what is over or gone quietly and without minutes', () => {
+  const now = T('09:20');
+  const at = (more, legs = [ride('S1', '09:34', '10:51')]) => ({ ...known(savedItem(answer(legs)), now), ...more });
+  const row = (item, when = now) => savedLists([item], drawing(when))[1].children[0];
+  assert.match(seen(row(at({ trouble: 'missed' }))), /ohne Umstieg Anschluss verpasst in 14 min$/);
+  assert.match(seen(row(at({ trouble: 'skipped', troubleAt: 'Erlangen' }))), /ohne Umstieg Erlangen entfällt in 14 min$/);
+  // (nobody leaves in 14 minutes with a train that does not run)
+  assert.match(seen(row(at({ trouble: 'cancelled' }))), /ohne Umstieg Fahrt fällt aus$/);
+  assert.match(html(row(at({ trouble: 'cancelled' }))), /<span class="stands alert"/);
+  const gone = row(at({ gone: true }));
+  assert.match(seen(gone), /ohne Umstieg Nicht mehr im Fahrplan$/);
+  assert.match(html(gone), /^<li class="past">/);
+  // (it opens the connections around its time, where it has no bookmark: so that is in its row)
+  assert.match(html(gone), new RegExp(`<button type="button" class="unsave" data-unsave="stop/[^"]+" data-focus="unsave stop/[^"]+" aria-label="Nicht mehr merken" title="Nicht mehr merken">`));
+  assert.doesNotMatch(html(row(at({}))), /unsave/);
+  const over = row(at({}), T('11:00'));
+  assert.match(seen(over), /ohne Umstieg Schon gefahren$/);
+  assert.match(html(over), /^<li class="past">/);
+  assert.match(spoken(over)[0], /ohne Umstieg\. Schon gefahren\.$/);
+  // (under way: it has left, and nothing says in how many minutes)
+  assert.match(seen(row(at({}), T('10:00'))), /ohne Umstieg$/);
+});
+
+test('delays that were last heard of a while ago are drawn as such, and none is promised where none can be known', () => {
+  const now = T('09:20');
+  const item = savedItem(answer([ride('S1', '09:34', '10:51', { late: 3 })]));
+  const row = (one, more) => html(savedLists([one], drawing(now, more))[1].children[0]);
+  assert.match(row({ ...item, now: now - 100, realtimeAt: now - 100 }), /^<li>/);
+  assert.match(row({ ...item, now: now - 130, realtimeAt: now - 130 }), /^<li class="stale">/);
+  // (within the hour one without a reported delay has the "?" of the map, where delays came in; not before, nor without them)
+  const [soon, later] = saved(answer([ride('S1', '09:34', '10:51')]), answer([ride('S1', '12:34', '13:51')]));
+  assert.match(row(known(soon, now)), /class="flag" data-delay="none">\?</);
+  assert.doesNotMatch(row({ ...soon, now, realtimeAt: null }), /flag/);
+  assert.doesNotMatch(row(known(later, now)), /flag/);
+});
+
+test('the header card says when the next one leaves with its delay, where it goes and in how many minutes', () => {
+  const now = T('09:23');
+  const item = known(savedItem(answer([ride('S1', '09:34', '10:51', { late: 3 })])), now);
+  const card = savedNext(item, drawing(now));
+  assert.equal(seen(card), '09:34 +3 – 10:51 +3 Nach Erlangen in 14 min');
+  assert.match(html(card), new RegExp(`^<button type="button" class="saved-next" data-saved="${item.path}"`));
+  assert.equal(spoken(card)[0], 'Gemerkte Verbindungen. Heute 09:34 nach Erlangen. S1 mit 3 Minuten Verspätung. In 14 Minuten.');
+  assert.equal(seen(savedNext({ ...item, trouble: 'missed' }, drawing(now))), '09:34 +3 – 10:51 +3 Anschluss verpasst · Nach Erlangen in 14 min');
+  assert.equal(seen(savedNext({ ...item, trouble: 'cancelled' }, drawing(now))), '09:34 +3 – 10:51 +3 Fahrt fällt aus · Nach Erlangen');
+  // (on time, on its way, and more than an hour ahead)
+  const [plain] = saved(answer([ride('S1', '09:34', '10:51', { late: 0 })]));
+  assert.equal(seen(savedNext(known(plain, now), drawing(now))), '09:34 – 10:51 Nach Erlangen in 11 min');
+  assert.equal(seen(savedNext(known(plain, T('10:00')), drawing(T('10:00')))), '09:34 – 10:51 Nach Erlangen');
+  assert.equal(seen(savedNext(known(plain, T('08:00')), drawing(T('08:00')))), '09:34 – 10:51 Nach Erlangen');
+  assert.match(html(savedNext({ ...item, now: now - 300 }, drawing(now))), /class="saved-next stale"/);
+  // (one that begins with a walk: when to set off)
+  const walk = { kind: 'walk', from: { name: 'X' }, to: { name: 'Ab' }, metres: 300, minutes: 4 };
+  assert.equal(seen(savedNext(known(savedItem(answer([walk, ride('S1', '09:34', '10:51', { late: 3 })])), now), drawing(now))), '09:30 +3 – 10:51 +3 Nach Erlangen los in 10 min');
+});
+
+test('the row of the search names the next one with its day', () => {
+  const now = T('09:20');
+  const [today, tomorrow] = saved(answer([ride('S1', '09:34', '10:51', { late: 3 })]), answer([ride('S1', '10:34', '11:51', { on: 17 })]));
+  assert.equal(seen(savedLine([tomorrow, known(today, now)], drawing(now))), 'Gemerkte Verbindungen Heute 09:34 +3 nach Erlangen');
+  assert.equal(seen(savedLine([tomorrow], drawing(now))), 'Gemerkte Verbindungen Morgen 10:34 nach Erlangen');
+  assert.equal(seen(savedLine([{ ...known(today, now), trouble: 'cancelled' }], drawing(now))), 'Gemerkte Verbindungen Fahrt fällt aus · Heute 09:34 +3 nach Erlangen');
+  // (all of today are over: only what the row opens)
+  assert.equal(seen(savedLine([today], drawing(T('12:00')))), 'Gemerkte Verbindungen');
+  assert.equal(seen(savedLine([tomorrow], drawing(now, {}, 'en'))), 'Saved connections Morgen 10:34 to Erlangen');
+});
+
+test('a stop whose name does not say its town has it with it, in the list as on the card', () => {
+  const now = T('09:20');
+  const item = known(savedItem({ ...answer([ride('S1', '09:34', '10:51')]), to: { ...ERLANGEN, name: 'Bahnhof', town: 'Erlangen' } }), now);
+  assert.match(seen(savedLists([item], drawing(now))[1]), /^Nürnberg Plärrer → Bahnhof, Erlangen S1/);
+  assert.match(seen(savedNext(item, drawing(now))), /Nach Bahnhof, Erlangen/);
+});
+
+test('a kept connection has its bookmark in the list it was found in too, beside its lines', () => {
+  const legs = [ride('S1', '09:34', '10:51')];
+  const data = { ...answer(legs), path: 'stop/a/to/b', connections: [{ ...answer(legs).connection, path: 'stop/a/to/b/x' }, { ...answer([ride('S2', '09:44', '10:55')]).connection, path: 'stop/a/to/b/y' }], walk: null, later: null };
+  const [list] = journeyLists(data, drawing(T('09:20'), { change: 1, walk: 10, saved: (path) => path === 'stop/a/to/b/x' }));
+  const [kept, other] = list.children.map(html);
+  assert.match(kept, /<span class="way" aria-hidden="true">.*<span class="kept"><svg/);
+  assert.match(kept, /In 14 Minuten\. Gemerkt\./);
+  assert.doesNotMatch(other, /class="kept"|Gemerkt/);
 });

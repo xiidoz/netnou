@@ -7,11 +7,14 @@
 // goes by itself at the end of its day.
 //
 // Without the page around it, so that it can be tested as it is
-// (test/saved.test.js); app.js keeps, asks and shows them.
+// (test/saved.test.js); app.js keeps, asks and shows them. How they are drawn
+// is at the end, with what panel.js has for every connection.
 
 import { parseAddress } from './address.js';
-import { connectionArrives, connectionLeaves, connectionOver, firstTrouble } from './panel.js';
+import { commaOf, towards } from './i18n.js';
+import { betweenSentences, connectionArrives, connectionByTimetable, connectionLeaves, connectionOver, delayClass, delayText, firstDown, firstTrouble, firstUp, h, hasLeft, iconOf, journeyRow, lineSaid, troubleSaid, until, withItsTown, withKinds } from './panel.js';
 import { foldedWords } from './stops.js';
+import { mdiBookmark } from './vendor/material-design-icons/icons.js';
 
 // How long before it leaves the header card shows the next one, in s.
 export const SOON_S = 3 * 3600;
@@ -119,4 +122,122 @@ export function nextSaved(saved, now) {
 export function onCard(saved, now) {
   const next = nextSaved(saved, now);
   return next && connectionLeaves(next.connection) - now <= SOON_S ? next : null;
+}
+
+// ---------- how they are drawn ----------
+
+/** From where to where one goes, or how it stands, in the words of the page; null where there is nothing to say. */
+function standsSaid(item, state, { t }) {
+  if (state === 'gone') return t('saved.gone');
+  if (state === 'over') return t('saved.left');
+  return troubleSaid(state && { what: state, stop: item.troubleAt }, { t });
+}
+
+/** Whether the time it leaves is behind it, or it does not run: nothing says then in how many minutes it leaves. */
+const isQuiet = ({ connection }, state, now) => ['gone', 'over', 'cancelled'].includes(state) || hasLeft(connectionLeaves(connection), now);
+
+/** Whether a delay of it that is not known is to be expected: the "?" of the map (delayFlag). Not without realtime data, nor long before it leaves. */
+const isLive = ({ connection, realtimeAt }, state, now) => realtimeAt !== null && state !== 'gone' && state !== 'over' && !connectionByTimetable(connection, now);
+
+/** Whether what is known of its delays is a while old: they are drawn grey then, as of details whose connection is lost. */
+const isOld = (item, { now, staleS }) => now - item.now > staleS;
+
+/** The day one leaves on, as it begins a line: "Heute", "Morgen", "Fr., 8. Jan.". */
+const dayOfIt = ({ connection }, { t, lang, now, dayNear }) => firstUp(dayNear(connectionLeaves(connection), now) ?? t('facts.todayMark'), lang);
+
+/**
+ * The list of them, by day, each as connections have a row everywhere
+ * (journeyRow), with where it goes from and to above it, as the list has them
+ * for several ways, and below it how it stands. One that has left or is not
+ * in the timetable any more is quiet; the latter opens the connections around
+ * its time, where it has no bookmark to take it back with, so that is beside
+ * its row.
+ * @param context as details are drawn with, and `staleS`: after how long delays are old, in s
+ */
+export function savedLists(saved, context) {
+  const { t, lang, now } = context;
+  const drawn = withKinds(saved.map(({ connection }) => connection), context);
+  const rowOf = (item) => {
+    const { path, from, to, connection } = item;
+    const state = stateOf(item, now);
+    const past = state === 'gone' || state === 'over';
+    const kept = {
+      path, route: towards(withItsTown(to, context), withItsTown(from, context)),
+      routeSaid: [firstUp(t('board.from', { stop: withItsTown(from, context) }), lang), firstDown(t('journeys.to', { stop: withItsTown(to, context) }), lang)].join(commaOf(lang)),
+      note: standsSaid(item, state, context), wrong: !past, quiet: isQuiet(item, state, now),
+    };
+    const label = t('saved.remove');
+    return h('li', { class: past ? 'past' : isOld(item, context) ? 'stale' : null }, journeyRow(connection, { ...drawn, live: isLive(item, state, now) }, { kept }),
+      state === 'gone' ? h('button', { type: 'button', class: 'unsave', 'data-unsave': path, 'data-focus': `unsave ${path}`, 'aria-label': label, title: label }, iconOf(mdiBookmark)) : null);
+  };
+  const days = [];
+  for (const item of inOrder(saved)) {
+    const name = dayOfIt(item, context);
+    if (days.at(-1)?.name !== name) days.push({ name, rows: [] });
+    days.at(-1).rows.push(rowOf(item));
+  }
+  return days.flatMap(({ name, rows }) => [h('h2', { class: 'rows-head day-head' }, name), h('ul', { class: 'rows journeys saved' }, rows)]);
+}
+
+/** A time as planned with its delay after it, "09:34 +3"; without one that is on time, and with the "?" where none is reported but could be. */
+function withDelay(at, delay, live, { time }) {
+  const late = Math.round((delay ?? 0) / 60) * 60;
+  const text = late ? delayText(delay) : live && (delay === null || delay === undefined) ? '?' : null;
+  return { planned: time(at - late), shown: [time(at - late), text ? [' ', h('span', { class: 'delay', 'data-delay': late ? delayClass(delay) : 'none' }, text)] : null] };
+}
+
+/** The first and the last ride of a connection, whose delays are those of when it leaves and arrives. */
+const endsOf = ({ legs }) => [legs.find(({ kind }) => kind === 'ride'), legs.findLast(({ kind }) => kind === 'ride')];
+
+/** That its first ride is late or early, spoken; null where it is on time or not known. */
+function lateSaid({ connection }, { t, lang, ...context }) {
+  const [{ line, mode, from }] = endsOf(connection);
+  const minutes = Math.round((from.depDelay ?? 0) / 60);
+  const named = lineSaid(line, mode, { t, lang, ...context });
+  return minutes > 0 ? t('journeys.lateSaid', { line: named, count: minutes }) : minutes < 0 ? t('journeys.earlySaid', { line: named, count: -minutes }) : null;
+}
+
+/** When the next one leaves and where it goes, spoken: "Heute 09:34 nach Erlangen", with its delay and how it stands. */
+function nextSaid(item, state, context) {
+  const { t, lang, now } = context;
+  const { planned } = withDelay(connectionLeaves(item.connection), endsOf(item.connection)[0].from.depDelay, false, context);
+  return [t('saved.next', { when: `${dayOfIt(item, context)} ${planned}`, stop: withItsTown(item.to, context) }), standsSaid(item, state, context), lateSaid(item, context),
+    isQuiet(item, state, now) ? null : until(item.connection, context).said].filter(Boolean).map((part) => firstUp(part, lang));
+}
+
+/**
+ * The next one on the header card (onCard): when it leaves and arrives, as
+ * planned with the delays, where it goes, what is wrong with it before that,
+ * and on the right in how many minutes it leaves, or one sets off, as in every
+ * list of connections.
+ */
+export function savedNext(item, context) {
+  const { t, now, lang } = context;
+  const { path, to, connection } = item;
+  const state = stateOf(item, now);
+  const live = isLive(item, state, now);
+  const [first, last] = endsOf(connection);
+  const [leaves, arrives] = [withDelay(connectionLeaves(connection), first.from.depDelay, live, context), withDelay(connectionArrives(connection), last.until.arrDelay, false, context)];
+  const [wrong, when] = [standsSaid(item, state, context), isQuiet(item, state, now) ? null : until(connection, context)];
+  const parts = betweenSentences(context);
+  return h('button', { type: 'button', class: isOld(item, context) ? 'saved-next stale' : 'saved-next', 'data-saved': path },
+    iconOf(mdiBookmark),
+    h('span', { class: 'what', 'aria-hidden': 'true' },
+      h('span', { class: 'when' }, leaves.shown, ' – ', arrives.shown),
+      h('span', { class: 'to' }, wrong ? [h('span', { class: 'alert' }, wrong), ' · '] : null, t('journeys.to', { stop: withItsTown(to, context) }))),
+    when?.shown.length ? h('span', { class: when.kind ? `minutes ${when.kind}` : 'minutes', 'aria-hidden': 'true' }, when.shown) : null,
+    h('span', { class: 'spoken' }, [t('saved.title'), ...nextSaid(item, state, context)].map((part) => firstUp(part, lang)).join(parts) + parts.trim()));
+}
+
+/** What the row at the top of the search says: that it has the connections kept, and below it the next of them, with its day, its delay, and what is wrong with it. */
+export function savedLine(saved, context) {
+  const { t, now } = context;
+  const next = nextSaved(saved, now);
+  const title = h('span', { class: 'stop' }, t('saved.title'));
+  if (!next) return h('span', { class: 'name' }, title);
+  const state = stateOf(next, now);
+  const { shown } = withDelay(connectionLeaves(next.connection), endsOf(next.connection)[0].from.depDelay, isLive(next, state, now), context);
+  const [before, after] = t('saved.next', { when: '\ue000', stop: withItsTown(next.to, context) }).split('\ue000');
+  const wrong = standsSaid(next, state, context);
+  return h('span', { class: 'name' }, title, h('span', { class: isOld(next, context) ? 'town stale' : 'town' }, wrong ? [h('span', { class: 'alert' }, wrong), ' · '] : null, before, dayOfIt(next, context), ' ', shown, after));
 }

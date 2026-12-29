@@ -400,6 +400,11 @@ export default {
   'saved.save': 'Salva collegamento',
   'saved.remove': 'Rimuovi dai salvati',
   'saved.saved': 'Salvato: compare in cima alla ricerca',
+  'saved.title': 'Collegamenti salvati',
+  'saved.next': '{when} a {stop}',
+  'saved.left': 'Già partito',
+  'saved.gone': 'Non è più nell’orario',
+  'saved.mark': 'Salvato',
 
   'address.stopTitle': 'Partenze da {stop} in diretta',
   'address.stopWithTown': '{stop}, {town}',

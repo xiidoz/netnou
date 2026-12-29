@@ -401,6 +401,11 @@ export default {
   'saved.save': 'Salvesta marsruut',
   'saved.remove': 'Eemalda salvestatutest',
   'saved.saved': 'Salvestatud: otsingus kõige ees',
+  'saved.title': 'Salvestatud marsruudid',
+  'saved.next': '{when}, sihtkoht {stop}',
+  'saved.left': 'Juba väljunud',
+  'saved.gone': 'Pole enam sõiduplaanis',
+  'saved.mark': 'Salvestatud',
 
   'address.stopTitle': '{stop}: väljumised reaalajas',
   'address.stopWithTown': '{stop}, {town}',

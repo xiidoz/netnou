@@ -401,6 +401,11 @@ export default {
   'saved.save': 'ذخیرهٔ مسیر',
   'saved.remove': 'حذف از ذخیره‌شده‌ها',
   'saved.saved': 'ذخیره شد: بالای جستجو می‌آید',
+  'saved.title': 'مسیرهای ذخیره‌شده',
+  'saved.next': '{when} به {stop}',
+  'saved.left': 'زمان حرکت گذشته است',
+  'saved.gone': 'دیگر در برنامهٔ حرکت نیست',
+  'saved.mark': 'ذخیره‌شده',
 
   'address.stopTitle': 'زمان حرکت از {stop} به‌صورت زنده',
   'address.stopWithTown': '{stop}، {town}',

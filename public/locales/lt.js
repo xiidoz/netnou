@@ -400,6 +400,11 @@ export default {
   'saved.save': 'Išsaugoti maršrutą',
   'saved.remove': 'Pašalinti iš išsaugotų',
   'saved.saved': 'Išsaugota: paieškoje bus viršuje',
+  'saved.title': 'Išsaugoti maršrutai',
+  'saved.next': '{when} į stotelę {stop}',
+  'saved.left': 'Jau išvyko',
+  'saved.gone': 'Tvarkaraštyje nebėra',
+  'saved.mark': 'Išsaugota',
 
   'address.stopTitle': '{stop}: išvykimai realiuoju laiku',
   'address.stopWithTown': '{stop}, {town}',

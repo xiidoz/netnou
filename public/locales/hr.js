@@ -401,6 +401,11 @@ export default {
   'saved.save': 'Spremi vezu',
   'saved.remove': 'Ukloni iz spremljenih',
   'saved.saved': 'Spremljeno: na vrhu pretraživanja',
+  'saved.title': 'Spremljene veze',
+  'saved.next': '{when} do {stop}',
+  'saved.left': 'Već krenula',
+  'saved.gone': 'Više nije u voznom redu',
+  'saved.mark': 'Spremljeno',
 
   'address.stopTitle': '{stop}: polasci uživo',
   'address.stopWithTown': '{stop}, {town}',

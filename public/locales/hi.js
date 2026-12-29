@@ -401,6 +401,11 @@ export default {
   'saved.save': 'रास्ता सहेजें',
   'saved.remove': 'सहेजे हुए से हटाएँ',
   'saved.saved': 'सहेजा गया: खोज में सबसे ऊपर',
+  'saved.title': 'सहेजे हुए रास्ते',
+  'saved.next': '{when}, {stop} तक',
+  'saved.left': 'पूरा हो चुका है',
+  'saved.gone': 'अब समय-सारणी में नहीं है',
+  'saved.mark': 'सहेजा हुआ',
 
   'address.stopTitle': '{stop} से लाइव प्रस्थान',
   'address.stopWithTown': '{stop}, {town}',

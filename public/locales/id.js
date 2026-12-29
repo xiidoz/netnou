@@ -401,6 +401,11 @@ export default {
   'saved.save': 'Simpan rute',
   'saved.remove': 'Hapus dari yang disimpan',
   'saved.saved': 'Disimpan: muncul paling atas di pencarian',
+  'saved.title': 'Rute tersimpan',
+  'saved.next': '{when} ke {stop}',
+  'saved.left': 'Sudah berangkat',
+  'saved.gone': 'Tidak ada lagi di jadwal',
+  'saved.mark': 'Tersimpan',
 
   'address.stopTitle': 'Keberangkatan {stop} real-time',
   'address.stopWithTown': '{stop}, {town}',

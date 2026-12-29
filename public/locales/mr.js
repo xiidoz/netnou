@@ -401,6 +401,11 @@ export default {
   'saved.save': 'मार्ग जतन करा',
   'saved.remove': 'जतन केलेल्यांमधून काढा',
   'saved.saved': 'जतन केले: शोधात सर्वात वर',
+  'saved.title': 'जतन केलेले मार्ग',
+  'saved.next': '{when}, {stop} पर्यंत',
+  'saved.left': 'आधीच संपला आहे',
+  'saved.gone': 'आता वेळापत्रकात नाही',
+  'saved.mark': 'जतन केले',
 
   'address.stopTitle': '{stop} येथून लाइव्ह प्रस्थाने',
   'address.stopWithTown': '{stop}, {town}',

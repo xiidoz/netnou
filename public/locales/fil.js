@@ -401,6 +401,11 @@ export default {
   'saved.save': 'I-save ang biyahe',
   'saved.remove': 'Alisin sa mga naka-save',
   'saved.saved': 'Naka-save na: nasa itaas ng paghahanap',
+  'saved.title': 'Mga naka-save na biyahe',
+  'saved.next': '{when} papuntang {stop}',
+  'saved.left': 'Nakaalis na',
+  'saved.gone': 'Wala na sa iskedyul',
+  'saved.mark': 'Naka-save',
 
   'address.stopTitle': 'Live na mga alis sa {stop}',
   'address.stopWithTown': '{stop}, {town}',

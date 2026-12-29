@@ -400,6 +400,11 @@ export default {
   'saved.save': 'Saglabāt savienojumu',
   'saved.remove': 'Noņemt no saglabātajiem',
   'saved.saved': 'Saglabāts: meklēšanā būs augšā',
+  'saved.title': 'Saglabātie savienojumi',
+  'saved.next': '{when} uz pieturu {stop}',
+  'saved.left': 'Jau atgājis',
+  'saved.gone': 'Vairs nav kustības sarakstā',
+  'saved.mark': 'Saglabāts',
 
   'address.stopTitle': '{stop}: atiešana reāllaikā',
   'address.stopWithTown': '{stop}, {town}',

@@ -401,6 +401,11 @@ export default {
   'saved.save': 'Зачувај ја врската',
   'saved.remove': 'Отстрани од зачуваните',
   'saved.saved': 'Зачувано: најгоре во пребарувањето',
+  'saved.title': 'Зачувани врски',
+  'saved.next': '{when} до {stop}',
+  'saved.left': 'Веќе тргна',
+  'saved.gone': 'Веќе ја нема во возниот ред',
+  'saved.mark': 'Зачувано',
 
   'address.stopTitle': '{stop}: поаѓања во живо',
   'address.stopWithTown': '{stop}, {town}',

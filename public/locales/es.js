@@ -400,6 +400,11 @@ export default {
   'saved.save': 'Guardar trayecto',
   'saved.remove': 'Quitar de guardados',
   'saved.saved': 'Guardado: sale arriba en la búsqueda',
+  'saved.title': 'Trayectos guardados',
+  'saved.next': '{when} a {stop}',
+  'saved.left': 'Ya ha salido',
+  'saved.gone': 'Ya no está en el horario',
+  'saved.mark': 'Guardado',
 
   'address.stopTitle': 'Salidas de {stop} en directo',
   'address.stopWithTown': '{stop}, {town}',

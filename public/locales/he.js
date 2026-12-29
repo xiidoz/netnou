@@ -400,6 +400,11 @@ export default {
   'saved.save': 'שמירת המסלול',
   'saved.remove': 'הסרה מהשמורים',
   'saved.saved': 'נשמר: בראש החיפוש',
+  'saved.title': 'מסלולים שמורים',
+  'saved.next': '{when} אל {stop}',
+  'saved.left': 'כבר יצא',
+  'saved.gone': 'כבר לא מופיע בלוח הזמנים',
+  'saved.mark': 'שמור',
 
   'address.stopTitle': 'יציאות מתחנת {stop} בזמן אמת',
   'address.stopWithTown': '{stop}, {town}',

@@ -401,6 +401,11 @@ export default {
   'saved.save': 'Lưu hành trình',
   'saved.remove': 'Xóa khỏi mục đã lưu',
   'saved.saved': 'Đã lưu: hiện ở đầu tìm kiếm',
+  'saved.title': 'Hành trình đã lưu',
+  'saved.next': '{when} đến {stop}',
+  'saved.left': 'Đã khởi hành',
+  'saved.gone': 'Không còn trong lịch trình',
+  'saved.mark': 'Đã lưu',
 
   'address.stopTitle': 'Giờ khởi hành trực tiếp tại {stop}',
   'address.stopWithTown': '{stop}, {town}',

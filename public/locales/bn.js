@@ -401,6 +401,11 @@ export default {
   'saved.save': 'যাত্রাটি সংরক্ষণ করুন',
   'saved.remove': 'সংরক্ষিত থেকে সরান',
   'saved.saved': 'সংরক্ষিত হয়েছে: খোঁজে সবার ওপরে',
+  'saved.title': 'সংরক্ষিত যাত্রা',
+  'saved.next': '{when}, গন্তব্য {stop}',
+  'saved.left': 'এর মধ্যেই শেষ',
+  'saved.gone': 'সময়সূচিতে আর নেই',
+  'saved.mark': 'সংরক্ষিত',
 
   'address.stopTitle': '{stop} থেকে লাইভ প্রস্থান',
   'address.stopWithTown': '{stop}, {town}',

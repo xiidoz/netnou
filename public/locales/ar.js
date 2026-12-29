@@ -400,6 +400,11 @@ export default {
   'saved.save': 'حفظ الرحلة',
   'saved.remove': 'إزالة من المحفوظات',
   'saved.saved': 'محفوظة: في أعلى البحث',
+  'saved.title': 'الرحلات المحفوظة',
+  'saved.next': '{when} إلى {stop}',
+  'saved.left': 'انطلقت بالفعل',
+  'saved.gone': 'لم تعد في جدول المواعيد',
+  'saved.mark': 'محفوظة',
 
   'address.stopTitle': 'المغادرات من {stop} مباشرة',
   'address.stopWithTown': '{stop}، {town}',

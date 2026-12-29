@@ -400,6 +400,11 @@ export default {
   'saved.save': 'మార్గాన్ని సేవ్ చేయి',
   'saved.remove': 'సేవ్ చేసినవాటి నుంచి తీసివేయి',
   'saved.saved': 'సేవ్ అయింది: శోధనలో పైన కనిపిస్తుంది',
+  'saved.title': 'సేవ్ చేసిన మార్గాలు',
+  'saved.next': '{when}, {stop} వైపు',
+  'saved.left': 'ఇప్పటికే ముగిసింది',
+  'saved.gone': 'ఇప్పుడు టైమ్‌టేబుల్‌లో లేదు',
+  'saved.mark': 'సేవ్ అయింది',
 
   'address.stopTitle': '{stop}: బయలుదేరే సమయాలు లైవ్',
   'address.stopWithTown': '{stop}, {town}',

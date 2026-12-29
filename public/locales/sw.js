@@ -400,6 +400,11 @@ export default {
   'saved.save': 'Hifadhi safari',
   'saved.remove': 'Ondoa kwenye zilizohifadhiwa',
   'saved.saved': 'Imehifadhiwa: iko juu katika utafutaji',
+  'saved.title': 'Safari zilizohifadhiwa',
+  'saved.next': '{when} kwenda {stop}',
+  'saved.left': 'Tayari imeondoka',
+  'saved.gone': 'Haimo tena kwenye ratiba',
+  'saved.mark': 'Imehifadhiwa',
 
   'address.stopTitle': '{stop}: kuondoka mubashara',
   'address.stopWithTown': '{stop}, {town}',

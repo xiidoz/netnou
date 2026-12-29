@@ -400,6 +400,11 @@ export default {
   'saved.save': 'Issejvja l-konnessjoni',
   'saved.remove': 'Neħħi minn dawk issejvjati',
   'saved.saved': 'Issejvjata: tidher fuq nett fit-tfittxija',
+  'saved.title': 'Konnessjonijiet issejvjati',
+  'saved.next': '{when} lejn {stop}',
+  'saved.left': 'Diġà telqet',
+  'saved.gone': 'M’għadhiex fl-orarju',
+  'saved.mark': 'Issejvjata',
 
   'address.stopTitle': 'Tluq minn {stop} fid-dirett',
   'address.stopWithTown': '{stop}, {town}',

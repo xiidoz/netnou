@@ -401,6 +401,11 @@ export default {
   'saved.save': '経路を保存',
   'saved.remove': '保存を解除',
   'saved.saved': '保存しました：検索の一番上に表示',
+  'saved.title': '保存した経路',
+  'saved.next': '{when} {stop}へ',
+  'saved.left': '出発済み',
+  'saved.gone': '時刻表にはもうありません',
+  'saved.mark': '保存済み',
 
   'address.stopTitle': '{stop}のリアルタイム発車情報',
   'address.stopWithTown': '{stop}（{town}）',

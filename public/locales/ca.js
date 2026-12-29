@@ -400,6 +400,11 @@ export default {
   'saved.save': 'Desa el trajecte',
   'saved.remove': 'Treu dels desats',
   'saved.saved': 'Desat: surt a dalt de tot a la cerca',
+  'saved.title': 'Trajectes desats',
+  'saved.next': '{when} a {stop}',
+  'saved.left': 'Ja ha sortit',
+  'saved.gone': 'Ja no és a l’horari',
+  'saved.mark': 'Desat',
 
   'address.stopTitle': '{stop}: sortides en directe',
   'address.stopWithTown': '{stop}, {town}',

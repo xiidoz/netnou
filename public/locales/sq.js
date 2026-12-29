@@ -400,6 +400,11 @@ export default {
   'saved.save': 'Ruaj lidhjen',
   'saved.remove': 'Hiq nga të ruajturat',
   'saved.saved': 'U ruajt: del në krye të kërkimit',
+  'saved.title': 'Lidhje të ruajtura',
+  'saved.next': '{when} për në {stop}',
+  'saved.left': 'Është nisur tashmë',
+  'saved.gone': 'Nuk është më në orar',
+  'saved.mark': 'E ruajtur',
 
   'address.stopTitle': '{stop}: nisjet në kohë reale',
   'address.stopWithTown': '{stop}, {town}',

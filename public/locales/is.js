@@ -401,6 +401,11 @@ export default {
   'saved.save': 'Vista ferð',
   'saved.remove': 'Taka úr vistuðum',
   'saved.saved': 'Vistað: efst í leitinni',
+  'saved.title': 'Vistaðar ferðir',
+  'saved.next': '{when} til {stop}',
+  'saved.left': 'Þegar farin',
+  'saved.gone': 'Ekki lengur í tímatöflunni',
+  'saved.mark': 'Vistað',
 
   'address.stopTitle': '{stop}: brottfarir í rauntíma',
   'address.stopWithTown': '{stop}, {town}',

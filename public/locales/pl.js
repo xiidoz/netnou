@@ -401,6 +401,11 @@ export default {
   'saved.save': 'Zapisz połączenie',
   'saved.remove': 'Usuń z zapisanych',
   'saved.saved': 'Zapisano: na górze wyszukiwania',
+  'saved.title': 'Zapisane połączenia',
+  'saved.next': '{when} do {stop}',
+  'saved.left': 'Już odjechało',
+  'saved.gone': 'Nie ma go już w rozkładzie',
+  'saved.mark': 'Zapisane',
 
   'address.stopTitle': '{stop}: odjazdy na żywo',
   'address.stopWithTown': '{stop}, {town}',

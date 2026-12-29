@@ -400,6 +400,11 @@ export default {
   'saved.save': 'Sábháil an turas',
   'saved.remove': 'Bain de na turais shábháilte',
   'saved.saved': 'Sábháilte: ag barr an chuardaigh',
+  'saved.title': 'Turais shábháilte',
+  'saved.next': '{when} go {stop}',
+  'saved.left': 'Imithe cheana',
+  'saved.gone': 'Níl sé san amchlár a thuilleadh',
+  'saved.mark': 'Sábháilte',
 
   'address.stopTitle': '{stop}: imeachtaí beo',
   'address.stopWithTown': '{stop}, {town}',

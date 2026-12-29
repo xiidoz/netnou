@@ -400,6 +400,11 @@ export default {
   'saved.save': 'Adana hanyar tafiya',
   'saved.remove': 'Cire daga waɗanda aka adana',
   'saved.saved': 'An adana: a saman bincike',
+  'saved.title': 'Hanyoyin tafiya da aka adana',
+  'saved.next': '{when} zuwa {stop}',
+  'saved.left': 'Ta riga ta ƙare',
+  'saved.gone': 'Ba ta cikin jadawali yanzu',
+  'saved.mark': 'An adana',
 
   'address.stopTitle': '{stop}: lokutan tashi kai tsaye',
   'address.stopWithTown': '{stop}, {town}',

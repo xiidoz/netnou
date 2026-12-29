@@ -401,6 +401,11 @@ export default {
   'saved.save': 'Girêdanê tomar bike',
   'saved.remove': 'Ji tomarkiriyan derxe',
   'saved.saved': 'Hat tomarkirin: di lêgerînê de li jor e',
+  'saved.title': 'Girêdanên tomarkirî',
+  'saved.next': '{when} ber bi {stop}',
+  'saved.left': 'Jixwe çûye',
+  'saved.gone': 'Êdî di demnameyê de tune ye',
+  'saved.mark': 'Tomarkirî',
 
   'address.stopTitle': 'Rêketinên {stop} bi zindî',
   'address.stopWithTown': '{stop}, {town}',
