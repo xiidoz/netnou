@@ -289,8 +289,10 @@ Worth watching:
   `netnou.clock`, `netnou.change`, `netnou.pace`, `netnou.walk`), whether it has shown its one tip
   (`netnou.tipped`), whether the visitor wants no more offers of the browser's
   language (`netnou.offerLanguage`), the stops and lines the visitor made favourites
-  (`netnou.favourites`: their names, places, modes and operators, and the
-  lines chosen of a stop), and its own files in a browser cache whose name begins
+  (`netnou.favourites`: their names, places, modes and operators, the
+  lines chosen of a stop, and the routes from one stop to another), the
+  connections they keep, each until its day is over (`netnou.connections`:
+  as they were last known), and its own files in a browser cache whose name begins
   with `netnou-shell-`, for the offline start. While its controls are hidden, and as a display on a
   wall, it reads and writes none of the settings: its address says them
   ([A screen on a wall](#a-screen-on-a-wall)). The only requests a visitor's browser makes to a

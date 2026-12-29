@@ -79,8 +79,8 @@ export const isSaved = (saved, path) => saved.some((item) => item.path === path)
 /** Those kept with one more, or without one. */
 export const withSaved = (saved, item, yes) => (yes ? [...saved.filter(({ path }) => path !== item.path), item] : saved.filter(({ path }) => path !== item.path));
 
-/** Those kept with what is known now of the one at an address: in its place, and only while it is kept. */
-export const refreshed = (saved, path, item) => saved.map((kept) => (kept.path === path ? item : kept));
+/** Those kept with what is known now of the one at an address: in its place, and only while it is kept; once, where another one kept has come to be the same. */
+export const refreshed = (saved, path, item) => (isSaved(saved, path) ? saved.filter((kept) => kept.path === path || kept.path !== item.path).map((kept) => (kept.path === path ? item : kept)) : saved);
 
 /** In the order they leave, as late as they are. */
 export const inOrder = (saved) => [...saved].sort((a, b) => connectionLeaves(a.connection) - connectionLeaves(b.connection) || (a.path < b.path ? -1 : 1));

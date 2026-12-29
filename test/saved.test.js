@@ -261,6 +261,11 @@ test('a kept connection has its bookmark in the list it was found in too, beside
   assert.doesNotMatch(other, /class="kept"|Gemerkt/);
 });
 
+test('two that a new timetable has made one are kept once, where the one asked for was', () => {
+  const [first, second, third] = saved(answer([ride('S1', '09:34', '10:51')]), answer([ride('S1', '10:34', '11:51')]), answer([ride('S1', '12:34', '13:51')]));
+  assert.deepEqual(refreshed([first, second, third], second.path, third).map(({ path }) => path), [first.path, third.path]);
+});
+
 test('typing finds the kept ones by where they go from and to, in the order they leave', () => {
   const now = T('09:20');
   const [late, early] = saved(answer([ride('S1', '12:34', '13:51')]), answer([ride('S1', '09:34', '10:51')]));

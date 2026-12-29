@@ -2326,6 +2326,8 @@ test('what is known of a kept connection comes from the server alone, never from
 test('the next connection kept is below the search on the header card, out of the way while there is none', () => {
   const page = read('index.html');
   assert.match(page, /<div class="next" id="saved-next" hidden><\/div>/);
+  // (as narrow as the card is, however long the name of the stop; out of sight on a folded card with the rest)
+  assert.match(read('style.css'), /\n\.next \{ min-width: 0; \}/);
   assert.ok(page.indexOf('id="saved-next"') > page.indexOf('id="search-note"') && page.indexOf('id="saved-next"') < page.indexOf('class="chips-row"'));
 });
 

@@ -39,8 +39,13 @@ delay put it. It can be a little ahead of or behind its marker.
   vehicles on the map, and its stops in order with its vehicles along them.
   Before anything is typed, the search suggests the big stations near the
   map.
-- **Tap the heart** to make a stop or a line a favourite. Favourites come
-  first in the search, even before anything is typed.
+- **Tap the heart** to make a stop, a line or the connections from one stop
+  to another a favourite. Favourites come first in the search, even before
+  anything is typed.
+- **Tap the bookmark** to save a connection for later, for example all those
+  of a trip you are planning. They are at the top of the search, and from
+  three hours before it leaves the next one is right below the search field too,
+  with its delay.
 - **Tap a kind of transport** in the row of chips to hide it or show it again,
   for example to see only the trains.
 - **Share** a stop, a line, a trip or a connection, for example to show

@@ -7784,6 +7784,8 @@ function showFavourite() {
     return;
   }
   const yes = isKept(open);
+  // (what it says of the details that were open before, as one goes back from a connection to its list)
+  if (!yes) favouriteNote.hidden = true;
   const saves = open.kind === 'connections';
   const label = saves ? (yes ? t('saved.remove') : t('saved.save')) : yes ? t('panel.unfavourite') : t('panel.favourite');
   favouriteButton.title = label;
