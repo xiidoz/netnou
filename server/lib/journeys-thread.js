@@ -103,7 +103,8 @@ export class JourneyThread {
   /**
    * The connections for a question, searched in the timetable in use.
    * @param question { from, to: indexes of stations; since: epoch seconds;
-   *   change: seconds; pace: km/h; longest: minutes; arriveBy, before, night }
+   *   change: seconds; pace: km/h; longest: minutes; without: kinds of
+   *   transport left out; arriveBy, before, night }
    *   as connections() in journeys.js takes them; or, with `changes`, as
    *   missed() there does: then the answer is { missed }
    * @param snapshot the live data to count (Snapshot, with its `timestamp`), or null
@@ -154,7 +155,8 @@ export class JourneyThread {
 
   #start(timetable) {
     if (!timetable.shared) throw new Error('the timetable is not in memory that threads share');
-    const worker = this.makeWorker(WORKER, { workerData: { shared: timetable.shared, timeZone: timeZone() } });
+    // (the kinds of the routes are told by their names, which the thread does not read)
+    const worker = this.makeWorker(WORKER, { workerData: { shared: timetable.shared, timeZone: timeZone(), rideKinds: timetable.rideKinds } });
     const thread = { worker, timetable, waiting: [], asking: null, posted: null, kept: new Map(), ids: 0, ended: false };
     worker.on('message', ({ id, answer, error }) => {
       const asking = thread.asking;

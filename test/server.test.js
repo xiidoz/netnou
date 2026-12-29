@@ -261,9 +261,11 @@ test('/api/vehicles: all of them reduced, a map section in full', async () => {
     return res.json.realtime !== null && res;
   }, 'realtime data');
   assert.equal(status, 200);
-  assert.deepEqual(Object.keys(all).sort(), ['counts', 'kinds', 'now', 'realtime', 'thinned', 'vehicles']);
+  assert.deepEqual(Object.keys(all).sort(), ['counts', 'kinds', 'now', 'realtime', 'rides', 'thinned', 'vehicles']);
   // the kinds of transport the timetable has, and the page with a chip for each of them and for no other
   assert.deepEqual(all.kinds, ['subway', 'longdistance']);
+  // (and those a rider can leave out of connections, long-distance buses apart from the others, #457)
+  assert.deepEqual(all.rides, ['subway', 'longdistance']);
   const page = (await request('/')).body.toString();
   assert.deepEqual([...page.matchAll(/<button type="button" class="chip" data-mode="([a-z]+)" aria-pressed="true">/g)].map(([, mode]) => mode), ['subway', 'longdistance']);
   // (so few that nothing is left out, whatever the zoom)
@@ -618,11 +620,13 @@ test('/api/journeys: the connections between two stations (#429)', async () => {
   assert.equal((await get('/api/journeys?from=49.40000,11.00000&to=A')).json.error, 'from and to are the same');
   assert.equal((await get('/api/journeys?from=A&to=1.00000,1.00000')).status, 404);
   // (a pace, minutes to change or a longest walk not offered are read as ones that are: the answer is given all the same)
-  for (const more of ['&pace=9', '&pace=3&change=0', '&change=99', '&walk=5', '&walk=12']) {
+  for (const more of ['&pace=9', '&pace=3&change=0', '&change=99', '&walk=5', '&walk=12', '&without=', '&without=bus,tramway']) {
     const other = await get(`/api/journeys?from=A&to=B&since=${since}${more}`);
     assert.equal(other.status, 200, more);
     assert.deepEqual(other.json.connections, json.connections, more);
   }
+  // (without the only kind that goes there: none, #457)
+  for (const without of ['subway', 'coach,subway,bus']) assert.deepEqual((await get(`/api/journeys?from=A&to=B&since=${since}&without=${without}`)).json.connections, [], without);
   // (from now where since is before it, or not a time)
   for (const past of [`&since=${now - 7200}`, '&since=x', '']) {
     const fromNow = (await get(`/api/journeys?from=A&to=B${past}`)).json;
@@ -1509,7 +1513,7 @@ test('a zoomed-out map of a large instance is thinned out', async () => {
     // now in 1e-5 degrees and how far it gets in `ahead` seconds, and not
     // where it goes. The same vehicles as in the other reduced form.
     const least = (await get(`/api/vehicles?${everywhere}&detail=minimal&zoom=5`)).json;
-    assert.deepEqual(Object.keys(least).sort(), ['ahead', 'counts', 'kinds', 'now', 'realtime', 'thinned', 'vehicles']);
+    assert.deepEqual(Object.keys(least).sort(), ['ahead', 'counts', 'kinds', 'now', 'realtime', 'rides', 'thinned', 'vehicles']);
     assert.deepEqual([least.thinned, least.counts, least.ahead], [out.thinned, out.counts, 60]);
     assert.deepEqual(Object.keys(least.vehicles), ['id', 'line', 'mode', 'delay', 'unit', 'at']);
     assert.deepEqual(least.vehicles.id, out.vehicles.map((v) => v.id));

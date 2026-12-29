@@ -27,7 +27,7 @@ import { RealtimePoller } from './lib/realtime.js';
 import { addressTitle, inlineHashes, LANGUAGE_CODES, languageFor, ownFiles, PAGE_INLINE, pageVersion, panelHtml, pictureSize, renderManifest, renderPage, robotsTxt, securityPolicy, serviceWorker, shellOf, sitemapFiles, titleOf, versionsOfFiles } from './lib/page.js';
 import { addDays, localDate, setTimeZone, timeZone } from './lib/time.js';
 import { sharesFor, thinOut, ZOOM_ALL, ZOOM_MIN } from './lib/thinning.js';
-import { LITE_AHEAD_S, MODES, NEARBY_M, lite } from './lib/timetable.js';
+import { LITE_AHEAD_S, MODES, NEARBY_M, RIDES, lite } from './lib/timetable.js';
 import { describeBuild, githubReleases, UpdateChecker } from './lib/update.js';
 import { reportedAs, Visits } from './lib/visits.js';
 import { WalkWays } from './lib/walks.js';
@@ -263,7 +263,7 @@ function pageLanguage(req, url) {
 /** index.html as it is sent (renderPage), in a language: the page itself, or at the address of a stop or a line. */
 function pageBody(language, asked, address = null) {
   const file = path.join(config.publicDir, 'index.html');
-  return Buffer.from(renderPage(fs.readFileSync(file, 'utf8'), { language, main: config.language, asked, texts: texts[language], siteName: config.siteName, areaName: config.areaName, siteTitle: config.siteTitle[language], siteDescription: config.siteDescription[language], links: config.links, preview: own.preview, previewSize, publicUrl: config.publicUrl, listed: config.searchEngines, searchLanguages: config.searchLanguages, styleUrl: config.styleUrl, mapOrigins: config.mapOrigins, kinds: timetable?.kinds ?? null, nearby: nearbySent(), address, inline: pageInline().inline, fileVersions, version: shell().version }));
+  return Buffer.from(renderPage(fs.readFileSync(file, 'utf8'), { language, main: config.language, asked, texts: texts[language], siteName: config.siteName, areaName: config.areaName, siteTitle: config.siteTitle[language], siteDescription: config.siteDescription[language], links: config.links, preview: own.preview, previewSize, publicUrl: config.publicUrl, listed: config.searchEngines, searchLanguages: config.searchLanguages, styleUrl: config.styleUrl, mapOrigins: config.mapOrigins, kinds: timetable?.kinds ?? null, rides: timetable?.rides ?? null, nearby: nearbySent(), address, inline: pageInline().inline, fileVersions, version: shell().version }));
 }
 
 const etagOf = (body) => `"${crypto.createHash('sha1').update(body).digest('hex').slice(0, 16)}"`;
@@ -272,7 +272,7 @@ function servePage(req, res, url) {
   const file = path.join(config.publicDir, 'index.html');
   const stat = fs.statSync(file);
   // (the page has a chip for each kind of transport the timetable has, and the stations its search suggests: another timetable may need another page)
-  const stamp = `${stat.size}-${stat.mtimeMs}-${pageInline().stamp}-${shell().version}-${timetable?.kinds.join() ?? ''}-${nearbySent().map((stop) => stop.path).join()}`;
+  const stamp = `${stat.size}-${stat.mtimeMs}-${pageInline().stamp}-${shell().version}-${timetable?.kinds.join() ?? ''}-${timetable?.rides.join() ?? ''}-${nearbySent().map((stop) => stop.path).join()}`;
   const { asked, language } = pageLanguage(req, url);
   // (the page of an address with a language names that address as its own: not the same page)
   const key = asked ? `?lang=${asked}` : language;
@@ -455,8 +455,11 @@ const changeOf = (text) => {
   return Number.isFinite(minutes) ? Math.min(CHANGE_MAX, Math.max(CHANGE_MIN, minutes)) : CHANGE_DEFAULT;
 };
 
-/** What a rider has set for the search, as it takes that: seconds to change, km/h, minutes for the longest walk. */
-const setIn = (params) => ({ change: changeOf(params.get('change')) * 60, pace: paceOf(params.get('pace')), longest: walkOf(params.get('walk')) });
+/** What a rider has set for the search, as it takes that: seconds to change, km/h, minutes for the longest walk, and the kinds of transport left out (#457), of those there are and in one order. */
+const setIn = (params) => {
+  const without = (params.get('without') ?? '').split(',');
+  return { change: changeOf(params.get('change')) * 60, pace: paceOf(params.get('pace')), longest: walkOf(params.get('walk')), without: RIDES.filter((kind) => without.includes(kind)) };
+};
 
 /** The trip's arrival api/departures is asked for (?trip=<id>_<yyyymmdd>&call=&change=&since=), or null. */
 function askedArrival(params) {
@@ -1117,8 +1120,8 @@ function handleApi(req, res, url) {
         if (left && v.lineIndex !== line && !whole.has(v.lineIndex) && !chosen) continue;
         list.push(v);
       }
-      // (kinds: those the timetable has, for which the page shows chips)
-      const head = { now: at, realtime: feedTime, counts, thinned: thin?.shares ?? {}, kinds: timetable.kinds };
+      // (kinds: those the timetable has, for which the page shows chips; rides: those a rider can leave out of connections)
+      const head = { now: at, realtime: feedTime, counts, thinned: thin?.shares ?? {}, kinds: timetable.kinds, rides: timetable.rides };
       // The smallest form: a column for each property of all vehicles, and
       // where each is now and how far it gets in LITE_AHEAD_S, as whole
       // numbers of 1e-5 degrees. Not where it goes, which a dot does not say.
@@ -1224,7 +1227,8 @@ function handleApi(req, res, url) {
       // The connections from one station to another (#429): ?from=&to= their
       // ids as /api/departures takes them, &change= the rider's minutes to
       // change as there, &pace= their walking pace in km/h, &walk= how many
-      // minutes a walk may take at most, &since= leaving no earlier (epoch
+      // minutes a walk may take at most, &without= the kinds of transport
+      // left out (RIDES, separated by commas), &since= leaving no earlier (epoch
       // seconds; now where it is earlier or none); &arrive= there by then,
       // &before= leaving before then, &last= the last ones of the night from
       // this date to the next (#470). Where a rider goes is theirs: nothing
@@ -1252,7 +1256,7 @@ function handleApi(req, res, url) {
     case '/api/connection': {
       // One connection as it is now (#430), by its rides (readRides in
       // lib/connection.js): ?rides=&from=&to= between which stations, and
-      // &change=, &pace= and &walk= as for /api/journeys. Nothing of it is logged either.
+      // &change=, &pace=, &walk= and &without= as for /api/journeys. Nothing of it is logged either.
       const rides = readRides(url.searchParams.get('rides'));
       if (!rides) return sendJson(req, res, 400, { error: 'rides are needed' });
       const { from, to, status, error } = endsAsked(url.searchParams);
