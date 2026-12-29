@@ -20,11 +20,11 @@ import { FeedUpdater } from './lib/feed.js';
 import { publicPath } from './lib/files.js';
 import { FOOTPATHS_FILE, Footpaths } from './lib/footpaths.js';
 import { answerOf, JourneyThread, stationFor } from './lib/journeys-thread.js';
-import { PACE, paceOf, reachOf, WALK, walkOf, walksTo } from './lib/journeys.js';
+import { changesOf, PACE, paceOf, reachOf, WALK, walkOf, walksTo } from './lib/journeys.js';
 import { OwnWalks } from './lib/own-walk.js';
 import { RealtimePoller } from './lib/realtime.js';
 import { addressTitle, inlineHashes, LANGUAGE_CODES, languageFor, ownFiles, PAGE_INLINE, pageVersion, panelHtml, pictureSize, renderManifest, renderPage, robotsTxt, securityPolicy, serviceWorker, shellOf, sitemapFiles, titleOf, versionsOfFiles } from './lib/page.js';
-import { localDate, momentOf, setTimeZone, timeZone } from './lib/time.js';
+import { addDays, localDate, momentOf, setTimeZone, timeZone } from './lib/time.js';
 import { sharesFor, thinOut, ZOOM_ALL, ZOOM_MIN } from './lib/thinning.js';
 import { LITE_AHEAD_S, MODES, NEARBY_M, lite } from './lib/timetable.js';
 import { describeBuild, githubReleases, UpdateChecker } from './lib/update.js';
@@ -458,6 +458,9 @@ const changeOf = (text) => {
   return Number.isFinite(minutes) ? Math.min(CHANGE_MAX, Math.max(CHANGE_MIN, minutes)) : CHANGE_DEFAULT;
 };
 
+/** What a rider has set for the search, as it takes that: seconds to change, km/h, minutes for the longest walk. */
+const setIn = (params) => ({ change: changeOf(params.get('change')) * 60, pace: paceOf(params.get('pace')), longest: walkOf(params.get('walk')) });
+
 /** The trip's arrival api/departures is asked for (?trip=<id>_<yyyymmdd>&call=&change=&since=), or null. */
 function askedArrival(params) {
   const trip = /^(.+)_(\d{8})$/.exec(params.get('trip') ?? '');
@@ -504,14 +507,24 @@ function journeysAnswer(answer, from, to, now) {
  * api/journeys has it, the way of each of its walks as `path`, the two stops
  * it is between, and each ride's stops and way (Timetable.ride), with how its vehicle gets to where one gets on, until it has
  * left there (`before`, Timetable.wayTo); when the vehicles of the lines it takes are on the way
- * one rides (alongRides); its address, and that of the list it is of. Null
- * where the timetable does not have it.
+ * one rides (alongRides); its address, and that of the list it is of; and what missing a change to come leaves (missed() in
+ * lib/journeys.js), where the search has that in time. Null where the timetable does not have it.
  * @param rides as readRides() has them
+ * @param asked { from, to, change, pace, longest }, as the search takes them: the two stops, and what whoever opens it has set
  */
-function connectionAnswer(rides, from, to, pace, now) {
+async function connectionAnswer(rides, asked, now) {
+  const { from, to, pace } = asked;
   const ridden = numbered(rides);
+  const searched = timetable;
   const connection = connectionOf(timetable, realtime.snapshot, ridden, { from, to, pace });
   if (!connection) return null;
+  const changes = changesOf(timetable, connection).filter(({ change }) => change.dep > now);
+  if (changes.length) {
+    const found = await soon(journeys.ask({ ...asked, changes: changes.map(({ change }) => change) }, realtime.snapshot), MISSED_MS);
+    // (without it the page keeps to what its list said; and by the numbers of another timetable nothing can be said)
+    if (timetable !== searched) return connectionAnswer(rides, asked, now);
+    found?.missed.forEach((stranded, k) => { changes[k].ride.stranded = stranded; });
+  }
   const ends = endsOf(from, to);
   const { connections: [given], list } = connectionsAnswer({ timetable, connections: [connection], walk: null, later: null }, ends, now);
   waysOnFoot(timetable, connection.legs, walkWays).forEach((path, k) => path && (given.legs[k].path = path));
@@ -526,6 +539,15 @@ function connectionAnswer(rides, from, to, pace, now) {
     vehicles: alongRides(timetable, ridden, vehicles().all),
   };
 }
+
+/** What a promise gives, or null where it fails or takes longer than `ms`. */
+const soon = (promise, ms) => new Promise((resolve) => {
+  const timer = setTimeout(resolve, ms, null);
+  promise.catch(() => null).then((value) => {
+    clearTimeout(timer);
+    resolve(value);
+  });
+});
 
 /** Rides as readRides() has them, their trips by their numbers in the timetable. */
 const numbered = (rides) => rides.map(({ trip, ...ride }) => ({ ...ride, t: timetable.tripIndex.get(trip) }));
@@ -1016,6 +1038,11 @@ describeArea();
 
 // How far ahead api/journeys may be asked from (#429).
 const SINCE_MAX_S = 366 * 86_400;
+// How long api/connection waits for what a missed change leaves (#470): the search may be busy with another question,
+// and the rest of the answer is there at once.
+const MISSED_MS = 400;
+/** A date asked for (yyyymmdd), or null for what is none. */
+const dateOf = (text) => (/^20\d{6}$/.test(text ?? '') && addDays(text, 0) === text ? text : null);
 // How many connections api/ways answers for at once, and how many vehicles api/vehicles is asked for by their trips (#438).
 const WAYS_MAX = 8;
 const VEHICLES_MAX = 60;
@@ -1186,17 +1213,25 @@ function handleApi(req, res, url) {
       // ids as /api/departures takes them, &change= the rider's minutes to
       // change as there, &pace= their walking pace in km/h, &walk= how many
       // minutes a walk may take at most, &since= leaving no earlier (epoch
-      // seconds; now where it is earlier or none). Where a rider goes is
-      // theirs: nothing of it is logged.
+      // seconds; now where it is earlier or none); &arrive= there by then,
+      // &before= leaving before then, &last= the last ones of the night from
+      // this date to the next (#470). Where a rider goes is theirs: nothing
+      // of it is logged.
       const params = url.searchParams;
       const { from, to, status, error } = endsAsked(params);
       if (error) return sendJson(req, res, status, { error });
       realtime.touch();
       // (a year ahead at the most: beyond it no timetable runs, nor can the clock name a day)
-      const since = Math.min(now + SINCE_MAX_S, Math.max(now, Math.floor(Number(params.get('since'))) || 0));
+      const timeOf = (name) => Math.min(now + SINCE_MAX_S, Math.max(now, Math.floor(Number(params.get(name))) || 0));
+      const since = timeOf('since');
+      const arriveBy = Number(params.get('arrive')) > 0 ? timeOf('arrive') : null;
+      const before = Number(params.get('before')) > 0 ? timeOf('before') : null;
+      const night = arriveBy === null && before === null ? dateOf(params.get('last')) : null;
+      // (before a list from a time to come there may be others, from now on: the search is not told what is now)
+      const earlier = since > now && arriveBy === null && before === null && night === null ? { earlier: since - (since % 60) } : {};
       // (searched in the thread, which may take a second; the answer in the names of the timetable it was searched in)
-      journeys.ask({ from, to, since, change: changeOf(params.get('change')) * 60, pace: paceOf(params.get('pace')), longest: walkOf(params.get('walk')) }, realtime.snapshot).then(
-        (answer) => sendJson(req, res, 200, journeysAnswer(answer, from, to, now)),
+      journeys.ask({ from, to, since, ...setIn(params), arriveBy, before, night }, realtime.snapshot).then(
+        (answer) => sendJson(req, res, 200, journeysAnswer({ ...answer, ...earlier }, from, to, now)),
         () => sendJson(req, res, 503, { error: 'the search for connections is not available just now' }),
       ).catch((err) => log(`Journeys: the answer could not be sent: ${err.message}`));
       return;
@@ -1205,14 +1240,16 @@ function handleApi(req, res, url) {
     case '/api/connection': {
       // One connection as it is now (#430), by its rides (readRides in
       // lib/connection.js): ?rides=&from=&to= between which stations, and
-      // &pace= as for /api/journeys. Nothing of it is logged either.
+      // &change=, &pace= and &walk= as for /api/journeys. Nothing of it is logged either.
       const rides = readRides(url.searchParams.get('rides'));
       if (!rides) return sendJson(req, res, 400, { error: 'rides are needed' });
       const { from, to, status, error } = endsAsked(url.searchParams);
       if (error) return sendJson(req, res, status, { error });
       realtime.touch();
-      const answer = connectionAnswer(rides, from, to, paceOf(url.searchParams.get('pace')), now);
-      return answer ? sendJson(req, res, 200, answer) : sendJson(req, res, 404, { error: 'connection not found' });
+      connectionAnswer(rides, { from, to, ...setIn(url.searchParams) }, now).then(
+        (answer) => (answer ? sendJson(req, res, 200, answer) : sendJson(req, res, 404, { error: 'connection not found' })),
+      ).catch((err) => log(`Connection: the answer could not be sent: ${err.message}`));
+      return;
     }
 
     case '/api/ways': {

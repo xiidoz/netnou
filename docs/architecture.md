@@ -137,7 +137,8 @@ Page (`public/`):
 | `display.js` | display mode and the board of a stop or of connections in the address of the page: what an address asks for, and the address for what is shown |
 | `address.js` | the addresses of stops, lines and trips, for the page and the server: how a name is written in one, and what an address names (`stopPath`, `linePath`, `tripPath`, `parseAddress`) |
 | `stops.js` | the stops on the map: how large the mark of one is, and the heart of a favourite, from which zoom which stops carry their names and where those go so that none lies on another, the marks of a station at its places and the lines that join them, the style of the map without stops of its own, and whether the name of a stop says its town |
-| `leave.js` | when a list of connections is to leave (#470): the time as the address has it, the days to choose from and their calendar, and when a time is over (`readLeave`, `leaveDays`, `leaveWeeks`, `isOver`) |
+| `clock.js` | the clock a time of day is chosen on where the screen is touched (#470): its dial with one ring or two, what a finger on it picks, and the time as it is typed |
+| `leave.js` | what time a list of connections is for (#470): when they are to leave, by when to be there, or the night whose last ones they are, as the address has it, the days to choose from and their calendar, and when a time is over (`readWhen`, `whenOf`, `leaveDays`, `leaveWeeks`, `isOver`) |
 | `choice.js` | the lines and directions of a stop chosen to be shown (#164): their keys, as the address and `/api/departures` take them, and what a tap does; for the page and the server |
 | `favourites.js` | the stops and lines a visitor marks with the heart (#245): what is kept of them in the browser, and when a stop or a line of another timetable is the one kept |
 | `panel.js` | what the details of a stop and of a line list, as a tree of elements: the page makes it into its own, the server writes it into the page of an address as it is at that moment (#254); for the page and the server |
@@ -723,6 +724,29 @@ comes in, so each is looked for from three hours before that.
   could get to in time leaving no earlier than the latest departure found so
   far, by the same lower bounds from the start, and the search again from
   that departure is bounded by the arrival it has to match.
+- **To be there by a time, and the ones before.** With `arrive` or `before`
+  ([#470](https://github.com/xiidoz/netnou/issues/470)) the search back from
+  an arrival comes first: it finds the latest departure that is there in time,
+  from there the one before it, and so on (`#latestBy`, `#lastLeaving`). Each
+  look goes back half an hour, then twice as far, up to a day: most ways are
+  short, and a search of a few hours costs a small part of one of a day.
+- **The last connection of a night.** It is the one before the longest pause
+  of more than two hours between two arrivals around midnight (`#endOf`).
+  Arrivals tell it, not departures: of what leaves half an hour after
+  midnight, some waits at a change for the first train of the morning. Such a
+  pause has midnight, two, four or five o'clock in it, so four searches back
+  from these find each there can be. Without one, connections run all night.
+  Asked in that pause or after it, the last one has left only where nothing
+  more is there before five; else it is the last that is, as a night bus.
+- **What a missed change leaves.** `missed` looks for any other way from the
+  stop one gets on at and the one got off at, with the least time to change
+  and the longest walk there is, whatever the rider has set: it is said to
+  somebody who may then not get home, so it has to be true. So does walking the
+  rest, even where that is further than from the start. One search back
+  from the destination tells it for all changes of a connection. An open
+  connection asks for it again as it goes on, and is answered without it where
+  the search is busy for longer than 0.4 seconds: the page then keeps what the
+  list said (`keepMissed`).
 - **For one who starts near the stop.** A connection that walks to another
   stop first can take the place of one from the stop itself, but may be of
   no use to a rider who is near the stop, not at it. An answer has those as
@@ -739,7 +763,10 @@ comes in, so each is looked for from three hours before that.
   to 0.4 seconds within a region or between two cities, up to 0.7 seconds
   from a village with few buses, and 1.7 to 2.6 seconds from Berlin to the
   Black Forest. About a quarter of that, on average, is for what it has
-  beside them.
+  beside them. Those that are there by a time take up to twice as long; the
+  last ones of a night 0.2 to 0.5 seconds within a region, 1 to 3 seconds
+  between two cities and 5 to 7 seconds from Berlin to the Black Forest. Of
+  any of these, a tenth to a third is for what a missed change leaves.
 
 ## Failures and retries
 
@@ -1165,9 +1192,10 @@ otherwise a server would load a file written by older code:
   how far the nearest of these is. Where no
   stop is as near as that, or the position is a rough one, the question says
   so and lists the nearest stops to choose from.
-- **When to leave** ([#470](https://github.com/xiidoz/netnou/issues/470)).
-  The third row in the box of the two ends says from when on the list is: from
-  now, or from a day and a time the rider has chosen in a window like that of
+- **When to leave, or to be there** ([#470](https://github.com/xiidoz/netnou/issues/470)).
+  The third row in the box of the two ends says what time the list is for:
+  from now on, from a day and a time the rider has chosen, for an arrival by
+  then, or for the last connections of a night, chosen in a window like that of
   the lines of a stop (`leave.js`, `openLeave`). Every choice there counts at
   once, and the list behind it is asked for once the choices pause. The day
   folds a calendar out under its field (`renderCalendar`): every day of the
@@ -1180,23 +1208,57 @@ otherwise a server would load a file written by older code:
   chosen says why once it is pressed, or where the arrow keys end: the
   timetable ends before it, or it is over (`explainGrey`); of days beyond the
   year the calendar has at most it says nothing.
+  The time is a field of the browser's to type in; where the screen is touched
+  a clock folds out under it in place of the calendar (`clock.js`,
+  `drawClock`), as a page cannot say whether a phone's own begins with a dial
+  or with digits. A finger picks the hour on its dial and then the minute, by
+  fives with a tap and every one while it moves, and what it is lifted from
+  counts; the button beside the two numbers has them typed instead. The hand
+  is always on a number and glides to the next one, whether that is tapped or
+  a finger moves over it (`glided`, in frames of its own); a number counts once
+  the hand is there (`pickNumber`), as it would stand still while the list is
+  drawn anew, or as soon as anything else is pressed. Where the visitor's clocks go to 24 the
+  hours stand in two rings, else in one beside the two halves of the day
+  (`dayHalves`).
   A week begins as in the visitor's region (`weekStart`). The time
   is kept with the open list and in its address
-  (`?leave=2026-12-29T18:00`, by the clocks of the area, whatever zone the
-  visitor's device is in), so that it is there for Back, after a reload and
-  for whoever gets the link; it stays as the ends change or are swapped. The
-  question to `/api/journeys` is the one for later connections, `since`: the
-  server knows nothing of it. What a rider can reach from where they are is
-  measured from that time as well (`fromHere`). A time that has passed, on the
-  way or in an old link, gives the connections from now, says so and goes from
-  the address (`passLeave`). The minutes until a connection leaves show within
+  (`?leave=2026-12-29T18:00` or `?arrive=`, by the clocks of the area, whatever
+  zone the visitor's device is in, and `?last=2026-12-29` for the night after
+  that day, which ends at five in the morning), so that it is there for Back,
+  after a reload and for whoever gets the link; it stays as the ends change or
+  are swapped. For a time to leave the question to `/api/journeys` is the one
+  for later connections, `since`: the server knows nothing of it. What a rider
+  can reach from where they are is measured from that time as well
+  (`fromHere`). A time that has passed, on the way or in an old link, or a
+  last connection that has left, gives the connections from now, says so and
+  goes from the address (`passWhen`). The minutes until a connection leaves show within
   the hour only, delays only where they are known; where none of a list has
-  one, it says "by the timetable" once (`delaysKnown`). An open connection
-  that leaves in more than an hour does so too, and is without the other
-  vehicles of its lines, as where these are now says nothing of then
-  (`hoursAhead`); a list for another time that has no connections has no
-  vehicles on the map at all, for the same reason. The board of a list keeps the time, a wall is always from
-  now on.
+  one, there is no question mark at each (`byTimetable`), nor at the stops of
+  an open connection that leaves in more than an hour. That one is without the
+  other vehicles of its lines as well, as where these are now says nothing of
+  then (`hoursAhead`); a list for another time that has no connections has no
+  vehicles on the map at all, for the same reason. The board of a list keeps
+  the time, a wall is always from now on.
+- **The end of a list.** A list of arrivals or of last connections is about
+  the ones at its end, so it says there what comes then: that later ones
+  arrive after the time, or until when nothing goes; and above it where none
+  is in time, or connections run all night (`aboutTime`). Where the next one
+  leaves about a day later there is no "until", here or after a missed change:
+  the time alone would be read as that of today. As the last one listed
+  leaves, what comes then is asked for at once (`tickTimes`). As it comes, the
+  sheet rises by what it takes to have that end in sight, and where that is
+  not enough the list begins there (`showEnd`); a board drops the first rows
+  where it has no room for all (`keepEnd`), and a screen reader hears the last
+  connection in time instead of the first (`listHeard`). They stay in the
+  order they leave. Above a list for another time a link brings the ones before
+  it (`loadEarlierConnections`), and the list stays where it is as they come. A
+  connection where missing a change leaves nothing more that night, or gets one
+  there only in the morning, says so in its row, also in a list from now, in
+  its sentence and at the change once it is open (`missedSaid`): that nothing
+  more goes that night, or when one is there then. The server looks for any
+  other way before it says so, with the least time to change and the longest
+  walk, and for when one is there with those the rider has set (`missed`), as
+  the list then has it.
 - **The ways of a list** ([#438](https://github.com/xiidoz/netnou/issues/438)).
   The map shows the ways of all connections of a list, or of those a board
   beside it has rows for (`connectionsOnMap`). The list comes without them: the

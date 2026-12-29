@@ -44,6 +44,8 @@ test('a connection asked for by its rides is the one the search found: its times
   ]) {
     const found = searched(timetable, asked);
     assert.ok(found.length, JSON.stringify({ ...asked, realtime: !!asked.realtime }));
+    // (what missing a change leaves is of the search alone, #470)
+    for (const { ride } of found.flatMap(({ legs }) => legs)) delete ride?.stranded;
     for (const connection of found) assert.deepEqual(rebuilt(timetable, asked.realtime ?? null, ridesOf(connection), asked), connection);
   }
 });

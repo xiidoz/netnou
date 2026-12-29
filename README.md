@@ -29,9 +29,9 @@ delay put it. It can be a little ahead of or behind its marker.
   you still make it?
 - **Tap a departure** for its whole trip, with its vehicle marked on the map.
 - **Find a connection** at the foot of a stop's departures: to that stop from
-  where you are, or from it to another one, as things run right now, or from a
-  day and a time you choose. Tap one to see each of its rides, walks and
-  changes, with its vehicles on the map.
+  where you are, or from it to another one, as things run right now, to leave
+  or to arrive at a time you choose, or the last one of a night. Tap one to
+  see each of its rides, walks and changes, with its vehicles on the map.
 - **See all lines** of a stop, each with its next departure in every
   direction, also a night bus that runs only at weekends. Tap a line to see
   its vehicles.

@@ -640,6 +640,34 @@ test('/api/journeys: the connections between two stations (#429)', async () => {
   }
 });
 
+test('/api/journeys: to be there by a time, those before a time, and the last ones of a night (#470)', async () => {
+  // (line U1 from Alpha to Beta every hour of the day and the night, an hour on the way)
+  const { now } = (await get('/api/departures?station=B')).json;
+  const ask = async (more) => (await get(`/api/journeys?from=A&to=B${more}`)).json;
+  const minute = (time) => time - (time % 60);
+  const by = now + 6 * 3600;
+  const inTime = await ask(`&arrive=${by}`);
+  assert.deepEqual([inTime.connections.length, inTime.inTime, inTime.earlier], [3, true, inTime.connections[0].departure]);
+  assert.ok(inTime.connections.every(({ arrival }) => arrival < minute(by) + 60));
+  assert.deepEqual((await ask(`&since=${inTime.later}`)).connections.filter(({ arrival }) => arrival < minute(by) + 60), []);
+  // (those before them, as the page asks for them)
+  const before = await ask(`&arrive=${by}&before=${inTime.earlier}`);
+  assert.ok(before.connections.length > 0 && before.connections.every(({ departure }) => departure < inTime.earlier && departure >= minute(now)), JSON.stringify(before.connections));
+  assert.ok(!('inTime' in before));
+  // (none in time: that, and the next ones)
+  const none = await ask(`&arrive=${now + 60}`);
+  assert.deepEqual([none.inTime, none.connections.length, none.earlier], [false, 5, null]);
+  // (a list for a time to come can have earlier ones, one from now on cannot)
+  assert.deepEqual([(await ask(`&since=${now + 7200}`)).earlier, (await ask('')).earlier], [minute(now + 7200), null]);
+  const night = await ask(`&last=${today}`);
+  assert.deepEqual([night.last, night.connections.length], [{ allNight: true }, 5]);
+  // (what is no time, or no date, is not asked for)
+  for (const more of ['&arrive=x', '&arrive=', '&last=tomorrow', '&last=20261399', '&before=x']) {
+    const plain = await ask(more);
+    assert.deepEqual(['inTime' in plain, 'last' in plain, plain.connections.length], [false, false, 5], more);
+  }
+});
+
 test('/api/footpaths: those around the square of a stop, for the walk from where a visitor is (#449)', async () => {
   // no OpenStreetMap: an answer without any
   const none = await get('/api/footpaths?at=49.4,11&reach=500');

@@ -19,9 +19,12 @@ const round5 = (value) => Math.round(value * 1e5) / 1e5;
  * them; a connection leaves and arrives as expected. `change` is the minutes
  * a rider has from the minute of an arrival, and the walk after it, to the
  * minute of the next departure, as the page counts them (changeRows in
- * public/panel.js): none before the first ride or riding on.
+ * public/panel.js): none before the first ride or riding on. `stranded`, what
+ * missing the ride leaves (missed() in journeys.js), is there where nothing
+ * more goes that night, and as null where that was looked into for one
+ * connection and something does.
  */
-export function answerOf(timetable, { connections, also = [], walk, later }, now, twoKinds = () => false) {
+export function answerOf(timetable, { connections, also = [], walk, later, earlier = null, inTime, last }, now, twoKinds = () => false) {
   const { stops, stationOf } = timetable;
   const station = (s) => ({ station: stops.id.get(s), name: stops.name[s] });
   const call = (t, p) => {
@@ -41,7 +44,7 @@ export function answerOf(timetable, { connections, also = [], walk, later }, now
         walked += onFoot.seconds / 60;
         return { kind: 'walk', from: station(onFoot.from), to: station(onFoot.to), metres: countedMetres(onFoot.metres), minutes: onFoot.seconds / 60 };
       }
-      const { t, date, board, alight, dep, arr, depDelay, arrDelay, rideOn } = ride;
+      const { t, date, board, alight, dep, arr, depDelay, arrDelay, rideOn, stranded } = ride;
       const base = serviceDayStart(date);
       const route = timetable.tripRoute[t];
       const change = arrived === null || rideOn ? null : Math.floor(dep / 60) - Math.floor(arrived / 60) - walked;
@@ -52,6 +55,7 @@ export function answerOf(timetable, { connections, also = [], walk, later }, now
         from: { ...call(t, board), dep: base + timetable.schedDep(t, board), depDelay, ...placeOf(t, board) },
         until: { ...call(t, alight), arr: base + timetable.schedArr(t, alight), arrDelay },
         change, rideOn,
+        ...(stranded === undefined ? {} : { stranded }),
         ...(twoKinds(call(t, board).station, timetable.lineName(route)) ? { twoKinds: true } : {}),
       };
     });
@@ -62,7 +66,10 @@ export function answerOf(timetable, { connections, also = [], walk, later }, now
     connections: connections.map(given),
     also: also.map(given),
     walk: walk && { metres: countedMetres(walk.metres), minutes: walk.seconds / 60 },
+    earlier,
     later,
+    ...(inTime === undefined ? {} : { inTime }),
+    ...(last === undefined ? {} : { last }),
   };
 }
 
@@ -96,8 +103,9 @@ export class JourneyThread {
   /**
    * The connections for a question, searched in the timetable in use.
    * @param question { from, to: indexes of stations; since: epoch seconds;
-   *   change: seconds; pace: km/h; longest: minutes } as connections() in
-   *   journeys.js takes them
+   *   change: seconds; pace: km/h; longest: minutes; arriveBy, before, night }
+   *   as connections() in journeys.js takes them; or, with `changes`, as
+   *   missed() there does: then the answer is { missed }
    * @param snapshot the live data to count (Snapshot, with its `timestamp`), or null
    * @returns a promise of the answer of connections(), with the timetable it
    *   was searched in and when the live data it counts are of (`realtimeAt`,
@@ -112,9 +120,9 @@ export class JourneyThread {
       this.thread ??= this.#start(timetable);
       const thread = this.thread;
       // (a question is the same within its minute: departures are by the minute)
-      const since = Math.floor(question.since / 60) * 60;
+      const asked = question.changes ? question : { ...question, since: Math.floor(question.since / 60) * 60 };
       // (and another one once there are live data: the first rider after a pause, who got the answer without, asks again for them, #462)
-      const key = `${question.from} ${question.to} ${question.change} ${question.pace} ${question.longest} ${since} ${snapshot ? 'live' : 'planned'}`;
+      const key = `${JSON.stringify(asked)} ${snapshot ? 'live' : 'planned'}`;
       const now = Date.now();
       // (kept in the order they were asked: the oldest go first)
       for (const [old, kept] of thread.kept) {
@@ -125,7 +133,7 @@ export class JourneyThread {
       if (kept) return kept.answer;
       if (thread.waiting.length >= MOST_WAITING) throw new Error('too many questions wait for the search');
       const answer = new Promise((resolve, reject) => {
-        thread.waiting.push({ question: { ...question, since }, snapshot, resolve, reject });
+        thread.waiting.push({ question: asked, snapshot, resolve, reject });
       });
       thread.kept.set(key, { at: now, answer });
       // (a failed search is not kept)

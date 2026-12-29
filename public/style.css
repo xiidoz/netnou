@@ -579,6 +579,8 @@ span.here { display: inline-block; flex: none; width: 12px; height: 12px; border
   .chips { scroll-behavior: auto !important; }
   /* the icon that turns while the visitor's position is looked for */
   .locate.waiting .icon > *, .own.waiting .icon { animation: none !important; }
+  /* the numbers of the clock a time is chosen on (its hand: app.js, moveHand) */
+  .dial .numbers > * { animation: none !important; }
 }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -1365,7 +1367,7 @@ summary.days-head .icon { align-self: center; width: 20px; height: 20px; color: 
 /* (each arrow with the step it leads to) */
 .row.journey .step { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
 /* (while the list for other minutes or another pace is on its way) */
-.rows.journeys.waiting { opacity: 0.55; }
+.rows.journeys.waiting, .list-note.waiting, .rows-end.waiting { opacity: 0.55; }
 .panel-empty.busy { color: var(--text); }
 .row.journey .way .icon { width: 18px; height: 18px; flex: none; }
 .row.journey .way .then { width: 12px; height: 12px; color: var(--text-muted); }
@@ -1390,15 +1392,28 @@ summary.days-head .icon { align-self: center; width: 20px; height: 20px; color: 
 .row.journey .minutes.go { max-width: 96px; white-space: normal; }
 .row.journey .minutes.go .in { display: block; font-size: 13px; line-height: 1.2; }
 .row.journey .minutes.tight { color: var(--delay-severe-text); }
+/* (its arrival in bold where that is in time for when one has to be there, #470) */
+.row.journey .when b { font-weight: 650; }
+/* (and that a change is not to be missed, in a line of its own under all the others, as dark as they are: it is no fault) */
+.row.journey .missed { grid-row: 3; grid-column: 1 / -1; font-size: 14px; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.row.journey:has(.board) .missed { grid-row: 4; }
+:is(.row.journey, .connection, .conns) .missed b { font-weight: 650; }
+:is(.row.journey, .connection) .missed { text-wrap: pretty; }
 .row.journey.walk-only { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto; align-items: center; }
 .row.journey.walk-only .icon { width: 22px; height: 22px; }
-/* (a list for a time that is too far off for delays says once that it goes by the timetable, #470) */
-.by-plan { margin: 0; padding: 9px 14px 0; color: var(--text-muted); font-size: 13px; text-align: end; }
+/* (above one for another time the way to the earlier ones, and below any list that to the later ones: each a row of it, to be tapped all along, its sign and its words where those of the others begin) */
+.list-top, .later-row:not(:last-child) { border-bottom: 1px solid var(--border); }
+.rows + .later-row { border-top: 1px solid var(--border); }
+:is(.list-top .earlier, .later-row .later) { display: flex; align-items: center; gap: 5px; width: 100%; min-height: 48px; padding: 6px 14px; border: 0; background: none; color: var(--accent); font: inherit; font-size: 14px; font-weight: 600; line-height: 1.25; text-align: start; cursor: pointer; }
+:is(.list-top .earlier, .later-row .later):hover { background: var(--bg-subtle); }
+:is(.list-top .earlier, .later-row .later):focus-visible { outline-offset: -2px; }
+:is(.list-top .earlier, .later-row .later) .icon { flex: none; width: 18px; height: 18px; margin-inline-start: -4px; }
+/* (what there is to say of the time a list is for: above the rows; and where those it is about end, on a dashed line) */
+.list-note { margin: 0; padding: 12px 14px; border-bottom: 1px solid var(--border); font-size: 14px; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.rows-end { display: flex; align-items: center; gap: 10px; margin: 0; padding: 11px 14px 10px; color: var(--text-muted); font-size: 14px; line-height: 1.3; text-align: center; text-wrap: balance; font-variant-numeric: tabular-nums; }
+.rows-end::before, .rows-end::after, .board-rows > li.end::before, .board-rows > li.day.end::after { content: ""; flex: 1; min-width: 12px; border-top: 1px dashed color-mix(in srgb, var(--text-muted) 60%, transparent); }
 /* (its room while it is on its way: that of five of them, so that the sheet does not grow under a finger) */
 .list-room { min-height: 440px; }
-.later-row { display: flex; justify-content: center; padding: 10px 14px 18px; }
-.later-row .later { min-height: 44px; padding: 0 18px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
-.later-row .later:hover { background: var(--bg-subtle); }
 /* Its head: where it starts above where it goes in a box, as the field one searches in, each to be tapped for another one,
    and the button that swaps the two in the column of the one that closes the details, level with the line between them;
    below them when it leaves (#470), which opens the window to choose it in, and beside that the way back to now. */
@@ -1434,7 +1449,6 @@ summary.days-head .icon { align-self: center; width: 20px; height: 20px; color: 
 .journey-facts { color: var(--text-muted); line-height: 1.5; }
 .panel-head .journey-facts { margin-top: 11px; }
 .journey-facts.at-end { margin: 0; padding: 14px 14px 18px; font-size: 13px; text-align: center; }
-.later-row + .journey-facts.at-end { padding-top: 0; }
 .journey-facts .link { position: relative; color: var(--accent); font: inherit; white-space: nowrap; text-underline-offset: 2px; }
 
 .row.stop { grid-template-columns: 32px var(--time-width) var(--late-width) 1fr auto; }
@@ -1532,6 +1546,8 @@ li:last-child > .row.stop .rail::before { bottom: 50%; }
 .connection .more { color: var(--text-muted); font-size: 13px; line-height: 1.35; font-variant-numeric: tabular-nums; }
 .connection .more.why { color: var(--text); }
 .connection .more.alert { color: var(--delay-severe-text); font-weight: 600; }
+/* (under the minutes to change, that it is not to be missed: dark, as what one goes by) */
+.connection .missed { color: var(--text); font-size: 13px; line-height: 1.35; font-variant-numeric: tabular-nums; }
 .connection .more.alert .sign { color: inherit; }
 .connection .more .sign { margin-inline-end: 4px; }
 .connection .ride > .icon { width: 20px; height: 20px; color: var(--text-muted); }
@@ -2089,14 +2105,16 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
     padding-bottom: var(--safe-bottom);
     transition: transform 180ms ease;
   }
+  /* (higher where a clock or a calendar is folded out in it: the button below them in sight as well) */
+  .dialog:has(> .dialog-body > .leave-show) { max-height: 92%; }
   .dialog .dialog-body { padding-top: 2px; }
   .banner { bottom: auto; top: 50%; }
 }
 
-/* ---------- when a list of connections is to leave (#470) ---------- */
+/* ---------- when a list of connections is to be for (#470) ---------- */
 
 /* What it can be, side by side, the one chosen as the lines of a stop have it (.choice-list); below them the day and
-   the time, each under what it is called, and the button that shows the list again. */
+   the time, or the night alone, each under what it is called, and the button that shows the list again. */
 .leave-kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
 .leave-kind { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg); color: var(--text); font: inherit; line-height: 1.2; cursor: pointer; }
 .leave-kind:hover { background: var(--bg-subtle); }
@@ -2106,6 +2124,8 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
 .leave-kind .check .icon { display: block; width: 18px; height: 18px; }
 .leave-fields { display: grid; grid-template: auto auto / 1fr 1fr; grid-auto-flow: column; gap: 4px 12px; margin-top: 18px; font-size: 13px; color: var(--text-muted); }
 .leave-field { position: relative; display: grid; }
+/* (the last connection is that of a night, and has no time) */
+.leave-field[hidden] { display: none; }
 /* (a long day has two lines rather than an end that is cut off) */
 #leave-day-text { min-width: 0; text-wrap: balance; }
 /* (16 px: an iPhone zooms into a field with smaller type; and its time in the middle of a field of its own width) */
@@ -2114,6 +2134,8 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
 .leave-field .leave-day:hover { background: var(--bg-subtle); }
 .leave-day[aria-expanded="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .leave-day[aria-expanded="true"] .down { transform: scaleY(-1); }
+/* (a finger opens the clock below by the one, a keyboard types into the other) */
+.leave-field > [hidden] { display: none; }
 .leave-field input::-webkit-date-and-time-value { text-align: start; }
 .leave-field input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .leave-day .down { flex: none; color: var(--text-muted); }
@@ -2165,6 +2187,38 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
 .calendar [role="gridcell"][aria-disabled][aria-describedby] .mark { background: var(--bg-subtle); }
 .calendar [role="gridcell"]:focus-visible { z-index: 1; outline: none; }
 .calendar [role="gridcell"]:focus-visible .mark { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* The clock under the time where the screen is touched, in the box the calendar has: the two numbers of the time, the one the
+   dial is for in the colours of a kind that is chosen, the half of the day where there is one, and the button that has them
+   typed; below them the dial, all of which a finger can be on. Its numbers stand where app.js puts them (drawDial). */
+.clock { margin-top: 10px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; font-variant-numeric: tabular-nums; }
+.clock-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; position: relative; padding-inline: 52px; }
+.clock-time { display: flex; align-items: center; gap: 4px; font-size: 28px; line-height: 1; }
+.clock :is(.clock-time, .clock-halves) :is(button, input) { box-sizing: border-box; margin: 0; border: 1px solid transparent; border-radius: 10px; background: var(--bg-subtle); color: var(--text); font: inherit; text-align: center; }
+.clock-time :is(button, input) { width: 60px; height: 48px; padding: 0; }
+.clock-time input { border-color: var(--border); background: var(--bg); }
+.clock-time input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.clock-halves { display: flex; gap: 4px; }
+.clock-halves button { min-width: 44px; min-height: 44px; padding: 0 8px; font-size: 14px; cursor: pointer; }
+.clock :is(.clock-time, .clock-halves) button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 13%, var(--bg)); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 600; }
+.clock-type { position: absolute; inset-block-start: 2px; inset-inline-end: 0; display: grid; place-items: center; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-muted); cursor: pointer; }
+.clock-type:hover { background: var(--bg-subtle); }
+.clock-type .icon { display: block; width: 24px; height: 24px; }
+.clock-type[aria-pressed="false"] > :last-child, .clock-type[aria-pressed="true"] > :first-child { display: none; }
+.dial { position: relative; width: min(248px, 100%); aspect-ratio: 1; margin: 12px auto 2px; border-radius: 50%; background: var(--bg-subtle); touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
+.dial .numbers { position: absolute; inset: 0; border-radius: 50%; }
+.dial .numbers > * { position: absolute; display: grid; place-items: center; width: 40px; height: 40px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text); font: inherit; font-size: 15px; transform: translate(-50%, -50%); cursor: pointer; }
+.dial .numbers > .inner { width: 34px; height: 34px; color: var(--text-muted); font-size: 13px; }
+/* (the number the hand is on: all of them again on its colour, cut out where it points) */
+.dial .numbers.on { background: var(--accent); clip-path: circle(calc(17px + 3px * var(--out)) at var(--at)); pointer-events: none; }
+.dial .numbers.on > * { color: var(--bg); font-weight: 600; }
+.dial .numbers > :focus-visible { z-index: 1; outline: 2px solid var(--accent); outline-offset: 2px; }
+/* (as long as the way to the edge, and shorter by how far out it points) */
+.dial .hand { position: absolute; inset-inline-start: calc(50% - 1px); bottom: 50%; width: 2px; height: 50%; background: var(--accent); transform-origin: 50% 100%; }
+/* (where the minutes take the place of the hours) */
+.dial .numbers:not(.on) > * { animation: number-in 200ms ease-out; }
+@keyframes number-in { from { opacity: 0; } }
+.dial::after { content: ""; position: absolute; inset: calc(50% - 4px); border-radius: 50%; background: var(--accent); }
+.clock :is(.clock-head, .dial, .clock-halves) [hidden], .clock :is(.dial, .clock-halves)[hidden], .clock[hidden] { display: none; }
 .leave-show { display: block; width: 100%; min-height: 46px; margin-top: 20px; padding: 4px 18px; border: 0; border-radius: 999px; background: var(--accent); color: var(--bg); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 .leave-show:hover { background: color-mix(in srgb, var(--accent) 88%, var(--text)); }
 
@@ -2663,6 +2717,9 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
 .conns .first { color: var(--text); font-size: min(1.29em, 1.1em + 5 * (1em - 12px)); line-height: 1.1; }
 .conns .plan { white-space: nowrap; }
 .conns .why { display: inline-block; max-width: 100%; color: var(--delay-major-text); line-height: 1.3; }
+/* (that a change is not to be missed, dark as well; and what comes after the last one that matters, on a dashed line) */
+.conns .missed { color: var(--text); }
+.conns > li.end { justify-content: center; padding: 0.7em 0 0.3em; text-align: center; font-weight: 400; }
 .conns > li.walk-only { display: flex; align-items: center; gap: 0.3em; }
 .conns > li.walk-only .icon { width: 1.1em; height: 1.1em; }
 /* On a narrow board the times stand below the way, and beside them how long it takes and how often one changes. (Each row
@@ -2676,7 +2733,7 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
   .conns .long { grid-column: 2 / -1; grid-row: 2; margin-inline-start: 0.9em; font-size: max(12px, 0.58em); white-space: normal; }
   .conns .beside { display: inline; }
   .conns .small { line-height: 1.35; }
-  .conns .small:not(:has(> :is(.first, .why))),
+  .conns .small:not(:has(> :is(.first, .why, .missed))),
   .conns .small > :is(.changes, .plan),
   .conns .small > :is(.changes, .plan) + .dot,
   .conns .small > .dot:has(+ :last-child:is(.changes, .plan)) { display: none; }

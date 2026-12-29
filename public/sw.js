@@ -53,6 +53,7 @@ const SHELL = [
   'address.js',
   'app.js',
   'choice.js',
+  'clock.js',
   'display.js',
   'favourites.js',
   'footpaths.js',

@@ -327,7 +327,7 @@
     </div>
   </dialog>
 
-  <!-- When the connections of a list are to leave (#470): opened from the row
+  <!-- The time a list of connections is for (#470): opened from the row
        below where from and where to, a sheet on a narrow screen as well. -->
   <dialog class="dialog" id="leave" aria-labelledby="leave-title">
     <div class="handle" id="leave-handle"></div>
@@ -337,12 +337,32 @@
       <div class="leave-kinds">
         <button type="button" class="leave-kind" id="leave-now" aria-pressed="true"><span class="check" data-icon="mdiCheck"></span><span data-i18n="leave.now">Leave now</span></button>
         <button type="button" class="leave-kind" id="leave-later" aria-pressed="false"><span class="check" data-icon="mdiCheck"></span><span data-i18n="leave.atKind">Leave at</span></button>
+        <button type="button" class="leave-kind" id="leave-arrive" aria-pressed="false"><span class="check" data-icon="mdiCheck"></span><span data-i18n="leave.arriveKind">Arrive by</span></button>
+        <button type="button" class="leave-kind" id="leave-last" aria-pressed="false"><span class="check" data-icon="mdiCheck"></span><span data-i18n="leave.lastKind">Last connection</span></button>
       </div>
       <div class="leave-fields" id="leave-fields" hidden>
         <label for="leave-day" id="leave-day-name" data-i18n="leave.day">Day</label>
         <span class="leave-field"><button type="button" class="leave-day" id="leave-day" aria-expanded="false" aria-controls="leave-days" aria-labelledby="leave-day-name leave-day-text"><span id="leave-day-text"></span><span class="down" data-icon="mdiChevronDown"></span></button></span>
-        <label for="leave-time" data-i18n="leave.time">Time</label>
-        <span class="leave-field"><input type="time" id="leave-time"></span>
+        <label for="leave-time" id="leave-time-name" data-i18n="leave.time">Time</label>
+        <!-- (typed with a keyboard; where the screen is touched the clock below in its place: app.js, renderLeave) -->
+        <span class="leave-field" id="leave-time-field"><input type="time" id="leave-time"><button type="button" class="leave-day" id="leave-time-open" aria-expanded="false" aria-controls="leave-clock" aria-labelledby="leave-time-name leave-time-text" hidden><span id="leave-time-text"></span><span class="down" data-icon="mdiChevronDown"></span></button></span>
+      </div>
+      <!-- (its hour and its minute are named by the browser, its numbers drawn on it: app.js, drawClock) -->
+      <div class="clock" id="leave-clock" role="group" aria-labelledby="leave-time-name" hidden>
+        <div class="clock-head">
+          <span class="clock-time" dir="ltr">
+            <button type="button" id="clock-hour"></button><input id="clock-hour-typed" inputmode="numeric" maxlength="2" autocomplete="off" enterkeyhint="next" hidden>
+            <span aria-hidden="true">:</span>
+            <button type="button" id="clock-minute"></button><input id="clock-minute-typed" inputmode="numeric" maxlength="2" autocomplete="off" enterkeyhint="done" hidden>
+          </span>
+          <span class="clock-halves" id="clock-halves" hidden><button type="button" id="clock-am"></button><button type="button" id="clock-pm"></button></span>
+          <button type="button" class="clock-type" id="clock-type" aria-pressed="false" aria-label="Type the time" data-i18n-aria-label="leave.type" title="Type the time" data-i18n-title="leave.type"><span data-icon="mdiKeyboardOutline"></span><span data-icon="mdiClockOutline"></span></button>
+        </div>
+        <div class="dial" id="clock-dial">
+          <div class="hand" id="clock-hand"></div>
+          <div class="numbers" id="clock-numbers" role="group"></div>
+          <div class="numbers on" id="clock-on" aria-hidden="true"></div>
+        </div>
       </div>
       <!-- (the arrows are named after the months they go to: app.js, nameMonth) -->
       <div class="calendar" id="leave-days" hidden>

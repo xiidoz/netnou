@@ -511,20 +511,45 @@ export default {
   'leave.now': 'Leave now',
   'leave.at': 'Leave at {time}',
   'leave.dayAt': 'Leave {day} at {time}',
+  // or by when it is to be there, the same with another word
+  'leave.arrive': 'Arrive by {time}',
+  'leave.arriveDay': 'Arrive {day} by {time}',
+  // or the last connections of a night: {night} is one of the two below it, in bold; {from} and {to} are weekdays as "Fri" and "Sat", {from} with its date where that is more than a week off, "Fri, 8 Jan". Also alone, as the field where one chooses the night
+  'leave.last': 'Last connection {night}',
+  'leave.tonight': 'tonight',
+  'leave.night': 'night {from} to {to}',
   // on the button beside it that goes back to now, where a screen reader hears leave.now: that has to have this word in it
   'leave.toNow': 'Now',
   // the window: its title; the choice beside leave.now, leave.at without the time; the two fields below it; and the button that closes it
   'leave.when': 'When?',
   'leave.atKind': 'Leave at',
+  // the other two choices, leave.arrive and leave.last by themselves
+  'leave.arriveKind': 'Arrive by',
+  'leave.lastKind': 'Last connection',
   'leave.day': 'Day',
   'leave.time': 'Time',
+  // on a touch screen, a button beside the clock the time is chosen on: for a screen reader, its sign is a keyboard
+  'leave.type': 'Type the time',
   'leave.show': 'Show connections',
   // why a day of the calendar cannot be chosen, on a tap on it: it is after the last one of the timetable, {day}, "Mon 25 Jan", or before today
   'leave.until': 'The timetable currently ends on {day}.',
   'leave.dayOver': 'This day is over.',
-  // above a list for a chosen time while nothing is known of its delays
-  'leave.planned': 'by the timetable',
   'leave.none': 'No connections to {stop} found for this time.',
+  // above a list for another time, a link that puts the ones before it there, as journeys.later below it
+  'leave.earlier': 'Earlier connections',
+  // under the last connection that is there in time: those after it are not; and above a list where none is
+  'leave.laterArrive': 'Later ones arrive after {time}',
+  'leave.tooLate': 'Nothing gets there by {time}. The next ones:',
+  // under the last connection of a night: when the next one leaves; and above a list where there is no last one
+  'leave.nothingUntil': 'Then nothing until {time}',
+  'leave.allNight': 'Connections run all night, so there is no last one.',
+  // above the list from now that takes the place of the last connections, once the night is over or the last one has left
+  'leave.lastGone': 'The last one has left. Connections from now:',
+  // in the row of a connection, and in an open one below its minutes to change (connection.change): the next ride is one not to be missed. {what} is one of those below, in bold: what one is left with then, that evening or night, in the afternoon, or when one is there
+  'missed.if': 'If you miss the change, {what}',
+  'missed.tonight': 'nothing more tonight',
+  'missed.today': 'nothing more today',
+  'missed.arrival': 'you are not there before {time}',
   // above the list from now that takes its place once the time is over. {time} is when.*, "yesterday, 18:00", where it was on another day
   'leave.over': '{time} has passed. Connections from now:',
   // an open connection (#430): the minutes left at a stop where one changes, and after a walk to it

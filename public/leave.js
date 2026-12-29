@@ -1,12 +1,15 @@
-// When a list of connections is to leave (#470): now, or from a day and a
-// time on that a rider has chosen. Such a time is a moment, in epoch seconds;
-// in the address of the list it is what the clocks of the area say then,
-// without a zone, as a rider would write it down:
-//   leave=2026-12-29T18:00
+// What a list of connections is for (#470): from now on, or as a rider has
+// chosen it, which the page keeps as one of
+//   { kind: 'leave', at }    those that leave from that moment on, in epoch seconds
+//   { kind: 'arrive', at }   the last ones that are there by then
+//   { kind: 'last', night }  the last ones of a night, by the date it begins on, YYYY-MM-DD
+// and null for now. In the address of the list a moment is what the clocks of
+// the area say then, without a zone, as a rider would write it down:
+//   leave=2026-12-29T18:00   arrive=2026-12-29T09:00   last=2026-12-31
 // Without the page around it, so that it can be tested as it is
 // (test/leave.test.js).
 
-import { dayOf, epochOf, localOf } from './i18n.js';
+import { dayAfter, dayOf, epochOf, localOf, nightOf } from './i18n.js';
 
 // How many days after today can be chosen at the most: the server answers up to a year ahead (SINCE_MAX_S in server/index.js).
 const DAYS_AHEAD = 365;
@@ -17,26 +20,47 @@ export const WEEKS_SHOWN = 6;
 
 const minuteOf = (epoch) => Math.floor(epoch / 60);
 
-/** The day after a date, or so many after it, both YYYY-MM-DD: by the calendar, whatever the clocks do. */
-const dayAfter = (day, count = 1) => new Date(Date.parse(`${day}T00:00:00Z`) + count * 86_400_000).toISOString().slice(0, 10);
+/** The kinds of time to choose, by their names in an address; one that has several of them is for the first of these. */
+export const WHEN = ['leave', 'arrive', 'last'];
 
-/** The time an address asks for (leave=), as it is written there; null where it asks for none, or for what is no date and time of day. */
-export function readLeave(search) {
-  const asked = new URLSearchParams(search).get('leave') ?? '';
-  if (!/^\d{4}-\d\d-\d\dT([01]\d|2[0-3]):[0-5]\d$/.test(asked)) return null;
-  const read = new Date(`${asked}:00Z`);
+/** Whether this is a date and a time of day, or for the last ones of a night a date. */
+function isTime(kind, asked) {
+  if (!(kind === 'last' ? /^\d{4}-\d\d-\d\d$/ : /^\d{4}-\d\d-\d\dT([01]\d|2[0-3]):[0-5]\d$/).test(asked)) return false;
+  const read = new Date(kind === 'last' ? `${asked}T00:00Z` : `${asked}:00Z`);
   // (30 February would be read as 2 March, and a month 13 as nothing)
-  return Number.isNaN(read.getTime()) || read.toISOString().slice(0, 16) !== asked ? null : asked;
+  return !Number.isNaN(read.getTime()) && read.toISOString().startsWith(asked);
 }
 
-/** Whether a chosen time is over: with the minute after it, as the clock beside it shows. Never for now (null). */
-export const isOver = (leave, now) => leave !== null && minuteOf(leave) < minuteOf(now);
+/** What an address asks for, as it is written there: "leave=2026-12-29T18:00"; null where it asks for none of these, or for what is no such time. */
+export function readWhen(search) {
+  const address = new URLSearchParams(search);
+  const kind = WHEN.find((one) => isTime(one, address.get(one) ?? ''));
+  return kind ? `${kind}=${address.get(kind)}` : null;
+}
+
+/** What that is for the page, null for now. */
+export function whenOf(written, now) {
+  if (!written) return null;
+  const [kind, asked] = written.split('=');
+  return kind === 'last' ? { kind, night: asked } : { kind, at: epochOf(asked, now) };
+}
+
+/** And back: as an address has it, null for now. */
+export const whenWritten = (when) => (when ? `${when.kind}=${when.kind === 'last' ? when.night : localOf(when.at)}` : null);
+
+const hasPassed = (at, now) => minuteOf(at) < minuteOf(now);
+
+/** Whether what is chosen is over: a time with the minute after it, as the clock beside it shows, a night in the morning (nightOf). Never for now (null). */
+export const isOver = (when, now) => when !== null && (when.kind === 'last' ? when.night < nightOf(now) : hasPassed(when.at, now));
 
 /** What a rider who wants to leave later begins with: the next full half hour. */
 export function firstLeave(now) {
   const minutes = Number(localOf(now).slice(-2));
   return (minuteOf(now) + 30 - (minutes % 30)) * 60;
 }
+
+/** What one who wants to be there by a time begins with: an hour after that. */
+export const firstArrive = (now) => firstLeave(now) + 3600;
 
 /**
  * The moment of a day (YYYY-MM-DD) and a time of day (HH:MM) as chosen: one
@@ -47,26 +71,29 @@ export function leaveAt(day, time, now) {
   const today = dayOf(now);
   if (day > today) return epochOf(`${day}T${time}`);
   const leave = epochOf(`${today}T${time}`, now);
-  return isOver(leave, now) ? epochOf(`${dayAfter(today)}T${time}`) : leave;
+  return hasPassed(leave, now) ? epochOf(`${dayAfter(today)}T${time}`) : leave;
 }
 
 /**
  * The moment of another day chosen for a time of day: of today, where that
- * time is over, what a rider begins with (firstLeave), as today is what they
- * have just asked for.
+ * time is over, what a rider begins with (`first`: firstLeave or
+ * firstArrive), as today is what they have just asked for.
  */
-export function leaveOn(day, time, now) {
+export function leaveOn(day, time, now, first = firstLeave) {
   const leave = epochOf(`${day}T${time}`, now);
-  return isOver(leave, now) ? firstLeave(now) : leave;
+  return hasPassed(leave, now) ? first(now) : leave;
 }
+
+/** The day a time of day of a night is on: until the morning it is the one after that it begins on (nightOf). */
+export const dayInNight = (night, time) => (nightOf(epochOf(`${night}T${time}`)) === night ? night : dayAfter(night));
 
 /**
  * The days to choose from, YYYY-MM-DD: today, and those after it as far as
  * the timetable goes.
  * @param until the last day of the timetable, yyyymmdd as api/status has it; null where that is not known
+ * @param today the first of them: for nights the one it is on (nightOf)
  */
-export function leaveDays(now, until) {
-  const today = dayOf(now);
+export function leaveDays(now, until, today = dayOf(now)) {
   return Array.from({ length: (until ? DAYS_AHEAD : DAYS_UNKNOWN) + 1 }, (_, k) => dayAfter(today, k)).filter((day, k) => k === 0 || !until || day.replaceAll('-', '') <= until);
 }
 

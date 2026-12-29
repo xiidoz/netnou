@@ -579,6 +579,8 @@ test('the answer names each ride and walk: stations, platforms, times as planned
       from: { station: 'Z', name: 'Z', platform: 'Z1', call: 0, dep: at('08:25'), depDelay: null, lat: 49.425, lon: 11 },
       until: { station: 'C', name: 'C', platform: 'C1', call: 1, arr: at('08:40'), arrDelay: null },
       change: 4, rideOn: false,
+      // (missed, it goes again only the day after: when it leaves, not when one sets out for it on foot, #470)
+      stranded: { until: at('+1 08:25'), arrival: at('+1 09:00') },
     },
     {
       kind: 'ride', trip: `c1_${MONDAY}`, line: '7', mode: 'bus', to: 'D1',
@@ -601,7 +603,7 @@ test('a ride says where its stop has the line\'s name in two kinds, for a badge 
 test('where the destination is a walk away, the answer gives the walk in minutes', async () => {
   const timetable = await network({ stops: { A: 49.40, A2: 49.4054 }, trips: [['4', 'a1', ['A 08:10', 'A2 08:12']]] });
   const result = new Journeys(timetable).connections({ from: timetable.stopIndex.get('A2'), to: timetable.stopIndex.get('A'), since: at('08:00'), change: 60, pace: 5, realtime: null });
-  assert.deepEqual(answerOf(timetable, result, at('08:00')), { now: at('08:00'), connections: [], also: [], walk: { metres: 780, minutes: 10 }, later: null });
+  assert.deepEqual(answerOf(timetable, result, at('08:00')), { now: at('08:00'), connections: [], also: [], walk: { metres: 780, minutes: 10 }, earlier: null, later: null });
 });
 
 test('a station is asked for by its id; a platform, or an id the timetable does not have, is no station', async () => {

@@ -565,16 +565,16 @@ test('"Where to?" is a step of its own that Back ends alone, and that the list o
   assert.match(app, /function openWhere\(end, other, more = \{\}\) \{\s*history\.pushState\(\{ \.\.\.\(history\.state \?\? \{\}\), where: \{ end \} \}, '', location\.href\);\s*showQuestion\(end, other, more\);/);
   // Back in it: the question goes, and the details are there as they are, as Forward brings it again over them; the page's own
   // step back does no more than what waits for it
-  assert.match(app, /addEventListener\('popstate', \(\) => \{\s*if \(stepBack\) \{\s*const after = stepBack;\s*stepBack = null;\s*after\(\);\s*return;\s*\}\s*const \{ asking \} = state;\s*const asked = Boolean\(asking\);[\s\S]*?hideQuestion\(\);\s*if \(shownAtStep\(\) && asked !== Boolean\(history\.state\?\.where\)\) \{\s*writeLeave\(state\.selection\);\s*if \(!asked\) askAgain\(\);/);
+  assert.match(app, /addEventListener\('popstate', \(\) => \{\s*if \(stepBack\) \{\s*const after = stepBack;\s*stepBack = null;\s*after\(\);\s*return;\s*\}\s*const \{ asking \} = state;\s*const asked = Boolean\(asking\);[\s\S]*?hideQuestion\(\);\s*if \(shownAtStep\(\) && asked !== Boolean\(history\.state\?\.where\)\) \{\s*writeWhen\(state\.selection\);\s*if \(!asked\) askAgain\(\);/);
   // (only where the details open are what the step names, and still answer: not the stop's board, other lines of it, a list from
   // another arrival, nor details Forward has left)
-  assert.match(app, /return Boolean\(selection\?\.data\) && !selection\.left && selection\.path === here\(\)\s*&& readBoard\(location\.search\) === state\.board && \(new URLSearchParams\(location\.search\)\.get\('lines'\) \?\? ''\) === choiceValue\(state\.lines\)\s*&& arrival\?\.trip === selection\.arrival\?\.trip && arrival\?\.call === selection\.arrival\?\.call && Boolean\(mine\) === Boolean\(selection\.mine\)\s*&& \(selection\.type !== 'journeys' \|\| sameLeave\(selection\)\);/);
+  assert.match(app, /return Boolean\(selection\?\.data\) && !selection\.left && selection\.path === here\(\)\s*&& readBoard\(location\.search\) === state\.board && \(new URLSearchParams\(location\.search\)\.get\('lines'\) \?\? ''\) === choiceValue\(state\.lines\)\s*&& arrival\?\.trip === selection\.arrival\?\.trip && arrival\?\.call === selection\.arrival\?\.call && Boolean\(mine\) === Boolean\(selection\.mine\)\s*&& \(selection\.type !== 'journeys' \|\| sameWhen\(selection\)\);/);
   // its way back and Escape take its step with it, and the keyboard gets back to the button
   assert.match(app, /function cancelQuestion\(keyboard\) \{\s*const \{ asking \} = state;\s*hideQuestion\(\);\s*goStepBack\(\);\s*if \(keyboard\) focusWhere\(asking\);\s*\}/);
   assert.match(app, /\} else if \(state\.asking\) \{\s*cancelQuestion\(true\);\s*\} else if \(state\.selection\) \{/);
   // the list takes its place, as it takes that of a list without a connection it was asked in
   // (that one's own step, not of one that has not loaded and has none: the stop it was opened from keeps its own)
-  assert.match(app, /const held = !list \|\| Boolean\(list\.loaded\) \|\| stepHeld;\s*const go = \(\) => \{\s*stepHeld = held;\s*select\('journeys', null, \{ \.\.\.ends, leave: list\?\.leave, from \}\);\s*\};\s*hideQuestion\(\);\s*if \(list\) goStepBack\(go\);\s*else go\(\);/);
+  assert.match(app, /const held = !list \|\| Boolean\(list\.loaded\) \|\| stepHeld;\s*const go = \(\) => \{\s*stepHeld = held;\s*select\('journeys', null, \{ \.\.\.ends, when: list\?\.when, from \}\);\s*\};\s*hideQuestion\(\);\s*if \(list\) goStepBack\(go\);\s*else go\(\);/);
   // (the same list again: the step that was held for it is the one it is at, and what is opened from it gets one of its own)
   assert.match(app, /if \(path === here\(\)\) \{\s*stepHeld = false;\s*return;\s*\}/);
 });
@@ -591,7 +591,7 @@ test('what is opened over "Where to?" or closed with it leaves its step, and Bac
   assert.match(app, /const end = step\.end \?\? 'goal';/);
   assert.match(app, /askAgain\(\);\s*\}/);
   // (with the first answer of the details, whose address is known by then, not only with their next)
-  assert.match(app, /selection\.path \?\?= here\(\);\s*writeLeave\(selection\);\s*showSelection\(first\);/);
+  assert.match(app, /selection\.path \?\?= here\(\);\s*writeWhen\(selection\);\s*showSelection\(first\);/);
   // (and what was typed stays too where a favourite on the map is gone, or the stop has another id in a new timetable)
   assert.match(app, /function addressGone\(path, stop = path\) \{\s*hideQuestion\(true\);/);
   assert.match(app, /if \(res\.status === 404\) \{\s*hideQuestion\(true\);[^}]*state\.selection = null;\s*openAddress\(\);/);
@@ -665,7 +665,7 @@ test('"To this stop" starts where the visitor is, once they said so, and says wh
   // (kept as how far that stop was then, for as long as the list is from there, #449)
   assert.match(app, /chooseEnd\(found\.start, found\.mine\);/);
   // swapped, it starts at a stop, in the same step
-  assert.match(app, /stepHeld \|\|= Boolean\(loaded\);\s*select\('journeys', null, \{ start: goal, goal: start, leave, from \}\);/);
+  assert.match(app, /stepHeld \|\|= Boolean\(loaded\);\s*select\('journeys', null, \{ start: goal, goal: start, when, from \}\);/);
 });
 
 test('connections from where the visitor is are reckoned in the page, and said to be from there only while they are (#430)', () => {
@@ -722,13 +722,13 @@ test('an address of connections whose stop is gone looks for the one that is (#4
 test('later connections on their way or refused are said as long as they are, not until the list is drawn again (#430)', () => {
   const app = withoutComments(read('app.js'));
   // (asked for with a pace that has changed meanwhile: not taken, and the button is itself again)
-  assert.match(app, /open = state\.selection === selection && !selection\.left;\s*if \(selection\.askedWith !== askedWith\) \{\s*if \(open\) showSelection\(\);\s*return;\s*\}/);
-  assert.match(app, /function takeConnections\(selection, data\) \{[\s\S]*?selection\.laterBusy = false;[\s\S]*?return \{ \.\.\.mergeConnections\(kept, taken\(data\)\), leave: selection\.leave \?\? null \};/);
+  assert.match(app, /open = state\.selection === selection && !selection\.left;\s*if \(selection\.askedWith !== askedWith\) \{\s*if \(open\) showSelection\(\);\s*return null;\s*\}/);
+  assert.match(app, /function takeConnections\(selection, data\) \{[\s\S]*?Object\.assign\(selection, \{ laterBusy: false, earlierBusy: false \}\);[\s\S]*?const merged = mergeConnections\(kept, taken\(data\)\);\s*const when = selection\.when \?\? null;\s*return \{ \.\.\.merged, when, since: /);
 });
 
 test('the list of connections asks again by itself, with its own minutes, pace and longest walk, and keeps nothing of an answer with others (#430)', () => {
   const app = withoutComments(read('app.js'));
-  assert.match(app, /if \(type === 'journeys'\) return `api\/journeys\?\$\{new URLSearchParams\(\{ from: placeAsked\(start\), to: placeAsked\(goal\), change: state\.change, pace: state\.pace, walk: state\.walk, \.\.\.\(since \? \{ since \} : \{\}\) \}\)\}`;/);
+  assert.match(app, /if \(type === 'journeys'\) return `api\/journeys\?\$\{new URLSearchParams\(\{ from: placeAsked\(start\), to: placeAsked\(goal\), change: state\.change, pace: state\.pace, walk: state\.walk, \.\.\.which \}\)\}`;/);
   assert.match(app, /selection\.type === 'journeys' \? JOURNEYS_REFRESH_MS : /);
   // (where a rider goes is kept in the page alone: not in the browser for a start without a connection)
   assert.match(app, /if \(entry\.board === null && selection\.type !== 'journeys' && !selection\.arrival && !selection\.near\) holdDetails\(/);
@@ -738,7 +738,7 @@ test('the list of connections asks again by itself, with its own minutes, pace a
 test('a connection of the list opens at once as the list has it, at its address, and is asked for by its rides (#430)', () => {
   const app = withoutComments(read('app.js'));
   assert.match(app, /select\('connection', ridesAsked\(connection\), \{ start: from, goal: to, mine: state\.selection\.mine, fit: true, from: sheetName\(\), answer: \{ now: at, realtimeAt: connection\.noRealtime \? null : data\.realtimeAt, from, to, list: data\.path, path: connection\.path, connection \} \}\);/);
-  assert.match(app, /if \(type === 'connection'\) return `api\/connection\?\$\{new URLSearchParams\(\{ rides: id, from: placeAsked\(start\), to: placeAsked\(goal\), pace: state\.pace \}\)\}`;/);
+  assert.match(app, /if \(type === 'connection'\) return `api\/connection\?\$\{new URLSearchParams\(\{ rides: id, from: placeAsked\(start\), to: placeAsked\(goal\), change: state\.change, pace: state\.pace, walk: state\.walk \}\)\}`;/);
   // (its trips gone with a new timetable: found again by its address)
   assert.match(app, /else if \(selection\.type === 'connection' && selection\.data && res\.status === 404\) \{\s*visited\.delete\(selection\.path\);\s*state\.selection = null;\s*openAddress\(\);\s*return;/);
   // (the way back says what it leads to, which its own name does not)
@@ -1341,6 +1341,58 @@ test('the ways are asked for as soon as the list has its answer after a connecti
   assert.equal(without.scripts, 2);
 });
 
+test('a list that is about its end raises the sheet until that is in sight, once, and lowers it again for any other (#470)', () => {
+  const sheet = ({ own = 420, sized = false, needs = 600, open = true } = {}) => {
+    const page = { height: own, scrolled: null, natural: 0, end: true };
+    const classes = new Set(sized ? ['sized'] : []);
+    const panel = { get offsetHeight() { return page.height; }, style: { height: '' }, classList: { contains: (name) => classes.has(name) } };
+    const context = {
+      panel, leaveDialog: { open: false }, sheetRaised: null, sheetOpen: () => open, sheetHeights: () => [180, 420, 640], Math,
+      // (a head of 200 px, and the end line so far down its list)
+      panelBody: { scrollTop: 0, get clientHeight() { return page.height - 200; }, getBoundingClientRect: () => ({ top: 300 }), querySelector: () => (page.end ? { getBoundingClientRect: () => ({ bottom: 300 + needs - 214 }) } : null) },
+      restSheet: (height) => { page.height = height; panel.style.height = `${height}px`; classes.add('sized'); },
+      restNatural: () => { page.natural++; page.height = own; panel.style.height = ''; classes.delete('sized'); },
+    };
+    const calls = vm.runInNewContext(`${part('function showEnd(', '\n/**')}\n${part('function lowerSheet(', '\n/**')}\n({ showEnd, lowerSheet });`, context);
+    return { page, panel, context, ...calls };
+  };
+  const one = sheet();
+  const selection = { askedWith: 'a' };
+  one.showEnd(selection, { waiting: true });
+  assert.equal(one.page.height, 420, 'not for the list before, while the new one is on its way');
+  one.showEnd(selection, {});
+  assert.deepEqual([one.page.height, one.context.panelBody.scrollTop], [600, 0], 'as high as it takes');
+  assert.equal(selection.fit, true, 'and the map to the ways again, in what is left of it');
+  // (once: from then on it is the rider's)
+  one.page.height = 420;
+  one.showEnd(selection, {});
+  assert.equal(one.page.height, 420);
+  one.page.height = 600;
+  // (and for any other list as high as by itself, but not where somebody has moved it since)
+  one.page.end = false;
+  const others = [{ askedWith: 'b' }, { askedWith: 'c' }];
+  for (const other of others) one.showEnd(other, {});
+  assert.deepEqual([one.page.natural, one.page.height, ...others.map(({ fit }) => fit)], [1, 420, true, undefined]);
+  const moved = sheet();
+  moved.showEnd(selection, {});
+  assert.equal(moved.page.height, 420, 'shown already');
+  moved.showEnd({ askedWith: 'b' }, {});
+  moved.panel.style.height = '500px';
+  moved.lowerSheet();
+  assert.equal(moved.page.natural, 0);
+
+  // where the highest is not enough, the list begins at its end; so it does beside the map, where there is no sheet, and in one pulled down
+  const long = sheet({ needs: 900 });
+  long.showEnd({ askedWith: 'a' }, {});
+  assert.deepEqual([long.page.height, long.context.panelBody.scrollTop], [640, 260]);
+  const wide = sheet({ needs: 900, open: false });
+  wide.showEnd({ askedWith: 'a' }, {});
+  assert.deepEqual([wide.page.height, wide.context.panelBody.scrollTop], [420, 480]);
+  const low = sheet({ own: 300, sized: true });
+  low.showEnd({ askedWith: 'a' }, {});
+  assert.deepEqual([low.page.height, low.context.panelBody.scrollTop], [300, 300]);
+});
+
 test('beside a board the names on the ways are as much larger as its type is (#438)', () => {
   const sizeOf = (board, font) => vm.runInNewContext(`${part('/** How much larger', '\n/**')}\nboardSize();`, { state: { board }, panelBody: {}, getComputedStyle: () => ({ fontSize: `${font}px` }), Math });
   // (a list; a phone and a laptop; Full HD, where they are 20 px high at least; and never huge)
@@ -1351,11 +1403,13 @@ test('beside a board the names on the ways are as much larger as its type is (#4
 });
 
 test('the map shows the ways of the connections the list shows, or of those a board beside it has room for (#438)', () => {
-  const rows = (board, seen) => vm.runInNewContext(`${part('function connectionsOnMap(', '\n/**')}\nconnectionsOnMap({});`, { state: { board }, fromHere: () => ({}), now: () => 0, connectionsShown: () => ['a', 'b', 'c'], boardRows: () => seen });
-  assert.deepEqual([rows(null, 0), rows(50, 2), rows(100, 2)].map((list) => Array.from(list)), [['a', 'b', 'c'], ['a', 'b'], []]);
+  const rows = (board, seen, about) => vm.runInNewContext(`${part('/** The connections a board has room for', '\n/**')}\n${part('function connectionsOnMap(', '\n/**')}\nconnectionsOnMap({});`, { state: { board }, fromHere: () => ({}), now: () => 0, connectionsShown: () => ['a', 'b', 'c', 'later'], journeysContext: () => ({}), boardShown: () => ({ shown: ['a', 'b', 'c'], about: about ?? {} }), boardRows: () => seen });
+  assert.deepEqual([rows(null, 0), rows(50, 2), rows(100, 2)].map((list) => Array.from(list)), [['a', 'b', 'c', 'later'], ['a', 'b'], []]);
+  // (one that ends with the connection that matters has room for the last ones, #470)
+  assert.deepEqual([rows(50, 2, { end: 3 }), rows(50, 0, { end: 3 }), rows(50, 9, { end: 3 })].map((list) => Array.from(list)), [['b', 'c'], [], ['a', 'b', 'c']]);
   const app = withoutComments(read('app.js'));
   // (as the list is drawn, and as a board has another size: with the rows it has room for then)
-  assert.match(app, /else \{\s*const notYet = [\s\S]{0,900}?panelBody\.scrollTop = scrollTop;\s*showWays\(state\.selection, connectionsOnMap\(state\.selection\)\);\s*\}/);
+  assert.match(app, /else \{\s*const notYet = [\s\S]{0,900}?panelBody\.scrollTop = scrollTop;\s*showEnd\(state\.selection, context\);\s*showWays\(state\.selection, connectionsOnMap\(state\.selection\)\);\s*\}/);
   assert.match(app, /function fitJourneysBoard\(\) \{\s*fitBoard\(\);\s*const \{ selection \} = state;\s*if \(selection\?\.type !== 'journeys' \|\| !selection\.data \|\| selection\.left\) return;\s*showWays\(selection, connectionsOnMap\(selection\)\);\s*fillBoard\(\);\s*\}/);
   assert.equal(app.match(/ fitJourneysBoard\(\);/g).length, 2);
 });
@@ -1460,7 +1514,7 @@ test('a connection says that it has run only where it is shown anew after that, 
   // (the list is one step back where it was opened from it; else it takes this step)
   assert.match(app, /function connectionsFromNow\(\) \{\s*const \{ start, goal, mine, from \} = state\.selection;\s*if \(from\) \{\s*history\.back\(\);\s*return;\s*\}\s*stepHeld = true;\s*select\('journeys', null, \{ start, goal, mine \}\);/);
   // (and the address of one whose live data is gone opens the list, which says so)
-  assert.match(app, /select\('journeys', null, \{ start: found\.from, goal: found\.to, leave: leave && epochOf\(leave, now\(\)\), mine: history\.state\?\.mine, ran: found\.ran, counted: loaded, addressed: true/);
+  assert.match(app, /select\('journeys', null, \{ start: found\.from, goal: found\.to, when, mine: history\.state\?\.mine, ran: found\.ran, counted: loaded, addressed: true/);
 });
 
 test('while the server has too many questions for connections, the page asks again after 5, 10 and 20 s, and then waits for the button, or as a board goes on (#430, #438)', () => {
@@ -1483,8 +1537,8 @@ test('while the server has too many questions for connections, the page asks aga
 
 test('what a search for connections comes to is heard, once: that it takes a while, the first of them, that there are none (#430)', () => {
   const app = withoutComments(read('app.js'));
-  // (where there is only the walk to there, that and that there are none)
-  assert.match(app, /const heard = \[':is\(\.row\.journey, \.conn\) > \.spoken', '\.panel-empty\.none'\]\.map\(\(part\) => panelBody\.querySelector\(part\)\?\.textContent\)\.filter\(Boolean\)\.join\(' '\);/);
+  // (where there is only the walk to there, that and that there are none; and before them what is said of the time they are for, #470)
+  assert.match(app, /const rows = found\(':is\(\.row\.journey, \.conn\) > \.spoken, \.rows-end, \.conns > \.end'\);/);
   // (before it, where the list is in place of a shared one that has run, that; and that the nearest stop is further than their longest walk, #449)
   // (the first the visitor can reach from where they are, once it is there: the next ones may all leave before)
   assert.match(app, /if \(!hushed && \(first \|\| \(selection\.unheard && heard\)\)\) say\(\[\.\.\.\['\.ran', '\.passed', '\.farther'\]\.map\(\(line\) => panelHead\.querySelector\(line\)\?\.textContent\), heard\]\.filter\(Boolean\)\.join\(' '\)\);\s*selection\.unheard = !heard \|\| \(hushed && \(first \|\| selection\.unheard\)\);/);
@@ -1564,7 +1618,9 @@ test('the walking pace is a spin button of five steps after the minutes to chang
 
 test('what index.html hides from screen readers is no stop for the keyboard either', () => {
   // (the weekdays above the calendar of a time to leave are words alone, which every day of it says as well, #470)
-  const hidden = (read('index.html').match(/<[a-z][^>]*\saria-hidden="true"[^>]*>/g) ?? []).filter((tag) => tag !== '<div class="names" id="leave-weekdays" aria-hidden="true">');
+  // (and so are what stands between the hour and the minute on its clock, and the number its hand is on, a second time)
+  const words = ['<div class="names" id="leave-weekdays" aria-hidden="true">', '<span aria-hidden="true">', '<div class="numbers on" id="clock-on" aria-hidden="true">'];
+  const hidden = (read('index.html').match(/<[a-z][^>]*\saria-hidden="true"[^>]*>/g) ?? []).filter((tag) => !words.includes(tag));
   // the arrows of the row of filters on a phone
   assert.equal(hidden.length, 2);
   for (const tag of hidden) {
@@ -1627,7 +1683,7 @@ test('what is opened or closed after a board or a vehicle on the map leaves a st
   assert.deepEqual(app.match(/setBoard\(null\b[^)]*\)/g), Array(5).fill('setBoard(null, false)'));
   // (the next address has a board where one is shown, not where the address before had one; and the lines chosen of a stop that is open, #164)
   // (with the name of the details it was opened from, where it was, for the way back to them; and of a list from a trip's arrival, that, #428)
-  assert.match(app, /history\[step\]\(from \|\| Object\.keys\(more\)\.length \? \{ \.\.\.\(from \? \{ from \} : \{\}\), \.\.\.\(fromStop \? \{ fromStop \} : \{\}\), \.\.\.more \} : null, '', new URL\(`\$\{path\}\$\{boardQuery\(location\.search, state\.board, state\.extra, state\.lines, leaveOf\(state\.selection\)\)\}`/);
+  assert.match(app, /history\[step\]\(from \|\| Object\.keys\(more\)\.length \? \{ \.\.\.\(from \? \{ from \} : \{\}\), \.\.\.\(fromStop \? \{ fromStop \} : \{\}\), \.\.\.more \} : null, '', new URL\(`\$\{path\}\$\{boardQuery\(location\.search, state\.board, state\.extra, state\.lines, whenIn\(state\.selection\)\)\}`/);
   // (a vehicle chosen on the map goes straight to its trip, not by the map alone)
   const click = app.slice(app.indexOf("map.on('click'"));
   assert.doesNotMatch(click.slice(0, click.indexOf('});')), /showAddress/);
@@ -1879,7 +1935,10 @@ test('what asks for the canvas to be drawn anew wakes the frames', () => {
   const app = withoutComments(read('app.js'));
   assert.deepEqual(app.match(/\bdrawAsked = true\b/g), ['drawAsked = true', 'drawAsked = true'], 'drawAsked = true outside its declaration and askDraw');
   assert.match(app, /function askDraw\(\) \{\s*drawAsked = true;\s*nextFrame\(\);\s*\}/);
-  assert.deepEqual(app.match(/requestAnimationFrame\(/g), ['requestAnimationFrame('], 'requestAnimationFrame outside nextFrame');
+  // (the hand of the clock has frames of its own, for as long as it moves: nothing of the map is drawn for it)
+  const [before, hand, after] = app.split(/(?=function moveHand\()|(?=function stopHand\()/);
+  assert.equal(hand.match(/requestAnimationFrame\(glideHand\)/g).length, 2);
+  assert.deepEqual((before + after).match(/requestAnimationFrame\(/g), ['requestAnimationFrame('], 'requestAnimationFrame outside nextFrame');
 });
 
 // ('xx' stands for a language the page does not have, whatever is added to it)
@@ -3866,14 +3925,15 @@ function fromWhereOneIs({ later = null, connections = [] } = {}) {
     showSelection: () => { page.draws += 1; context.state.selection.walksShown = page.ownWalks(context.state.selection); }, loadLaterConnections: (byKeyboard, most) => { assert.deepEqual([byKeyboard, most], [false, 1]); page.fetched += 1; },
     setTimeout: (run, ms) => { if (ms > 2000 && ms < 120_000) page.wait = run; else page.timers.push([run, ms]); }, clearTimeout() {}, Date: { now: () => page.now * 1000 }, JSON, Boolean, Object, Math, Number, Promise, console: { warn() {} }, draw() {},
     GONE_S: panel.GONE_S, connectionKey: panel.connectionKey, ridesAsked: panel.ridesAsked, appendConnections: panel.appendConnections, mergeConnections: panel.mergeConnections,
-    selectionUrl: ({ since }) => since, askServer: async (since) => ({ ok: true, json: async () => page.answers.shift()?.(since) }), say() {}, loadSelection() {}, showFocused() {}, document: {}, focusNext: null,
+    prependConnections: panel.prependConnections, whenWritten: (when) => (when ? when.kind : null), panelBody: { querySelector: () => null },
+    selectionUrl: ({ since, before }) => since ?? -before, askServer: async (since) => ({ ok: true, ...page.said, json: async () => page.answers.shift()?.(since) }), say: (text) => { page.heard = text; }, loadSelection: () => { page.asksAnew = true; }, showFocused() {}, document: {}, focusNext: null,
     select: (type, id, { answer }) => { page.opened = answer.connection; }, sheetName: () => '',
   };
   const source = [
     ...constants(['VAGUE_WAIT_MS', 'AROUND', 'FOOT_WAIT_MS', 'FOOT_AGAIN_MS']),
     // (the script of the footpaths: a stand-in that keeps what is loaded, and says of a stop what the test has, by its metres north)
     part('/**\n * What the question where from lists', '/** While the keyboard of a screen is up'), part('// How far from the stop their connections', '/**\n * Opens a connection of the list'),
-    `const list = (() => { ${part('/** The settings that connections are asked', '/** Whether these details are the connections between')} return { askedWithNow, takeConnections, loadLaterConnections }; })();`,
+    `const list = (() => { ${part('/** The settings that connections are asked', '/** Whether these details are the connections between')} return { askedWithNow, takeConnections, loadLaterConnections, loadEarlierConnections }; })();`,
     part('/**\n * Opens a connection of the list', '/** Opens the trip of a ride'),
     '({ askOwn, startNear, placeMoved, placeRefused, placeOf, fromHere, ownWalks, fillUp, openConnection, ...list, focused: () => focusNext })',
   ].join('\n');
@@ -4121,6 +4181,105 @@ test('the later connections from where the visitor is are asked for until the li
   assert.deepEqual(await asks([[away('15:00')], [away('15:10')]], { mine: false }), [[1], key(away('15:00'))]);
 });
 
+test('the earlier connections come before those listed, by the keyboard with the last of them in focus; from where the visitor is until the list has one (#470)', async () => {
+  const away = (hhmm) => { const one = leaving(hhmm, 'S1'); Object.assign(one.legs[0].from, { station: 'b', lat: 49.45 - 900 / 111_320 }); return one; };
+  const at = (hhmm) => Date.parse(`2026-11-16T${hhmm}:00Z`) / 1000;
+  const key = (one) => `journey ${panel.connectionKey(one)}`;
+  const asks = async (answers, { mine = 100, byKeyboard = true } = {}) => {
+    const page = fromWhereOneIs({ later: 1, connections: [leaving('16:20')] });
+    page.list(mine);
+    const { selection } = page.state;
+    selection.when = { kind: 'arrive', at: at('17:00') };
+    Object.assign(selection.data, { earlier: at('16:20'), when: selection.when });
+    Object.assign(selection, { askedWith: page.askedWithNow(), seen: new Set() });
+    if (mine) await page.at(100);
+    const asked = [];
+    page.answers = answers.map(([connections, earlier]) => (before) => { asked.push(new Date(-before * 1000).toISOString().slice(11, 16)); assert.ok(selection.loadingEarlier); return { connections, earlier: earlier && at(earlier) }; });
+    await page.loadEarlierConnections(byKeyboard);
+    assert.equal(selection.loadingEarlier, false);
+    return { page, selection, asked, listed: selection.data.connections.map(({ legs }) => legs[0].trip.slice(-5)) };
+  };
+  const one = await asks([[[leaving('15:50'), leaving('16:00')], '15:50'], [[leaving('15:40')], null]]);
+  assert.deepEqual([one.asked, one.listed, one.page.focused(), one.selection.data.earlier], [['16:20'], ['15:50', '16:00', '16:20'], key(leaving('16:00')), at('15:50')]);
+  // (those of a stop that is too far are none to them: the ones before; not further than now)
+  const far = await asks([[[away('16:00')], '16:00'], [[leaving('15:40')], '15:40']]);
+  assert.deepEqual([far.asked, far.page.focused()], [['16:20', '16:00'], key(leaving('15:40'))]);
+  assert.deepEqual((await asks([[[away('16:00')], '13:30'], [[leaving('13:20')], null]])).asked, ['16:20']);
+  assert.deepEqual((await asks([[[away('16:00')], '16:00'], [[leaving('15:40')], null]], { mine: false })).asked, ['16:20']);
+  // (none came: the button is gone, and the first of the list has the keyboard)
+  const none = await asks([[[], null]]);
+  assert.deepEqual([none.page.focused(), none.selection.data.earlier], [key(leaving('16:20')), null]);
+  assert.equal((await asks([[[], null]], { byKeyboard: false })).page.focused(), null);
+});
+
+test('as earlier connections come the list stays where it is and moves on to the last of them, above those it had (#470)', () => {
+  // (rows of 70 px in a list of 200, below the way to the earlier ones, 40 high; the first one it had is c)
+  const shown = (before, scrollTop = 0, calm = false) => {
+    const page = { rows: ['c', 'd', 'e'], glide: null };
+    const body = {
+      scrollTop, getBoundingClientRect: () => ({ top: 300, bottom: 500 }),
+      querySelector(which) {
+        const at = which === '[data-journey]' ? 0 : page.rows.indexOf(/"(.*)"/.exec(which)[1]);
+        const top = () => 300 + 40 + 70 * at - body.scrollTop;
+        return at < 0 ? null : { dataset: { journey: page.rows[at] }, getBoundingClientRect: () => ({ top: top(), bottom: top() + 70 }) };
+      },
+      scrollTo(to) { page.glide = to; },
+    };
+    vm.runInNewContext(`${part('function showNewest(', '\n/**')}\nshowNewest`, { panelBody: body, CSS: { escape: String }, calmMotion: () => calm })(() => { page.rows = [...before, ...page.rows]; });
+    return [body.scrollTop, page.glide?.top, page.glide?.behavior];
+  };
+  // (c stands where it stood, then at the foot of the list, with b and most of a above it)
+  assert.deepEqual([shown(['a', 'b']), shown(['x', 'y', 'z', 'a', 'b'], 0, true)], [[140, 50, 'smooth'], [350, 260, 'auto']]);
+  assert.deepEqual([shown([]), shown(['a', 'b'], 20)], [[0, undefined, undefined], [160, 50, 'smooth']]);
+});
+
+test('where the server has no room for the earlier connections the list says so and keeps the button; without an answer it is asked for itself (#470)', async () => {
+  const page = fromWhereOneIs({ connections: [leaving('16:20')] });
+  page.list(false);
+  const { selection } = page.state;
+  Object.assign(selection.data, { earlier: page.now + 3600, when: {} });
+  Object.assign(selection, { askedWith: page.askedWithNow() });
+  page.said = { ok: false, status: 503 };
+  await page.loadEarlierConnections(false);
+  assert.deepEqual([selection.earlierBusy, selection.loadingEarlier, selection.data.earlier, page.heard, page.asksAnew], [true, false, page.now + 3600, 'journeys.busy', undefined]);
+  page.said = { ok: false, status: 500 };
+  await page.loadEarlierConnections(false);
+  assert.deepEqual([selection.earlierBusy, page.asksAnew], [false, true]);
+  // (nothing before now is asked for)
+  const { draws } = page;
+  selection.data.earlier = page.now;
+  await page.loadEarlierConnections(false);
+  assert.equal(page.draws, draws);
+  assert.match(withoutComments(read('app.js')), /else if \(event\.target\.closest\('\.earlier'\)\) loadEarlierConnections\(event\.detail === 0\);/);
+  // (and once the list has answered again it is no longer so)
+  selection.earlierBusy = true;
+  page.takeConnections(selection, { from: {}, to: {}, connections: [], later: null });
+  assert.equal(selection.earlierBusy, false);
+});
+
+test('for when one has to be there, or the last of a night, later ones come by themselves only where the visitor can reach none; one further away is listed at once (#470)', () => {
+  const when = { kind: 'arrive', at: 9e9 };
+  const page = fromWhereOneIs({ later: 1, connections: [leaving('14:30')] });
+  page.list();
+  const { selection } = page.state;
+  Object.assign(selection.data, { when });
+  page.state.position = { ...page.north(100), accuracy: 10 };
+  const fetched = () => { page.fillUp(selection, page.fromHere(selection)); return page.fetched; };
+  assert.equal(fetched(), 0);
+  // (they are too late for it)
+  page.now = Date.parse('2026-11-16T14:30:00Z') / 1000;
+  assert.equal(fetched(), 1);
+  const far = leaving('14:30');
+  Object.assign(far.legs[0].from, { station: 'b', lat: 49.45 - 900 / 111_320 });
+  const other = fromWhereOneIs({ later: 1, connections: [far] });
+  other.list(100);
+  other.state.position = { ...other.north(100), accuracy: 10 };
+  assert.equal(other.fromHere(other.state.selection).connections.length, 0);
+  Object.assign(other.state.selection, { here: null });
+  other.state.selection.data = { ...other.state.selection.data, when };
+  assert.equal(other.fromHere(other.state.selection).connections.length, 1);
+});
+
 test('connections asked for with another longest walk begin anew, without what was listed before (#449)', () => {
   const page = fromWhereOneIs({ connections: [leaving('14:30')], later: 9e9 });
   page.list(100);
@@ -4274,7 +4433,7 @@ test('the connections to a stop have the button of the board as a stop has, and 
   assert.match(app, /shareable\(true, canBeBoard\(type\)\);\s*markLost\(\);/);
   // opened from its address it keeps the board it has there, and the map shows both its ends
   assert.match(app, /const search = queryOf\(found\.type, location\.search\);/);
-  assert.match(app, /if \(found\.type === 'journeys'\) \{\s*const board = readBoard\(location\.search\);\s*const leave = leaveAsked\(\);\s*if \(board !== state\.board\) setBoard\(board\);\s*select\([^;]*, fit: !mapStays, kept: mapStays, [^;]*\);\s*if \(\(loaded \|\| board !== null\) && !mapStays\) showBoardPlaces\(\[found\.from, found\.to\]\);/);
+  assert.match(app, /if \(found\.type === 'journeys'\) \{\s*const board = readBoard\(location\.search\);\s*const when = whenOf\(whenAsked\(\), now\(\)\);\s*if \(board !== state\.board\) setBoard\(board\);\s*select\([^;]*, fit: !mapStays, kept: mapStays, [^;]*\);\s*if \(\(loaded \|\| board !== null\) && !mapStays\) showBoardPlaces\(\[found\.from, found\.to\]\);/);
   // opened from the page it is small, also where the board of the stop it is opened from is open
   assert.match(app, /if \(state\.board !== null && !\(type === 'station' \|\| \(type === 'journeys' && more\.addressed\)\)\) setBoard\(null, false\);/);
   // made a board, it brings both ends into view, where the ways between them are not there yet
@@ -4321,15 +4480,16 @@ function filledBoard({ room, selection = {}, waiting = false, answers = () => ({
   const answer = (since) => ({ connections: from(since), later: from(since)[4].departure + 60 });
   const rows = () => page.selection.data.connections.filter(({ departure }) => departure >= page.now).map((_, k) => ({ hidden: k >= page.room, offsetHeight: 10, classList: { contains: () => false }, getBoundingClientRect: () => ({ bottom: 10 * (k + 1) }) }));
   const context = {
-    givenLive: panel.givenLive, state: { board: 50 }, FILLED: 4, now: () => page.now, Date: { now: () => page.clock }, journeysContext: () => ({ waiting }), connectionKey: ({ departure }) => departure,
+    givenLive: panel.givenLive, state: { board: 50 }, FILLED: 4, now: () => page.now, Date: { now: () => page.clock }, connectionKey: ({ departure }) => departure,
     connectionsShown: ({ connections }, at) => connections.filter(({ departure }) => departure >= at), fromHere: ({ data }) => data,
     panelBody: { querySelectorAll: () => rows().filter(({ hidden }) => !hidden), querySelector: () => (rows().length ? { children: rows(), getBoundingClientRect: () => ({ bottom: 10 * page.room + 5 }) } : null) },
     renewConnections: (data, more, since) => ({ connections: [...data.connections.filter(({ departure }) => departure < since), ...more.connections, ...data.connections.filter(({ departure }) => departure >= more.later)], later: Math.max(data.later, more.later) }),
+    boardShown: ({ connections }, context) => ({ shown: context.connectionsShown({ connections }, page.now), about: {} }), journeysContext: () => ({ waiting, connectionsShown: context.connectionsShown }),
     selectionUrl: ({ since }) => since,
     askServer: async (since) => { page.asked.push((since - page.now) / 60); const said = answers(page.asked.length); if (!said) throw new Error('lost'); return { ...said, json: async () => answer(since) }; },
     showSelection: () => { page.drawn += 1; page.filling = page.fillBoard(); },
   };
-  const { fillBoard, taken } = vm.runInNewContext([...constants(['LATER_MS']), part('function taken(', '\n/**\n * Connections as they came'), part('/** Whether a board of connections has room for another row', '\n/** The head of such a board as it is now'), '({ fillBoard, taken })'].join('\n'), context);
+  const { fillBoard, taken } = vm.runInNewContext([...constants(['LATER_MS']), part('function taken(', '\n/**\n * Connections as they came'), part('/** The connections a board has room for', '\n/** The head of such a board as it is now'), '({ fillBoard, taken })'].join('\n'), context);
   Object.assign(page, { room, fillBoard, state: context.state, selection: context.state.selection = { type: 'journeys', boardFilled: 0, askedWith: '5 2 10', data: taken(answer(page.now)), ...selection } });
   // (until it asks for nothing more)
   page.fill = async () => { page.filling = page.fillBoard(); for (let last; last !== page.filling;) { last = page.filling; await last; } };
@@ -4374,9 +4534,9 @@ test('a train that makes up time stays on the board: what is asked for again beg
   const since = (connections, also = [], realtimeAt = 390) => {
     const context = {
       givenLive: panel.givenLive, LATER_MS: 300_000, now: () => 0, Date: { now: () => 400_000 }, connectionKey: ({ departure }) => departure, connectionsShown: ({ connections: rows }) => rows, fromHere: ({ data }) => ({ connections: [...data.connections, ...data.also].sort((a, b) => a.departure - b.departure) }),
-      boardRows: () => 9, roomForRow: () => false,
+      boardRows: () => 9, roomForRow: () => false, journeysContext: () => ({}), boardShown: ({ connections: rows }) => ({ shown: rows, about: {} }),
     };
-    return vm.runInNewContext(`${part('function boardNeeds(', '\n/**')}\nboardNeeds`, context)({ data: { now: 400, realtimeAt, connections, also, later: 9000 } });
+    return vm.runInNewContext(`${part('/** The connections a board has room for', '\n/**')}\n${part('function boardNeeds(', '\n/**')}\nboardNeeds`, context)({ data: { now: 400, realtimeAt, connections, also, later: 9000 } })?.since ?? null;
   };
   const fresh = (departure) => ({ departure, got: 390_000 });
   const old = (departure) => ({ departure, got: 0 });
@@ -4391,6 +4551,44 @@ test('a train that makes up time stays on the board: what is asked for again beg
   const early = (departure) => ({ ...fresh(departure), noRealtime: true });
   assert.equal(since([fresh(1000), fresh(1600), early(2200), early(2800)]), 1601);
   assert.equal(since([fresh(1000), early(1600)], [], null), null);
+});
+
+test('a board for when one has to be there, or the last of a night, fills up with the ones before, and asks for those again (#470)', () => {
+  const needs = (connections, { room = false, rows = 9, earlier = 700, end = connections.length } = {}) => {
+    const context = {
+      givenLive: panel.givenLive, LATER_MS: 300_000, now: () => 600, Date: { now: () => 400_000 }, connectionKey: ({ departure }) => departure, fromHere: ({ data }) => data,
+      boardRows: () => rows, roomForRow: () => room, journeysContext: () => ({}), boardShown: ({ connections: all }) => ({ shown: all.slice(0, end), about: { end } }),
+    };
+    const asked = vm.runInNewContext(`${part('/** The connections a board has room for', '\n/**')}\n${part('function boardNeeds(', '\n/**')}\nboardNeeds`, context)({ data: { now: 400, realtimeAt: 390, connections, also: [], later: 9000, earlier } });
+    return asked && { ...asked };
+  };
+  const fresh = (departure) => ({ departure, got: 390_000 });
+  const old = (departure) => ({ departure, got: 0 });
+  assert.deepEqual([needs([fresh(1000), fresh(1600)], { room: true }), needs([fresh(1000), fresh(1600)]), needs([fresh(1000)], { room: true, earlier: null }), needs([fresh(1000)], { room: true, earlier: 600 })], [{ before: 700 }, null, null, null]);
+  // (up to right before the one after it, the last of the old ones first; not one there is no room for, nor a later one)
+  assert.deepEqual(needs([old(1000), old(1600), fresh(2200), fresh(2800)]), { before: 2200 });
+  assert.equal(needs([old(1000), fresh(1600), fresh(2200)], { rows: 2 }), null);
+  assert.equal(needs([fresh(1000), old(1600)], { end: 1 }), null);
+  // (what comes takes the place of what was held there)
+  const app = withoutComments(read('app.js'));
+  assert.match(app, /if \(more\) selection\.data = asked\.before \? renewEarlier\(selection\.data, taken\(more\), asked\.before\) : renewConnections\(selection\.data, taken\(more\), asked\.since\);/);
+});
+
+test('a board that ends with the connection that matters gives up the first rows where there is no room for all, and keeps the name of their day (#470)', () => {
+  // (each row as high as it says; the names of the days stand over theirs)
+  const fit = (rows, room, toEnd = true) => {
+    const nodes = rows.map(([name, height]) => ({ name, height, hidden: false, classList: { contains: (which) => name.split(' ').includes(which) }, getBoundingClientRect() { let bottom = 0; for (const one of nodes) { if (!one.hidden) bottom += one.height; if (one === this) return { bottom, top: bottom - one.height }; } return null; } }));
+    const list = { children: nodes, classList: { contains: (which) => which === 'to-end' && toEnd }, querySelectorAll: () => [], getBoundingClientRect: () => ({ bottom: room }) };
+    vm.runInNewContext(`${part('/** Fits the rows of a board to its blocks', '\n/** How many lines')}\nfitRows()`, { panelBody: { querySelectorAll: () => [list], querySelector: () => null }, shareBoard() {}, fitWays() {}, Infinity, Math });
+    return nodes.filter(({ hidden }) => !hidden).map(({ name }) => name);
+  };
+  const night = [['conn a', 20], ['conn b', 20], ['conn c', 20], ['day end', 10]];
+  assert.deepEqual([fit(night, 70), fit(night, 69), fit(night, 30), fit(night, 25), fit(night, 5)], [['conn a', 'conn b', 'conn c', 'day end'], ['conn b', 'conn c', 'day end'], ['conn c', 'day end'], ['conn c'], ['conn c']]);
+  // (the name of a day stays while one of its rows does, and goes before the last of them)
+  const days = [['day today', 10], ['conn a', 20], ['conn b', 20], ['day tomorrow', 10], ['conn c', 20], ['day end', 10]];
+  assert.deepEqual([fit(days, 89), fit(days, 69), fit(days, 39)], [['day today', 'conn b', 'day tomorrow', 'conn c', 'day end'], ['day tomorrow', 'conn c', 'day end'], ['conn c', 'day end']]);
+  // (any other keeps the first ones)
+  assert.deepEqual(fit([['conn a', 20], ['day tomorrow', 10], ['conn b', 20]], 45, false), ['conn a']);
 });
 
 test('while the server has no time to search, old delays are said to be old, not that the page is offline (#438)', async () => {
@@ -4468,7 +4666,7 @@ test('a board of connections asks for no more while the connection is lost, whil
   const app = withoutComments(read('app.js'));
   assert.match(/function takeConnections\([\s\S]*?\n\}/.exec(app)[0], /selection\.boardFilled = 0;[\s\S]*mergeConnections\(kept, taken\(data\)\)/);
   assert.match(/function setBoard\([\s\S]*?\n\}/.exec(app)[0], /state\.selection\.boardFilled = 0;/);
-  assert.match(app, /appendConnections\(selection\.data, taken\(more\)\)/);
+  assert.match(app, /selection\.data = add\(selection\.data, taken\(more\)\);/);
   // (after each fitting: drawn anew, or in another size)
   assert.match(app, /function renderJourneysBoard\([\s\S]*?fitJourneysBoard\(\);\s*\}/);
   // (and the map, of another size then, goes to their ways again, but for one the rider has moved)
@@ -4478,7 +4676,7 @@ test('a board of connections asks for no more while the connection is lost, whil
 /** Runs what writes the address of a wall (#438). */
 function wallAddress({ board = null, asked = null, fixed = false, selection = null, at = '', display = false, viewAsked = false }, ...how) {
   const context = {
-    map: { getCenter: () => ({ lat: 49.45, lng: 11.06 }), getZoom: () => 12 }, MODES: ['bus', 'tram'], language: 'de', ASKED: asked && { fixed, settings: asked }, displayQuery: (shown) => shown, leaveHere: () => null,
+    map: { getCenter: () => ({ lat: 49.45, lng: 11.06 }), getZoom: () => 12 }, MODES: ['bus', 'tram'], language: 'de', ASKED: asked && { fixed, settings: asked }, displayQuery: (shown) => shown, whenHere: () => null,
     state: { theme: 'auto', colorBy: 'mode', flags: true, times: 'both', clock: true, enabled: new Set(['bus', 'tram']), extra: [], lines: [], change: 5, pace: 4, walk: 15, board, selection, display, viewAsked }, here: () => at, parseAddress,
   };
   const { displaySearch } = vm.runInNewContext(`${part('/**\n * The query of an address for what is shown, as a display', '\n/** Puts what is shown into the address')}\n({ displaySearch })`, context);
@@ -4740,7 +4938,7 @@ test('a wall whose address says where its map is keeps that, also as its address
     const page = { moved: 0, more: null };
     const context = {
       FIXED: fixed, state: { viewAsked, board: 70, selection: null }, location: { search: '' }, history: { state: null, replaceState() {} }, URL, document: { baseURI: 'https://example.org/' }, URLSearchParams, queryOf: () => '', readBoard: () => 70, readStops: () => [], readChoice: () => [], arrivalStep: () => ({}),
-      setBoard() {}, showBoardPlaces: () => { page.moved += 1; }, map: { easeTo: () => { page.moved += 1; }, getZoom: () => 12 }, SEARCH_ZOOM: 14, stopOffset: () => [0, 0], visited: new Map(), selectLine() {}, leaveAsked: () => null, select: (type, id, more) => { page.more = more; },
+      setBoard() {}, showBoardPlaces: () => { page.moved += 1; }, map: { easeTo: () => { page.moved += 1; }, getZoom: () => 12 }, SEARCH_ZOOM: 14, stopOffset: () => [0, 0], visited: new Map(), selectLine() {}, whenAsked: () => null, whenOf: () => null, now: () => 0, select: (type, id, more) => { page.more = more; },
     };
     const { openFound } = vm.runInNewContext(`${part('function openFound(', '\n/**')}\n({ openFound })`, context);
     openFound({ path: 'stop/a', from: {}, to: {}, ...found }, 'stop/a', loaded);
@@ -4789,13 +4987,13 @@ test('a stop that is not in the timetable: a wall says so on its board and asks 
 });
 
 test('the ways of a list go clear of the map\'s buttons and its credits only where the cards leave room for that (#438)', () => {
-  const put = ({ fits, board = null, below = null, zooms = [] }) => {
+  const put = ({ fits, board = null, below = null, strip = null, zooms = [] }) => {
     const box = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
     let how;
     const view = { clientWidth: 844, clientHeight: 390, getBoundingClientRect: () => box(0, 0, 844, 390), querySelector: () => ({ getBoundingClientRect: () => box(0, 350, 844, 40) }) };
     const context = { map: { getContainer: () => view, resize: () => assert.fail() }, viewSize: { x: 844, y: 390 }, state: { board }, mapButtonBoxes: () => [box(452, 200, 32, 150)], fitPoints: (points, more) => { how = more; },
       LINE_ZOOM: 15, zoomFor: (points, { padding, maxZoom }) => { zooms.push([padding, maxZoom]); return padding.top === 40 ? 11 : 12; },
-      freeMap: () => ({ fits, below, padding: { top: 40, bottom: 40, left: 40, right: 40 } }) };
+      freeMap: () => ({ fits, below, strip, padding: { top: 40, bottom: 40, left: 40, right: 40 } }) };
     vm.runInNewContext(`${part('function fitClear(', '\n/**')}\nfitClear([], { duration: 0 });`, context);
     return JSON.parse(JSON.stringify(how));
   };
@@ -4803,6 +5001,8 @@ test('the ways of a list go clear of the map\'s buttons and its credits only whe
   // (a phone held sideways, with a card on either side: else they would go under the one across from the buttons)
   assert.deepEqual(put({ fits: false }), { padding: { top: 40, bottom: 40, left: 40, right: 40 }, duration: 0 });
   assert.equal(put({ fits: false, board: 50 }).padding.right, 412);
+  // (above a sheet that is high for a list that is about its end they are whole in the strip it leaves, #470)
+  assert.deepEqual(put({ fits: false, strip: { top: 89, bottom: 220, left: 24, right: 24 } }).padding, { top: 89, bottom: 220, left: 24, right: 412 });
   // (beside the header card or below it, whichever shows them larger: a trip from west to east was tiny in the strip beside it)
   const below = { top: 240, bottom: 40, left: 40, right: 40 };
   const zooms = [];
@@ -4818,18 +5018,22 @@ test('what lies past the header card or below it is in sight on the free map (#4
   const both = { padding: beside, below };
   assert.deepEqual([seen([[500, 100], [100, 500]], both), seen([[100, 100]], both), seen([[500, 100], [890, 500]], both)], [true, false, false]);
   assert.deepEqual([seen([[500, 100]], { padding: beside, below: null }), seen([[100, 500]], { padding: beside, below: null })], [true, false]);
+  assert.deepEqual([[100, 200], [100, 500]].map((point) => seen([point], { padding: { top: 24, bottom: 24, left: 24, right: 24 }, below: null, strip: { top: 89, bottom: 560, left: 24, right: 24 } })), [true, false]);
   // (in a list as well as on a line: the padding itself is the one beside the card, where there is room)
   const app = withoutComments(read('app.js'));
   const free = part('function freeMap(', '\n/**');
-  const room = ({ width, cardRight, cardBottom, narrow = false }) => {
+  const room = ({ width, cardRight, cardBottom, narrow = false, sheet = null }) => {
     const $ = () => ({ getBoundingClientRect: () => ({ left: 12, right: cardRight, bottom: cardBottom }) });
-    const context = { $, narrowScreen: { matches: narrow }, panel: { hidden: true, getBoundingClientRect: () => ({}), classList: { contains: () => false }, style: {} }, state: { board: 50 }, viewSize: { x: width, y: 800 }, SHEET_MIDDLE: 0.5, rightToLeft: () => false, map: { getContainer: () => ({ getBoundingClientRect: () => ({ left: 0 }) }) }, parseFloat, Math };
+    const context = { $, narrowScreen: { matches: narrow }, panel: { hidden: sheet === null, getBoundingClientRect: () => ({}), classList: { contains: () => sheet !== null }, style: { height: `${sheet}px` } }, state: { board: sheet === null ? 50 : null }, STRIP_PX: 44, viewSize: { x: width, y: 800 }, SHEET_MIDDLE: 0.5, rightToLeft: () => false, map: { getContainer: () => ({ getBoundingClientRect: () => ({ left: 0 }) }) }, parseFloat, Math };
     return JSON.parse(JSON.stringify(vm.runInNewContext(`${free}\nfreeMap();`, context)));
   };
   assert.deepEqual(room({ width: 900, cardRight: 400, cardBottom: 200 }), { padding: { top: 40, bottom: 40, left: 440, right: 40 }, fits: true, margin: 40, below: { top: 240, bottom: 40, left: 40, right: 40 } });
   assert.deepEqual(room({ width: 500, cardRight: 400, cardBottom: 200 }).padding, { top: 240, bottom: 40, left: 40, right: 40 });
   assert.equal(room({ width: 900, cardRight: 400, cardBottom: 700 }).below, null);
   assert.equal(room({ width: 390, cardRight: 380, cardBottom: 200, narrow: true }).below, null);
+  // (what a high sheet leaves of the map is no free map, but a strip, as long as it is as high as a finger)
+  const [half, high, top] = [420, 600, 660].map((sheet) => room({ width: 390, cardRight: 380, cardBottom: 60, narrow: true, sheet }));
+  assert.deepEqual([half.fits, half.strip, high.fits, high.strip, top.strip], [true, undefined, false, { top: 84, bottom: 624, left: 24, right: 24 }, null]);
   assert.match(app, /const zoomFor = \(points, how\) => map\.cameraForBounds\(boundsOf\(points\), \{ bearing: map\.getBearing\(\), \.\.\.how \}\)\?\.zoom \?\? 0;/);
 });
 
