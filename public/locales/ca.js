@@ -208,6 +208,8 @@ export default {
   'panel.retry': 'Torna-ho a provar',
   'panel.share': 'Comparteix',
   'panel.copied': 'Adreça copiada',
+  'share.leaves': 'Sortida {when} {stop}',
+  'share.arrives': 'Arribada {when} {stop}',
   'panel.favourite': 'Afegeix als preferits',
   'panel.unfavourite': 'Treu dels preferits',
   'panel.favourited': 'Als preferits: surt a dalt de tot a la cerca',

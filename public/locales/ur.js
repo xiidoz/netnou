@@ -209,6 +209,8 @@ export default {
   'panel.retry': 'دوبارہ کوشش کریں',
   'panel.share': 'شیئر کریں',
   'panel.copied': 'لنک کاپی ہو گیا',
+  'share.leaves': 'روانگی {when} {stop}',
+  'share.arrives': 'آمد {when} {stop}',
   'panel.favourite': 'پسندیدہ میں شامل کریں',
   'panel.unfavourite': 'پسندیدہ سے ہٹائیں',
   'panel.favourited': 'پسندیدہ میں شامل: تلاش میں سب سے اوپر',

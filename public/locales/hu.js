@@ -209,6 +209,8 @@ export default {
   'panel.retry': 'Újrapróbálás',
   'panel.share': 'Megosztás',
   'panel.copied': 'Cím másolva',
+  'share.leaves': 'Indulás {when} {stop}',
+  'share.arrives': 'Érkezés {when} {stop}',
   'panel.favourite': 'Hozzáadás a kedvencekhez',
   'panel.unfavourite': 'Eltávolítás a kedvencek közül',
   'panel.favourited': 'Kedvenc: a keresésben legfelül',

@@ -208,6 +208,8 @@ export default {
   'panel.retry': 'Opnieuw proberen',
   'panel.share': 'Delen',
   'panel.copied': 'Link gekopieerd',
+  'share.leaves': 'Vertrek {when} {stop}',
+  'share.arrives': 'Aankomst {when} {stop}',
   'panel.favourite': 'Toevoegen aan favorieten',
   'panel.unfavourite': 'Verwijderen uit favorieten',
   'panel.favourited': 'Favoriet: staat bovenaan bij het zoeken',

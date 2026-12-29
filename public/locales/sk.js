@@ -209,6 +209,8 @@ export default {
   'panel.retry': 'Skúsiť znova',
   'panel.share': 'Zdieľať',
   'panel.copied': 'Adresa skopírovaná',
+  'share.leaves': 'Odchod {when} {stop}',
+  'share.arrives': 'Príchod {when} {stop}',
   'panel.favourite': 'Pridať medzi obľúbené',
   'panel.unfavourite': 'Odstrániť z obľúbených',
   'panel.favourited': 'V obľúbených: vo vyhľadávaní hore',

@@ -2309,6 +2309,13 @@ test('the heart keeps a stop, a line or a route, the bookmark in its place an op
   assert.match(css, /\.heart\.saves\.on \{ color: var\(--accent\); \}/);
 });
 
+test('a phone shares an open connection as a text with its link in it, all else as a title with the link (#477)', () => {
+  const app = withoutComments(read('app.js'));
+  const shared = app.slice(app.indexOf("shareButton.addEventListener('click'"));
+  // (many an app takes the link alone where it is given beside a text)
+  assert.match(shared, /const \{ type, data \} = state\.selection;\s*navigator\.share\(type === 'connection' && data \? \{ text: connectionMessage\(data, url, drawing\(\)\) \} : \{ title: document\.title, url \}\)\.catch\(\(\) => \{\}\);/);
+});
+
 test('planned connections are kept in the browser as every tab of the page changes them', () => {
   const app = withoutComments(read('app.js'));
   assert.match(app, /const SAVED_KEY = 'netnou\.connections';/);

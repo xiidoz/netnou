@@ -13,7 +13,7 @@
 
 import { journeysPath } from './address.js';
 import { metres as metresBetween } from './favourites.js';
-import { commaOf, isolatedEach, textDirection, timeRange, towards } from './i18n.js';
+import { commaOf, isolatedEach, textDirection, timeRange, towards, withPlainMarks } from './i18n.js';
 import { HEART_MIDDLE, heartMark, stopMark, townToShow, townsAlong } from './stops.js';
 import { mdiAlert, mdiBookmark, mdiChevronDown, mdiChevronRight, mdiChevronUp, mdiClockOutline, mdiClose, mdiFilterVariant, mdiHeart, mdiInformationOutline, mdiLocationEnter, mdiLocationExit, mdiMapMarker, mdiSwapVertical, mdiWalk } from './vendor/material-design-icons/icons.js';
 
@@ -1540,7 +1540,8 @@ export function connectionTitle({ from, to, connection }, { t, time, dayDate, la
 
 /** The lines of a connection for what leaves the page with its link (#477): "Bus 36, S1, RE 10". */
 export function connectionLines({ legs }, context) {
-  return isolatedEach(legs.filter((leg) => leg.kind === 'ride').map((leg) => lineSaid(leg.line, leg.mode, context, leg.twoKinds)), context.lang).join(commaOf(context.lang));
+  const lines = legs.filter((leg) => leg.kind === 'ride').map((leg) => lineSaid(leg.line, leg.mode, context, leg.twoKinds));
+  return firstUp(isolatedEach(lines, context.lang).join(commaOf(context.lang)), context.lang);
 }
 
 /** What a preview of the link of a connection says below its title (#477): its lines, how long it takes and how often one changes. */
@@ -1548,6 +1549,40 @@ export function connectionDescription({ connection }, context) {
   const { t, lang } = context;
   const lasting = lasts(connectionLeaves(connection), connectionArrives(connection), context).shown;
   return [connectionLines(connection, context), ...isolatedEach([lasting, t('journeys.changes', { count: connection.changes })], lang)].join(' · ');
+}
+
+/**
+ * What a phone shares of an open connection (#477), so that someone who gets
+ * it knows what it is about without opening the link: where and when the
+ * first ride leaves and the last one arrives, as planned with the delay known
+ * by now, the lines, what is wrong with it if anything is, and the link. As
+ * one text: many an app takes the link alone where it is given beside it.
+ *
+ *     Abfahrt Mi., 30. Dez., 11:05 Rothenburg ob der Tauber
+ *     Ankunft 12:25 +8 Nürnberg Plärrer
+ *     RB82, RE80, IC 61, U3
+ *     https://…/c/…
+ *
+ * A walk before or after is not in it, as the time beside a stop is when a
+ * vehicle leaves there or gets there.
+ * @param data as api/connection answers
+ */
+export function connectionMessage(data, url, context) {
+  const { t, time, day, dayDate, lang } = context;
+  const rides = data.connection.legs.filter((leg) => leg.kind === 'ride');
+  const [first, last] = [rides[0], rides.at(-1)];
+  const at = (planned, delay, withDay) => {
+    const late = Math.round((delay ?? 0) / 60) !== 0;
+    return [withDay ? dayDate(planned) : null, late ? timeRange(time(planned), delayText(delay), lang, '', ' ') : time(planned)].filter(Boolean).join(commaOf(lang));
+  };
+  // (the towns are with the stops of the rides, which come after the connection itself)
+  const stop = ({ name }, of) => withItsTown({ name, town: of?.town ?? null }, { t });
+  return [
+    t('share.leaves', { when: at(first.from.dep, first.from.depDelay, true), stop: stop(first.from, data.rides?.[0]?.stops[0]) }),
+    t('share.arrives', { when: at(last.until.arr, last.until.arrDelay, day(last.until.arr) !== day(first.from.dep)), stop: stop(last.until, data.rides?.at(-1)?.stops.at(-1)) }),
+    connectionLines(data.connection, context),
+    troubleSaid(firstTrouble(data), context),
+  ].filter(Boolean).map(withPlainMarks).concat(url).join('\n');
 }
 
 /** The name of a stop with its town, where the name does not say it: "Bahnhof, Erlangen". */

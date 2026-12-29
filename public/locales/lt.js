@@ -208,6 +208,8 @@ export default {
   'panel.retry': 'Bandyti dar kartą',
   'panel.share': 'Bendrinti',
   'panel.copied': 'Adresas nukopijuotas',
+  'share.leaves': 'Išvykimas {when} {stop}',
+  'share.arrives': 'Atvykimas {when} {stop}',
   'panel.favourite': 'Pridėti prie mėgstamų',
   'panel.unfavourite': 'Pašalinti iš mėgstamų',
   'panel.favourited': 'Pridėta prie mėgstamų: paieškoje bus viršuje',

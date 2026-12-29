@@ -208,6 +208,8 @@ export default {
   'panel.retry': 'మళ్లీ ప్రయత్నించు',
   'panel.share': 'షేర్ చేయి',
   'panel.copied': 'లింక్ కాపీ అయింది',
+  'share.leaves': 'బయలుదేరే సమయం {when} {stop}',
+  'share.arrives': 'చేరే సమయం {when} {stop}',
   'panel.favourite': 'ఇష్టమైనవాటికి జోడించు',
   'panel.unfavourite': 'ఇష్టమైనవాటి నుంచి తీసివేయి',
   'panel.favourited': 'ఇష్టమైనవాటిలో చేరింది: శోధనలో పైన కనిపిస్తుంది',

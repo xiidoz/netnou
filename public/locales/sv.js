@@ -209,6 +209,8 @@ export default {
   'panel.retry': 'Försök igen',
   'panel.share': 'Dela',
   'panel.copied': 'Länken kopierad',
+  'share.leaves': 'Avgång {when} {stop}',
+  'share.arrives': 'Ankomst {when} {stop}',
   'panel.favourite': 'Spara som favorit',
   'panel.unfavourite': 'Ta bort från favoriter',
   'panel.favourited': 'Sparad som favorit: står överst i sökningen',

@@ -208,6 +208,8 @@ export default {
   'panel.retry': 'Sake gwadawa',
   'panel.share': 'Raba',
   'panel.copied': 'An kwafi mahaɗi',
+  'share.leaves': 'Tashi {when} {stop}',
+  'share.arrives': 'Isowa {when} {stop}',
   'panel.favourite': 'Saka cikin waɗanda aka fi so',
   'panel.unfavourite': 'Cire daga waɗanda aka fi so',
   'panel.favourited': 'An saka cikin waɗanda aka fi so: a saman bincike',

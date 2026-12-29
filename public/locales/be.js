@@ -209,6 +209,8 @@ export default {
   'panel.retry': 'Паўтарыць',
   'panel.share': 'Падзяліцца',
   'panel.copied': 'Спасылка скапіравана',
+  'share.leaves': 'Адпраўленне {when} {stop}',
+  'share.arrives': 'Прыбыццё {when} {stop}',
   'panel.favourite': 'Дадаць у абранае',
   'panel.unfavourite': 'Выдаліць з абранага',
   'panel.favourited': 'Дададзена ў абранае: у пошуку будзе зверху',

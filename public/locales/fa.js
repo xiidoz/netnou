@@ -209,6 +209,8 @@ export default {
   'panel.retry': 'تلاش دوباره',
   'panel.share': 'اشتراک‌گذاری',
   'panel.copied': 'نشانی کپی شد',
+  'share.leaves': 'حرکت {when} {stop}',
+  'share.arrives': 'رسیدن {when} {stop}',
   'panel.favourite': 'افزودن به علاقه‌مندی‌ها',
   'panel.unfavourite': 'حذف از علاقه‌مندی‌ها',
   'panel.favourited': 'به علاقه‌مندی‌ها اضافه شد: بالای جستجو می‌آید',

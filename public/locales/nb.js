@@ -209,6 +209,8 @@ export default {
   'panel.retry': 'Prøv igjen',
   'panel.share': 'Del',
   'panel.copied': 'Lenken er kopiert',
+  'share.leaves': 'Avgang {when} {stop}',
+  'share.arrives': 'Ankomst {when} {stop}',
   'panel.favourite': 'Legg til som favoritt',
   'panel.unfavourite': 'Fjern fra favoritter',
   'panel.favourited': 'Lagt til som favoritt: står øverst i søket',

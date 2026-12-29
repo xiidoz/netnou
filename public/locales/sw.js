@@ -208,6 +208,8 @@ export default {
   'panel.retry': 'Jaribu tena',
   'panel.share': 'Shiriki',
   'panel.copied': 'Kiungo kimenakiliwa',
+  'share.leaves': 'Kuondoka {when} {stop}',
+  'share.arrives': 'Kuwasili {when} {stop}',
   'panel.favourite': 'Weka kwenye vipendwa',
   'panel.unfavourite': 'Ondoa kwenye vipendwa',
   'panel.favourited': 'Kipendwa: kiko juu katika utafutaji',

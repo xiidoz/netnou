@@ -209,6 +209,8 @@ export default {
   'panel.retry': 'Yritä uudelleen',
   'panel.share': 'Jaa',
   'panel.copied': 'Linkki kopioitu',
+  'share.leaves': 'Lähtö {when} {stop}',
+  'share.arrives': 'Saapuminen {when} {stop}',
   'panel.favourite': 'Lisää suosikiksi',
   'panel.unfavourite': 'Poista suosikeista',
   'panel.favourited': 'Lisätty suosikiksi: näkyy haussa ylimpänä',

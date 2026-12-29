@@ -209,6 +209,8 @@ export default {
   'panel.retry': 'Δοκιμάστε ξανά',
   'panel.share': 'Κοινοποίηση',
   'panel.copied': 'Ο σύνδεσμος αντιγράφηκε',
+  'share.leaves': 'Αναχώρηση {when} {stop}',
+  'share.arrives': 'Άφιξη {when} {stop}',
   'panel.favourite': 'Προσθήκη στα αγαπημένα',
   'panel.unfavourite': 'Αφαίρεση από τα αγαπημένα',
   'panel.favourited': 'Στα αγαπημένα: πρώτο στην αναζήτηση',

@@ -296,6 +296,9 @@ export default {
   'panel.retry': 'Try again',
   'panel.share': 'Share',
   'panel.copied': 'Address copied',
+  // the first lines of what a phone shares of a connection (#477): {when} its day, time and delay, "Wed 30 Dec, 11:05 +2", of a vehicle at the {stop}
+  'share.leaves': 'Departure {when} {stop}',
+  'share.arrives': 'Arrival {when} {stop}',
   'panel.favourite': 'Add to favourites',
   'panel.unfavourite': 'Remove from favourites',
   'panel.favourited': 'Favourited: at the top of the search',

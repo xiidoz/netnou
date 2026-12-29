@@ -208,6 +208,8 @@ export default {
   'panel.retry': 'إعادة المحاولة',
   'panel.share': 'مشاركة',
   'panel.copied': 'تم نسخ العنوان',
+  'share.leaves': 'الانطلاق {when} {stop}',
+  'share.arrives': 'الوصول {when} {stop}',
   'panel.favourite': 'إضافة إلى المفضلة',
   'panel.unfavourite': 'إزالة من المفضلة',
   'panel.favourited': 'في المفضلة: في أعلى البحث',

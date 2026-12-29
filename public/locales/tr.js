@@ -208,6 +208,8 @@ export default {
   'panel.retry': 'Tekrar dene',
   'panel.share': 'Paylaş',
   'panel.copied': 'Bağlantı kopyalandı',
+  'share.leaves': 'Kalkış {when} {stop}',
+  'share.arrives': 'Varış {when} {stop}',
   'panel.favourite': 'Favorilere ekle',
   'panel.unfavourite': 'Favorilerden çıkar',
   'panel.favourited': 'Favorilere eklendi: aramada en üstte',

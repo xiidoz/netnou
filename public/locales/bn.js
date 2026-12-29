@@ -209,6 +209,8 @@ export default {
   'panel.retry': 'আবার চেষ্টা করুন',
   'panel.share': 'শেয়ার করুন',
   'panel.copied': 'লিঙ্ক কপি হয়েছে',
+  'share.leaves': 'প্রস্থান {when} {stop}',
+  'share.arrives': 'আগমন {when} {stop}',
   'panel.favourite': 'প্রিয়তে যোগ করুন',
   'panel.unfavourite': 'প্রিয় থেকে সরান',
   'panel.favourited': 'প্রিয়তে যোগ হয়েছে: খোঁজে সবার ওপরে',

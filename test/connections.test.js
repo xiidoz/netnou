@@ -7,7 +7,7 @@ import { LANGUAGES, t as translate } from '../public/i18n.js';
 import ar from '../public/locales/ar.js';
 import de from '../public/locales/de.js';
 import en from '../public/locales/en.js';
-import { appendConnections, caughtOnlyLate, connectionHead, connectionInShort, connectionOver, connectionsShown, connectionTimeline, connectionTitle, connectionWay, estimated, fromHome, fromPlace, homeStart, journeyLists, journeysBoard, journeysBoardHead, journeysHead, keepMissed, mergeConnections, outOfReach, prependConnections, renewEarlier, renewConnections, ridesAsked, startFrom, toHtml, tripsAsked, walksAsked, whereBand, wholeWay } from '../public/panel.js';
+import { appendConnections, caughtOnlyLate, connectionHead, connectionInShort, connectionMessage, connectionOver, connectionsShown, connectionTimeline, connectionTitle, connectionWay, estimated, fromHome, fromPlace, homeStart, journeyLists, journeysBoard, journeysBoardHead, journeysHead, keepMissed, mergeConnections, outOfReach, prependConnections, renewEarlier, renewConnections, ridesAsked, startFrom, toHtml, tripsAsked, walksAsked, whereBand, wholeWay } from '../public/panel.js';
 
 const T = (hhmm, day = 16) => Date.parse(`2026-11-${day}T${hhmm}:00Z`) / 1000;
 /** A ride: line, kind, from – to as planned, with the delays in minutes (null: none reported) where it is late. */
@@ -1050,6 +1050,38 @@ test('the title of an open connection: its day, when it leaves and arrives, from
   // (with the town where the name does not say it, as the page the server sends has it)
   const data = opened(OPEN);
   assert.equal(connectionTitle({ ...data, to: { ...data.to, name: 'Bahnhof' } }, drawing(words(de, 'de'))), 'Mon 16 Nov, 13:47 – 14:15 von Nürnberg Plärrer nach Bahnhof, Erlangen');
+});
+
+const LINK = 'https://example.org/c/1mhddt9byd';
+const ends = [{ stops: [stopAt('Plärrer'), stopAt('Steinbühl Bahnhof')] }, { stops: [stopAt('Steinbühl'), stopAt('Erlangen', { town: 'Erlangen' })] }];
+
+test('the message that goes with the link of a connection (#477): when and where the first ride leaves and the last arrives, the lines, the link', () => {
+  const lines = (data, lang = [de, 'de'], more = {}) => connectionMessage(data, LINK, drawing({ ...words(...lang), ...more })).split('\n');
+  // (planned, with the delay beside it where one is known; each stop with its town, where its name does not say it)
+  assert.deepEqual(lines(opened(OPEN, ends)), ['Abfahrt Mon 16 Nov, 13:47 Plärrer, Nürnberg', 'Ankunft 14:07 +8 Erlangen', 'Bus 10, S1', LINK]);
+  assert.deepEqual(lines(opened(OPEN, ends), [en, 'en']), ['Departure Mon 16 Nov, 13:47 Plärrer, Nürnberg', 'Arrival 14:07 +8 Erlangen', 'Bus 10, S1', LINK]);
+  // (one that begins and ends on foot: where one gets on and off, as that is what departs and arrives)
+  const onFoot = connection(walk(10), legOf('S1', 'suburban', 'Steinbühl', '14:02', 'Erlangen', '14:26', { late: null }), walk(5));
+  assert.deepEqual(lines(opened(onFoot, [ends[1]])), ['Abfahrt Mon 16 Nov, 14:02 Steinbühl, Nürnberg', 'Ankunft 14:26 Erlangen', 'S1', LINK]);
+  // (there the next day: that day as well)
+  const overnight = connection(legOf('S1', 'suburban', 'Steinbühl', '23:50', 'Erlangen', '00:14', { arrDay: 17, late: 0 }));
+  assert.deepEqual(lines(opened(overnight, [ends[1]])).slice(0, 2), ['Abfahrt Mon 16 Nov, 23:50 Steinbühl, Nürnberg', 'Ankunft Mon 17 Nov, 00:14 Erlangen']);
+  // (from the list, before its rides have come: the names alone)
+  assert.deepEqual(lines({ ...opened(OPEN), rides: undefined })[0], 'Abfahrt Mon 16 Nov, 13:47 Plärrer');
+});
+
+test('the message of a connection where something is wrong says so (#477)', () => {
+  const data = opened(OPEN, [{ ...ends[0], cancelled: true }, ends[1]]);
+  assert.deepEqual(connectionMessage(data, LINK, drawing(words(de, 'de'))).split('\n').slice(2), ['Bus 10, S1', 'Fahrt fällt aus', LINK]);
+});
+
+test('the message of a connection right to left: each line by itself, with marks every program knows (#477)', () => {
+  const all = connectionMessage(opened(OPEN, ends), LINK, drawing(words(ar, 'ar'))).split('\n');
+  assert.equal(all.length, 4);
+  assert.ok(!all.some((line) => /[\u2066-\u2069]/.test(line)), JSON.stringify(all));
+  // (the time and its delay stay as digits are written, the delay after it)
+  assert.ok(all[1].includes('\u200e14:07 +8\u200e'), JSON.stringify(all[1]));
+  assert.equal(all[3], LINK);
 });
 
 test('a connection in short: its lines, as a rider says them, and when it leaves and arrives (#438)', () => {

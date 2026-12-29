@@ -208,6 +208,8 @@ export default {
   'panel.retry': 'Încearcă din nou',
   'panel.share': 'Distribuie',
   'panel.copied': 'Link copiat',
+  'share.leaves': 'Plecare {when} {stop}',
+  'share.arrives': 'Sosire {when} {stop}',
   'panel.favourite': 'Adaugă la favorite',
   'panel.unfavourite': 'Elimină din favorite',
   'panel.favourited': 'Adăugat la favorite: apare sus în căutare',

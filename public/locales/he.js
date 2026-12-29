@@ -208,6 +208,8 @@ export default {
   'panel.retry': 'לנסות שוב',
   'panel.share': 'שיתוף',
   'panel.copied': 'הכתובת הועתקה',
+  'share.leaves': 'יציאה {when} {stop}',
+  'share.arrives': 'הגעה {when} {stop}',
   'panel.favourite': 'הוספה למועדפים',
   'panel.unfavourite': 'הסרה מהמועדפים',
   'panel.favourited': 'במועדפים: בראש החיפוש',

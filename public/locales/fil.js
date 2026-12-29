@@ -209,6 +209,8 @@ export default {
   'panel.retry': 'Subukan ulit',
   'panel.share': 'Ibahagi',
   'panel.copied': 'Nakopya ang link',
+  'share.leaves': 'Pag-alis {when} {stop}',
+  'share.arrives': 'Pagdating {when} {stop}',
   'panel.favourite': 'Idagdag sa mga paborito',
   'panel.unfavourite': 'Alisin sa mga paborito',
   'panel.favourited': 'Paborito na: nasa itaas ng paghahanap',

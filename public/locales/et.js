@@ -209,6 +209,8 @@ export default {
   'panel.retry': 'Proovi uuesti',
   'panel.share': 'Jaga',
   'panel.copied': 'Link kopeeritud',
+  'share.leaves': 'Väljumine {when} {stop}',
+  'share.arrives': 'Saabumine {when} {stop}',
   'panel.favourite': 'Lisa lemmikutesse',
   'panel.unfavourite': 'Eemalda lemmikutest',
   'panel.favourited': 'Lisatud lemmikutesse: otsingus kõige ees',
