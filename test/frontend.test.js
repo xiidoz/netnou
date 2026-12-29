@@ -2917,7 +2917,7 @@ test('a start without a connection opens what the page holds for its address, sa
   const sw = read('sw.js');
   // the service worker marks the page it keeps as it serves it, at the address of details and at the map
   assert.match(sw, /const KEPT_MARK = '<meta name="netnou-kept" content="">';/);
-  assert.match(sw, /if \(request\.mode === 'navigate' && \(path === '\.\/' \|\| \/\^\(stop\|line\|trip\)\\\/\/\.test\(path\)\)\) \{\s*event\.respondWith\(start\(event, path, url\)\);/);
+  assert.match(sw, /if \(request\.mode === 'navigate' && \(path === '\.\/' \|\| \/\^\(stop\|line\|trip\|c\)\\\/\/\.test\(path\)\)\) \{\s*event\.respondWith\(start\(event, path, url\)\);/);
   assert.match(sw, /return keptPage\(kept, path === '\.\/' \? '' : `<base href="\$\{'\.\.\/'\.repeat\(path\.split\('\/'\)\.length - 1\)\}">\\n {2}`\);/);
   // (with the headers it was kept with, its security policy among them)
   assert.match(sw, /const headers = new Headers\(kept\.headers\);\s*headers\.delete\('Content-Length'\);\s*headers\.delete\('Content-Encoding'\);/);

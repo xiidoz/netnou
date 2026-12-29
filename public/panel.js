@@ -11,7 +11,7 @@
 // Without the page around it, so that it runs on the server and in the tests
 // as it is (test/panel.test.js).
 
-import { journeysPath, parseAddress, stopPath } from './address.js';
+import { journeysPath } from './address.js';
 import { metres as metresBetween } from './favourites.js';
 import { commaOf, isolatedEach, textDirection, timeRange, towards } from './i18n.js';
 import { HEART_MIDDLE, heartMark, stopMark, townToShow, townsAlong } from './stops.js';
@@ -1376,9 +1376,8 @@ export function journeysBoardHead(data, context, ...more) {
 export function homeStart(data, now) {
   const begins = new Map([[data.from.path, []]]);
   for (const connection of connectionsShown(data, now)) {
-    const on = connection.path && !outOfReach(connection, now) ? parseAddress(connection.path)?.rides?.[0].on : null;
-    if (!on) continue;
-    const path = stopPath(on.name, on.number);
+    const path = outOfReach(connection, now) ? null : connection.start;
+    if (!path) continue;
     begins.set(path, [...(begins.get(path) ?? []), connection.legs[0].own ? connection.legs[0].minutes : 0]);
   }
   const [path, walks] = [...begins].reduce((most, one) => (one[1].length > most[1].length ? one : most));

@@ -1283,7 +1283,7 @@ test('a board has the walk alone first where the destination is that close, and 
 });
 
 test('a wall starts the connections from where the rider is at the stop most of them begin at, with the minutes they walk to it (#438)', () => {
-  const by = (stop, minutes, dep = '14:10') => ({ ...connection(ride('S1', 'suburban', dep, '14:30')), path: `stop/a/to/b/2026-11-16/${dep.replace(':', '')}-s1/${stop}/b`, legs: [...(minutes ? [{ kind: 'walk', own: true, minutes }] : []), ride('S1', 'suburban', dep, '14:30')] });
+  const by = (stop, minutes, dep = '14:10') => ({ ...connection(ride('S1', 'suburban', dep, '14:30')), start: `stop/${stop}`, legs: [...(minutes ? [{ kind: 'walk', own: true, minutes }] : []), ride('S1', 'suburban', dep, '14:30')] });
   const start = (...connections) => homeStart({ ...answer(connections), home: 5 }, T('13:37'));
   // (the nearest stop is only where the search began: to the U-Bahn it is 8 minutes, and not the 5 to that stop and 7 from there)
   assert.deepEqual(start(by('c/2', 8), by('c/2', 7), by('a', 5)), { path: 'stop/c/2/to/b', home: 8 });
@@ -1293,7 +1293,7 @@ test('a wall starts the connections from where the rider is at the stop most of 
   // (right beside the stop; and those that cannot be reached any more do not count, nor is there another stop where there are none)
   assert.deepEqual(start(by('c', 0)), { path: 'stop/c/to/b', home: 0 });
   assert.deepEqual(start(by('c', 20, '13:45'), by('c', 20, '13:46'), by('a', 5)), { path: 'stop/a/to/b', home: 5 });
-  assert.deepEqual([start(), start({ ...by('c', 8), path: undefined })], Array(2).fill({ path: 'stop/a/to/b', home: 5 }));
+  assert.deepEqual([start(), start({ ...by('c', 8), start: undefined })], Array(2).fill({ path: 'stop/a/to/b', home: 5 }));
 });
 
 test('a board without rows says why, alone in their place, and nothing on it is a button', () => {

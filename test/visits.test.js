@@ -307,4 +307,7 @@ test('the connections from a stop to another are reported as the stop they start
   // (a stop named "To", the first and the second of the name)
   for (const path of ['stop/alpha', 'stop/to', 'stop/to/2', 'line/to/bus/to', '']) assert.equal(reportedAs(path), path);
   assert.equal(reportedAs('stop/to/to/to/2'), 'stop/to');
+  // (by the code of one of them one could read where it goes, #477)
+  assert.equal(reportedAs('c/1mhddt9byd565w2vg00gk0'), 'c');
+  assert.equal(reportedAs('C/1MHD'), 'c');
 });

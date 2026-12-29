@@ -142,9 +142,11 @@ export function isOpened(req) {
  * The path a visit of the page at a path is reported as: its own; that of the
  * connections from a stop to another (stop/…/to/…, #430) as the stop they
  * start from, also where the timetable does not have the other, or there is
- * none yet to look in: where a rider goes is theirs.
+ * none yet to look in: where a rider goes is theirs. One of them by its code
+ * (c/…, #477) is reported without that, as one could read from it where it
+ * goes; where it is found, the server says the stop it starts from instead.
  */
-export const reportedAs = (path) => /^(stop\/.+?)\/to\//i.exec(path)?.[1] ?? path;
+export const reportedAs = (path) => /^(stop\/.+?)\/to\//i.exec(path)?.[1] ?? (/^c\//i.test(path) ? 'c' : path);
 
 /** An IP address without its end: an IPv4 address with its last number 0, of an IPv6 address the first 48 bits. */
 export function shortIp(ip) {

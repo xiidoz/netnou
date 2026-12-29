@@ -119,7 +119,7 @@ function network() {
     const path = url.pathname.slice(1) || './';
     net.asked.push(path);
     const [version, besides] = [net.version, net.besides];
-    const answer = () => (path === './' || /^(stop|line|trip)\//.test(path)
+    const answer = () => (path === './' || /^(stop|line|trip|c)\//.test(path)
       ? new Response(pageOf(version) + besides, { headers: PAGE_HEADERS })
       : net.missing.has(path)
         ? new Response('Not found', { status: 404 })
