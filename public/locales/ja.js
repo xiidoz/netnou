@@ -378,7 +378,6 @@ export default {
   'leave.show': '経路を表示',
   'leave.until': '時刻表は現在、{day}までです。',
   'leave.dayOver': 'この日は過ぎました。',
-  'leave.planned': '時刻表による',
   'leave.none': 'この時刻の{stop}への経路は見つかりませんでした。',
   'leave.earlier': '前の経路',
   'leave.laterArrive': '以降の経路は{time}より後に到着します',

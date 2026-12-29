@@ -378,7 +378,6 @@ export default {
   'leave.show': 'Hiện các hành trình',
   'leave.until': 'Lịch trình hiện chỉ có đến {day}.',
   'leave.dayOver': 'Ngày này đã qua.',
-  'leave.planned': 'theo lịch trình',
   'leave.none': 'Không tìm thấy hành trình nào đến {stop} vào giờ này.',
   'leave.earlier': 'Các hành trình sớm hơn',
   'leave.laterArrive': 'Các hành trình muộn hơn đến sau {time}',

@@ -377,7 +377,6 @@ export default {
   'leave.show': 'Nuna hanyoyi',
   'leave.until': 'Jadawalin a yanzu ya kai har zuwa {day}.',
   'leave.dayOver': 'Wannan rana ta wuce.',
-  'leave.planned': 'bisa jadawali',
   'leave.none': 'Ba a sami hanyar tafiya zuwa {stop} a wannan lokacin ba.',
   'leave.earlier': 'Hanyoyin da suka gabata',
   'leave.laterArrive': 'Na gaba suna isa bayan ƙarfe {time}',

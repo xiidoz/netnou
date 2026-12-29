@@ -378,7 +378,6 @@ export default {
   'leave.show': 'Ipakita ang mga biyahe',
   'leave.until': 'Hanggang {day} ang iskedyul sa ngayon.',
   'leave.dayOver': 'Lumipas na ang araw na ito.',
-  'leave.planned': 'ayon sa iskedyul',
   'leave.none': 'Walang nahanap na biyahe papuntang {stop} para sa oras na ito.',
   'leave.earlier': 'Mga naunang biyahe',
   'leave.laterArrive': 'Dumarating ang mga susunod pagkalipas ng {time}',

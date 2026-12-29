@@ -1233,10 +1233,10 @@ otherwise a server would load a file written by older code:
   last connection that has left, gives the connections from now, says so and
   goes from the address (`passWhen`). The minutes until a connection leaves show within
   the hour only, delays only where they are known; where none of a list has
-  one, it says "by the timetable" once, below the time it is for
-  (`byTimetable`). An open connection that leaves in more than an hour does so
-  too, and is without the other vehicles of its lines, as where these are now
-  says nothing of then (`hoursAhead`); a list for another time that has no connections has no
+  one, there is no question mark at each (`byTimetable`), nor at the stops of
+  an open connection that leaves in more than an hour. That one is without the
+  other vehicles of its lines as well, as where these are now says nothing of
+  then (`hoursAhead`); a list for another time that has no connections has no
   vehicles on the map at all, for the same reason. The board of a list keeps
   the time, a wall is always from now on.
 - **The end of a list.** A list of arrivals or of last connections is about

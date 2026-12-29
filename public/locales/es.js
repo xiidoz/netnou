@@ -377,7 +377,6 @@ export default {
   'leave.show': 'Mostrar trayectos',
   'leave.until': 'Por ahora, el horario llega hasta el {day}.',
   'leave.dayOver': 'Este día ya ha pasado.',
-  'leave.planned': 'según el horario',
   'leave.none': 'No se han encontrado trayectos a {stop} para esta hora.',
   'leave.earlier': 'Trayectos anteriores',
   'leave.laterArrive': 'Los posteriores llegan después de las {time}',

@@ -378,7 +378,6 @@ export default {
   'leave.show': 'Прикажи везе',
   'leave.until': 'Ред вожње тренутно сеже до {day}.',
   'leave.dayOver': 'Овај дан је прошао.',
-  'leave.planned': 'по реду вожње',
   'leave.none': 'За ово време нису пронађене везе до {stop}.',
   'leave.earlier': 'Раније везе',
   'leave.laterArrive': 'Касније стижу после {time}',

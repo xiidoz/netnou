@@ -378,7 +378,6 @@ export default {
   'leave.show': 'Pokaż połączenia',
   'leave.until': 'Rozkład sięga obecnie do {day}.',
   'leave.dayOver': 'Ten dzień już minął.',
-  'leave.planned': 'według rozkładu',
   'leave.none': 'Nie znaleziono połączeń do {stop} o tej porze.',
   'leave.earlier': 'Wcześniejsze połączenia',
   'leave.laterArrive': 'Późniejsze docierają po {time}',

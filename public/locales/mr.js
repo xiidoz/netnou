@@ -378,7 +378,6 @@ export default {
   'leave.show': 'मार्ग दाखवा',
   'leave.until': 'वेळापत्रक सध्या {day} पर्यंत आहे.',
   'leave.dayOver': 'हा दिवस निघून गेला आहे.',
-  'leave.planned': 'वेळापत्रकानुसार',
   'leave.none': 'या वेळेसाठी {stop} पर्यंत मार्ग सापडला नाही.',
   'leave.earlier': 'आधीचे मार्ग',
   'leave.laterArrive': 'नंतरचे {time} नंतर पोहोचतात',

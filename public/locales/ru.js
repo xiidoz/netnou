@@ -378,7 +378,6 @@ export default {
   'leave.show': 'Показать маршруты',
   'leave.until': 'Расписание сейчас доступно до {day}.',
   'leave.dayOver': 'Этот день уже прошёл.',
-  'leave.planned': 'по расписанию',
   'leave.none': 'На это время маршрутов до {stop} не найдено.',
   'leave.earlier': 'Более ранние маршруты',
   'leave.laterArrive': 'Более поздние прибывают после {time}',

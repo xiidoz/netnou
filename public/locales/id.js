@@ -378,7 +378,6 @@ export default {
   'leave.show': 'Tampilkan rute',
   'leave.until': 'Jadwal saat ini tersedia sampai {day}.',
   'leave.dayOver': 'Tanggal ini sudah lewat.',
-  'leave.planned': 'sesuai jadwal',
   'leave.none': 'Tidak ada rute ke {stop} yang ditemukan untuk waktu ini.',
   'leave.earlier': 'Rute sebelumnya',
   'leave.laterArrive': 'Rute berikutnya tiba setelah pukul {time}',

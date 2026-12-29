@@ -378,7 +378,6 @@ export default {
   'leave.show': '경로 보기',
   'leave.until': '시간표는 현재 {day}까지예요.',
   'leave.dayOver': '이미 지난 날이에요.',
-  'leave.planned': '시간표 기준',
   'leave.none': '이 시각에는 {stop}까지 가는 경로를 찾지 못했어요.',
   'leave.earlier': '이전 경로',
   'leave.laterArrive': '이후 경로는 {time} 이후에 도착해요',

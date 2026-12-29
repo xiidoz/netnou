@@ -377,7 +377,6 @@ export default {
   'leave.show': 'Onyesha safari',
   'leave.until': 'Ratiba kwa sasa inafika hadi {day}.',
   'leave.dayOver': 'Siku hii imepita.',
-  'leave.planned': 'kwa ratiba',
   'leave.none': 'Hakuna safari kwenda {stop} iliyopatikana kwa wakati huu.',
   'leave.earlier': 'Safari za awali',
   'leave.laterArrive': 'Za baadaye zinafika baada ya saa {time}',

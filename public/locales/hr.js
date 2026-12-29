@@ -378,7 +378,6 @@ export default {
   'leave.show': 'Prikaži veze',
   'leave.until': 'Vozni red trenutačno seže do {day}.',
   'leave.dayOver': 'Ovaj je dan prošao.',
-  'leave.planned': 'prema voznom redu',
   'leave.none': 'Za ovo vrijeme nisu pronađene veze do {stop}.',
   'leave.earlier': 'Ranije veze',
   'leave.laterArrive': 'Kasnije stižu nakon {time}',

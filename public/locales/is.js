@@ -378,7 +378,6 @@ export default {
   'leave.show': 'Sýna ferðir',
   'leave.until': 'Tímataflan nær sem stendur til {day}.',
   'leave.dayOver': 'Þessi dagur er liðinn.',
-  'leave.planned': 'samkvæmt tímatöflu',
   'leave.none': 'Engar ferðir til {stop} fundust á þessum tíma.',
   'leave.earlier': 'Fyrri ferðir',
   'leave.laterArrive': 'Seinni ferðir koma eftir kl. {time}',

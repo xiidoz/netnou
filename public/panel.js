@@ -961,10 +961,9 @@ export function connectionsShown({ connections, place, seen, since }, now) {
 const delaysKnown = (connections) => connections.some(({ legs }) => legs.some((leg) => leg.kind === 'ride' && [leg.from.depDelay, leg.until.arrDelay].some((delay) => delay !== null && delay !== undefined)));
 
 /**
- * Whether a list for a chosen time (#470) is all by the timetable: nothing is
- * known of the delays of those it shows, as they leave too far ahead. It says
- * so once then, and not with a question mark at each line: that is for one
- * without a delay among others that have theirs.
+ * Whether nothing is known of the delays of a list for a chosen time (#470),
+ * as those it shows leave too far ahead. There is no question mark at each
+ * line then: that is for one without a delay among others that have theirs.
  */
 const byTimetable = (data, now) => {
   const shown = data.when ? connectionsShown(data, now) : [];
@@ -1327,10 +1326,9 @@ export function fromHome(data, minutes, longest = Infinity) {
 /**
  * The head of the connections as a board: where to, and below it from where,
  * with the walk to that stop where the list starts at the rider (fromPlace)
- * or at home (fromHome), and what it is for where a time is chosen, that it
- * is by the timetable while nothing is known of its delays, and that none is in
- * time or none the last one, or that the time chosen has passed (#470). To be read, not to be changed: that is done where
- * the list is small.
+ * or at home (fromHome), and what it is for where a time is chosen, and that
+ * none is in time or none the last one, or that the time chosen has passed
+ * (#470). To be read, not to be changed: that is done where the list is small.
  * @param data { from, to, home }, and once the list is there its connections
  */
 export function journeysBoardHead(data, context, ...more) {
@@ -1340,10 +1338,11 @@ export function journeysBoardHead(data, context, ...more) {
   const why = over ? overSaid(over, context) : data.connections && data.when ? aboutTime(data, connectionsShown(data, context.now), context).note : null;
   const said = ({ name, town }) => (townToShow(name, town) ? t('address.stopWithTown', { stop: name, town: townToShow(name, town) }) : name);
   const start = t('board.from', { stop: said(from) });
+  const time = when ? whenSaid(when, context).said : null;
   const facts = [
     { shown: start, said: start },
     home > 0 ? { shown: h('span', { class: 'walk' }, t('walk.minutes', { count: home })), said: t('walk.said', { count: home }) } : null,
-    ...(when ? [whenSaid(when, context).said, data.connections && byTimetable(data, context.now) ? t('leave.planned') : null].map((text) => text && { shown: text, said: text }) : []),
+    time ? { shown: time, said: time } : null,
     why ? { shown: h('span', { class: 'passed' }, why), said: why } : null,
   ].filter(Boolean);
   // (the two in one line where there is room: on a wall, style.css)
@@ -1698,11 +1697,6 @@ export function connectionHead(data, context, ...more) {
       said.push(when.said);
     }
   }
-  // (days ahead nobody knows of a delay yet: said here once, and not with a question mark at each stop, #470)
-  if (!problem && connectionByTimetable(connection, now)) {
-    shown.push(' · ', t('leave.planned'));
-    said.push(t('leave.planned'));
-  }
   return panelHead(timeRange(time(leaves), time(arrives), lang, '', ' – '),
     h('p', { class: 'facts connection-facts' }, h('span', { 'aria-hidden': 'true' }, shown), h('span', { class: 'spoken' }, said.join(commaOf(lang)))), ...more,
     context.ran ? h('p', { class: 'ran' }, t('connection.ran')) : null,
@@ -1865,24 +1859,21 @@ export const whereKeys = (context, name) => waysSaid(context, name).map((said, k
  * above destination, each a button that asks for another one, and beside it
  * one that swaps them; the start is the rider's own place where the list is
  * from there (fromPlace). Below them in the box what it is for, which opens a
- * window to choose it in, below that that it is by the timetable where nothing
- * is known of the delays of the list, and where that is not now a button that
- * goes back to now (#470). Below the box what it is searched with, where a rider has set that
+ * window to choose it in, and where that is not now a button that goes back to
+ * now (#470). Below the box what it is searched with, where a rider has set that
  * (searchedWith); and where the
  * nearest stop to the rider is further than their longest walk, so much, with a sign that
  * draws the eye to it (#449). The heading is spoken only: the box says it to those who
  * see it; seen as well where no way back stands above the box (`alone`).
  * Last why it is a list from now: the connection that was shared has run
  * (`ran`), or the time that was chosen is over, or the last one of that night has left (`over`).
- * @param data { from: { name, town }, to: { name, town }, place, farther, beyond }, and once the list is there what it has
+ * @param data { from: { name, town }, to: { name, town }, place, farther, beyond }
  * @param context { change, walk, settingsOpen, alone, when, ran, over }
  */
 export function journeysHead(data, context, ...more) {
   const { from, to, place, farther, beyond } = data;
-  const { t, lang } = context;
+  const { t } = context;
   const when = whenSaid(context.when, context);
-  // (not of a list that is not shown: journeyLists)
-  const planned = context.when && data.connections && !(context.waiting && context.lost) && byTimetable(data, context.now) ? t('leave.planned') : null;
   const townOf = ({ name, town }) => townToShow(name, town);
   const said = (stop) => (townOf(stop) ? t('address.stopWithTown', { stop: stop.name, town: townOf(stop) }) : stop.name);
   const named = (stop) => (townOf(stop) ? h('span', { class: 'name in-town' }, h('span', { class: 'stop' }, stop.name), h('span', { class: 'town' }, townOf(stop))) : h('span', { class: 'name' }, stop.name));
@@ -1893,7 +1884,7 @@ export function journeysHead(data, context, ...more) {
         place ? end('start', t('journeys.startSaid', { stop: t('place.mine') }), h('span', { class: 'here' }), h('span', { class: 'name' }, t('place.mine'))) : end('start', t('journeys.startSaid', { stop: said(from) }), h('span', { class: 'ring' }), named(from)),
         end('goal', t('journeys.goalSaid', { stop: said(to) }), iconOf(mdiMapMarker), named(to))),
       h('div', { class: 'when-row' },
-        h('button', { type: 'button', class: 'when-open', 'aria-haspopup': 'dialog', 'aria-label': t('journeys.change', { what: [when.said, planned].filter(Boolean).join(commaOf(lang)) }), 'data-focus': 'when' }, iconOf(mdiClockOutline), h('span', { class: 'says' }, when.shown, planned ? h('small', {}, planned) : null), iconOf(mdiChevronDown, { class: 'icon down' })),
+        h('button', { type: 'button', class: 'when-open', 'aria-haspopup': 'dialog', 'aria-label': t('journeys.change', { what: when.said }), 'data-focus': 'when' }, iconOf(mdiClockOutline), h('span', { class: 'says' }, when.shown), iconOf(mdiChevronDown, { class: 'icon down' })),
         context.when ? h('button', { type: 'button', class: 'to-now', 'aria-label': t('leave.now'), 'data-focus': 'to-now' }, t('leave.toNow')) : null)),
       h('button', { type: 'button', class: 'swap', 'aria-label': t('journeys.swap'), title: t('journeys.swap'), 'data-focus': 'swap' }, iconOf(mdiSwapVertical))),
     searchedAsUsual(context) ? null : searchedWith(context),

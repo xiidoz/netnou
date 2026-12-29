@@ -377,7 +377,6 @@ export default {
   'leave.show': 'Rodyti maršrutus',
   'leave.until': 'Tvarkaraštis šiuo metu siekia iki {day}.',
   'leave.dayOver': 'Ši diena jau praėjo.',
-  'leave.planned': 'pagal tvarkaraštį',
   'leave.none': 'Šiam laikui maršrutų į stotelę {stop} nerasta.',
   'leave.earlier': 'Ankstesni maršrutai',
   'leave.laterArrive': 'Vėlesni atvyksta po {time}',

@@ -378,7 +378,6 @@ export default {
   'leave.show': 'Vis reiser',
   'leave.until': 'Ruteplanen går foreløpig til {day}.',
   'leave.dayOver': 'Denne dagen er forbi.',
-  'leave.planned': 'etter ruteplanen',
   'leave.none': 'Fant ingen reiser til {stop} på dette tidspunktet.',
   'leave.earlier': 'Tidligere reiser',
   'leave.laterArrive': 'Senere reiser kommer fram etter kl. {time}',

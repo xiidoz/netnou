@@ -378,7 +378,6 @@ export default {
   'leave.show': 'نمایش مسیرها',
   'leave.until': 'برنامه در حال حاضر تا {day} است.',
   'leave.dayOver': 'این روز گذشته است.',
-  'leave.planned': 'طبق برنامه',
   'leave.none': 'برای این ساعت مسیری به {stop} پیدا نشد.',
   'leave.earlier': 'مسیرهای قبلی',
   'leave.laterArrive': 'مسیرهای بعدی پس از ساعت {time} می‌رسند',

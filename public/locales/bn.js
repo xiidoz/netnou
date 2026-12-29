@@ -378,7 +378,6 @@ export default {
   'leave.show': 'যাত্রা দেখান',
   'leave.until': 'সময়সূচি এখন {day} পর্যন্ত আছে।',
   'leave.dayOver': 'এই দিনটি পেরিয়ে গেছে।',
-  'leave.planned': 'সময়সূচি অনুযায়ী',
   'leave.none': 'এই সময়ের জন্য {stop} পর্যন্ত কোনো যাত্রা পাওয়া যায়নি।',
   'leave.earlier': 'আগের যাত্রা',
   'leave.laterArrive': 'পরেরগুলো {time}-এর পরে পৌঁছায়',

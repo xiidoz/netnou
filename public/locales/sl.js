@@ -378,7 +378,6 @@ export default {
   'leave.show': 'Prikaži povezave',
   'leave.until': 'Vozni red trenutno sega do {day}.',
   'leave.dayOver': 'Ta dan je minil.',
-  'leave.planned': 'po voznem redu',
   'leave.none': 'Za ta čas ni najdenih povezav do {stop}.',
   'leave.earlier': 'Zgodnejše povezave',
   'leave.laterArrive': 'Poznejše prispejo po {time}',

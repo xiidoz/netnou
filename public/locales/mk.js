@@ -378,7 +378,6 @@ export default {
   'leave.show': 'Прикажи врски',
   'leave.until': 'Возниот ред засега е до {day}.',
   'leave.dayOver': 'Овој ден помина.',
-  'leave.planned': 'според возниот ред',
   'leave.none': 'Не се најдени врски до {stop} за ова време.',
   'leave.earlier': 'Порани врски',
   'leave.laterArrive': 'Подоцнежните пристигнуваат по {time}',

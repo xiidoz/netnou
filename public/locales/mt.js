@@ -377,7 +377,6 @@ export default {
   'leave.show': 'Uri l-konnessjonijiet',
   'leave.until': 'L-orarju bħalissa jasal sa {day}.',
   'leave.dayOver': 'Dan il-jum għadda.',
-  'leave.planned': 'skont l-orarju',
   'leave.none': 'Ma nstabet l-ebda konnessjoni lejn {stop} għal dan il-ħin.',
   'leave.earlier': 'Konnessjonijiet aktar kmieni',
   'leave.laterArrive': 'Dawk aktar tard jaslu wara l-{time}',

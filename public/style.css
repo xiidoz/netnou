@@ -1430,8 +1430,6 @@ summary.days-head .icon { align-self: center; width: 20px; height: 20px; color: 
 .ends .when-open { flex: 1; width: auto; min-width: 0; border-end-start-radius: 9px; }
 .ends .when-open:last-child { border-end-end-radius: 9px; }
 .when-open .says { min-width: 0; text-wrap: balance; }
-/* (that the list is by the timetable, where that is too far off for delays: in small below the time, as the town below a stop) */
-.when-open small { display: block; color: var(--text-muted); font-size: 12px; }
 /* (a date is not broken, but where it is longer than the line) */
 .when-open b { display: inline-block; max-width: 100%; font-weight: 600; font-variant-numeric: tabular-nums; }
 .ends .when-open .down { width: 18px; height: 18px; margin-inline-start: -6px; color: var(--text-muted); }

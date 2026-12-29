@@ -378,7 +378,6 @@ export default {
   'leave.show': 'Паказаць маршруты',
   'leave.until': 'Расклад зараз даступны да {day}.',
   'leave.dayOver': 'Гэты дзень ужо мінуў.',
-  'leave.planned': 'па раскладзе',
   'leave.none': 'На гэты час маршрутаў да {stop} не знойдзена.',
   'leave.earlier': 'Ранейшыя маршруты',
   'leave.laterArrive': 'Пазнейшыя прыбываюць пасля {time}',

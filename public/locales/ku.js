@@ -378,7 +378,6 @@ export default {
   'leave.show': 'Girêdanan nîşan bide',
   'leave.until': 'Demname niha heta {day} ye.',
   'leave.dayOver': 'Ev roj derbas bû.',
-  'leave.planned': 'li gorî demnameyê',
   'leave.none': 'Ji bo vê demê girêdan ber bi {stop} nehat dîtin.',
   'leave.earlier': 'Girêdanên berê',
   'leave.laterArrive': 'Yên paşê piştî {time} digihîjin',

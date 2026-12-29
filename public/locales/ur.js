@@ -378,7 +378,6 @@ export default {
   'leave.show': 'راستے دکھائیں',
   'leave.until': 'ٹائم ٹیبل فی الحال {day} تک ہے۔',
   'leave.dayOver': 'یہ دن گزر چکا ہے۔',
-  'leave.planned': 'ٹائم ٹیبل کے مطابق',
   'leave.none': 'اس وقت کے لیے {stop} تک کوئی راستہ نہیں ملا۔',
   'leave.earlier': 'پہلے کے راستے',
   'leave.laterArrive': 'بعد والے {time} کے بعد پہنچتے ہیں',

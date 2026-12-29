@@ -377,7 +377,6 @@ export default {
   'leave.show': 'మార్గాలు చూపించు',
   'leave.until': 'టైమ్‌టేబుల్ ప్రస్తుతం {day} వరకు ఉంది.',
   'leave.dayOver': 'ఈ తేదీ దాటిపోయింది.',
-  'leave.planned': 'టైమ్‌టేబుల్ ప్రకారం',
   'leave.none': 'ఈ సమయానికి {stop} వైపు మార్గాలు దొరకలేదు.',
   'leave.earlier': 'మునుపటి మార్గాలు',
   'leave.laterArrive': 'తర్వాతివి {time} తర్వాత చేరుకుంటాయి',

@@ -321,25 +321,22 @@ test('a list whose time is over says so above the connections from now', () => {
   assert.ok(!head(null).includes('class="ran"'));
 });
 
-test('a list for a chosen time is by the timetable while no delay of it is known: that below the time, and no question mark at each line', () => {
+test('a list for a chosen time has no question marks at its lines while no delay of it is known: it is too far ahead for one', () => {
   const head = (connections, more, drawn) => /<div class="when-row">.*?<\/div>/.exec(html(journeysHead(answer(connections, { when: LEAVE, ...more }), drawing({ when: LEAVE, ...drawn }))))[0];
   const list = (connections, more, drawn) => html(journeyLists(answer(connections, { when: LEAVE, ...more }), drawing(drawn)));
   const planned = list([EVENING]);
   assert.match(planned, /^<ul class="rows journeys">/);
-  assert.match(head([EVENING]), /aria-label="Leave at 18:00, by the timetable, change it".*<span class="says">Leave at <b>18:00<\/b><small>by the timetable<\/small><\/span>/);
+  // (nor is anything said of it: a time is always by the timetable)
+  assert.match(head([EVENING]), /aria-label="Leave at 18:00, change it".*<span class="says">Leave at <b>18:00<\/b><\/span>/);
   assert.ok(!planned.includes('class="flag') && !planned.includes('no delay reported'), planned);
   assert.ok(planned.includes('S1. Leaves 18:04, arrives 18:30, 26 minutes, direct.</span>'), planned);
   // (one that has a delay: the others then have none reported, as now)
   const late = connection(ride('RE 29', 'regional', '18:10', '18:25', { late: 5 }));
   const some = list([EVENING, late]);
   assert.ok(some.includes('<span class="flag" data-delay="none">?</span>') && some.includes('+5'), some);
-  assert.ok(!head([EVENING, late]).includes('by the timetable'));
-  // (on time is known as well; a list from now, and one without a connection, say nothing of the timetable)
-  assert.ok(!head([connection(ride('S1', 'suburban', '18:04', '18:30', { late: 0 }))]).includes('by the timetable'));
-  assert.ok(!head([DIRECT], { when: null }, { when: null }).includes('by the timetable'));
-  assert.ok(!head([], { later: null }).includes('by the timetable'));
-  // (nor of one that is not there yet, or that the lost connection leaves out)
-  assert.ok(!head(undefined).includes('by the timetable') && !head([EVENING], {}, { waiting: true, lost: true }).includes('by the timetable'));
+  assert.equal(head([EVENING, late]), head([EVENING]));
+  // (on time is known as well)
+  assert.ok(list([EVENING, connection(ride('RE 29', 'regional', '18:10', '18:25', { late: 0 }))]).includes('data-delay="none">?</span>'));
   assert.ok(list([], { later: null }).includes('<p class="panel-empty none">No connections to Erlangen found for this time.</p>'));
 });
 
@@ -359,14 +356,13 @@ test('at the right of a connection for a chosen time only stands in how many min
   assert.deepEqual([board(T('13:37')), board(T('17:54'))], ['', 'in 10 min']);
 });
 
-test('the head of a board for a chosen time says when it leaves, and that it is by the timetable', () => {
+test('the head of a board for a chosen time says when it leaves', () => {
   const head = (connections, when, drawn) => journeysBoardHead(answer(connections, { when }), drawing({ when, ...drawn }));
-  assert.equal(textOf(head([EVENING], LEAVE)), 'To Erlangenfrom Nürnberg Plärrer · Leave at 18:00 · by the timetable');
-  assert.equal(saidOf(head([MORNING], leaveAt('08:00', 17))), 'from Nürnberg Plärrer, Leave tomorrow at 08:00, by the timetable');
-  assert.equal(textOf(head([connection(ride('S1', 'suburban', '18:04', '18:30'))], LEAVE)), 'To Erlangenfrom Nürnberg Plärrer · Leave at 18:00');
+  assert.equal(textOf(head([EVENING], LEAVE)), 'To Erlangenfrom Nürnberg Plärrer · Leave at 18:00');
+  assert.equal(saidOf(head([MORNING], leaveAt('08:00', 17))), 'from Nürnberg Plärrer, Leave tomorrow at 08:00');
   // (before the list is there: what is known; and the walk to the stop before it)
   assert.equal(textOf(journeysBoardHead({ from: { name: 'A' }, to: { name: 'B' }, home: 0 }, drawing({ when: LEAVE }))), 'To Bfrom A · Leave at 18:00');
-  assert.equal(textOf(journeysBoardHead({ ...answer([EVENING], { when: LEAVE }), home: 9 }, drawing({ when: LEAVE }))), 'To Erlangenfrom Nürnberg Plärrer · 9 min walk · Leave at 18:00 · by the timetable');
+  assert.equal(textOf(journeysBoardHead({ ...answer([EVENING], { when: LEAVE }), home: 9 }, drawing({ when: LEAVE }))), 'To Erlangenfrom Nürnberg Plärrer · 9 min walk · Leave at 18:00');
   // (a time that has passed: that the connections are from now, as above the list; heard as well, see renderJourneys)
   const passed = head([EVENING], null, { over: leaveAt('13:00') });
   assert.equal(textOf(passed), 'To Erlangenfrom Nürnberg Plärrer · 13:00 has passed. Connections from now:');
@@ -393,7 +389,7 @@ test('the row says by when the list is to be there, or of which night it has the
   const out = html(journeysHead(answer([]), drawing({ when: NIGHT })));
   assert.ok(out.includes('aria-label="Last connection tonight, change it"') && out.includes('class="to-now"'), out);
   // (on a board as the time one leaves at)
-  assert.equal(textOf(journeysBoardHead(answer([EVENING], { when: by('18:30') }), drawing({ when: by('18:30') }))), 'To Erlangenfrom Nürnberg Plärrer · Arrive by 18:30 · by the timetable');
+  assert.equal(textOf(journeysBoardHead(answer([EVENING], { when: by('18:30') }), drawing({ when: by('18:30') }))), 'To Erlangenfrom Nürnberg Plärrer · Arrive by 18:30');
   // and once that is over: the time, or that the last one has left
   const over = (when) => /<p class="ran">(.*?)<\/p>/.exec(html(journeysHead(answer([]), drawing({ when: null, over: when }))))[1];
   assert.deepEqual([over(by('13:30')), over(NIGHT)], ['13:30 has passed. Connections from now:', 'The last one has left. Connections from now:']);
@@ -580,15 +576,14 @@ test('a board to be there by a time ends with the last one that is, and has the 
   assert.equal(head(NIGHT, [afterMidnight('00:05', '00:25')], { last: { allNight: true } }), 'To Erlangenfrom Nürnberg Plärrer · Last connection tonight · Connections run all night, so there is no last one.');
 });
 
-test('an open connection more than an hour ahead, of which no delay is known, is by the timetable: that in its head, and no question mark at its stops', () => {
+test('an open connection more than an hour ahead, of which no delay is known, has no question mark at its stops', () => {
   const [stop, other] = ['A', 'B'];
   const one = (late) => connection(legOf('S1', 'suburban', stop, '18:04', other, '18:30', { late }));
   const drawn = (late, now) => { const data = opened(one(late)); const context = drawing({ now }); return [html(connectionHead(data, context)), html(connectionTimeline(data, context))]; };
   const [head, line] = drawn(null, T('13:37'));
-  assert.ok(head.includes('<span aria-hidden="true">26 min · direct · by the timetable</span><span class="spoken">26 minutes, direct, by the timetable</span>'), head);
+  assert.ok(head.includes('<span aria-hidden="true">26 min · direct</span><span class="spoken">26 minutes, direct</span>'), head);
   assert.ok(!line.includes('>?<'), line);
-  // (within the hour one would be reported by now; and one that has one)
-  for (const [late, now] of [[null, T('17:04')], [2, T('13:37')]]) assert.ok(!drawn(late, now)[0].includes('by the timetable'), String(now));
+  // (within the hour one would be reported by now)
   assert.ok(drawn(null, T('17:04'))[1].includes('>?<'));
 });
 
@@ -1014,7 +1009,7 @@ test('the head of an open connection: when it leaves and arrives, how long, how 
   assert.match(head({ now: T('13:48') + 40 }), /<\/svg>you only make it because of the delay<\/span>/);
   // (of a day to come, that day first: the time alone would be today's)
   assert.match(head({ now: T('20:00', 15) }), /<span aria-hidden="true">tomorrow · 28 min · 1 change · <svg[\s\S]*<span class="spoken">Tomorrow, 28 minutes, 1 change, you only/);
-  assert.match(head({ now: T('20:00', 15) }, DIRECT), /<span aria-hidden="true">tomorrow · 15 min · direct · by the timetable<\/span><span class="spoken">Tomorrow, 15 minutes, direct, by the timetable<\/span>/);
+  assert.match(head({ now: T('20:00', 15) }, DIRECT), /<span aria-hidden="true">tomorrow · 15 min · direct<\/span><span class="spoken">Tomorrow, 15 minutes, direct<\/span>/);
   // (without anything to say after the changes: beyond the hour, and once it has left)
   assert.match(head({ now: T('12:00') }, ON_TIME), /<span aria-hidden="true">15 min · direct<\/span><span class="spoken">15 minutes, direct<\/span>/);
   assert.match(head({ now: T('13:48') + 40, change: 1 }, connection(DIRECT.legs[0])), /in <\/span>22 min/);

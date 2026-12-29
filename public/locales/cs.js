@@ -378,7 +378,6 @@ export default {
   'leave.show': 'Zobrazit spojení',
   'leave.until': 'Jízdní řád zatím sahá do {day}.',
   'leave.dayOver': 'Tento den už uplynul.',
-  'leave.planned': 'podle jízdního řádu',
   'leave.none': 'Pro tento čas nebylo nalezeno žádné spojení do {stop}.',
   'leave.earlier': 'Dřívější spojení',
   'leave.laterArrive': 'Pozdější přijedou po {time}',

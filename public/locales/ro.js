@@ -377,7 +377,6 @@ export default {
   'leave.show': 'Arată legăturile',
   'leave.until': 'Orarul ajunge deocamdată până {day}.',
   'leave.dayOver': 'Această zi a trecut.',
-  'leave.planned': 'conform orarului',
   'leave.none': 'Nu s-au găsit legături spre {stop} pentru această oră.',
   'leave.earlier': 'Legături anterioare',
   'leave.laterArrive': 'Cele ulterioare sosesc după {time}',

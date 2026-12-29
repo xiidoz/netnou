@@ -378,7 +378,6 @@ export default {
   'leave.show': 'Εμφάνιση δρομολογίων',
   'leave.until': 'Το ωράριο φτάνει προς το παρόν έως {day}.',
   'leave.dayOver': 'Αυτή η μέρα πέρασε.',
-  'leave.planned': 'κατά το ωράριο',
   'leave.none': 'Δεν βρέθηκαν δρομολόγια προς {stop} για αυτή την ώρα.',
   'leave.earlier': 'Προηγούμενα δρομολόγια',
   'leave.laterArrive': 'Τα επόμενα φτάνουν μετά τις {time}',

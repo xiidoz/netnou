@@ -377,7 +377,6 @@ export default {
   'leave.show': 'הצגת מסלולים',
   'leave.until': 'לוח הזמנים מגיע כרגע עד {day}.',
   'leave.dayOver': 'היום הזה כבר עבר.',
-  'leave.planned': 'לפי לוח הזמנים',
   'leave.none': 'לא נמצאו מסלולים אל {stop} לשעה זו.',
   'leave.earlier': 'מסלולים מוקדמים יותר',
   'leave.laterArrive': 'המאוחרים יותר מגיעים אחרי {time}',

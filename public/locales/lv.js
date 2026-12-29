@@ -377,7 +377,6 @@ export default {
   'leave.show': 'Rādīt savienojumus',
   'leave.until': 'Saraksts pašlaik sniedzas līdz {day}.',
   'leave.dayOver': 'Šī diena ir pagājusi.',
-  'leave.planned': 'pēc saraksta',
   'leave.none': 'Šim laikam savienojumi uz pieturu {stop} nav atrasti.',
   'leave.earlier': 'Agrāki savienojumi',
   'leave.laterArrive': 'Vēlākie pienāk pēc plkst. {time}',

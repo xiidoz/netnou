@@ -383,7 +383,6 @@ export default {
   'leave.show': 'Verbindungen zeigen',
   'leave.until': 'Der Fahrplan reicht zurzeit bis {day}.',
   'leave.dayOver': 'Dieser Tag ist vorbei.',
-  'leave.planned': 'nach Fahrplan',
   'leave.none': 'Für diese Zeit keine Verbindungen nach {stop} gefunden.',
   'leave.earlier': 'Frühere Verbindungen',
   'leave.laterArrive': 'Spätere kommen nach {time} an',

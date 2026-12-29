@@ -378,7 +378,6 @@ export default {
   'leave.show': 'Útvonalak mutatása',
   'leave.until': 'A menetrend jelenleg eddig tart: {day}.',
   'leave.dayOver': 'Ez a nap már elmúlt.',
-  'leave.planned': 'menetrend szerint',
   'leave.none': 'Erre az időpontra nem található útvonal ide: {stop}.',
   'leave.earlier': 'Korábbi útvonalak',
   'leave.laterArrive': 'A későbbiek {time} után érkeznek',
