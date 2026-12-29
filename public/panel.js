@@ -1481,6 +1481,26 @@ function troubles({ connection: { legs }, rides }) {
 }
 
 /**
+ * The first of what an open connection cannot keep (troubles): { what }, 'cancelled', 'skipped' with the name of the stop that
+ * is left out (`stop`), or 'missed'; null where it keeps all.
+ */
+export function firstTrouble(data) {
+  for (const [k, { cancelled, from, until, missed }] of troubles(data)) {
+    if (cancelled) return { what: 'cancelled' };
+    if (from || until) return { what: 'skipped', stop: data.connection.legs[k][from ? 'from' : 'until'].name };
+    if (missed) return { what: 'missed' };
+  }
+  return null;
+}
+
+/** The same in words, or null: "Trip cancelled", "Erlangen skipped", "Connection missed". */
+function troubleSaid(trouble, { t }) {
+  if (!trouble) return null;
+  if (trouble.what === 'cancelled') return t('trip.cancelled');
+  return trouble.what === 'skipped' ? `${trouble.stop} ${t('stop.skipped')}` : t('connection.missed');
+}
+
+/**
  * The rides of an open connection still to come that one only catches because
  * they are late (caughtOnlyLate): without those one misses all the same, and
  * without the first once one is to have set out for it; from where the visitor
@@ -1672,11 +1692,7 @@ export function connectionHead(data, context, ...more) {
   const lasting = [...wrong.values()].some(({ missed }) => missed) ? null : long;
   const said = [day && firstUp(day, lang), lasting?.said, changes].filter(Boolean);
   const shown = [day ? [day, ' · '] : null, lasting ? [lasting.shown, ' · '] : null, changes];
-  const problem = connectionOver(connection, now) ? null : [...wrong].map(([k, { cancelled, from, until, missed }]) => {
-    if (cancelled) return t('trip.cancelled');
-    if (from || until) return `${connection.legs[k][from ? 'from' : 'until'].name} ${t('stop.skipped')}`;
-    return missed ? t('connection.missed') : null;
-  }).find(Boolean);
+  const problem = connectionOver(connection, now) ? null : troubleSaid(firstTrouble(data), context);
   if (problem) {
     shown.push(' · ', h('span', { class: 'alert' }, warned(problem, context)));
     said.push(problem);

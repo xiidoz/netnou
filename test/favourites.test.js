@@ -4,25 +4,44 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { favouritesFrom, isFavourite, lineFavourite, sameLine, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from '../public/favourites.js';
+import { favouritesFrom, isFavourite, lineFavourite, routeFavourite, sameLine, sameRoute, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from '../public/favourites.js';
 
 const PLAERRER = { name: 'Nürnberg Plärrer', lat: 49.44809, lon: 11.0648 };
 const U1 = { name: 'U1', mode: 'subway', agency: 'VerkehrsAG Nürnberg', lat: 49.44428, lon: 11.05986 };
 
 test('what was stored is taken as far as it has the shape of favourites', () => {
-  const none = { stops: [], lines: [] };
+  const none = { stops: [], lines: [], routes: [] };
   for (const stored of [null, undefined, 'x', 3, [], {}, { stops: 'x', lines: {} }]) assert.deepEqual(favouritesFrom(stored), none);
   assert.deepEqual(favouritesFrom({
     stops: [PLAERRER, { name: 'no place' }, { name: 1, lat: 2, lon: 3 }, null, { ...PLAERRER, lat: Number.NaN }, { ...PLAERRER, id: '123' }, { ...PLAERRER, modes: ['tram', 3] }],
     lines: [U1, { ...U1, mode: undefined }, PLAERRER],
     more: [1],
-  }), { stops: [PLAERRER, PLAERRER, PLAERRER], lines: [U1] });
+  }), { stops: [PLAERRER, PLAERRER, PLAERRER], lines: [U1], routes: [] });
   // (a stop keeps the kinds that call there, where they were kept)
   assert.deepEqual(favouritesFrom({ stops: [{ ...PLAERRER, modes: ['subway', 'tram'] }] }).stops, [{ ...PLAERRER, modes: ['subway', 'tram'] }]);
   // (a line kept while the feed wrote a code before its operator's name is the line of that operator now, #305)
   const s1 = { name: 'S1', mode: 'suburban', agency: 'DB Regio AG Bayern', lat: 49.56472, lon: 11.13972 };
   assert.deepEqual(favouritesFrom({ lines: [{ ...s1, agency: '800721 DB Regio AG Bayern' }, s1] }).lines, [s1, s1]);
   assert.ok(isFavourite(favouritesFrom({ lines: [{ ...s1, agency: '800721 DB Regio AG Bayern' }] }), 'lines', s1));
+});
+
+// Routes (#476): from a stop, or from where the visitor is (null), to another.
+const ERLANGEN = { name: 'Erlangen', lat: 49.59589, lon: 11.00201 };
+
+test('a route is kept with its two ends, or from wherever the visitor is, and is the same one by both of them (#476)', () => {
+  const ends = { from: { ...PLAERRER, id: '1', lat: 49.448093, town: 'Nürnberg', path: 'stop/x' }, to: { ...ERLANGEN, id: '2', town: null } };
+  assert.deepEqual(routeFavourite(ends), { from: PLAERRER, to: ERLANGEN });
+  assert.deepEqual(routeFavourite(ends, true), { from: null, to: ERLANGEN });
+  const [there, back, mine] = [{ from: PLAERRER, to: ERLANGEN }, { from: ERLANGEN, to: PLAERRER }, { from: null, to: ERLANGEN }];
+  assert.deepEqual([[there, there], [there, back], [there, mine], [mine, mine], [mine, { from: null, to: PLAERRER }]].map(([a, b]) => sameRoute(a, b)), [true, false, false, true, false]);
+  // (in another timetable a stop may have moved a little)
+  assert.ok(sameRoute(there, { from: { ...PLAERRER, lat: PLAERRER.lat + 0.005 }, to: ERLANGEN }));
+  const kept = withFavourite(withFavourite(favouritesFrom(null), 'routes', there, true), 'routes', mine, true);
+  assert.deepEqual(kept.routes, [there, mine]);
+  assert.deepEqual([isFavourite(kept, 'routes', there), isFavourite(kept, 'routes', back)], [true, false]);
+  assert.deepEqual(withFavourite(kept, 'routes', there, false).routes, [mine]);
+  assert.deepEqual(favouritesFrom(JSON.parse(JSON.stringify(kept))), kept);
+  assert.deepEqual(favouritesFrom({ routes: [there, mine, { to: { name: 'no place' } }, { from: 'x', to: ERLANGEN }, { from: PLAERRER }, null, { ...there, more: 1 }] }).routes, [there, mine, there]);
 });
 
 test('a stop and a line are kept as their answers say them, to 1e-5 degrees', () => {
@@ -61,7 +80,7 @@ test('a stop or a line is made a favourite at the end of the list, and is one no
   favourites = withFavourite(favourites, 'lines', U1, true);
   const hbf = { name: 'Nürnberg Hbf', lat: 49.44561, lon: 11.08299 };
   favourites = withFavourite(favourites, 'stops', hbf, true);
-  assert.deepEqual(favourites, { stops: [PLAERRER, hbf], lines: [U1] });
+  assert.deepEqual(favourites, { stops: [PLAERRER, hbf], lines: [U1], routes: [] });
   assert.ok(isFavourite(favourites, 'stops', { ...PLAERRER, lon: 11.065 }));
   assert.ok(isFavourite(favourites, 'lines', U1));
   assert.ok(!isFavourite(favourites, 'lines', { ...U1, name: 'U2' }));
@@ -69,7 +88,7 @@ test('a stop or a line is made a favourite at the end of the list, and is one no
   const moved = { ...PLAERRER, lat: 49.4482 };
   assert.deepEqual(withFavourite(favourites, 'stops', moved, true).stops, [hbf, moved]);
   assert.deepEqual(withFavourite({ ...favourites, stops: [PLAERRER, hbf, moved] }, 'stops', PLAERRER, false).stops, [hbf]);
-  assert.deepEqual(withFavourite(favourites, 'lines', U1, false), { stops: [PLAERRER, hbf], lines: [] });
+  assert.deepEqual(withFavourite(favourites, 'lines', U1, false), { stops: [PLAERRER, hbf], lines: [], routes: [] });
 });
 
 test('a favourite stop keeps the lines chosen of it, in its place in the list (#164)', () => {
