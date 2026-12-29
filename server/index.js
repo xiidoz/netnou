@@ -458,6 +458,9 @@ const changeOf = (text) => {
   return Number.isFinite(minutes) ? Math.min(CHANGE_MAX, Math.max(CHANGE_MIN, minutes)) : CHANGE_DEFAULT;
 };
 
+/** What a rider has set for the search, as it takes that: seconds to change, km/h, minutes for the longest walk. */
+const setIn = (params) => ({ change: changeOf(params.get('change')) * 60, pace: paceOf(params.get('pace')), longest: walkOf(params.get('walk')) });
+
 /** The trip's arrival api/departures is asked for (?trip=<id>_<yyyymmdd>&call=&change=&since=), or null. */
 function askedArrival(params) {
   const trip = /^(.+)_(\d{8})$/.exec(params.get('trip') ?? '');
@@ -507,17 +510,19 @@ function journeysAnswer(answer, from, to, now) {
  * one rides (alongRides); its address, and that of the list it is of; and what missing a change to come leaves (missed() in
  * lib/journeys.js), where the search has that in time. Null where the timetable does not have it.
  * @param rides as readRides() has them
+ * @param asked { from, to, change, pace, longest }, as the search takes them: the two stops, and what whoever opens it has set
  */
-async function connectionAnswer(rides, from, to, pace, now) {
+async function connectionAnswer(rides, asked, now) {
+  const { from, to, pace } = asked;
   const ridden = numbered(rides);
   const searched = timetable;
   const connection = connectionOf(timetable, realtime.snapshot, ridden, { from, to, pace });
   if (!connection) return null;
   const changes = changesOf(timetable, connection).filter(({ change }) => change.dep > now);
   if (changes.length) {
-    const found = await soon(journeys.ask({ from, to, pace, changes: changes.map(({ change }) => change) }, realtime.snapshot), MISSED_MS);
+    const found = await soon(journeys.ask({ ...asked, changes: changes.map(({ change }) => change) }, realtime.snapshot), MISSED_MS);
     // (without it the page keeps to what its list said; and by the numbers of another timetable nothing can be said)
-    if (timetable !== searched) return connectionAnswer(rides, from, to, pace, now);
+    if (timetable !== searched) return connectionAnswer(rides, asked, now);
     found?.missed.forEach((stranded, k) => { changes[k].ride.stranded = stranded; });
   }
   const ends = endsOf(from, to);
@@ -1225,7 +1230,7 @@ function handleApi(req, res, url) {
       // (before a list from a time to come there may be others, from now on: the search is not told what is now)
       const earlier = since > now && arriveBy === null && before === null && night === null ? { earlier: since - (since % 60) } : {};
       // (searched in the thread, which may take a second; the answer in the names of the timetable it was searched in)
-      journeys.ask({ from, to, since, change: changeOf(params.get('change')) * 60, pace: paceOf(params.get('pace')), longest: walkOf(params.get('walk')), arriveBy, before, night }, realtime.snapshot).then(
+      journeys.ask({ from, to, since, ...setIn(params), arriveBy, before, night }, realtime.snapshot).then(
         (answer) => sendJson(req, res, 200, journeysAnswer({ ...answer, ...earlier }, from, to, now)),
         () => sendJson(req, res, 503, { error: 'the search for connections is not available just now' }),
       ).catch((err) => log(`Journeys: the answer could not be sent: ${err.message}`));
@@ -1235,13 +1240,13 @@ function handleApi(req, res, url) {
     case '/api/connection': {
       // One connection as it is now (#430), by its rides (readRides in
       // lib/connection.js): ?rides=&from=&to= between which stations, and
-      // &pace= as for /api/journeys. Nothing of it is logged either.
+      // &change=, &pace= and &walk= as for /api/journeys. Nothing of it is logged either.
       const rides = readRides(url.searchParams.get('rides'));
       if (!rides) return sendJson(req, res, 400, { error: 'rides are needed' });
       const { from, to, status, error } = endsAsked(url.searchParams);
       if (error) return sendJson(req, res, status, { error });
       realtime.touch();
-      connectionAnswer(rides, from, to, paceOf(url.searchParams.get('pace')), now).then(
+      connectionAnswer(rides, { from, to, ...setIn(url.searchParams) }, now).then(
         (answer) => (answer ? sendJson(req, res, 200, answer) : sendJson(req, res, 404, { error: 'connection not found' })),
       ).catch((err) => log(`Connection: the answer could not be sent: ${err.message}`));
       return;

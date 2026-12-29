@@ -389,7 +389,6 @@ export default {
   'missed.if': 'Kapag hindi umabot sa lilipatan, {what}',
   'missed.tonight': 'wala nang biyahe ngayong gabi',
   'missed.today': 'wala nang biyahe ngayong araw',
-  'missed.until': 'walang biyahe hanggang {time}',
   'missed.arrival': 'hindi makararating bago ang {time}',
   'leave.over': 'Lumipas na ang napiling oras ({time}). Mga biyahe mula ngayon:',
   'connection.change': '{count} min para lumipat',

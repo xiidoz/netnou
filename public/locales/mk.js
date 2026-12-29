@@ -389,7 +389,6 @@ export default {
   'missed.if': 'Ако се пропушти прекачувањето, {what}',
   'missed.tonight': 'ноќеска нема повеќе ништо',
   'missed.today': 'денес нема повеќе ништо',
-  'missed.until': 'нема ништо до {time}',
   'missed.arrival': 'се пристигнува дури во {time}',
   'leave.over': 'Избраното време ({time}) помина. Врски отсега:',
   'connection.change': '{count} мин. за прекачување',

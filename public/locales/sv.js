@@ -389,7 +389,6 @@ export default {
   'missed.if': 'Om bytet missas {what}',
   'missed.tonight': 'går inget mer i natt',
   'missed.today': 'går inget mer i dag',
-  'missed.until': 'går inget förrän kl. {time}',
   'missed.arrival': 'är man framme först kl. {time}',
   'leave.over': 'Den valda tiden ({time}) har passerat. Resor från nu:',
   'connection.change': '{count} min för byte',

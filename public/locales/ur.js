@@ -389,7 +389,6 @@ export default {
   'missed.if': 'اگلی سواری چھوٹ جائے تو {what}',
   'missed.tonight': 'آج رات اور کچھ نہیں',
   'missed.today': 'آج اور کچھ نہیں',
-  'missed.until': '{time} تک کچھ نہیں',
   'missed.arrival': '{time} سے پہلے نہیں پہنچیں گے',
   'leave.over': 'منتخب وقت ({time}) گزر چکا ہے۔ اب سے راستے:',
   'connection.change': 'بدلنے کے لیے {count} منٹ',

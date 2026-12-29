@@ -394,7 +394,6 @@ export default {
   'missed.if': 'Wenn man den Umstieg verpasst, {what}',
   'missed.tonight': 'fährt nichts mehr',
   'missed.today': 'fährt nichts mehr',
-  'missed.until': 'fährt nichts bis {time}',
   'missed.arrival': 'ist man erst {time} da',
   'leave.over': '{time} ist vorbei. Verbindungen ab jetzt:',
   'connection.change': '{count} min zum Umsteigen',

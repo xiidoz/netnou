@@ -388,7 +388,6 @@ export default {
   'missed.if': 'Ja pārsēšanās nokavēta, {what}',
   'missed.tonight': 'šonakt vairs nekā nav',
   'missed.today': 'šodien vairs nekā nav',
-  'missed.until': 'nekā nav līdz plkst. {time}',
   'missed.arrival': 'ierašanās būs tikai plkst. {time}',
   'leave.over': 'Izvēlētais laiks ({time}) ir pagājis. Savienojumi no šī brīža:',
   'connection.change': '{count} min, lai pārsēstos',

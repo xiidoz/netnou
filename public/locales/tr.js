@@ -388,7 +388,6 @@ export default {
   'missed.if': 'Aktarmaya yetişilemezse {what}',
   'missed.tonight': 'bu gece başka yok',
   'missed.today': 'bugün başka yok',
-  'missed.until': 'saat {time} olana kadar yok',
   'missed.arrival': 'saat {time} olmadan varılamaz',
   'leave.over': 'Seçilen saat ({time}) geçti. Şimdiden itibaren bağlantılar:',
   'connection.change': 'aktarma için {count} dk',

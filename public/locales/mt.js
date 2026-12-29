@@ -388,7 +388,6 @@ export default {
   'missed.if': 'Jekk titlef it-tibdila, {what}',
   'missed.tonight': 'm’hemm xejn aktar illejla',
   'missed.today': 'm’hemm xejn aktar illum',
-  'missed.until': 'm’hemm xejn sal-{time}',
   'missed.arrival': 'ma tasalx qabel {time}',
   'leave.over': 'Il-ħin magħżul ({time}) għadda. Konnessjonijiet minn issa:',
   'connection.change': '{count} min biex tibdel',

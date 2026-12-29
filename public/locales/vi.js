@@ -389,7 +389,6 @@ export default {
   'missed.if': 'Nếu lỡ chuyến nối tiếp, {what}',
   'missed.tonight': 'đêm nay không còn chuyến nào',
   'missed.today': 'hôm nay không còn chuyến nào',
-  'missed.until': 'không có chuyến nào cho đến {time}',
   'missed.arrival': 'phải đến {time} mới tới nơi',
   'leave.over': 'Giờ đã chọn ({time}) đã qua. Các hành trình từ bây giờ:',
   'connection.change': '{count} phút để chuyển tuyến',

@@ -389,7 +389,6 @@ export default {
   'missed.if': '乗り換えに間に合わないと、{what}',
   'missed.tonight': '今夜はもうありません',
   'missed.today': '今日はもうありません',
-  'missed.until': '{time}までありません',
   'missed.arrival': '到着は{time}になります',
   'leave.over': '選択した時刻（{time}）を過ぎました。今からの経路：',
   'connection.change': '乗り換え{count}分',

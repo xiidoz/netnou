@@ -388,7 +388,6 @@ export default {
   'missed.if': 'Si es perd el transbord, {what}',
   'missed.tonight': 'ja no hi ha res més aquesta nit',
   'missed.today': 'ja no hi ha res més avui',
-  'missed.until': 'no hi ha res fins a les {time}',
   'missed.arrival': 'no s’hi arriba fins a les {time}',
   'leave.over': 'L’hora triada ({time}) ja ha passat. Trajectes des d’ara:',
   'connection.change': '{count} min de transbord',

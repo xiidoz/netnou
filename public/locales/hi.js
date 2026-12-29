@@ -389,7 +389,6 @@ export default {
   'missed.if': 'बदलना छूट जाए तो {what}',
   'missed.tonight': 'आज रात और कुछ नहीं',
   'missed.today': 'आज और कुछ नहीं',
-  'missed.until': '{time} बजे तक कुछ नहीं',
   'missed.arrival': '{time} बजे से पहले नहीं पहुँचेंगे',
   'leave.over': 'चुना गया समय ({time}) बीत चुका है। अभी से रास्ते:',
   'connection.change': 'बदलने के लिए {count} मिनट',

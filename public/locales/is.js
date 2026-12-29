@@ -389,7 +389,6 @@ export default {
   'missed.if': 'Ef ekki næst að skipta, {what}',
   'missed.tonight': 'fer ekkert meira í nótt',
   'missed.today': 'fer ekkert meira í dag',
-  'missed.until': 'fer ekkert fyrr en kl. {time}',
   'missed.arrival': 'er maður ekki kominn fyrr en kl. {time}',
   'leave.over': 'Valinn tími ({time}) er liðinn. Ferðir frá núna:',
   'connection.change': '{count} mín. til að skipta',

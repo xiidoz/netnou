@@ -1078,10 +1078,13 @@ the connection would have been there. Any other way counts, from the stop one
 gets on at and the one got off at, with a minute to change and walks of up to
 30 minutes, whatever `change` and `walk` are, also walking all the way from
 there. On the last day of the timetable nothing is said, as it does not know
-what goes after midnight. It is `{ "until": 1797910440 }`,
-when the next vehicle leaves, `null` where none does within 24 hours; or
-`{ "arrival": 1797913500 }`, when one is there at the soonest, where the next
-one still leaves that night and waits on the way for the morning.
+what goes after midnight. It is
+`{ "until": 1797910440, "arrival": 1797913500 }`: when the next vehicle leaves,
+and when one is there. Where none leaves within 24 hours, `until` is `null` and
+`arrival` missing; where the next one still leaves that night and waits on the
+way for the morning, there is `arrival` alone. When one is there goes by
+`change` and `walk`, as the next connection a rider then finds does; where
+none of those is there within a day, by any other way.
 
 How the connections are found:
 
@@ -1112,6 +1115,7 @@ them. Keeps the fetching of the realtime feed going.
 | `rides` | its rides, one to eight, with a comma between them: `<trip>.<call>.<call>`, the id of the trip and which of its stops one gets on and off at, as `trip`, `from.call` and `until.call` of a ride of [`/api/journeys`](#get-apijourneys) have them |
 | `from`, `to` | the two stations it is between, as `/api/journeys` takes them |
 | `pace` | the walking pace, as `/api/journeys` takes it |
+| `change`, `walk` | the minutes to change and the longest walk, as `/api/journeys` takes them, for what missing a change leaves (`stranded`) |
 
 ```json
 {

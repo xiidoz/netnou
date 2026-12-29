@@ -389,7 +389,6 @@ export default {
   'missed.if': 'اگر به تعویض نرسید، {what}',
   'missed.tonight': 'امشب دیگر چیزی نیست',
   'missed.today': 'امروز دیگر چیزی نیست',
-  'missed.until': 'تا ساعت {time} چیزی نیست',
   'missed.arrival': 'زودتر از ساعت {time} نمی‌رسید',
   'leave.over': 'زمان انتخاب‌شده ({time}) گذشته است. مسیرها از اکنون:',
   'connection.change': '{count} دقیقه برای تعویض',

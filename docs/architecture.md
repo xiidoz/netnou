@@ -1233,10 +1233,10 @@ otherwise a server would load a file written by older code:
   last connection that has left, gives the connections from now, says so and
   goes from the address (`passWhen`). The minutes until a connection leaves show within
   the hour only, delays only where they are known; where none of a list has
-  one, it says "by the timetable" once (`delaysKnown`). An open connection
-  that leaves in more than an hour does so too, and is without the other
-  vehicles of its lines, as where these are now says nothing of then
-  (`hoursAhead`); a list for another time that has no connections has no
+  one, it says "by the timetable" once, below the time it is for
+  (`byTimetable`). An open connection that leaves in more than an hour does so
+  too, and is without the other vehicles of its lines, as where these are now
+  says nothing of then (`hoursAhead`); a list for another time that has no connections has no
   vehicles on the map at all, for the same reason. The board of a list keeps
   the time, a wall is always from now on.
 - **The end of a list.** A list of arrivals or of last connections is about
@@ -1254,7 +1254,11 @@ otherwise a server would load a file written by older code:
   it (`loadEarlierConnections`), and the list stays where it is as they come. A
   connection where missing a change leaves nothing more that night, or gets one
   there only in the morning, says so in its row, also in a list from now, in
-  its sentence and at the change once it is open (`missedSaid`).
+  its sentence and at the change once it is open (`missedSaid`): that nothing
+  more goes that night, or when one is there then. The server looks for any
+  other way before it says so, with the least time to change and the longest
+  walk, and for when one is there with those the rider has set (`missed`), as
+  the list then has it.
 - **The ways of a list** ([#438](https://github.com/xiidoz/netnou/issues/438)).
   The map shows the ways of all connections of a list, or of those a board
   beside it has rows for (`connectionsOnMap`). The list comes without them: the

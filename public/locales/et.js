@@ -389,7 +389,6 @@ export default {
   'missed.if': 'Kui ümberistumine ei õnnestu, {what}',
   'missed.tonight': 'ei sõida täna öösel enam midagi',
   'missed.today': 'ei sõida täna enam midagi',
-  'missed.until': 'ei sõida enne kella {time} midagi',
   'missed.arrival': 'jõuab kohale alles kell {time}',
   'leave.over': 'Valitud aeg ({time}) on möödas. Marsruudid alates praegusest:',
   'connection.change': '{count} min ümberistumiseks',

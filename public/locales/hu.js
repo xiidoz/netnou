@@ -389,7 +389,6 @@ export default {
   'missed.if': 'Ha az átszállás nem sikerül, {what}',
   'missed.tonight': 'ma éjjel már nem jár semmi',
   'missed.today': 'ma már nem jár semmi',
-  'missed.until': '{time}-ig nem jár semmi',
   'missed.arrival': 'csak {time}-kor lehet odaérni',
   'leave.over': 'A választott időpont ({time}) elmúlt. Útvonalak mostantól:',
   'connection.change': '{count} perc átszállásra',

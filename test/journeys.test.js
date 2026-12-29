@@ -580,7 +580,7 @@ test('the answer names each ride and walk: stations, platforms, times as planned
       until: { station: 'C', name: 'C', platform: 'C1', call: 1, arr: at('08:40'), arrDelay: null },
       change: 4, rideOn: false,
       // (missed, it goes again only the day after: when it leaves, not when one sets out for it on foot, #470)
-      stranded: { until: at('+1 08:25') },
+      stranded: { until: at('+1 08:25'), arrival: at('+1 09:00') },
     },
     {
       kind: 'ride', trip: `c1_${MONDAY}`, line: '7', mode: 'bus', to: 'D1',

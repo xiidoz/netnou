@@ -389,7 +389,6 @@ export default {
   'missed.if': 'Ako se presjedanje propusti, {what}',
   'missed.tonight': 'noćas više ništa ne vozi',
   'missed.today': 'danas više ništa ne vozi',
-  'missed.until': 'ništa ne vozi do {time}',
   'missed.arrival': 'stiže se tek u {time}',
   'leave.over': 'Odabrano vrijeme ({time}) je prošlo. Veze od sada:',
   'connection.change': '{count} min za presjedanje',

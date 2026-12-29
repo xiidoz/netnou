@@ -388,7 +388,6 @@ export default {
   'missed.if': 'As u die oorklim mis, {what}',
   'missed.tonight': 'ry daar vannag niks meer nie',
   'missed.today': 'ry daar vandag niks meer nie',
-  'missed.until': 'ry daar niks tot {time} nie',
   'missed.arrival': 'is u eers om {time} daar',
   'leave.over': '{time} is verby. Verbindings van nou af:',
   'connection.change': '{count} min om oor te klim',

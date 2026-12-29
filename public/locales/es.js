@@ -388,7 +388,6 @@ export default {
   'missed.if': 'Si se pierde el transbordo, {what}',
   'missed.tonight': 'ya no hay nada más esta noche',
   'missed.today': 'ya no hay nada más hoy',
-  'missed.until': 'no hay nada hasta las {time}',
   'missed.arrival': 'no se llega hasta las {time}',
   'leave.over': 'La hora elegida ({time}) ya ha pasado. Trayectos desde ahora:',
   'connection.change': '{count} min de transbordo',

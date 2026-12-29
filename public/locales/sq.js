@@ -388,7 +388,6 @@ export default {
   'missed.if': 'Nëse humbet ndërrimi, {what}',
   'missed.tonight': 'sonte nuk ka më asgjë',
   'missed.today': 'sot nuk ka më asgjë',
-  'missed.until': 'nuk ka asgjë deri në orën {time}',
   'missed.arrival': 'nuk mbërrihet para orës {time}',
   'leave.over': 'Ora e zgjedhur ({time}) ka kaluar. Lidhjet nga tani:',
   'connection.change': '{count} min për ndërrim',

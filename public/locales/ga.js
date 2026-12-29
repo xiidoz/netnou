@@ -388,7 +388,6 @@ export default {
   'missed.if': 'Má chailltear an t-athrú, {what}',
   'missed.tonight': 'níl aon cheann eile ann anocht',
   'missed.today': 'níl aon cheann eile ann inniu',
-  'missed.until': 'níl aon cheann ann go dtí {time}',
   'missed.arrival': 'ní bheidh tú ann roimh {time}',
   'leave.over': 'Tá an t-am a roghnaíodh ({time}) thart. Turais as seo amach:',
   'connection.change': '{count} nóim. le hathrú',

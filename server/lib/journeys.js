@@ -17,7 +17,7 @@
 // It is meant to run in a thread of its own (journeys-worker.js), which lays
 // a Schedule over the bytes of the dataset the server already has.
 
-import { CHANGE_MIN, countedMetres, PACE, PACES, paceOf, reachOf, WALK, walkOf, WALKS, walkSeconds } from '../../public/panel.js';
+import { CHANGE_MIN, countedMetres, ONCE_A_DAY_S, PACE, PACES, paceOf, reachOf, WALK, walkOf, WALKS, walkSeconds } from '../../public/panel.js';
 import { AROUND_THE_CLOCK_S } from './facts.js';
 import { addDays, localClock, localDate, momentOf, serviceDayStart } from './time.js';
 
@@ -1121,10 +1121,10 @@ export class Journeys {
 
   /**
    * What missing changes of connections between two stops leaves: for each
-   * null, or, where nothing more is there that night, { until }: when the
-   * first vehicle of the next one leaves, or null where none does within HORIZON_S; or, where one
-   * leaves that night still and waits for the morning on the way,
-   * { arrival }: when it is there.
+   * null, or, where nothing more is there that night, { until, arrival }: when
+   * the first vehicle of the next one leaves, and when one is there; { until:
+   * null } where none leaves within HORIZON_S; and { arrival } alone where one
+   * leaves that night still and waits for the morning on the way.
    *
    * It is said to somebody who may then not get home, so it has to be true:
    * any other way counts, from where they get on as from where they got off,
@@ -1134,13 +1134,16 @@ export class Journeys {
    * search back from the destination tells that for all the changes of a
    * connection at once: first within AROUND_THE_CLOCK_S, as mostly there is
    * another one soon, then in ever longer stretches until that night ends.
+   * When one is there (`arrival`) is by what the rider has set, as the page
+   * then lists the next one; where that has none within a day, by any other way.
    * Nothing is said on the last day of the timetable, which does not know what
    * goes after midnight.
    * @param changes [{ from: the stop one gets on at, off: the one got off
    *   at, arrived: when, dep: when the ride leaves; since, arrival: when its
    *   connection leaves and is there }]
+   * @param change the least time to change they have set, and `longest` the longest walk
    */
-  missed({ from: start, to, changes, pace, realtime = null }) {
+  missed({ from: start, to, changes, change: least, pace, longest = WALK, realtime = null }) {
     const { stationOf } = this.schedule;
     const asked = { to, change: CHANGE_MIN * 60, pace, longest: WALKS.at(-1), realtime };
     const left = new Map(); // change → where one still is, and from when on, too late for it
@@ -1172,14 +1175,17 @@ export class Journeys {
       const { from, since } = left.get(change).at(-1);
       const next = this.#firstThere({ ...asked, from }, since, change.arrival);
       if (!next) return { until: null };
-      if (!this.#endsNight(change.dep, next.departure) || waits(next, change.arrival - change.dep)) return { arrival: next.arrival };
+      // (with these none is there sooner)
+      const usual = this.#firstThere({ ...asked, change: least, longest, from }, since, next.arrival - 60);
+      const { arrival } = usual?.arrival - change.dep < ONCE_A_DAY_S ? usual : next;
+      if (!this.#endsNight(change.dep, next.departure) || waits(next, change.arrival - change.dep)) return { arrival };
       // (one with fewer changes may leave before it, and be there later)
       const then = Math.max(since, next.departure - AROUND_THE_CLOCK_S);
       const rest = { ...asked, from, arriveBy: next.arrival + AROUND_THE_CLOCK_S };
       const journeys = this.search({ ...rest, since: then, apart: MORE_CHANGES_S });
       const departure = Math.min(next.departure, this.#firstLeaving(journeys, rest, then) ?? Infinity);
       // (when the vehicle leaves, not when one sets out for it on foot)
-      return { until: Math.min(...this.search({ ...rest, since: departure }).map(({ legs }) => legs.find(({ ride }) => ride).ride.dep)) };
+      return { until: Math.min(...this.search({ ...rest, since: departure }).map(({ legs }) => legs.find(({ ride }) => ride).ride.dep)), arrival };
     });
   }
 
@@ -1213,7 +1219,7 @@ export class Journeys {
    * more that night (`stranded`, missed). Mostly another of them leaves the
    * same station later, and is there soon after: that spares the search.
    */
-  #strand(connections, { from, to, pace, realtime = null }) {
+  #strand(connections, { from, to, change: least, pace, longest, realtime = null }) {
     const { stationOf } = this.schedule;
     const boarded = new Map(); // station → [{ dep, arrival }], of the connections: when one leaves there, and is at the end
     for (const { legs, arrival } of connections) {
@@ -1233,7 +1239,7 @@ export class Journeys {
       alone.get(key).rides.push(ride);
     }
     if (!alone.size) return;
-    const found = this.missed({ from, to, pace, realtime, changes: [...alone.values()].map(({ change }) => change) });
+    const found = this.missed({ from, to, change: least, pace, longest, realtime, changes: [...alone.values()].map(({ change }) => change) });
     [...alone.values()].forEach(({ rides }, k) => found[k] && rides.forEach((ride) => (ride.stranded = found[k])));
   }
 

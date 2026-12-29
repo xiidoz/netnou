@@ -148,11 +148,11 @@ test('the thread says as well what missing the changes of a connection leaves (#
   const timetable = load();
   const { thread, seen } = watched(() => timetable);
   try {
-    const { from, to, pace } = question(timetable, '08:00');
+    const { from, to, change: least, pace, longest } = question(timetable, '08:00');
     const b = timetable.stopIndex.get('B');
     const change = (clock) => ({ from: b, off: b, since: at(clock) - 600, arrived: at(clock) - 240, dep: at(clock), arrival: at(clock) + 300 });
-    const asked = { from, to, pace, changes: [change('08:05'), change('21:55')] };
-    assert.deepEqual((await thread.ask(asked, null)).missed, [null, { until: at('06:05') + 86400 }]);
+    const asked = { from, to, change: least, pace, longest, changes: [change('08:05'), change('21:55')] };
+    assert.deepEqual((await thread.ask(asked, null)).missed, [null, { until: at('06:05') + 86400, arrival: at('06:10') + 86400 }]);
     // (kept as any answer is)
     await thread.ask(asked, null);
     await thread.ask({ ...asked, changes: [change('21:55')] }, null);

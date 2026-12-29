@@ -389,7 +389,6 @@ export default {
   'missed.if': 'Když přípoj ujede, {what}',
   'missed.tonight': 'dnes v noci už nic nejede',
   'missed.today': 'dnes už nic nejede',
-  'missed.until': 'nic nejede až do {time}',
   'missed.arrival': 'příjezd bude až v {time}',
   'leave.over': 'Zvolený čas ({time}) už uplynul. Spojení od teď:',
   'connection.change': '{count} min na přestup',

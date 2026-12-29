@@ -389,7 +389,6 @@ export default {
   'missed.if': 'Αν χαθεί η ανταπόκριση, {what}',
   'missed.tonight': 'δεν υπάρχει τίποτα άλλο απόψε',
   'missed.today': 'δεν υπάρχει τίποτα άλλο σήμερα',
-  'missed.until': 'δεν υπάρχει τίποτα έως τις {time}',
   'missed.arrival': 'η άφιξη δεν είναι πριν από τις {time}',
   'leave.over': 'Η επιλεγμένη ώρα ({time}) πέρασε. Δρομολόγια από τώρα:',
   'connection.change': '{count} λεπ. για αλλαγή',

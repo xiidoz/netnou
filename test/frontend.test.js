@@ -738,7 +738,7 @@ test('the list of connections asks again by itself, with its own minutes, pace a
 test('a connection of the list opens at once as the list has it, at its address, and is asked for by its rides (#430)', () => {
   const app = withoutComments(read('app.js'));
   assert.match(app, /select\('connection', ridesAsked\(connection\), \{ start: from, goal: to, mine: state\.selection\.mine, fit: true, from: sheetName\(\), answer: \{ now: at, realtimeAt: connection\.noRealtime \? null : data\.realtimeAt, from, to, list: data\.path, path: connection\.path, connection \} \}\);/);
-  assert.match(app, /if \(type === 'connection'\) return `api\/connection\?\$\{new URLSearchParams\(\{ rides: id, from: placeAsked\(start\), to: placeAsked\(goal\), pace: state\.pace \}\)\}`;/);
+  assert.match(app, /if \(type === 'connection'\) return `api\/connection\?\$\{new URLSearchParams\(\{ rides: id, from: placeAsked\(start\), to: placeAsked\(goal\), change: state\.change, pace: state\.pace, walk: state\.walk \}\)\}`;/);
   // (its trips gone with a new timetable: found again by its address)
   assert.match(app, /else if \(selection\.type === 'connection' && selection\.data && res\.status === 404\) \{\s*visited\.delete\(selection\.path\);\s*state\.selection = null;\s*openAddress\(\);\s*return;/);
   // (the way back says what it leads to, which its own name does not)

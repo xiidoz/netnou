@@ -389,7 +389,6 @@ export default {
   'missed.if': 'Jika sambungan terlewat, {what}',
   'missed.tonight': 'tidak ada lagi malam ini',
   'missed.today': 'tidak ada lagi hari ini',
-  'missed.until': 'tidak ada hingga pukul {time}',
   'missed.arrival': 'baru tiba pukul {time}',
   'leave.over': 'Waktu yang dipilih ({time}) sudah lewat. Rute mulai sekarang:',
   'connection.change': '{count} mnt untuk pindah',

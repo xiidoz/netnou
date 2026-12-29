@@ -388,7 +388,6 @@ export default {
   'missed.if': 'Se si perde la coincidenza, {what}',
   'missed.tonight': 'stanotte non c’è più niente',
   'missed.today': 'oggi non c’è più niente',
-  'missed.until': 'non c’è niente fino alle {time}',
   'missed.arrival': 'non si arriva prima delle {time}',
   'leave.over': 'L’ora scelta ({time}) è passata. Collegamenti da adesso:',
   'connection.change': '{count} min per il cambio',

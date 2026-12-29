@@ -389,7 +389,6 @@ export default {
   'missed.if': 'पुढचे वाहन चुकल्यास {what}',
   'missed.tonight': 'आज रात्री आणखी काही नाही',
   'missed.today': 'आज आणखी काही नाही',
-  'missed.until': '{time} पर्यंत काही नाही',
   'missed.arrival': '{time} च्या आधी पोहोचता येणार नाही',
   'leave.over': 'निवडलेली वेळ ({time}) निघून गेली आहे. आतापासूनचे मार्ग:',
   'connection.change': 'बदलण्यासाठी {count} मि.',

@@ -930,7 +930,7 @@ const hasLeft = (at, now) => at < now - GONE_S;
 // (a night ends with a pause of more than two hours, AROUND_THE_CLOCK_S in server/lib/facts.js)
 const PAUSE_S = 2 * 3600;
 // (what goes once a day leaves next at the same time of day: "until 14:15", without its day, would be read as that very one)
-const ONCE_A_DAY_S = 23 * 3600;
+export const ONCE_A_DAY_S = 23 * 3600;
 // (minutes on foot by which a rider's position trembles while they stay where they are)
 const TREMBLE_MIN = 2;
 
@@ -1023,31 +1023,31 @@ function aboutTime({ when, last }, shown, { t, time }) {
 /**
  * What missing the change to a ride leaves a rider with (#470), as its
  * connection says it where that is nothing more that night (`stranded` of the
- * ride): "nothing more tonight", or before the evening "today"; until when,
- * where something goes in that night still or it is another one than now, and
- * once the connection is open (`exact`), unless that is a day later. Where one
- * does leave that night, but waits on the way for the morning: when one is
- * there. Null where there is nothing to say.
+ * ride): "nothing more tonight", or before the evening "today"; or when one is
+ * there, where something leaves that night still or it is another one than now,
+ * and once the connection is open (`exact`), unless that is a day later. Null
+ * where there is nothing to say.
  */
 function missedSaid({ stranded, ...leg }, { t, time, night, now }, exact = false) {
   if (!stranded) return null;
   const { until, arrival } = stranded;
   const leaves = rideLeaves(leg);
   const said = (what) => inBold((whatAs) => t('missed.if', { what: whatAs }), what);
-  // (one that is about a day later would be read as that very day's)
-  if (until === undefined) return arrival - leaves < ONCE_A_DAY_S ? said(t('missed.arrival', { time: time(arrival) })) : null;
+  // (about a day later its time would be read as that very day's)
+  const there = until !== null && arrival - leaves < ONCE_A_DAY_S ? said(t('missed.arrival', { time: time(arrival) })) : null;
+  if (until === undefined) return there;
   const tonight = night(leaves);
   // (a night ends at five, and what goes from four on is the morning's: an hour on it is in the next one)
   const inNight = until !== null && night(until + 3600) === tonight;
   const evening = night(leaves + 11 * 3600) !== tonight;
-  return said(until !== null && until - leaves < ONCE_A_DAY_S && (exact || inNight || tonight !== night(now)) ? t('missed.until', { time: time(until) }) : evening ? t('missed.tonight') : t('missed.today'));
+  return (exact || inNight || tonight !== night(now) ? there : null) ?? said(evening ? t('missed.tonight') : t('missed.today'));
 }
 
 /** Of the changes of a connection the one that leaves one the longest with nothing, as missedSaid says it; or null. */
 function worstMissed({ legs }, context) {
-  const until = ({ stranded }) => (stranded.until === undefined ? stranded.arrival : stranded.until ?? Infinity);
+  const there = ({ stranded }) => stranded.arrival ?? Infinity;
   const changes = legs.filter((leg) => missedSaid(leg, context) !== null);
-  return changes.length ? missedSaid(changes.reduce((worst, leg) => (until(leg) > until(worst) ? leg : worst)), context) : null;
+  return changes.length ? missedSaid(changes.reduce((worst, leg) => (there(leg) > there(worst) ? leg : worst)), context) : null;
 }
 
 /** An open connection as the server says it again: what was known of missing its changes stays where that had no time to be looked for (no `stranded`, #470). */
@@ -1264,9 +1264,7 @@ export function journeyLists(data, context) {
   const next = !shown.length && context.asking && data.later !== null && !busy && !context.lost && !context.loadingLater;
   const quiet = context.waiting ? ' waiting' : '';
   const lists = [busy,
-    more || planned ? h('div', { class: 'list-top' },
-      more ? wayTo('earlier', mdiChevronUp, t('leave.earlier'), context.loadingEarlier) : null,
-      planned ? h('p', { class: 'by-plan' }, t('leave.planned')) : null) : null,
+    more ? h('div', { class: 'list-top' }, wayTo('earlier', mdiChevronUp, t('leave.earlier'), context.loadingEarlier)) : null,
     more && context.earlierBusy && !busy ? crowded(false) : null,
     about.note ? h('p', { class: `list-note${quiet}` }, about.note) : null,
     next ? h('p', { class: 'panel-empty' }, t('panel.loading')) : null,
@@ -1867,20 +1865,24 @@ export const whereKeys = (context, name) => waysSaid(context, name).map((said, k
  * above destination, each a button that asks for another one, and beside it
  * one that swaps them; the start is the rider's own place where the list is
  * from there (fromPlace). Below them in the box what it is for, which opens a
- * window to choose it in, and where that is not now a button that goes back
- * to now (#470). Below the box what it is searched with, where a rider has set that
+ * window to choose it in, below that that it is by the timetable where nothing
+ * is known of the delays of the list, and where that is not now a button that
+ * goes back to now (#470). Below the box what it is searched with, where a rider has set that
  * (searchedWith); and where the
  * nearest stop to the rider is further than their longest walk, so much, with a sign that
  * draws the eye to it (#449). The heading is spoken only: the box says it to those who
  * see it; seen as well where no way back stands above the box (`alone`).
  * Last why it is a list from now: the connection that was shared has run
  * (`ran`), or the time that was chosen is over, or the last one of that night has left (`over`).
- * @param data { from: { name, town }, to: { name, town }, place, farther, beyond }
+ * @param data { from: { name, town }, to: { name, town }, place, farther, beyond }, and once the list is there what it has
  * @param context { change, walk, settingsOpen, alone, when, ran, over }
  */
-export function journeysHead({ from, to, place, farther, beyond }, context, ...more) {
-  const { t } = context;
+export function journeysHead(data, context, ...more) {
+  const { from, to, place, farther, beyond } = data;
+  const { t, lang } = context;
   const when = whenSaid(context.when, context);
+  // (not of a list that is not shown: journeyLists)
+  const planned = context.when && data.connections && !(context.waiting && context.lost) && byTimetable(data, context.now) ? t('leave.planned') : null;
   const townOf = ({ name, town }) => townToShow(name, town);
   const said = (stop) => (townOf(stop) ? t('address.stopWithTown', { stop: stop.name, town: townOf(stop) }) : stop.name);
   const named = (stop) => (townOf(stop) ? h('span', { class: 'name in-town' }, h('span', { class: 'stop' }, stop.name), h('span', { class: 'town' }, townOf(stop))) : h('span', { class: 'name' }, stop.name));
@@ -1891,7 +1893,7 @@ export function journeysHead({ from, to, place, farther, beyond }, context, ...m
         place ? end('start', t('journeys.startSaid', { stop: t('place.mine') }), h('span', { class: 'here' }), h('span', { class: 'name' }, t('place.mine'))) : end('start', t('journeys.startSaid', { stop: said(from) }), h('span', { class: 'ring' }), named(from)),
         end('goal', t('journeys.goalSaid', { stop: said(to) }), iconOf(mdiMapMarker), named(to))),
       h('div', { class: 'when-row' },
-        h('button', { type: 'button', class: 'when-open', 'aria-haspopup': 'dialog', 'aria-label': t('journeys.change', { what: when.said }), 'data-focus': 'when' }, iconOf(mdiClockOutline), h('span', { class: 'says' }, when.shown), iconOf(mdiChevronDown, { class: 'icon down' })),
+        h('button', { type: 'button', class: 'when-open', 'aria-haspopup': 'dialog', 'aria-label': t('journeys.change', { what: [when.said, planned].filter(Boolean).join(commaOf(lang)) }), 'data-focus': 'when' }, iconOf(mdiClockOutline), h('span', { class: 'says' }, when.shown, planned ? h('small', {}, planned) : null), iconOf(mdiChevronDown, { class: 'icon down' })),
         context.when ? h('button', { type: 'button', class: 'to-now', 'aria-label': t('leave.now'), 'data-focus': 'to-now' }, t('leave.toNow')) : null)),
       h('button', { type: 'button', class: 'swap', 'aria-label': t('journeys.swap'), title: t('journeys.swap'), 'data-focus': 'swap' }, iconOf(mdiSwapVertical))),
     searchedAsUsual(context) ? null : searchedWith(context),

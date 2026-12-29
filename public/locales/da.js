@@ -389,7 +389,6 @@ export default {
   'missed.if': 'Hvis skiftet ikke nås, {what}',
   'missed.tonight': 'kører der ikke mere i nat',
   'missed.today': 'kører der ikke mere i dag',
-  'missed.until': 'kører der intet før kl. {time}',
   'missed.arrival': 'er man først fremme kl. {time}',
   'leave.over': 'Det valgte tidspunkt ({time}) er passeret. Forbindelser fra nu:',
   'connection.change': '{count} min skiftetid',

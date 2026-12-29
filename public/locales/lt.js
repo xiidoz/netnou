@@ -388,7 +388,6 @@ export default {
   'missed.if': 'Nespėjus persėsti, {what}',
   'missed.tonight': 'šiąnakt daugiau nieko nėra',
   'missed.today': 'šiandien daugiau nieko nėra',
-  'missed.until': 'nieko nėra iki {time}',
   'missed.arrival': 'atvykstama tik {time}',
   'leave.over': 'Pasirinktas laikas ({time}) jau praėjo. Maršrutai nuo dabar:',
   'connection.change': '{count} min. persėsti',

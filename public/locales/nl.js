@@ -388,7 +388,6 @@ export default {
   'missed.if': 'Bij een gemiste overstap {what}',
   'missed.tonight': 'rijdt er vannacht niets meer',
   'missed.today': 'rijdt er vandaag niets meer',
-  'missed.until': 'rijdt er niets tot {time}',
   'missed.arrival': 'ben je er pas om {time}',
   'leave.over': '{time} is voorbij. Verbindingen vanaf nu:',
   'connection.change': '{count} min overstaptijd',

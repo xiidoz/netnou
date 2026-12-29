@@ -7846,7 +7846,7 @@ function selectionUrl({ type, id, line, at, route, fromTrip, arrival, near, star
   const which = since ? { since } : before ? { before, ...(when?.kind === 'arrive' ? { arrive: when.at } : {}) } : !when ? {} : when.kind === 'last' ? { last: when.night.replaceAll('-', '') } : when.kind === 'arrive' ? { arrive: when.at } : { since: when.at };
   if (type === 'journeys') return `api/journeys?${new URLSearchParams({ from: placeAsked(start), to: placeAsked(goal), change: state.change, pace: state.pace, walk: state.walk, ...which })}`;
   // (one of them, by its rides: not counted either)
-  if (type === 'connection') return `api/connection?${new URLSearchParams({ rides: id, from: placeAsked(start), to: placeAsked(goal), pace: state.pace })}`;
+  if (type === 'connection') return `api/connection?${new URLSearchParams({ rides: id, from: placeAsked(start), to: placeAsked(goal), change: state.change, pace: state.pace, walk: state.walk })}`;
   if (type === 'trip') return `api/trip?id=${encodeURIComponent(id)}${open ? '&open=1' : ''}`;
   // (a line is its name, its mode and its operator together, and its place where lines of the name are in places
   // apart, #152; where it runs is asked for until it is known, #148)
