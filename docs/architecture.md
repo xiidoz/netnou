@@ -122,7 +122,8 @@ Server (`server/`):
 | `lib/update.js` | what the server calls itself (`describeBuild`) and the daily look-out for a newer release (`UpdateChecker`) |
 | `lib/visits.js` | the visits of the page and of the stops, lines and trips opened in it, reported to the analytics service the operator names: what counts as one (`isVisit`, `isOpened`), its facts (`factsOf`), the request the patterns make of them (`reportOf`), and sending it, where the pattern asks for it once it shows whether the page started (`Visits`) |
 | `lib/time.js` | service days and the time zone of the feed |
-| `lib/addresses.js` | what the address of a stop, a line or a trip names in the timetable, found again by the name and the place of the stop, the operator, kind and name of the line, or the line, day and start of the trip; what its page says of it (`Addresses`) |
+| `lib/addresses.js` | what the address of a stop, a line, a trip or a connection names in the timetable, found again by the name and the place of the stop, the operator, kind and name of the line, the line, day and start of the trip, or the rides of the connection; what its page says of it (`Addresses`, `connectionWords`) |
+| `lib/connection-code.js` | the code of letters and digits that is the address of a connection (`writeCode`, `readCode`) |
 | `lib/page.js` | which language the page is sent in, and what the server writes into it before it sends it: for search engines and previews of links, the header card as a visitor first sees it, and what the page is to fetch right away; `robots.txt` and the sitemap; which files of the operator's own take the place of built-in icons |
 | `lib/files.js` | downloads, gzipped JSON files (the networks from OpenStreetMap), error texts |
 | `areas/vgn.geojson` | outline of the default area, see [its README](../server/areas/README.md) |
@@ -135,7 +136,7 @@ Page (`public/`):
 | `index.html`, `style.css` | structure and appearance; colours for canvas and DOM live in the style sheet |
 | `app.js` | map, polling, animation, drawing on a canvas, detail panel |
 | `display.js` | display mode and the board of a stop or of connections in the address of the page: what an address asks for, and the address for what is shown |
-| `address.js` | the addresses of stops, lines and trips, for the page and the server: how a name is written in one, and what an address names (`stopPath`, `linePath`, `tripPath`, `parseAddress`) |
+| `address.js` | the addresses of stops, lines and trips, for the page and the server: how a name is written in one, and what an address names (`stopPath`, `linePath`, `tripPath`, `parseAddress`); that of a connection is a code the server alone writes and reads |
 | `stops.js` | the stops on the map: how large the mark of one is, and the heart of a favourite, from which zoom which stops carry their names and where those go so that none lies on another, the marks of a station at its places and the lines that join them, the style of the map without stops of its own, and whether the name of a stop says its town |
 | `clock.js` | the clock a time of day is chosen on where the screen is touched (#470): its dial with one ring or two, what a finger on it picks, and the time as it is typed |
 | `leave.js` | what time a list of connections is for (#470): when they are to leave, by when to be there, or the night whose last ones they are, as the address has it, the days to choose from and their calendar, and when a time is over (`readWhen`, `whenOf`, `leaveDays`, `leaveWeeks`, `isOver`) |
@@ -957,6 +958,25 @@ otherwise a server would load a file written by older code:
   as well (what asks for data gets JSON), and a path with a slash twice in
   a row is sent on to its clean form
   ([#198](https://github.com/xiidoz/netnou/issues/198)).
+- **The address of a connection**
+  ([#477](https://github.com/xiidoz/netnou/issues/477)) is a code,
+  `c/1mhddt9byd565w2twcb4rcnxs9cpggzps60ncp6`, as it is passed on in
+  messages: with the names of all its stops, as it was until #477, it went
+  over nine lines of a phone. The code holds the connection itself, so the server keeps nothing: its two ends, its day, and of each
+  ride when it is planned to leave, its line, and where one gets on and off
+  where that does not follow from what is before it
+  (`lib/connection-code.js`). A stop is in it as a number made of its own
+  address, an end in seven letters, others in four, and a line as one made of
+  its name, with the minute it leaves in five: of a day's trips at a stop the
+  minute and the line nearly always leave one, and the stop where one gets
+  off tells apart those that are left. It is written in 30 letters and
+  digits, without vowels, so that no code spells a word, and without l, which
+  looks like 1. That of a regional journey has 40 to 50 of them. Two stops
+  of 250,000 may have the same number: the server tries both, and takes the
+  one the rides call at. It finds each ride again as the trip of that line
+  that leaves the stop at that minute, in a later timetable as well, and also
+  where one changes at a stop outside the area. Addresses as they were
+  written before lead to the short one (301).
 - **The address in the page.** Opening a stop, a line or a trip puts its
   address into the address bar, back closes it again, and a reload keeps it.
   A trip opened at its address brings the map to it: between the stop it
@@ -965,7 +985,14 @@ otherwise a server would load a file written by older code:
   an address with a `<base>` as many steps up as the address is deep. A
   button beside the close button of the details passes the address on: on a
   phone with the phone's own sheet, on a computer copied, which a note says
-  for two seconds. Installed as an app, the page has no address bar of its
+  for two seconds. Of an open connection a phone passes on a message with the
+  link in it (`connectionMessage`, #477): when and where the first ride
+  leaves and the last one arrives, with the delays known by then, the lines,
+  and what is wrong if anything is. As one text, as many a messenger takes
+  the link alone where it is given beside a text. The title of a connection
+  has its date, and a preview of its link its lines, how long it takes and
+  how often one changes (`connectionWords`); that of a list for a chosen time
+  that time. Installed as an app, the page has no address bar of its
   own, so the button is the way to share there.
 - **What search engines get.** At an address the server writes the title
   and the description of what it names into the page ("Abfahrten Nürnberg

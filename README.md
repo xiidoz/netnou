@@ -133,8 +133,8 @@ of Germany are in [docs/deployment.md](docs/deployment.md#requirements).
   privacy notice ([Being found](docs/configuration.md#being-found),
   [Icons](docs/configuration.md#icons-of-your-own),
   [Links](docs/configuration.md#links-of-your-own)).
-- An address for every stop, line and trip to share, and a sitemap of the
-  stops and lines for search engines.
+- An address for every stop, line, trip and connection to share, and a
+  sitemap of the stops and lines for search engines.
 - A display for a screen on the wall, with boards of up to four stops or of
   the connections to one place
   ([A screen on a wall](docs/deployment.md#a-screen-on-a-wall)).

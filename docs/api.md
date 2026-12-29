@@ -972,7 +972,7 @@ An answer, with the first of its five connections:
       "departure": 1797840240,
       "arrival": 1797843000,
       "changes": 1,
-      "path": "stop/nuernberg-plaerrer/to/erlangen/2026-12-21/0904-u1/nuernberg-plaerrer/nuernberg-hbf/0920-063/nuernberg-zob/regensburg-hbf",
+      "path": "c/1mhddt9byd565w2twcb4rcnxs9cpggzps60ncp6",
       "legs": [
         {
           "kind": "ride",
@@ -1016,7 +1016,8 @@ An answer, with the first of its five connections:
 | `departure`, `arrival` | integer | when the connection leaves the station `from` (with a walk at the start, when that walk begins) and gets to `to` (with a walk at the end, when it ends), as expected with the delays reported, epoch seconds |
 | `changes` | integer | how many times the rider changes; riding on in the same vehicle is none |
 | `legs` | array | the rides and walks in their order |
-| `path` | string | in a connection its own address (#430), see [`/api/address`](#get-apiaddress) |
+| `path` | string | in a connection its own address (#430), short enough to be passed on in a message (#477), see [`/api/address`](#get-apiaddress) |
+| `start` | string | in a connection the address of the stop its first ride leaves from, which is another than `from` where it begins with a walk |
 | `walk` | object or null | `{ metres, minutes, path }` where `to` is a walk of no more than `walk` minutes away, or of 30 where there are no connections: the walk alone, as long as a walk below says, apart from the connections, and its way for a map as in [`/api/connection`](#get-apiconnection) |
 | `later` | integer or null | `since` for the next connections; `null` where the 24 hours hold no more |
 | `earlier` | integer or null | `before` for the connections before these; `null` where none leaves from `since` on, or from now on |
@@ -1124,7 +1125,7 @@ them. Keeps the fetching of the realtime feed going.
   "from": { "id": "93194", "name": "Nürnberg Plärrer", … },
   "to": { "id": "332347", "name": "Erlangen", … },
   "list": "stop/nuernberg-plaerrer/to/erlangen",
-  "path": "stop/nuernberg-plaerrer/to/erlangen/2026-12-21/0904-u1/nuernberg-plaerrer/nuernberg-hbf/0920-063/nuernberg-zob/regensburg-hbf",
+  "path": "c/1mhddt9byd565w2twcb4rcnxs9cpggzps60ncp6",
   "connection": { "departure": 1797840240, "arrival": 1797843000, "changes": 1, "path": "…", "legs": [ … ] },
   "rides": [
     { "trip": "2716400051_20261221", "realtime": true, "cancelled": false, "path": [49.44809, 11.0648, …], "stops": [ … ], "before": { "path": [49.44201, 10.94879, …], "calls": [[0, -1140], [9, -1020], …] } },
@@ -1206,7 +1207,7 @@ its day and when and where it starts.
 
 | Parameter | Meaning |
 | --- | --- |
-| `path` | the address from where the instance is: `stop/<name>`, with `/<number>` after it where stops of the name are more than one in a town (see below), or as addresses of stops were written until #288, `stop/<name>@<latitude>,<longitude>` with the place to four decimals; `line/<operator>/<kind>/<name>`, with `@<latitude>,<longitude>` after it where lines of the name are in places apart; or `trip/<operator>/<kind>/<line>/<YYYY-MM-DD>/<HHMM>-<first stop>`, the day and the time those of the clock where the instance is, of the planned departure from its first stop; or `stop/<name>/to/<name>` for the connections between two stops, each name as in its own address, with its number, and after it for one of them `/<YYYY-MM-DD>` and for each ride, up to eight, `/<HHMM>-<line>/<name>/<name>`: when it is planned to leave, and the stops where one gets on and off (#430) |
+| `path` | the address from where the instance is: `stop/<name>`, with `/<number>` after it where stops of the name are more than one in a town (see below), or as addresses of stops were written until #288, `stop/<name>@<latitude>,<longitude>` with the place to four decimals; `line/<operator>/<kind>/<name>`, with `@<latitude>,<longitude>` after it where lines of the name are in places apart; or `trip/<operator>/<kind>/<line>/<YYYY-MM-DD>/<HHMM>-<first stop>`, the day and the time those of the clock where the instance is, of the planned departure from its first stop; `stop/<name>/to/<name>` for the connections between two stops, each name as in its own address, with its number (#430); or `c/<code>` for one of them, in letters and digits (#477), or as addresses of connections were written until then, after that of the list `/<YYYY-MM-DD>` and for each ride, up to eight, `/<HHMM>-<line>/<name>/<name>`: when it is planned to leave, and the stops where one gets on and off |
 
 ```json
 { "type": "stop", "name": "Nürnberg Plärrer", "lat": 49.44809, "lon": 11.0648, "path": "stop/nuernberg-plaerrer" }
@@ -1225,7 +1226,7 @@ its day and when and where it starts.
 ```
 
 ```json
-{ "type": "connection", "rides": "2716400051_20261221.11.13,FLX-063_20261221.0.1", "from": { "name": "Nürnberg Plärrer", … }, "to": { "name": "Erlangen", … }, "list": "stop/nuernberg-plaerrer/to/erlangen", "path": "stop/nuernberg-plaerrer/to/erlangen/2026-12-21/0904-u1/nuernberg-plaerrer/nuernberg-hbf/0920-063/nuernberg-zob/regensburg-hbf" }
+{ "type": "connection", "rides": "2716400051_20261221.11.13,FLX-063_20261221.0.1", "from": { "name": "Nürnberg Plärrer", … }, "to": { "name": "Erlangen", … }, "list": "stop/nuernberg-plaerrer/to/erlangen", "path": "c/1mhddt9byd565w2twcb4rcnxs9cpggzps60ncp6" }
 ```
 
 From a stop to itself it names the stop. Of a connection, `rides` is what
@@ -1235,7 +1236,8 @@ times and their stops, so also in a later timetable. Where one is not found,
 or the connection has run and the realtime feed no longer has all its trips,
 the answer is that of the list, `"type": "journeys"`, with `ran` where the
 time in the address is past: when the connection was to leave, in epoch
-seconds.
+seconds. What stands in a code and how it is found again is in
+[architecture.md](architecture.md#the-page) ("The address of a connection").
 
 The address of a stop is its name as the title of its page has it: with
 its town after it where the name does not say it, `stop/bruck-er-rotes-kreuz-erlangen`
