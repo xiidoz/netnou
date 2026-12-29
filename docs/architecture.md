@@ -960,23 +960,25 @@ otherwise a server would load a file written by older code:
   ([#198](https://github.com/xiidoz/netnou/issues/198)).
 - **The address of a connection**
   ([#477](https://github.com/xiidoz/netnou/issues/477)) is a code,
-  `c/1mhddt9byd565w2twcb4rcnxs9cpggzps60ncp6`, as it is passed on in
+  `c/1mhddt9byd565w2twbwd9snxs9c62kkps60ncp6`, as it is passed on in
   messages: with the names of all its stops, as it was until #477, it went
-  over nine lines of a phone. The code holds the connection itself, so the server keeps nothing: its two ends, its day, and of each
-  ride when it is planned to leave, its line, and where one gets on and off
-  where that does not follow from what is before it
-  (`lib/connection-code.js`). A stop is in it as a number made of its own
-  address, an end in seven letters, others in four, and a line as one made of
-  its name, with the minute it leaves in five: of a day's trips at a stop the
-  minute and the line nearly always leave one, and the stop where one gets
-  off tells apart those that are left. It is written in 30 letters and
-  digits, without vowels, so that no code spells a word, and without l, which
-  looks like 1. That of a regional journey has 40 to 50 of them. Two stops
-  of 250,000 may have the same number: the server tries both, and takes the
-  one the rides call at. It finds each ride again as the trip of that line
-  that leaves the stop at that minute, in a later timetable as well, and also
-  where one changes at a stop outside the area. Addresses as they were
-  written before lead to the short one (301).
+  over nine lines of a phone. The code holds the connection itself, so the
+  server keeps nothing: its two ends, and of each ride the day and the minute
+  it is planned to leave, its line, and where one gets on and off where that
+  does not follow from what is before it (`lib/connection-code.js`). A stop
+  is in it as a number made of its own address, an end in seven letters,
+  others in four, and a line as one made of its name, with the day and the
+  minute in five: of the trips at a stop these nearly always leave one, and
+  the stop where one gets off tells apart those that are left. A code that is
+  cut off names nothing, also where a ride ends, as each says whether it is
+  the last. It is written in 30 letters and digits, without vowels, so that no
+  code spells a word, and without l, which looks like 1. That of a regional
+  journey has 40 to 50 of them. Two stops of 250,000 may have the same
+  number: the server tries both, and takes the one the rides call at. It finds
+  each ride again as the trip of that line that leaves the stop at that
+  minute, in a later timetable as well, and also where one changes at a stop
+  outside the area. Addresses as they were written before lead to the short
+  one (301).
 - **The address in the page.** Opening a stop, a line or a trip puts its
   address into the address bar, back closes it again, and a reload keeps it.
   A trip opened at its address brings the map to it: between the stop it

@@ -25,7 +25,7 @@ import { changesOf, PACE, paceOf, reachOf, WALK, walkOf, walksTo } from './lib/j
 import { OwnWalks } from './lib/own-walk.js';
 import { RealtimePoller } from './lib/realtime.js';
 import { addressTitle, inlineHashes, LANGUAGE_CODES, languageFor, ownFiles, PAGE_INLINE, pageVersion, panelHtml, pictureSize, renderManifest, renderPage, robotsTxt, securityPolicy, serviceWorker, shellOf, sitemapFiles, titleOf, versionsOfFiles } from './lib/page.js';
-import { addDays, localDate, momentOf, setTimeZone, timeZone } from './lib/time.js';
+import { addDays, localDate, setTimeZone, timeZone } from './lib/time.js';
 import { sharesFor, thinOut, ZOOM_ALL, ZOOM_MIN } from './lib/thinning.js';
 import { LITE_AHEAD_S, MODES, NEARBY_M, lite } from './lib/timetable.js';
 import { describeBuild, githubReleases, UpdateChecker } from './lib/update.js';
@@ -339,8 +339,7 @@ function addressed(asked) {
     const now = Date.now() / 1000;
     const connection = rides && connectionOf(timetable, realtime.snapshot, rides, { ...ends, pace: PACE });
     if (connection && (!hasRun(connection, now) || rides.every(({ t, date }) => hasLive(t, date)))) return { type: 'connection', found: { from, to, rides, connection }, list, path: addressesNow().connectionPath(ends, rides) };
-    const leaves = momentOf(one.day.replaceAll('-', ''), one.time);
-    return { type: 'journeys', found: { from, to }, list, path, ...(leaves < now ? { ran: leaves } : {}) };
+    return { type: 'journeys', found: { from, to }, list, path, ...(one.leaves < now ? { ran: one.leaves } : {}) };
   }
   if (named.type === 'trip') {
     const run = addressesNow().trip(named);

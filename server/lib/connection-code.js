@@ -7,12 +7,13 @@
 // stops and the trips. This module only writes and reads the code.
 //
 //   ends      7 letters each, by which a stop is told from all others
-//   day       3 letters: days since 2020
-//   a ride    5 letters: the minute of the day, its line, and which of its
-//             two stops follow, of 4 letters each: with the minute and the
-//             line that is enough to tell the ride. Where one gets on is left
-//             out where one got off before, or where the connection starts;
-//             where one gets off where that is its end.
+//   day       3 letters: days since 2020, of the first ride
+//   a ride    5 letters: the minute of its day, how many days after the ride
+//             before it (dayBefore), its line, whether it is the last, and
+//             which of its two stops follow, of 4 letters each: with the
+//             minute and the line that is enough to tell the ride. Where one
+//             gets on is left out where one got off before, or where the
+//             connection starts; where one gets off where that is its end.
 
 import { MAX_RIDES } from './journeys.js';
 
@@ -23,9 +24,17 @@ const END = 7;
 const STOP = 4;
 const DAY = 3;
 const RIDE = 5;
-const MINUTES = 24 * 60;
-// (as many as fit into the letters of a ride, beside the minute and which stops follow)
-const LINES = Math.floor(LETTERS.length ** RIDE / (MINUTES * 4));
+// (the day the clocks go back has 25 hours)
+const MINUTES = 25 * 60;
+// (a search looks at the trips of four days, some of which run past midnight)
+const DAYS = 5;
+// (a ride may be planned to leave before the one it is caught from, as it is late: by less than this many minutes)
+const EARLY = 6 * 60;
+// What is said of the stop where one gets off: that it follows, and another ride after it; that it follows, of the last
+// ride, as one walks on from there; or that it is the end. A code cut off where a ride ends says by it that more is missing.
+const [CHANGE, WALK, END_OF_ALL] = [0, 1, 2];
+// (as many as fit into the letters of a ride beside all that)
+const LINES = Math.floor(LETTERS.length ** RIDE / (MINUTES * DAYS * 2 * 3));
 const DAY_MS = 86_400_000;
 const FIRST_DAY = Date.UTC(2020, 0, 1);
 
@@ -58,21 +67,28 @@ function written(number, letters) {
 }
 const read = (text) => [...text].reduce((number, letter) => number * LETTERS.length + LETTERS.indexOf(letter), 0);
 
+/** A day (yyyymmdd) as the number of days since the first, and back. */
+const numberOfDay = (day) => (Date.UTC(day.slice(0, 4), day.slice(4, 6) - 1, day.slice(6)) - FIRST_DAY) / DAY_MS;
+const dayOfNumber = (number) => new Date(FIRST_DAY + number * DAY_MS).toISOString().slice(0, 10).replaceAll('-', '');
+/** The first day the ride after one can leave on, which leaves in that minute of its day. */
+const dayBefore = (number, minute) => (minute < EARLY ? number - 1 : number);
+
 /**
  * The code of a connection.
  * @param from, to its two ends (codeOf)
- * @param day the one its first ride leaves on, YYYY-MM-DD
- * @param rides [{ time, line, on, off }]: when it leaves (HHMM), its line
+ * @param rides [{ day, minute, line, on, off }]: the day it leaves on
+ *   (yyyymmdd) and the minute of that, counted from midnight on, its line
  *   (lineCode), and where one gets on and off (shortOf), null where that is
- *   left out
+ *   left out: off for the last alone
  */
-export function writeCode({ from, to, day, rides }) {
-  const legs = rides.map(({ time, line, on, off }) => {
-    const minute = Number(time.slice(0, 2)) * 60 + Number(time.slice(2));
+export function writeCode({ from, to, rides }) {
+  const legs = rides.map(({ day, minute, line, on, off }, k) => {
+    const later = k ? numberOfDay(day) - dayBefore(numberOfDay(rides[k - 1].day), rides[k - 1].minute) : 0;
+    const end = off === null ? END_OF_ALL : k === rides.length - 1 ? WALK : CHANGE;
     const stops = [on, off].map((stop) => (stop === null ? '' : written(stop, STOP)));
-    return written(((minute * 2 + (on === null ? 0 : 1)) * 2 + (off === null ? 0 : 1)) * LINES + line, RIDE) + stops.join('');
+    return written((((minute * DAYS + later) * 2 + (on === null ? 0 : 1)) * 3 + end) * LINES + line, RIDE) + stops.join('');
   });
-  return [written(from, END), written(to, END), written((Date.parse(`${day}T00:00:00Z`) - FIRST_DAY) / DAY_MS, DAY), ...legs].join('');
+  return [written(from, END), written(to, END), written(numberOfDay(rides[0].day), DAY), ...legs].join('');
 }
 
 /** What a code says, as writeCode() takes it, or null for what is none. */
@@ -80,17 +96,27 @@ export function readCode(code) {
   let at = 0;
   const next = (letters) => read(code.slice(at, (at += letters)));
   if ([...code].some((letter) => !LETTERS.includes(letter))) return null;
-  const [from, to, days] = [next(END), next(END), next(DAY)];
+  const [from, to] = [next(END), next(END)];
+  let day = next(DAY);
   const rides = [];
-  while (at < code.length) {
+  for (let end = CHANGE; end === CHANGE;) {
+    // (cut off, or longer than a search gives)
+    if (at >= code.length || rides.length === MAX_RIDES) return null;
     const ride = next(RIDE);
-    const kind = Math.floor(ride / LINES);
-    const [on, off] = [kind & 2, kind & 1].map((follows) => (follows ? next(STOP) : null));
-    const minute = kind >> 2;
-    if (minute >= MINUTES) return null;
-    rides.push({ time: `${String(Math.floor(minute / 60)).padStart(2, '0')}${String(minute % 60).padStart(2, '0')}`, line: ride % LINES, on, off });
+    let rest = Math.floor(ride / LINES);
+    const take = (among) => {
+      const said = rest % among;
+      rest = Math.floor(rest / among);
+      return said;
+    };
+    end = take(3);
+    const follows = take(2);
+    const later = take(DAYS);
+    const minute = rest;
+    if (minute >= MINUTES || (!rides.length && later)) return null;
+    day += later;
+    rides.push({ day: dayOfNumber(day), minute, line: ride % LINES, on: follows ? next(STOP) : null, off: end === END_OF_ALL ? null : next(STOP) });
+    day = dayBefore(day, minute);
   }
-  // (cut off, longer than a search gives, or without where one changes)
-  if (at !== code.length || !rides.length || rides.length > MAX_RIDES || rides.slice(0, -1).some(({ off }) => off === null)) return null;
-  return { from, to, day: new Date(FIRST_DAY + days * DAY_MS).toISOString().slice(0, 10), rides };
+  return at === code.length ? { from, to, rides } : null;
 }

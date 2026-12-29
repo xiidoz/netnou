@@ -776,7 +776,7 @@ test('a connection is asked for by its rides, and has an address (#430)', async 
     const past = `stop/alpha/to/beta/${day}/${time}-u1/alpha/beta`;
     const ran = await get(`/api/address?path=${past}`);
     // (as an address of today has it: nothing is stored of a connection, so its code can be written by hand)
-    const coded = `c/${writeCode({ from: codeOf('stop/alpha'), to: codeOf('stop/beta'), day, rides: [{ time, line: lineCode('u1'), on: null, off: null }] })}`;
+    const coded = `c/${writeCode({ from: codeOf('stop/alpha'), to: codeOf('stop/beta'), rides: [{ day: day.replaceAll('-', ''), minute: Number(time.slice(0, 2)) * 60 + Number(time.slice(2)), line: lineCode('u1'), on: null, off: null }] })}`;
     assert.deepEqual((await get(`/api/address?path=${coded}`)).json, ran.json);
     assert.equal((await request(`/${coded}`)).status, 200);
     assert.deepEqual([ran.status, ran.json], [200, { type: 'journeys', from: named.json.from, to: named.json.to, path: 'stop/alpha/to/beta', ran: Date.parse(`${day}T${time.slice(0, 2)}:${time.slice(2)}:00Z`) / 1000 }], past);
@@ -1638,7 +1638,7 @@ test('a visit of the page is reported to the analytics service the operator name
     assert.ok(!/beta|1310/i.test(reports[4].body + reports[4].url + JSON.stringify(reports[4].headers)), reports[4].body);
     reports.length = 4;
     // (and by its code, from which one could read where it goes: also where that names nothing, #477)
-    const code = writeCode({ from: codeOf('stop/alpha'), to: codeOf('stop/beta'), day: '2026-01-02', rides: [{ time: '1310', line: lineCode('u1'), on: null, off: null }] });
+    const code = writeCode({ from: codeOf('stop/alpha'), to: codeOf('stop/beta'), rides: [{ day: '20260102', minute: 790, line: lineCode('u1'), on: null, off: null }] });
     for (const [asked, reported_, status] of [[code, '/live/stop/alpha?lang=en', 200], [`zzzzzzz${code.slice(7)}`, '/live/c?lang=en', 404]]) {
       assert.equal((await request(`/c/${asked}?lang=en`, { headers: opened })).status, status);
       await reported(5);

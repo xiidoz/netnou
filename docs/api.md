@@ -972,7 +972,7 @@ An answer, with the first of its five connections:
       "departure": 1797840240,
       "arrival": 1797843000,
       "changes": 1,
-      "path": "c/1mhddt9byd565w2twcb4rcnxs9cpggzps60ncp6",
+      "path": "c/1mhddt9byd565w2twbwd9snxs9c62kkps60ncp6",
       "legs": [
         {
           "kind": "ride",
@@ -1125,7 +1125,7 @@ them. Keeps the fetching of the realtime feed going.
   "from": { "id": "93194", "name": "Nürnberg Plärrer", … },
   "to": { "id": "332347", "name": "Erlangen", … },
   "list": "stop/nuernberg-plaerrer/to/erlangen",
-  "path": "c/1mhddt9byd565w2twcb4rcnxs9cpggzps60ncp6",
+  "path": "c/1mhddt9byd565w2twbwd9snxs9c62kkps60ncp6",
   "connection": { "departure": 1797840240, "arrival": 1797843000, "changes": 1, "path": "…", "legs": [ … ] },
   "rides": [
     { "trip": "2716400051_20261221", "realtime": true, "cancelled": false, "path": [49.44809, 11.0648, …], "stops": [ … ], "before": { "path": [49.44201, 10.94879, …], "calls": [[0, -1140], [9, -1020], …] } },
@@ -1226,7 +1226,7 @@ its day and when and where it starts.
 ```
 
 ```json
-{ "type": "connection", "rides": "2716400051_20261221.11.13,FLX-063_20261221.0.1", "from": { "name": "Nürnberg Plärrer", … }, "to": { "name": "Erlangen", … }, "list": "stop/nuernberg-plaerrer/to/erlangen", "path": "c/1mhddt9byd565w2twcb4rcnxs9cpggzps60ncp6" }
+{ "type": "connection", "rides": "2716400051_20261221.11.13,FLX-063_20261221.0.1", "from": { "name": "Nürnberg Plärrer", … }, "to": { "name": "Erlangen", … }, "list": "stop/nuernberg-plaerrer/to/erlangen", "path": "c/1mhddt9byd565w2twbwd9snxs9c62kkps60ncp6" }
 ```
 
 From a stop to itself it names the stop. Of a connection, `rides` is what
@@ -1273,7 +1273,8 @@ address is written in small letters, with ä as ae and the words joined by
 hyphens; the kind of a line is one of the [modes](#modes). 404
 `{ "error": "not found" }` for an address that names nothing; of the
 connections between two stops with `gone`, the address of the one that is
-not in the timetable: `{ "error": "not found", "gone": "stop/erlangen" }`.
+not in the timetable: `{ "error": "not found", "gone": "stop/erlangen" }`
+(but for a `c/<code>`, which has no names in it).
 
 ## Knots
 
