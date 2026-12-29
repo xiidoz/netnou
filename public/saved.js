@@ -12,7 +12,7 @@
 
 import { parseAddress } from './address.js';
 import { commaOf, towards } from './i18n.js';
-import { betweenSentences, connectionArrives, connectionByTimetable, connectionLeaves, connectionOver, delayClass, delayText, firstDown, firstTrouble, firstUp, h, hasLeft, iconOf, journeyRow, lineSaid, troubleSaid, until, withItsTown, withKinds } from './panel.js';
+import { betweenSentences, connectionArrives, connectionByTimetable, connectionLeaves, connectionOver, delayClass, delayText, firstDown, firstTrouble, firstUp, h, hasLeft, iconOf, journeyRow, keepMissed, lineSaid, ridesAsked, troubleSaid, until, withItsTown, withKinds } from './panel.js';
 import { foldedWords } from './stops.js';
 import { mdiBookmark } from './vendor/material-design-icons/icons.js';
 
@@ -71,6 +71,9 @@ export function namesMatch(typed, names) {
   return words.length > 0 && words.every((word) => known.some((one) => one.startsWith(word)));
 }
 
+/** Those that what is typed finds, by the names and the towns of the stops they go from and to, in the order they leave. */
+export const foundIn = (saved, typed) => inOrder(saved).filter(({ from, to }) => namesMatch(typed, [from.name, from.town, to.name, to.town].filter(Boolean)));
+
 export const isSaved = (saved, path) => saved.some((item) => item.path === path);
 
 /** Those kept with one more, or without one. */
@@ -122,6 +125,33 @@ export function nextSaved(saved, now) {
 export function onCard(saved, now) {
   const next = nextSaved(saved, now);
   return next && connectionLeaves(next.connection) - now <= SOON_S ? next : null;
+}
+
+/**
+ * What the server says now of one that is kept. It is asked for by its rides,
+ * as an open connection is; where these are not there any more, or are those
+ * of another by now, as a new timetable gives the ids of its trips anew, its
+ * address is looked up, which finds it by its lines and its times, or leads
+ * to the connections around it: then the timetable does not have it, unless
+ * it has left, which its time says.
+ * @param ask { connection(rides, from, to), address(path) }: api/connection and api/address, each answering { status, data }; they
+ *   fail where there is no connection to the server, and so does this
+ * @returns it as it is to be kept from now on, or null where there is no word of it
+ */
+export async function askedAnew(item, ask) {
+  const { path, from, to, connection } = item;
+  const renewed = (data) => savedItem({ ...data, connection: keepMissed(data.connection, connection) });
+  if (!item.gone) {
+    const { status, data } = await ask.connection(ridesAsked(connection), from, to);
+    if (data?.path === path) return renewed(data);
+    if (!data && status !== 404) return null;
+  }
+  const { status, data: found } = await ask.address(path);
+  if (found?.type === 'connection') {
+    const { data } = await ask.connection(found.rides, found.from, found.to);
+    return data ? renewed(data) : null;
+  }
+  return status === 404 || (found && !found.ran) ? { ...item, gone: true } : null;
 }
 
 // ---------- how they are drawn ----------
@@ -233,11 +263,19 @@ export function savedNext(item, context) {
 export function savedLine(saved, context) {
   const { t, now } = context;
   const next = nextSaved(saved, now);
-  const title = h('span', { class: 'stop' }, t('saved.title'));
-  if (!next) return h('span', { class: 'name' }, title);
-  const state = stateOf(next, now);
-  const { shown } = withDelay(connectionLeaves(next.connection), endsOf(next.connection)[0].from.depDelay, isLive(next, state, now), context);
-  const [before, after] = t('saved.next', { when: '\ue000', stop: withItsTown(next.to, context) }).split('\ue000');
-  const wrong = standsSaid(next, state, context);
-  return h('span', { class: 'name' }, title, h('span', { class: isOld(next, context) ? 'town stale' : 'town' }, wrong ? [h('span', { class: 'alert' }, wrong), ' · '] : null, before, dayOfIt(next, context), ' ', shown, after));
+  return h('span', { class: 'name' }, h('span', { class: 'stop' }, t('saved.title')),
+    next ? leavesOn(next, context, (when) => t('saved.next', { when, stop: withItsTown(next.to, context) })) : null);
 }
+
+/** When one leaves, as the small print of a row says it, with its day, its delay and what is wrong with it before that: `around(when)` puts words around it. */
+function leavesOn(item, context, around = (when) => when) {
+  const state = stateOf(item, context.now);
+  const { shown } = withDelay(connectionLeaves(item.connection), endsOf(item.connection)[0].from.depDelay, isLive(item, state, context.now), context);
+  const wrong = standsSaid(item, state, context);
+  const [before, after = ''] = around('\ue000').split('\ue000');
+  return h('span', { class: isOld(item, context) ? 'town stale' : 'town' }, wrong ? [h('span', { class: state === 'gone' || state === 'over' ? null : 'alert' }, wrong), ' · '] : null, before, dayOfIt(item, context), ' ', shown, after);
+}
+
+/** What the row of one says that was typed for: from where to where it goes, and below it when. */
+export const savedFound = (item, context) => h('span', { class: 'name' },
+  h('span', { class: 'stop' }, towards(withItsTown(item.to, context), withItsTown(item.from, context))), leavesOn(item, context));

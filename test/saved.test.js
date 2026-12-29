@@ -6,8 +6,8 @@ import { test } from 'node:test';
 import { t as translate } from '../public/i18n.js';
 import de from '../public/locales/de.js';
 import en from '../public/locales/en.js';
-import { journeyLists, toHtml } from '../public/panel.js';
-import { inOrder, isSaved, keptOn, namesMatch, nextSaved, onCard, refreshed, savedFrom, savedItem, savedLine, savedLists, savedNext, SOON_S, stateOf, withSaved } from '../public/saved.js';
+import { connectionHead, journeyLists, ridesAsked, toHtml } from '../public/panel.js';
+import { askedAnew, foundIn, inOrder, isSaved, keptOn, namesMatch, nextSaved, onCard, refreshed, savedFound, savedFrom, savedItem, savedLine, savedLists, savedNext, SOON_S, stateOf, withSaved } from '../public/saved.js';
 
 const T = (hhmm, day = 16) => Date.parse(`2026-11-${day}T${hhmm}:00Z`) / 1000;
 const day = (at) => new Date(at * 1000).toISOString().slice(0, 10);
@@ -259,4 +259,80 @@ test('a kept connection has its bookmark in the list it was found in too, beside
   assert.match(kept, /<span class="way" aria-hidden="true">.*<span class="kept"><svg/);
   assert.match(kept, /In 14 Minuten\. Gemerkt\./);
   assert.doesNotMatch(other, /class="kept"|Gemerkt/);
+});
+
+test('typing finds the kept ones by where they go from and to, in the order they leave', () => {
+  const now = T('09:20');
+  const [late, early] = saved(answer([ride('S1', '12:34', '13:51')]), answer([ride('S1', '09:34', '10:51')]));
+  const other = { ...early, path: 'stop/x', to: { ...ERLANGEN, name: 'Bahnhof', town: 'Rothenburg ob der Tauber' } };
+  assert.deepEqual(foundIn([late, other, early], 'erl').map(({ path }) => path), [early.path, late.path]);
+  assert.deepEqual(foundIn([late, other, early], 'rothen').map(({ path }) => path), ['stop/x']);
+  assert.deepEqual(foundIn([late, other, early], ' '), []);
+  assert.equal(seen(savedFound({ ...early, now }, drawing(now))), 'Nürnberg Plärrer → Erlangen Heute 09:34 ?');
+  assert.equal(seen(savedFound({ ...early, now, gone: true }, drawing(now))), 'Nürnberg Plärrer → Erlangen Nicht mehr im Fahrplan · Heute 09:34');
+});
+
+// ---------- asked anew ----------
+
+/** A server that has these answers, and what it was asked. */
+const serverOf = (answers) => {
+  const asked = [];
+  const from = (which) => async (...what) => {
+    asked.push([which, ...what]);
+    return answers[which].shift();
+  };
+  return { asked, ask: { connection: from('connection'), address: from('address') } };
+};
+const OK = (data) => ({ status: 200, data });
+
+test('asked anew by its rides, one is kept as the server has it now, with what is known of a missed change', async () => {
+  const [item] = saved(answer([ride('S1', '09:34', '10:51')]));
+  const now = answer([ride('S1', '09:34', '10:51', { late: 3 })], { now: T('09:20') });
+  const { asked, ask } = serverOf({ connection: [OK(now)] });
+  assert.deepEqual(await askedAnew(item, ask), savedItem(now));
+  assert.deepEqual(asked, [['connection', ridesAsked(item.connection), item.from, item.to]]);
+  // (what missing the change means, where the server had no time to look for it)
+  const known = { ...item, connection: { ...item.connection, legs: [{ ...item.connection.legs[0], stranded: { arrival: T('12:51') } }] } };
+  assert.deepEqual((await askedAnew(known, serverOf({ connection: [OK(now)] }).ask)).connection.legs[0].stranded, { arrival: T('12:51') });
+});
+
+test('after a new timetable one is looked for by its address: with other rides, gone, or as it was where it has run', async () => {
+  const [item] = saved(answer([ride('S1', '09:34', '10:51')]));
+  const anew = answer([{ ...ride('S1', '09:34', '10:51'), trip: 'other_20261116' }], { now: T('09:20') });
+  const none = { status: 404, data: null };
+  const found = { type: 'connection', from: PLAERRER, to: ERLANGEN, rides: 'other_20261116.0.3', path: item.path };
+  const first = serverOf({ connection: [none, OK(anew)], address: [OK(found)] });
+  assert.deepEqual(await askedAnew(item, first.ask), savedItem(anew));
+  assert.deepEqual(first.asked.slice(1), [['address', item.path], ['connection', 'other_20261116.0.3', PLAERRER, ERLANGEN]]);
+  // (the ids of trips are given anew: those rides may be of another connection by now)
+  const reused = serverOf({ connection: [OK({ ...anew, path: 'stop/a/to/b/2026-11-16/0934-s2/a/b' }), OK(anew)], address: [OK(found)] });
+  assert.deepEqual(await askedAnew(item, reused.ask), savedItem(anew));
+  // (the address leads to the connections around it: it is not in the timetable; or it has left, which its time says)
+  const list = { type: 'journeys', from: PLAERRER, to: ERLANGEN, path: 'stop/a/to/b' };
+  assert.deepEqual(await askedAnew(item, serverOf({ connection: [none], address: [OK(list)] }).ask), { ...item, gone: true });
+  assert.equal(await askedAnew(item, serverOf({ connection: [none], address: [OK({ ...list, ran: T('09:34') })] }).ask), null);
+  // (nor one of whose stops is not there any more)
+  assert.deepEqual(await askedAnew(item, serverOf({ connection: [none], address: [none] }).ask), { ...item, gone: true });
+  // (one that was gone may be back with the next timetable)
+  const back = serverOf({ connection: [OK(anew)], address: [OK(found)] });
+  assert.deepEqual(await askedAnew({ ...item, gone: true }, back.ask), savedItem(anew));
+  assert.equal(back.asked[0][0], 'address');
+});
+
+test('a server without an answer says nothing about a kept connection', async () => {
+  const [item] = saved(answer([ride('S1', '09:34', '10:51')]));
+  const busy = { status: 503, data: null };
+  assert.equal(await askedAnew(item, serverOf({ connection: [busy] }).ask), null);
+  assert.equal(await askedAnew(item, serverOf({ connection: [{ status: 404, data: null }], address: [busy] }).ask), null);
+  await assert.rejects(askedAnew(item, { connection: async () => { throw new TypeError('Failed to fetch'); } }));
+});
+
+test('opened with what was last known of it, one says what was wrong with it at once', () => {
+  const now = T('09:20');
+  const { from, to, connection } = savedItem(answer([ride('S1', '09:34', '10:51')]));
+  const head = (more) => html(connectionHead({ from, to, connection, now, ...more }, drawing(now)));
+  assert.match(head({ trouble: { what: 'cancelled' } }), /Fahrt fällt aus/);
+  assert.match(head({ trouble: { what: 'skipped', stop: 'Erlangen' } }), /Erlangen entfällt/);
+  // (the rides, once the server has said them, say it themselves)
+  assert.doesNotMatch(head({ trouble: { what: 'cancelled' }, rides: answer([ride('S1', '09:34', '10:51')]).rides }), /Fahrt fällt aus/);
 });

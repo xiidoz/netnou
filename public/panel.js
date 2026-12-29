@@ -1492,7 +1492,8 @@ function troubles({ connection: { legs }, rides }) {
 
 /**
  * The first of what an open connection cannot keep (troubles): { what }, 'cancelled', 'skipped' with the name of the stop that
- * is left out (`stop`), or 'missed'; null where it keeps all.
+ * is left out (`stop`), or 'missed'; null where it keeps all. Until the server has said its rides, what was last known (`trouble`,
+ * of one a visitor has kept, saved.js).
  */
 export function firstTrouble(data) {
   for (const [k, { cancelled, from, until, missed }] of troubles(data)) {
@@ -1500,7 +1501,7 @@ export function firstTrouble(data) {
     if (from || until) return { what: 'skipped', stop: data.connection.legs[k][from ? 'from' : 'until'].name };
     if (missed) return { what: 'missed' };
   }
-  return null;
+  return data.rides ? null : data.trouble ?? null;
 }
 
 /** The same in words, or null: "Trip cancelled", "Erlangen skipped", "Connection missed". */
