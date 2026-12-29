@@ -270,30 +270,43 @@ test('a list asked for with other minutes, another pace or another longest walk 
   assert.match(later, /<p class="panel-empty busy">Lots of people are searching right now\.<\/p><div class="later-row"><button type="button" class="later" data-focus="later"><svg.*?<\/svg><span>Later connections<\/span><\/button><\/div>$/);
 });
 
-test('the head of the list: start and destination in a box, each a button that changes it, and one that swaps them; then the minutes to change and the longest walk, where they are not the usual ones', () => {
-  const out = html(journeysHead(answer([]), drawing({ change: 4 })));
+test('the head of the list: start and destination in a box, each a button that changes it, one that swaps them, and one for all that connections are searched with; then what of it is not as usual', () => {
+  const out = html(journeysHead(answer([]), drawing({ change: 4, walk: 15, without: ['longdistance', 'coach'] })));
   // (its heading, for those who do not see the box, and for the outline of the page)
   assert.ok(out.includes('<h1 class="spoken">To Erlangen</h1>'), out);
-  assert.match(out, /<div class="ends"><div class="ends-box"><div class="two"><button type="button" class="end start" aria-label="Start: Nürnberg Plärrer, change" data-focus="start"><span class="ring"><\/span><span class="name">Nürnberg Plärrer<\/span><\/button><button type="button" class="end goal" aria-label="Destination: Erlangen, change" data-focus="goal"><svg class="icon"[^>]*><path[^>]*><\/path><\/svg><span class="name">Erlangen<\/span><\/button><\/div><div class="when-row">.*<\/div><\/div><button type="button" class="swap" aria-label="Swap start and destination" title="Swap start and destination" data-focus="swap"><svg/);
-  assert.ok(out.includes('<p class="facts journey-facts"><span id="least-said" hidden>At least 4 minutes to change, change it</span><button type="button" class="link least" aria-expanded="false" aria-controls="settings" aria-describedby="least-said" data-focus="least">at least 4 min to change</button> · <span id="longest-said" hidden>Maximum walking time, 10 minutes, change it</span><button type="button" class="link longest" aria-expanded="false" aria-controls="settings" aria-describedby="longest-said" data-focus="longest">max. 10 min walk</button></p>'), out);
-  const german = html(journeysHead(answer([]), drawing({ ...words(de, 'de'), change: 3, walk: 30 })));
+  assert.match(out, /<div class="ends"><div class="ends-box"><div class="two"><button type="button" class="end start" aria-label="Start: Nürnberg Plärrer, change" data-focus="start"><span class="ring"><\/span><span class="name">Nürnberg Plärrer<\/span><\/button><button type="button" class="end goal" aria-label="Destination: Erlangen, change" data-focus="goal"><svg class="icon"[^>]*><path[^>]*><\/path><\/svg><span class="name">Erlangen<\/span><\/button><\/div><div class="when-row">.*<\/div><\/div><button type="button" class="swap" aria-label="Swap start and destination" title="Swap start and destination" data-focus="swap"><svg.*?<\/svg><\/button><button type="button" class="tune set" aria-haspopup="dialog" aria-label="Connection settings" title="Connection settings" data-focus="tune"><svg.*?<\/svg><\/button><\/div><p/);
+  assert.ok(out.includes('<p class="facts journey-facts"><span id="without-said" hidden>Without: Long-distance train, Long-distance bus, change it</span><button type="button" class="link without" aria-haspopup="dialog" aria-describedby="without-said" data-focus="without">Without: Long-distance train, Long-distance bus</button> · <span id="least-said" hidden>At least 4 minutes to change, change it</span><button type="button" class="link least" aria-haspopup="dialog" aria-describedby="least-said" data-focus="least">at least 4 min to change</button> · <span id="longest-said" hidden>Maximum walking time, 15 minutes, change it</span><button type="button" class="link longest" aria-haspopup="dialog" aria-describedby="longest-said" data-focus="longest">max. 15 min walk</button></p>'), out);
+  const german = html(journeysHead(answer([]), drawing({ ...words(de, 'de'), change: 4, walk: 30, without: ['coach'] })));
   assert.ok(german.includes('aria-label="Start: Nürnberg Plärrer, ändern"') && german.includes('aria-label="Ziel: Erlangen, ändern"') && german.includes('title="Start und Ziel tauschen"'), german);
-  assert.ok(german.includes('>mind. 3 min zum Umsteigen</button>') && german.includes('>max. 30 min zu Fuß</button>') && german.includes('>Maximale Gehzeit, 30 Minuten, ändern</span>'), german);
+  assert.ok(german.includes('>Ohne: Fernbus</button>') && german.includes('aria-label="Verbindungseinstellungen"') && german.includes('>mind. 4 min zum Umsteigen</button>') && german.includes('>max. 30 min zu Fuß</button>') && german.includes('>Maximale Gehzeit, 30 Minuten, ändern</span>'), german);
   // (the town below a name that does not say it, as in the heading of a stop)
   const town = html(journeysHead({ ...answer([]), to: { name: 'Rathaus', town: 'Fürth' } }, drawing()));
   assert.ok(town.includes('<span class="name in-town"><span class="stop">Rathaus</span><span class="town">Fürth</span></span>'), town);
   assert.ok(town.includes('aria-label="Destination: Rathaus, Fürth, change"'), town);
 });
 
-test('the minutes to change and the longest walk are at the end of the list, unless one of them is not the usual one: then above it, never both (#470)', () => {
-  const both = (drawn, more, list = [DIRECT]) => [html(journeysHead(answer(list), drawing(drawn))), html(journeyLists(answer(list, more), drawing(drawn)))].map((part) => [part.includes('data-focus="least"') && part.includes('data-focus="longest"'), (part.match(/class="link /g) ?? []).length]);
-  const [none, one] = [[false, 0], [true, 2]];
-  assert.deepEqual(both({ change: 3, walk: 10 }), [none, one]);
-  assert.deepEqual([both({ change: 4, walk: 10 }), both({ change: 3, walk: 15 })], [[one, none], [one, none]]);
-  assert.match(html(journeyLists(answer([DIRECT]), drawing({ change: 3 }))), /Later connections<\/span><\/button><\/div><p class="facts journey-facts at-end"><span id="least-said" hidden>.*max\. 10 min walk<\/button><\/p>$/);
-  // (also where there is no later one, none at all, or no connection; not below what is not shown)
-  assert.deepEqual([both({ change: 3 }, { later: null }), both({ change: 3 }, { later: null }, []), both({ change: 3, lost: true })].map(([, end]) => end), [one, one, one]);
-  assert.deepEqual(both({ change: 3, lost: true, waiting: true }), [none, none]);
+test('above the list stands only what connections are searched with other than usual, as it says why one that somebody knows is not there; the button has a dot then (#457, #470)', () => {
+  const links = (drawn) => [...html(journeysHead(answer([DIRECT]), drawing({ change: 3, ...drawn }))).matchAll(/class="link ([a-z]+)"/g)].map(([, which]) => which);
+  assert.deepEqual([links({}), links({ change: 4 }), links({ walk: 15 }), links({ without: ['bus'] }), links({ change: 1, walk: 5, without: ['bus'] })], [[], ['least'], ['longest'], ['without'], ['without', 'least', 'longest']]);
+  const dot = (drawn) => html(journeysHead(answer([]), drawing({ change: 3, ...drawn }))).includes('class="tune set"');
+  // (the pace as well: another one lists others, though no connection is missing for it)
+  assert.deepEqual([dot({}), dot({ change: 4 }), dot({ walk: 15 }), dot({ without: ['bus'] }), dot({ pace: 6 })], [false, true, true, true, true]);
+  // (nothing of it at the end of the list)
+  assert.match(html(journeyLists(answer([DIRECT]), drawing({ change: 4, without: ['bus'] }))), /Later connections<\/span><\/button><\/div>$/);
+});
+
+test('where none is found without a kind of transport, one tap searches with all of them (#457)', () => {
+  const none = (drawn, when) => html(journeyLists(answer([], { later: null, when }), drawing(drawn)));
+  const other = '<button type="button" class="retry" data-focus="other">Another destination</button>';
+  assert.ok(none({ without: ['regional'] }).endsWith(`<p class="panel-empty none">No connections to Erlangen found in the next 24 hours.</p><button type="button" class="retry all" data-focus="all">Search with all modes of transport</button>${other}`), none({ without: ['regional'] }));
+  assert.ok(none({}).endsWith(`next 24 hours.</p>${other}`));
+  // (none while there are some, nor while the connection is lost, when nothing can be searched)
+  assert.ok(!html(journeyLists(answer([DIRECT]), drawing({ without: ['regional'] }))).includes('data-focus="all"'));
+  assert.ok(!none({ without: ['regional'], lost: true }).includes('data-focus="all"'));
+});
+
+test('a board of connections says which kinds of transport it leaves out (#457)', () => {
+  assert.equal(textOf(journeysBoardHead(answer([DIRECT]), drawing({ without: ['longdistance', 'coach'] }))), 'To Erlangenfrom Nürnberg Plärrer · Without: Long-distance train, Long-distance bus');
 });
 
 // ---------- at another time (#470) ----------

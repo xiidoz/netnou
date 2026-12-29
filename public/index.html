@@ -134,55 +134,25 @@
             <button type="button" data-times-choice="both" aria-pressed="true" data-i18n="times.both">Both</button>
           </div>
         </div>
-        <!-- The minutes a rider wants at a stop to change (#428): a spin button,
-             its − and + out of the Tab order as in the usual one; app.js puts
-             the unit around the figure as the language writes it. -->
-        <div class="setting">
-          <span id="change-label" data-i18n="change.label">Minutes to change</span>
-          <div class="segmented stepper">
-            <button type="button" id="change-less" tabindex="-1" aria-label="1 minute less" data-i18n-aria-label="change.less">−</button>
-            <label class="field"><input type="text" id="change" inputmode="numeric" autocomplete="off" role="spinbutton" aria-valuemin="1" aria-valuemax="60" aria-labelledby="change-label"></label>
-            <button type="button" id="change-more" tabindex="-1" aria-label="1 minute more" data-i18n-aria-label="change.more">+</button>
-          </div>
-          <span class="under" id="change-hint" data-i18n="change.hint">on top of any walk</span>
-        </div>
-        <!-- The pace a rider walks at from stop to stop (#430): a spin button of
-             five steps by name, which share one cell, so that its width stays;
-             beneath them what the step means, which app.js writes. -->
-        <div class="setting" role="group" aria-labelledby="pace-label">
-          <span id="pace-label" data-i18n="pace.label">Walking pace</span>
-          <div class="segmented stepper">
-            <button type="button" id="pace-less" tabindex="-1" aria-label="Slower" data-i18n-aria-label="pace.less">−</button>
-            <span class="field steps" id="pace" role="spinbutton" tabindex="0" aria-valuemin="3" aria-valuemax="7" aria-labelledby="pace-label" aria-describedby="pace-speed"><span data-i18n="pace.verySlow">Very slow</span><span data-i18n="pace.slow">Slow</span><span data-i18n="pace.normal">Normal</span><span data-i18n="pace.fast">Fast</span><span data-i18n="pace.veryFast">Very fast</span></span>
-            <button type="button" id="pace-more" tabindex="-1" aria-label="Faster" data-i18n-aria-label="pace.more">+</button>
-          </div>
-          <span class="under" id="pace-speed"></span>
-        </div>
-        <!-- The longest walk a rider wants (#449), in minutes; beneath it how far that is at their pace, which app.js writes. -->
-        <div class="setting" role="group" aria-labelledby="longest-label" aria-describedby="longest-reach">
-          <span id="longest-label" data-i18n="longest.label">Maximum walking time</span>
-          <div class="segmented">
-            <button type="button" data-walk-choice="5" aria-pressed="false">5</button>
-            <button type="button" data-walk-choice="10" aria-pressed="true">10</button>
-            <button type="button" data-walk-choice="15" aria-pressed="false">15</button>
-            <button type="button" data-walk-choice="20" aria-pressed="false">20</button>
-            <button type="button" data-walk-choice="30" aria-pressed="false">30</button>
-          </div>
-          <span class="under" id="longest-reach"></span>
-        </div>
-        <div class="setting" role="group" aria-labelledby="clock-label">
+        <!-- (only while a board is open: app.js, showSettings) -->
+        <div class="setting" id="clock-setting" role="group" aria-labelledby="clock-label" hidden>
           <span id="clock-label" data-i18n="clock.label">Clock on the board</span>
           <div class="segmented">
             <button type="button" data-clock-choice="on" aria-pressed="true" data-i18n="clock.on">Show</button>
             <button type="button" data-clock-choice="off" aria-pressed="false" data-i18n="clock.off">Hide</button>
           </div>
         </div>
+        <!-- What connections are searched with, in a sheet of its own (#457). -->
+        <div class="setting apart">
+          <button type="button" class="language-open" id="travel-open" aria-haspopup="dialog">
+            <span class="language-names"><span data-i18n="where.what">Connections</span><span class="about" data-i18n="travel.about">Transport, changes, walks</span></span>
+            <span class="language-arrow" data-icon="mdiChevronRight"></span>
+          </button>
+        </div>
         <div class="setting wall">
           <button type="button" class="wall-start" id="wall-start" data-i18n="display.wall">As a wall screen</button>
         </div>
       </div>
-      <!-- (a step by − or +, which keep the focus, as a screen reader says it: app.js) -->
-      <p class="spoken" id="settings-said" role="status"></p>
     </div>
     <!-- The search for stops and lines, under the title row. Above a board on
          a narrow screen, where the card is its title row, it is shut until the
@@ -223,7 +193,7 @@
         <button type="button" class="chip" data-mode="bus" aria-pressed="true"><span class="swatch"></span><span class="name" data-i18n="mode.bus">Bus</span><span class="count"></span></button>
         <button type="button" class="chip" data-mode="suburban" aria-pressed="true"><span class="swatch"></span><span class="name" data-i18n="mode.suburban">S-Bahn</span><span class="count"></span></button>
         <button type="button" class="chip" data-mode="regional" aria-pressed="true"><span class="swatch"></span><span class="name" data-i18n="mode.regional">Regional train</span><span class="count"></span></button>
-        <button type="button" class="chip" data-mode="longdistance" aria-pressed="true"><span class="swatch"></span><span class="name" data-i18n="mode.longdistance">Long-distance</span><span class="count"></span></button>
+        <button type="button" class="chip" data-mode="longdistance" aria-pressed="true"><span class="swatch"></span><span class="name" data-i18n="mode.longdistance">Long-distance train</span><span class="count"></span></button>
         <button type="button" class="chip" data-mode="ferry" aria-pressed="true" hidden><span class="swatch"></span><span class="name" data-i18n="mode.ferry">Ferry</span><span class="count"></span></button>
         <button type="button" class="chip" data-mode="cable" aria-pressed="true" hidden><span class="swatch"></span><span class="name" data-i18n="mode.cable">Cable car &#38; monorail</span><span class="count"></span></button>
         <button type="button" class="chip" data-mode="other" aria-pressed="true" hidden><span class="swatch"></span><span class="name" data-i18n="mode.other">Other</span><span class="count"></span></button>
@@ -382,6 +352,76 @@
         <p class="why-grey" id="leave-why" role="status" hidden></p>
       </div>
       <button type="button" class="leave-show" id="leave-show" data-i18n="leave.show" hidden>Show connections</button>
+    </div>
+  </dialog>
+
+  <!-- What connections are searched with (#457): opened from the settings, from
+       the button beside the time a list of connections is for, and from what
+       that list says of it. A sheet on a narrow screen as well. -->
+  <dialog class="dialog" id="travel" aria-labelledby="travel-title">
+    <div class="handle" id="travel-handle"></div>
+    <button type="button" class="close" id="travel-close" aria-label="Close" data-i18n-aria-label="panel.close" title="Close" data-i18n-title="panel.close" data-icon="mdiClose"></button>
+    <div class="dialog-body">
+      <h2 id="travel-title" data-i18n="where.what">Connections</h2>
+      <!-- A chip for each kind of transport, as in the card, with the
+           long-distance buses apart from the others (RIDES in
+           server/lib/timetable.js): the server shows those its timetable has,
+           and app.js follows it from then on. Beneath them why the last one
+           stays on, once somebody tries to switch it off. -->
+      <div class="setting" id="travel-modes" role="group" aria-labelledby="travel-modes-label">
+        <span id="travel-modes-label" data-i18n="travel.modes">Modes of transport</span>
+        <div class="ride-chips">
+          <button type="button" class="chip" data-ride="subway" data-mode="subway" aria-pressed="true"><span class="swatch"></span><span class="name" data-i18n="mode.subway">U-Bahn</span></button>
+          <button type="button" class="chip" data-ride="tram" data-mode="tram" aria-pressed="true"><span class="swatch"></span><span class="name" data-i18n="mode.tram">Tram</span></button>
+          <button type="button" class="chip" data-ride="bus" data-mode="bus" aria-pressed="true"><span class="swatch"></span><span class="name" data-i18n="mode.bus">Bus</span></button>
+          <button type="button" class="chip" data-ride="suburban" data-mode="suburban" aria-pressed="true"><span class="swatch"></span><span class="name" data-i18n="mode.suburban">S-Bahn</span></button>
+          <button type="button" class="chip" data-ride="regional" data-mode="regional" aria-pressed="true"><span class="swatch"></span><span class="name" data-i18n="mode.regional">Regional train</span></button>
+          <button type="button" class="chip" data-ride="longdistance" data-mode="longdistance" aria-pressed="true"><span class="swatch"></span><span class="name" data-i18n="mode.longdistance">Long-distance train</span></button>
+          <button type="button" class="chip" data-ride="ferry" data-mode="ferry" aria-pressed="true" hidden><span class="swatch"></span><span class="name" data-i18n="mode.ferry">Ferry</span></button>
+          <button type="button" class="chip" data-ride="cable" data-mode="cable" aria-pressed="true" hidden><span class="swatch"></span><span class="name" data-i18n="mode.cable">Cable car &#38; monorail</span></button>
+          <button type="button" class="chip" data-ride="other" data-mode="other" aria-pressed="true" hidden><span class="swatch"></span><span class="name" data-i18n="mode.other">Other</span></button>
+          <button type="button" class="chip" data-ride="coach" data-mode="bus" aria-pressed="true" hidden><span class="swatch"></span><span class="name" data-i18n="mode.coach">Long-distance bus</span></button>
+        </div>
+        <span class="under" id="travel-least" data-i18n="travel.least" hidden>At least one has to stay selected.</span>
+      </div>
+      <!-- The minutes a rider wants at a stop to change (#428): a spin button,
+           its − and + out of the Tab order as in the usual one; app.js puts
+           the unit around the figure as the language writes it. -->
+      <div class="setting">
+        <span id="change-label" data-i18n="change.label">Minutes to change</span>
+        <div class="segmented stepper">
+          <button type="button" id="change-less" tabindex="-1" aria-label="1 minute less" data-i18n-aria-label="change.less">−</button>
+          <label class="field"><input type="text" id="change" inputmode="numeric" autocomplete="off" role="spinbutton" aria-valuemin="1" aria-valuemax="60" aria-labelledby="change-label"></label>
+          <button type="button" id="change-more" tabindex="-1" aria-label="1 minute more" data-i18n-aria-label="change.more">+</button>
+        </div>
+        <span class="under" id="change-hint" data-i18n="change.hint">on top of any walk</span>
+      </div>
+      <!-- The pace a rider walks at from stop to stop (#430): a spin button of
+           five steps by name, which share one cell, so that its width stays;
+           beneath them what the step means, which app.js writes. -->
+      <div class="setting" role="group" aria-labelledby="pace-label">
+        <span id="pace-label" data-i18n="pace.label">Walking pace</span>
+        <div class="segmented stepper">
+          <button type="button" id="pace-less" tabindex="-1" aria-label="Slower" data-i18n-aria-label="pace.less">−</button>
+          <span class="field steps" id="pace" role="spinbutton" tabindex="0" aria-valuemin="3" aria-valuemax="7" aria-labelledby="pace-label" aria-describedby="pace-speed"><span data-i18n="pace.verySlow">Very slow</span><span data-i18n="pace.slow">Slow</span><span data-i18n="pace.normal">Normal</span><span data-i18n="pace.fast">Fast</span><span data-i18n="pace.veryFast">Very fast</span></span>
+          <button type="button" id="pace-more" tabindex="-1" aria-label="Faster" data-i18n-aria-label="pace.more">+</button>
+        </div>
+        <span class="under" id="pace-speed"></span>
+      </div>
+      <!-- The longest walk a rider wants (#449), in minutes; beneath it how far that is at their pace, which app.js writes. -->
+      <div class="setting" role="group" aria-labelledby="longest-label" aria-describedby="longest-reach">
+        <span id="longest-label" data-i18n="longest.label">Maximum walking time</span>
+        <div class="segmented">
+          <button type="button" data-walk-choice="5" aria-pressed="false">5</button>
+          <button type="button" data-walk-choice="10" aria-pressed="true">10</button>
+          <button type="button" data-walk-choice="15" aria-pressed="false">15</button>
+          <button type="button" data-walk-choice="20" aria-pressed="false">20</button>
+          <button type="button" data-walk-choice="30" aria-pressed="false">30</button>
+        </div>
+        <span class="under" id="longest-reach"></span>
+      </div>
+      <!-- (a step by − or +, which keep the focus, as a screen reader says it, and why the last kind stays on: app.js) -->
+      <p class="spoken" id="travel-said" role="status"></p>
     </div>
   </dialog>
 

@@ -144,7 +144,7 @@ test('a list from an arrival begins with the arrival, in a list of its own, said
   assert.ok(said.includes('<span class="details" aria-hidden="true"><span class="time">13:44</span><span class="delay" data-delay="ok"><span class="planned"></span>±0</span><span class="platform">Plat. 1</span></span>'));
   assert.ok(said.includes('<span class="spoken">U1 arrives here at 13:44. Departures from then.</span>'));
   // (named by what it shows, which speech input says, and described by the sentence: WCAG 2.5.3)
-  assert.ok(said.includes('<span class="end"><span id="least-said" hidden>At least 2 minutes to change, change it</span><button type="button" class="least" aria-expanded="false" aria-controls="settings" aria-describedby="least-said" data-focus="least"><span>at least 2 min</span> <small>to change</small></button>'), said);
+  assert.ok(said.includes('<span class="end"><span id="least-said" hidden>At least 2 minutes to change, change it</span><button type="button" class="least" aria-haspopup="dialog" aria-describedby="least-said" data-focus="least"><span>at least 2 min</span> <small>to change</small></button>'), said);
   assert.ok(said.includes('<button type="button" class="clear" aria-label="Show departures from now" title="Show departures from now" data-focus="clear"><svg class="icon"'));
   // (late: the time it comes, and the planned one in the sum)
   const late = html(departureLists(stopOf([dep('U2', '13:49')], { ...ARRIVAL, delay: 120 }), drawing({ change: 2 })));

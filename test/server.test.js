@@ -268,6 +268,7 @@ test('/api/vehicles: all of them reduced, a map section in full', async () => {
   assert.deepEqual(all.rides, ['subway', 'longdistance']);
   const page = (await request('/')).body.toString();
   assert.deepEqual([...page.matchAll(/<button type="button" class="chip" data-mode="([a-z]+)" aria-pressed="true">/g)].map(([, mode]) => mode), ['subway', 'longdistance']);
+  assert.deepEqual([...page.matchAll(/<button type="button" class="chip" data-ride="([a-z]+)" data-mode="[a-z]+" aria-pressed="true">/g)].map(([, kind]) => kind), ['subway', 'longdistance']);
   // (so few that nothing is left out, whatever the zoom)
   assert.deepEqual(all.thinned, {});
   assert.ok(Math.abs(all.now - Date.now() / 1000) < 5);

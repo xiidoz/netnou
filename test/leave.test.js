@@ -269,13 +269,13 @@ function listPage({ search = '', selection = {}, fixed = false, ...more } = {}) 
   const page = { now: NOW, asked: 0, loads: 0, location: { pathname: '/stop/a/to/b', search } };
   const context = {
     FIXED: fixed, location: page.location, URLSearchParams, boardQuery, readWhen, whenOf, whenWritten, isOver, now: () => page.now, here: () => page.location.pathname.slice(1),
-    state: { board: null, extra: [], lines: [], display: null, change: 3, pace: 5, walk: 10, selection: selection && { type: 'journeys', path: 'stop/a/to/b', data: null, ...selection }, ...more },
+    state: { board: null, extra: [], lines: [], display: null, change: 3, pace: 5, walk: 10, selection: selection && { type: 'journeys', path: 'stop/a/to/b', data: null, ...selection }, ...more }, leftOut: () => [],
     history: { state: null, replaceState(state, title, address) { [page.location.pathname, page.location.search] = [address.split('?')[0], address.includes('?') ? address.slice(address.indexOf('?')) : '']; } },
     writeAddress: () => { page.display = true; }, panelBody: { scrollTop: 40 }, askAfresh: () => { page.asked += 1; }, mergeConnections: panel.mergeConnections,
     loadSelection: () => { page.loads += 1; }, setTimeout: (run) => { page.wait = run; return 1; }, clearTimeout: () => { page.wait = null; }, panelTimer: null,
     leaveDialog: more.window ?? { open: false }, document: { activeElement: more.focused ? { classList: { contains: (name) => name === more.focused } } : null }, focusNext: null,
   };
-  const made = vm.runInNewContext(`${part('/** The settings that connections are asked', '/** Connections that have just come')}${part('/** Connections that have just come', '/**\n * More connections for the open list')}${part('/** What the address of the page asks a list', '// The window')}
+  const made = vm.runInNewContext(`${part('/** What a rider has set for connections', '/** Connections that have just come')}${part('/** Connections that have just come', '/**\n * More connections for the open list')}${part('/** What the address of the page asks a list', '// The window')}
 ({ whenAsked, whenIn, whenHere, writeWhen, passWhen, setWhen, askedWithNow, takeConnections })`, context);
   return Object.assign(page, made, { state: context.state, panelBody: context.panelBody, next: () => context.focusNext });
 }
@@ -283,7 +283,7 @@ const none = { from: { id: 'a' }, to: { id: 'b' }, connections: [], also: [], la
 
 test('connections are asked for from the chosen time on, there by it, or as the last of a night; a wall from when one is at the stop', () => {
   const url = (selection, HOME = null) => {
-    const asked = new URLSearchParams(vm.runInNewContext(`${part('function selectionUrl(', '\n}')}\n}\nselectionUrl`, { HOME, now: () => NOW, URLSearchParams, placeAsked: String, state: { change: 3, pace: 5, walk: 10, lines: [] } })({ type: 'journeys', start: 'a', goal: 'b', ...selection }).split('?')[1]);
+    const asked = new URLSearchParams(vm.runInNewContext(`${part('function selectionUrl(', '\n}')}\n}\nselectionUrl`, { HOME, now: () => NOW, URLSearchParams, placeAsked: String, state: { lines: [] }, setNow: () => ({ change: 3, pace: 5, walk: 10 }) })({ type: 'journeys', start: 'a', goal: 'b', ...selection }).split('?')[1]);
     for (const usual of ['from', 'to', 'change', 'pace', 'walk']) asked.delete(usual);
     return String(asked);
   };
@@ -519,7 +519,7 @@ test('an open connection has the other vehicles of its lines on the map within t
 });
 
 test('a board says that the chosen time has passed as well, on the screen and to a screen reader', () => {
-  assert.match(code, /journeysBoardHead\(shown, \{ \.\.\.drawing\(\), when: state\.selection\?\.when, over: state\.selection\?\.over \}/);
+  assert.match(code, /journeysBoardHead\(shown, \{ \.\.\.drawing\(\), without: leftOut\(\), when: state\.selection\?\.when, over: state\.selection\?\.over \}/);
   assert.match(code, /\['\.ran', '\.passed', '\.farther'\]\.map\(\(line\) => panelHead\.querySelector\(line\)/);
 });
 
@@ -529,7 +529,7 @@ test('while a list for another time is on its way, or its window is open, a scre
     state: { board: null, selection: { unheard: true } }, panelHead: { querySelector: () => null }, first: 'U1. Leaves 18:04',
     // (what is in the list, in its order: what is said above it, a connection as it is said, the line at the end of those it is about)
     panelBody: { scrollTop: 0, querySelectorAll: (which) => (context.rows ?? [['.list-note', context.note], ['.row.journey', context.first]]).filter(([name, text]) => text && which.includes(name)).map(([name, textContent]) => ({ textContent, matches: (one) => one.includes(name) })) },
-    leaveDialog: { open: true }, journeysContext: () => ({ waiting: context.waiting }), waiting: true, fillPanel() {}, toDom: (node) => node, journeysHead: () => '', notesList: () => '', journeyLists: () => [], showWays() {}, connectionsOnMap: () => [], showEnd() {}, say: (text) => heard.push(text),
+    leaveDialog: { open: true }, travelDialog: { open: false }, journeysContext: () => ({ waiting: context.waiting }), waiting: true, fillPanel() {}, toDom: (node) => node, journeysHead: () => '', notesList: () => '', journeyLists: () => [], showWays() {}, connectionsOnMap: () => [], showEnd() {}, say: (text) => heard.push(text),
   };
   const render = vm.runInNewContext(`${part('function renderJourneys(', '\n/**')}${part('function listHeard(', '\n/**')}renderJourneys`, context);
   const draw = (more = {}, first = false) => { Object.assign(context, more); render({}, first); return heard.splice(0); };
@@ -584,7 +584,7 @@ function leaveWindow({ leave = null, when = leave && { kind: 'leave', at: leave 
     $: (id) => nodes[id], state: { selection: { type, when }, validUntil: until }, now: () => page.now, closesByClick: (one, button) => { button.handlers.click = () => one.close(); },
     setTimeout: (run) => { page.later = run; return 1; }, clearTimeout: () => { page.later = null; },
     localOf, dayOf, epochOf, nightOf, firstArrive, firstLeave, leaveAt, leaveDays, leaveMonths, leaveOn, leaveWeeks, dayInNight, dayMissing, dayTowards, monthTowards, isOver, formatTime: (epoch) => localOf(epoch).slice(-5), digitsOf, handOn, joinTime, numberText, numberTowards, numbersOn, pickedAt, readTyped, RINGS, splitTime, typedWhole, glided, calmMotion: () => !glides, requestAnimationFrame: (run) => { page.frame = run; return 1; }, cancelAnimationFrame: () => { page.frame = null; }, dayHalves: () => halves, fieldName: (part) => part, touchScreen: { matches: touch }, formatMonthName, formatMonthYear, formatDayDate, formatDayNear, formatNight: (night, now) => (night === nightOf(now) ? 'tonight' : `night of ${night}`), formatMonth, formatWeekday, formatWholeDate, weekStart: () => first, rightToLeft: () => false, firstUp: (text) => text[0].toUpperCase() + text.slice(1), language: 'en', t: (key, { day } = {}) => ({ 'facts.todayMark': 'today', 'departures.tomorrow': 'tomorrow', 'leave.until': `until ${day}.`, 'leave.dayOver': 'over' })[key], el: build,
-    setWhen: (value) => { context.state.selection.when = value; page.asked += 1; }, askNow: () => { page.now_ = true; }, showSelection: () => { page.drawn += 1; }, panel: { contains: () => false, focus: () => { page.focused = 'panel'; } }, panelHead: { querySelector: () => element({ name: 'when' }) }, document: {},
+    setWhen: (value) => { context.state.selection.when = value; page.asked += 1; }, askNow: () => { page.now_ = true; }, showSelection: () => { page.drawn += 1; }, panel: { contains: () => false, focus: () => { page.focused = 'panel'; } }, panelHead: { querySelector: () => element({ name: 'when' }) }, travelDialog: { open: false }, document: {},
   };
   vm.runInNewContext(`${part('const leaveDialog = ', '// ---------- the details as a sheet')}\nObject.assign(page, { openLeave, closeLeave });`, Object.assign(context, { page }));
   // (what the page finds from what is pressed: the nearest one that has it)
@@ -1254,7 +1254,7 @@ test('as the window closes what waits is asked for at once, the row has the focu
   assert.equal(code.match(/closeChoice\(\);\s*closeLeave\(\);/g).length, code.match(/(?<!function )closeChoice\(\)/g).length);
   assert.equal(code.match(/choiceDialog\.open \|\| leaveDialog\.open/g).length, 4);
   assert.match(code, /\[leaveDialog, \$\('leave-handle'\), \$\('leave-title'\)\]/);
-  assert.match(code, /for \(const dialog of \[aboutDialog, notesDialog, choiceDialog, leaveDialog, languagesDialog\]\)/);
+  assert.match(code, /for \(const dialog of \[aboutDialog, notesDialog, choiceDialog, leaveDialog, travelDialog, languagesDialog\]\)/);
 });
 
 test('the row of the list opens the window, and "Now" takes the time back, with the focus on the row', () => {
@@ -1264,7 +1264,7 @@ test('the row of the list opens the window, and "Now" takes the time back, with 
 
 test('a question that waits for the next change of a setting is asked at once where there is none to come', () => {
   const page = { loads: 0, timers: [] };
-  const context = { state: { selection: { type: 'journeys', data: {} } }, ofJourney: () => true, showSelection() {}, showHeadOf() {}, loadSelection: () => { page.loads += 1; }, ASK_MS: 300, setTimeout: (run) => page.timers.push(run), clearTimeout: (id) => { delete page.timers[id - 1]; } };
+  const context = { say() {}, lostSince: () => null, state: { selection: { type: 'journeys', data: {} } }, ofJourney: () => true, travelDialog: { open: false }, showSelection() {}, showHeadOf() {}, loadSelection: () => { page.loads += 1; }, ASK_MS: 300, setTimeout: (run) => page.timers.push(run), clearTimeout: (id) => { delete page.timers[id - 1]; } };
   const { askAfresh, askNow } = vm.runInNewContext(`let askTimer = null;\nlet askWaits = null;\n${part('function askAfresh(', '\n/** Takes the figure')}\n({ askAfresh, askNow })`, context);
   askNow();
   assert.equal(page.loads, 0);

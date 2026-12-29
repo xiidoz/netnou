@@ -15,7 +15,7 @@ test('a display without anything else shows the whole area as the device has it'
     fixed: false,
     language: null,
     board: null,
-    settings: { view: null, theme: null, colorBy: null, flags: true, hiddenModes: [], times: null, clock: true, change: null, pace: null, walk: null, home: null },
+    settings: { view: null, theme: null, colorBy: null, flags: true, hiddenModes: [], times: null, clock: true, change: null, pace: null, walk: null, without: [], home: null },
   });
   // (as a browser writes it after a form, and with a value that means nothing)
   assert.equal(readDisplay('?display=', MODES).fixed, false);
@@ -39,6 +39,7 @@ test('the address says what a display shows', () => {
       change: null,
       pace: null,
       walk: null,
+      without: [],
       home: null,
     },
   });
@@ -50,9 +51,11 @@ test('the address says what a display shows', () => {
   assert.deepEqual(readDisplay('?display&modes=', MODES).settings.hiddenModes, MODES);
 });
 
-test('the address of a wall with connections says how the rider changes and walks, and how long the walk from home is (#438)', () => {
-  const { board, settings: { change, pace, walk, home } } = readDisplay('?display=fixed&board=100&change=5&pace=4&walk=15&home=9', MODES);
-  assert.deepEqual({ board, change, pace, walk, home }, { board: 100, change: 5, pace: 4, walk: 15, home: 9 });
+test('the address of a wall with connections says how the rider changes and walks, what they leave out, and how long the walk from home is (#438, #457)', () => {
+  const { board, settings: { change, pace, walk, without, home } } = readDisplay('?display=fixed&board=100&change=5&pace=4&walk=15&home=9&without=longdistance,coach', MODES);
+  assert.deepEqual({ board, change, pace, walk, without, home }, { board: 100, change: 5, pace: 4, walk: 15, without: ['longdistance', 'coach'], home: 9 });
+  // (what is no kind of transport is not taken into the address again)
+  assert.deepEqual(readDisplay('?display&without=tram,x%26display%3Dfixed%23y,,coach', MODES).settings.without, ['tram', 'coach']);
   // (no minutes to change at all is an answer as well)
   assert.equal(readDisplay('?display&change=0', MODES).settings.change, 0);
   assert.equal(readDisplay('?display&home=99', MODES).settings.home, 99);
@@ -70,21 +73,21 @@ test('a section of the map that is none comes out as one that no map has', () =>
 
 test('the address written for a display reads as the same display again', () => {
   const displays = [
-    { fixed: false, language: 'de', board: null, settings: { view: { lat: 49.4478, lon: 11.0765, zoom: 14.2 }, theme: null, colorBy: null, flags: true, hiddenModes: [], times: null, clock: true, change: null, pace: null, walk: null, home: null } },
-    { fixed: true, language: 'en', board: 100, settings: { view: { lat: 50.3, lon: 11.9, zoom: 9 }, theme: 'dark', colorBy: 'delay', flags: false, hiddenModes: ['bus'], times: 'time', clock: false, change: null, pace: null, walk: null, home: null } },
-    { fixed: false, language: 'de', board: 35, settings: { view: { lat: -33.9, lon: 18.4, zoom: 11.5 }, theme: 'light', colorBy: null, flags: true, hiddenModes: MODES, times: 'minutes', clock: true, change: null, pace: null, walk: null, home: null } },
-    { fixed: true, language: 'de', board: 100, settings: { view: { lat: 49.4, lon: 11.1, zoom: 11 }, theme: null, colorBy: null, flags: true, hiddenModes: [], times: null, clock: false, change: 0, pace: 5, walk: 10, home: 9 } },
+    { fixed: false, language: 'de', board: null, settings: { view: { lat: 49.4478, lon: 11.0765, zoom: 14.2 }, theme: null, colorBy: null, flags: true, hiddenModes: [], times: null, clock: true, change: null, pace: null, walk: null, without: [], home: null } },
+    { fixed: true, language: 'en', board: 100, settings: { view: { lat: 50.3, lon: 11.9, zoom: 9 }, theme: 'dark', colorBy: 'delay', flags: false, hiddenModes: ['bus'], times: 'time', clock: false, change: null, pace: null, walk: null, without: [], home: null } },
+    { fixed: false, language: 'de', board: 35, settings: { view: { lat: -33.9, lon: 18.4, zoom: 11.5 }, theme: 'light', colorBy: null, flags: true, hiddenModes: MODES, times: 'minutes', clock: true, change: null, pace: null, walk: null, without: [], home: null } },
+    { fixed: true, language: 'de', board: 100, settings: { view: { lat: 49.4, lon: 11.1, zoom: 11 }, theme: null, colorBy: null, flags: true, hiddenModes: [], times: null, clock: false, change: 0, pace: 5, walk: 10, without: ['coach', 'tram'], home: 9 } },
   ];
   for (const display of displays) assert.deepEqual(readDisplay(displayQuery(display, MODES), MODES), display);
 
   assert.equal(displayQuery(displays[0], MODES), '?display&view=49.4478,11.0765,14.2&lang=de');
   // (of connections the map goes to their ways, #438: where nobody has moved it, no section is named)
   const follows = { ...displays[3], settings: { ...displays[3].settings, view: null } };
-  assert.equal(displayQuery(follows, MODES), '?display=fixed&lang=de&clock=off&change=0&pace=5&walk=10&home=9&board=100');
+  assert.equal(displayQuery(follows, MODES), '?display=fixed&lang=de&clock=off&change=0&pace=5&walk=10&home=9&without=coach,tram&board=100');
   assert.deepEqual(readDisplay(displayQuery(follows, MODES), MODES), follows);
   assert.equal(displayQuery(displays[1], MODES), '?display=fixed&view=50.3000,11.9000,9.0&lang=en&theme=dark&color=delay&flags=off&modes=subway,tram,suburban,regional,longdistance&times=time&clock=off&board=100');
   // (the walk after the clock, before the board)
-  assert.equal(displayQuery(displays[3], MODES), '?display=fixed&view=49.4000,11.1000,11.0&lang=de&clock=off&change=0&pace=5&walk=10&home=9&board=100');
+  assert.equal(displayQuery(displays[3], MODES), '?display=fixed&view=49.4000,11.1000,11.0&lang=de&clock=off&change=0&pace=5&walk=10&home=9&without=coach,tram&board=100');
   // what the page keeps for "as the device has it", by the kind of transport, or both times, is not named
   assert.equal(displayQuery({ ...displays[0], settings: { ...displays[0].settings, theme: 'auto', colorBy: 'mode', times: 'both' } }, MODES), '?display&view=49.4478,11.0765,14.2&lang=de');
 });

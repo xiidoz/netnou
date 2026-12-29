@@ -16,7 +16,7 @@ import { metres as metresBetween } from '../public/favourites.js';
 import { nearestWay, placeStopNames } from '../public/strands.js';
 import * as panel from '../public/panel.js';
 import { PAGE_INLINE, PAGE_MODULES, languageFor } from '../server/lib/page.js';
-import { MODES } from '../server/lib/timetable.js';
+import { MODES, RIDES } from '../server/lib/timetable.js';
 
 const publicDir = new URL('../public/', import.meta.url);
 const read = (file) => fs.readFileSync(new URL(file, publicDir), 'utf8');
@@ -491,10 +491,10 @@ test('a change of the minutes is a new question at once: an answer asked with th
   assert.match(app, /if \(state\.selection !== selection \|\| selection\.turn !== turn\) return;/);
 });
 
-test('the minutes to change are a spin button behind the gear after the departure times, its − and + out of the Tab order (#428)', () => {
+test('the minutes to change are a spin button in the sheet for connections after the kinds of transport, its − and + out of the Tab order (#428, #457)', () => {
   const html = read('index.html').replace(/<!--[\s\S]*?-->/g, '');
   const at = html.indexOf('<span id="change-label"');
-  assert.ok(html.indexOf('id="times-label"') < at && at < html.indexOf('id="clock-label"'), 'after the departure times, before the clock');
+  assert.ok(html.indexOf('<dialog class="dialog" id="travel"') < html.indexOf('id="travel-modes"') && html.indexOf('id="travel-modes"') < at && at < html.indexOf('id="pace-label"'), 'in the sheet, after the kinds of transport, before the pace');
   const row = html.slice(at, html.indexOf('</div>', html.indexOf('<div class="segmented stepper">', at)));
   assert.match(row, /<button type="button" id="change-less" tabindex="-1" aria-label="1 minute less" data-i18n-aria-label="change\.less">−<\/button>/);
   assert.match(row, /<input type="text" id="change" inputmode="numeric" autocomplete="off" role="spinbutton" aria-valuemin="1" aria-valuemax="60" aria-labelledby="change-label">/);
@@ -506,10 +506,10 @@ test('the minutes to change are a spin button behind the gear after the departur
   // (what the field says to a screen reader, and − and + at the ends, which keep the focus where it is)
   assert.match(app, /changeField\.setAttribute\('aria-valuetext', t\('change\.said', \{ count: change \}\)\);/);
   assert.match(app, /changeLess\.setAttribute\('aria-disabled', String\(change <= CHANGE_MIN\)\);/);
-  // a figure typed counts on Enter, when the field is left and when the settings close: the digit pad of an iPhone has no Enter
+  // a figure typed counts on Enter, when the field is left and when the sheet closes: the digit pad of an iPhone has no Enter
   assert.match(app, /changeField\.addEventListener\('change', takeChange\);/);
   assert.match(app, /if \(event\.key === 'Enter'\) \{\s*takeChange\(\);/);
-  assert.match(app, /function showSettings\(open\) \{\s*if \(!open\) takeChange\(\);/);
+  assert.match(app, /travelDialog\.addEventListener\('close', \(\) => \{\s*takeChange\(\);/);
   const css = read('style.css');
   assert.match(css, /\.bubble \{[^}]*\swidth: 248px;/);
   assert.match(css, /\.segmented\.stepper \{ display: grid; grid-template-columns: 56px 1fr 56px;/);
@@ -637,7 +637,7 @@ test('on a phone the sheet goes up as far as it can while "Where to?" is asked, 
   assert.match(css, /\.where > \.panel-head :is\(h1, \.sub\) \{ align-self: baseline; line-height: 28px; \}/);
   // the last of what was found can be scrolled to above the keyboard, and a tap beside the details only shuts that
   assert.match(app, /question\.body\.style\.paddingBottom = question\.body\.style\.scrollPaddingBottom = covered \? /);
-  assert.match(app, /if \(goalKeyboard && event\.pointerType !== 'mouse' && document\.activeElement === goalSearch\.field && !panel\.contains\(event\.target\)\) swallowClick\(true\);/);
+  assert.match(app, /if \(goalKeyboard && event\.pointerType !== 'mouse' && document\.activeElement === goalSearch\.field && !panel\.contains\(event\.target\)\) swallowClick\(\);/);
   // (16 px in the field, for Safari, which would zoom in to a smaller one, and rows of 44 px)
   assert.match(css, /\.where \.search input \{ height: 44px; font-size: 16px; \}/);
 });
@@ -672,7 +672,7 @@ test('connections from where the visitor is are reckoned in the page, and said t
   const app = withoutComments(read('app.js'));
   // (the server is asked from the stop next to them, and neither the address nor what is stored has that it is from there; the
   // step of the history has, for Back and a reload)
-  assert.match(app, /if \(type === 'journeys'\) return `api\/journeys\?\$\{new URLSearchParams\(\{ from: placeAsked\(start\), to: placeAsked\(goal\), change: state\.change, pace: state\.pace, walk: state\.walk, /);
+  assert.match(app, /if \(type === 'journeys'\) return `api\/journeys\?\$\{new URLSearchParams\(\{ from: placeAsked\(start\), to: placeAsked\(goal\), \.\.\.setNow\(\), /);
   assert.doesNotMatch(/function storable\([\s\S]*?\n\}/.exec(app)[0], /mine|place/);
   assert.match(app, /if \(here\(\) === data\.path && \(mine \|\| false\) !== \(selection\.mine \|\| false\)\) history\.replaceState\(selection\.mine \? \{ \.\.\.step, mine: selection\.mine \} : step, '', location\.href\);/);
   assert.match(app, /back\.selection\.mine = history\.state\?\.mine;/);
@@ -728,7 +728,7 @@ test('later connections on their way or refused are said as long as they are, no
 
 test('the list of connections asks again by itself, with its own minutes, pace and longest walk, and keeps nothing of an answer with others (#430)', () => {
   const app = withoutComments(read('app.js'));
-  assert.match(app, /if \(type === 'journeys'\) return `api\/journeys\?\$\{new URLSearchParams\(\{ from: placeAsked\(start\), to: placeAsked\(goal\), change: state\.change, pace: state\.pace, walk: state\.walk, \.\.\.which \}\)\}`;/);
+  assert.match(app, /if \(type === 'journeys'\) return `api\/journeys\?\$\{new URLSearchParams\(\{ from: placeAsked\(start\), to: placeAsked\(goal\), \.\.\.setNow\(\), \.\.\.which \}\)\}`;/);
   assert.match(app, /selection\.type === 'journeys' \? JOURNEYS_REFRESH_MS : /);
   // (where a rider goes is kept in the page alone: not in the browser for a start without a connection)
   assert.match(app, /if \(entry\.board === null && selection\.type !== 'journeys' && !selection\.arrival && !selection\.near\) holdDetails\(/);
@@ -738,7 +738,8 @@ test('the list of connections asks again by itself, with its own minutes, pace a
 test('a connection of the list opens at once as the list has it, at its address, and is asked for by its rides (#430)', () => {
   const app = withoutComments(read('app.js'));
   assert.match(app, /select\('connection', ridesAsked\(connection\), \{ start: from, goal: to, mine: state\.selection\.mine, fit: true, from: sheetName\(\), answer: \{ now: at, realtimeAt: connection\.noRealtime \? null : data\.realtimeAt, from, to, list: data\.path, path: connection\.path, connection \} \}\);/);
-  assert.match(app, /if \(type === 'connection'\) return `api\/connection\?\$\{new URLSearchParams\(\{ rides: id, from: placeAsked\(start\), to: placeAsked\(goal\), change: state\.change, pace: state\.pace, walk: state\.walk \}\)\}`;/);
+  assert.match(app, /if \(type === 'connection'\) return `api\/connection\?\$\{new URLSearchParams\(\{ rides: id, from: placeAsked\(start\), to: placeAsked\(goal\), \.\.\.setNow\(\) \}\)\}`;/);
+  assert.match(app, /const setNow = \(\) => \(\{ change: state\.change, pace: state\.pace, walk: state\.walk, \.\.\.\(leftOut\(\)\.length \? \{ without: leftOut\(\)\.join\(\) \} : \{\}\) \}\);/);
   // (its trips gone with a new timetable: found again by its address)
   assert.match(app, /else if \(another \|\| \(selection\.type === 'connection' && selection\.data && res\.status === 404\)\) \{\s*visited\.delete\(selection\.path\);\s*state\.selection = null;\s*openAddress\(\);\s*return;/);
   // (the way back says what it leads to, which its own name does not)
@@ -1347,7 +1348,7 @@ test('a list that is about its end raises the sheet until that is in sight, once
     const classes = new Set(sized ? ['sized'] : []);
     const panel = { get offsetHeight() { return page.height; }, style: { height: '' }, classList: { contains: (name) => classes.has(name) } };
     const context = {
-      panel, leaveDialog: { open: false }, sheetRaised: null, sheetOpen: () => open, sheetHeights: () => [180, 420, 640], Math,
+      panel, leaveDialog: { open: false }, travelDialog: { open: false }, sheetRaised: null, sheetOpen: () => open, sheetHeights: () => [180, 420, 640], Math,
       // (a head of 200 px, and the end line so far down its list)
       panelBody: { scrollTop: 0, get clientHeight() { return page.height - 200; }, getBoundingClientRect: () => ({ top: 300 }), querySelector: () => (page.end ? { getBoundingClientRect: () => ({ bottom: 300 + needs - 214 }) } : null) },
       restSheet: (height) => { page.height = height; panel.style.height = `${height}px`; classes.add('sized'); },
@@ -1561,9 +1562,9 @@ test('the walk to a stop close by stays on one line where it fits on one (#430)'
 test('the longest walk is one of five buttons right after the walking pace, with how far that is beneath them, and is sent for connections and the stops close by (#449)', () => {
   const html = read('index.html').replace(/<!--[\s\S]*?-->/g, '');
   const at = html.indexOf('<div class="setting" role="group" aria-labelledby="longest-label" aria-describedby="longest-reach">');
-  assert.ok(html.indexOf('id="pace-speed"') < at && at < html.indexOf('id="clock-label"'), 'after the walking pace, before the clock');
+  assert.ok(html.indexOf('id="pace-speed"') < at && at < html.indexOf('id="travel-said"'), 'after the walking pace, the last of the sheet');
   assert.equal(html.indexOf('<div class="setting"', html.indexOf('id="pace-speed"')), at);
-  const row = html.slice(at, html.indexOf('<div class="setting"', at + 1));
+  const row = html.slice(at, html.indexOf('id="travel-said"', at));
   assert.match(row, /<span id="longest-label" data-i18n="longest\.label">Maximum walking time<\/span>\s*<div class="segmented">/);
   assert.deepEqual([...row.matchAll(/<button type="button" data-walk-choice="(\d+)" aria-pressed="(\w+)">(\d+)<\/button>/g)].map((match) => match.slice(1)), [['5', 'false', '5'], ['10', 'true', '10'], ['15', 'false', '15'], ['20', 'false', '20'], ['30', 'false', '30']]);
   assert.match(row, /<span class="under" id="longest-reach"><\/span>/);
@@ -1575,8 +1576,8 @@ test('the longest walk is one of five buttons right after the walking pace, with
   assert.match(app.slice(app.indexOf('function showPace() {'), app.indexOf('function setPace(')), /showWalk\w*\(\);/);
   // (another one is a new question, as another pace is)
   assert.match(app, /saveSetting\('walk', walk\);\s*if \(state\.selection\?\.arrival \|\| state\.selection\?\.near \|\| ofJourney\(state\.selection\)\) askAfresh\(\);/);
-  // (above the connections it opens the settings at the one that is chosen, right below the pace)
-  assert.match(app, /else if \(event\.target\.closest\('\.journey-facts \.longest'\)\) openSettingsAt\(document\.querySelector\('\[data-walk-choice\]\[aria-pressed="true"\]'\), '\.journey-facts \.longest', event\);/);
+  // (above the connections it opens the sheet at the one that is chosen, right below the pace)
+  assert.match(app, /else if \(event\.target\.closest\('\.journey-facts \.longest'\)\) openTravel\(by, event, document\.querySelector\('\[data-walk-choice\]\[aria-pressed="true"\]'\)\);/);
   // (the sign of what goes beyond it stands out from the text beside it)
   assert.match(read('style.css'), /\.panel-head \.farther \.icon \{[^}]*color: var\(--accent\);/);
 });
@@ -1584,7 +1585,7 @@ test('the longest walk is one of five buttons right after the walking pace, with
 test('the walking pace is a spin button of five steps after the minutes to change, with what a step means beneath it, sent for the stops close by (#430)', () => {
   const html = read('index.html').replace(/<!--[\s\S]*?-->/g, '');
   const at = html.indexOf('<span id="pace-label" data-i18n="pace.label">Walking pace</span>');
-  assert.ok(html.indexOf('id="change-label"') < at && at < html.indexOf('id="clock-label"'), 'after the minutes to change, before the clock');
+  assert.ok(html.indexOf('id="change-label"') < at && at < html.indexOf('id="longest-label"'), 'after the minutes to change, before the longest walk');
   const row = html.slice(at, html.indexOf('<div class="setting"', at));
   assert.match(row, /<button type="button" id="pace-less" tabindex="-1" aria-label="Slower" data-i18n-aria-label="pace\.less">−<\/button>/);
   assert.match(html, /<div class="setting" role="group" aria-labelledby="pace-label">\s*<span id="pace-label"/);
@@ -1606,11 +1607,13 @@ test('the walking pace is a spin button of five steps after the minutes to chang
   const css = read('style.css');
   // (the settings are taller with it: where the screen, or the visitor's letters, leave them no room, what is in their box
   // scrolls, with a shade at the foot while more follows)
-  assert.match(css, /\.bubble-body \{[^}]*max-height: calc\(100dvh - [^}]*overflow-y: auto;[^}]*local,[^}]*scroll;/);
+  // (the sheet they are in has the same: on a phone held sideways its last rows are below what is in sight)
+  assert.match(css, /\.bubble-body \{[^}]*max-height: calc\(100dvh - [^}]*overflow-y: auto;/);
+  assert.match(css, /\.bubble-body, #travel \.dialog-body \{ background: [^}]*local,[^}]*scroll; \}/);
   // (− and + keep the focus, so a screen reader is told what they set, of the minutes to change as well)
-  assert.match(html, /<p class="spoken" id="settings-said" role="status"><\/p>/);
-  assert.match(app, /setChange\(Math\.min\([^;]+;\s*settingsSaid\.textContent = t\('change\.said', \{ count: state\.change \}\);/);
-  assert.match(app, /setPace\(stepPace\(state\.pace, key\)\);\s*settingsSaid\.textContent = paceField\.getAttribute\('aria-valuetext'\);/);
+  assert.match(html, /<p class="spoken" id="travel-said" role="status"><\/p>/);
+  assert.match(app, /setChange\(Math\.min\([^;]+;\s*travelSaid\.textContent = t\('change\.said', \{ count: state\.change \}\);/);
+  assert.match(app, /setPace\(stepPace\(state\.pace, key\)\);\s*travelSaid\.textContent = paceField\.getAttribute\('aria-valuetext'\);/);
   assert.match(css, /\.stepper \.steps > span \{ grid-area: 1 \/ 1; visibility: hidden; \}/);
   assert.match(css, /\.stepper \.steps > \[data-current\] \{ visibility: visible; \}/);
   assert.match(css, /\.stepper \.field:has\(input:focus-visible\), \.stepper \.field:focus-visible \{ z-index: 1; outline: 2px solid var\(--accent\);/);
@@ -1864,7 +1867,10 @@ test('the mode ids of the server, the page, the style sheet and the texts are th
   const expected = MODES.toSorted();
   assert.deepEqual(arrayIn(app, 'DRAW_ORDER').sort(), expected, 'DRAW_ORDER in app.js');
   assert.deepEqual([...new Set([...read('style.css').matchAll(/^\s*--mode-([a-z]+):/gm)].map((match) => match[1]))].sort(), expected, '--mode-* in style.css');
-  assert.deepEqual(Object.keys(en).filter((key) => key.startsWith('mode.')).map((key) => key.slice('mode.'.length)).sort(), expected, 'mode.* in locales/en.js');
+  assert.deepEqual(Object.keys(en).filter((key) => key.startsWith('mode.')).map((key) => key.slice('mode.'.length)).sort(), RIDES.toSorted(), 'mode.* in locales/en.js');
+  // (a long-distance bus is one of its own where one leaves out kinds of transport, and only there: #457)
+  assert.deepEqual(RIDES.filter((kind) => !MODES.includes(kind)), ['coach']);
+  assert.match(app, /const RIDES = \[\.\.\.MODES, 'coach'\];/);
   // (each with the short name its badges have where a stop has a name in two kinds)
   assert.deepEqual(Object.keys(en).filter((key) => key.startsWith('badge.kind.')).map((key) => key.slice('badge.kind.'.length)).sort(), expected, 'badge.kind.* in locales/en.js');
   for (const mode of arrayIn(app, 'MODES')) assert.ok(MODES.includes(mode), `${mode} in MODES of app.js`);
@@ -2401,7 +2407,8 @@ test('a board that fills the screen has a gear of its own, which opens the same 
   // (the grip at the top of a phone's board keeps clear of it: 64 px wide, its end where a finger's room for the gear begins)
   assert.match(css, /:root\[data-board="alone"\]:not\(\[data-display\]\) \.handle \{ inset-inline-start: min\(50% - 32px, 100% - 242px - var\(--safe-end\)\); \}/);
   // (a second press on it closes them, a touch beside them as well; Escape and that bring the keyboard back to it)
-  assert.match(app, /const SETTINGS_LINKS = '[^']*, \.board-gear';/);
+  assert.match(app, /\[settings, settingsButton, boardGear, languagesDialog, travelDialog\]\.some\(\(node\) => node\.contains\(event\.target\)\)\) return;\s*showSettings\(false\);/);
+  assert.match(app, /for \(const button of \[settingsButton, boardGear\]\) button\.setAttribute\('aria-expanded', String\(open\)\);/);
   assert.match(app, /boardGear\.addEventListener\('click', \(event\) => \{\s*const open = settings\.hidden;\s*if \(open\) settingsFrom = '#panel-settings';\s*showSettings\(open\);/);
   // (by the keyboard, into them: they are not after it in the page)
   assert.match(app, /if \(open\) \(event\.detail === 0 \? languageOpen : settings\)\.focus\(\{ preventScroll: true \}\);/);
@@ -2548,10 +2555,8 @@ test('a finger finds what it means on every touch screen: vehicles, the names of
   // click with a mouse does what it does
   assert.match(css, /\.search-results li:not\(\.search-heading, \.own-said\) \{ min-height: 44px; \}/);
   assert.match(app, /drop\.style\.maxHeight = `\$\{Math\.floor\(Math\.max\(Math\.min\(3 \* 44, visible - 8\), visible - KEYBOARD_ROOM_PX\)\)\}px`;/);
-  assert.match(app, /if \(!keyboardUp \|\| event\.pointerType === 'mouse' \|\| document\.activeElement !== searchField \|\| !searchBox\.classList\.contains\('open'\) \|\| searchBox\.contains\(event\.target\)\) return;\s*swallowClick\(true\);/);
-  assert.match(app, /function swallowClick\(blur\) \{\s*const swallow = \(click\) => \{\s*stop\(\);\s*if \(click\.detail === 0\) return;\s*click\.stopPropagation\(\);\s*click\.preventDefault\(\);/);
-  // (so does a finger's press beside the minutes to change, which takes what it typed and leaves the details open, #428)
-  assert.match(app, /if \(document\.activeElement === changeField && event\.pointerType !== 'mouse'\) swallowClick\(false\);\s*showSettings\(false\);/);
+  assert.match(app, /if \(!keyboardUp \|\| event\.pointerType === 'mouse' \|\| document\.activeElement !== searchField \|\| !searchBox\.classList\.contains\('open'\) \|\| searchBox\.contains\(event\.target\)\) return;\s*swallowClick\(\);/);
+  assert.match(app, /function swallowClick\(\) \{\s*const swallow = \(click\) => \{\s*stop\(\);\s*if \(click\.detail === 0\) return;\s*click\.stopPropagation\(\);\s*click\.preventDefault\(\);/);
   // (not a page zoomed in to read: a keyboard comes with the field's focus, at the page's own scale)
   assert.match(app, /document\.activeElement === searchField && Math\.abs\(view\.scale - 1\) < 0\.01;/);
   // (the map's tap is that click: nothing more to hold back on the map, so the next tap there is its own at once)
@@ -4020,7 +4025,7 @@ function fromWhereOneIs({ later = null, connections = [] } = {}) {
   const page = { now: Date.parse('2026-11-16T13:37:00Z') / 1000, draws: 0, fetched: 0, locates: 0, chosen: null, stops: [], north, answers: [], opened: null, loads: [], ways: null, timers: [] };
   const goal = { name: 'Ziel', ...north(20_000) };
   const context = {
-    HOME: null, state: { position: null, change: 3, pace: 5, walk: 10, asking: null, selection: null }, watch: 1, now: () => page.now, metres: metresBetween,
+    HOME: null, state: { position: null, change: 3, pace: 5, walk: 10, asking: null, selection: null }, leftOut: () => page.without ?? [], watch: 1, now: () => page.now, metres: metresBetween,
     reachOf: panel.reachOf, estimated: panel.estimated, walksAsked: panel.walksAsked, WALKS: panel.WALKS, VAGUE_M: panel.VAGUE_M, fromPlace: panel.fromPlace, startFrom: panel.startFrom, connectionsShown: panel.connectionsShown, outOfReach: panel.outOfReach, underWay: () => false,
     ofJourney: (selection) => ['journeys', 'connection'].includes(selection?.type), journeysContext: () => ({}), t: (key, { count } = {}) => (count ? `${key} ${count}` : key), icon: () => ({}), mdiCrosshairs: '', formatKm: String,
     goalSearch: { field: { value: '', blur() {} }, listed: [] }, goalKeyboard: false, listResults() {}, sayFound() {}, el: (tag, props) => props,
@@ -4037,7 +4042,7 @@ function fromWhereOneIs({ later = null, connections = [] } = {}) {
     ...constants(['VAGUE_WAIT_MS', 'AROUND', 'FOOT_WAIT_MS', 'FOOT_AGAIN_MS']),
     // (the script of the footpaths: a stand-in that keeps what is loaded, and says of a stop what the test has, by its metres north)
     part('/**\n * What the question where from lists', '/** While the keyboard of a screen is up'), part('// How far from the stop their connections', '/**\n * Opens a connection of the list'),
-    `const list = (() => { ${part('/** The settings that connections are asked', '/** Whether these details are the connections between')} return { askedWithNow, takeConnections, loadLaterConnections, loadEarlierConnections }; })();`,
+    `const list = (() => { ${part('/** What a rider has set for connections', '/** Whether these details are the connections between')} return { askedWithNow, takeConnections, loadLaterConnections, loadEarlierConnections }; })();`,
     part('/**\n * Opens a connection of the list', '/** Opens the trip of a ride'),
     '({ askOwn, startNear, placeMoved, placeRefused, placeOf, fromHere, ownWalks, fillUp, openConnection, ...list, focused: () => focusNext })',
   ].join('\n');
@@ -4396,6 +4401,11 @@ test('connections asked for with another longest walk begin anew, without what w
   page.state.walk = 20;
   assert.equal(page.takeConnections(selection, fresh()).connections.length, 1);
   assert.deepEqual([[...selection.seen], selection.filled, selection.askedWith], [[], 0, '3 5 20']);
+  // (and with a kind of transport left out, #457)
+  Object.assign(selection, { seen: new Set(['x']), filled: 3 });
+  page.without = ['coach', 'ferry'];
+  assert.equal(page.takeConnections(selection, fresh()).connections.length, 1);
+  assert.deepEqual([[...selection.seen], selection.filled, selection.askedWith], [[], 0, '3 5 20 coach,ferry']);
 });
 
 test('what is said of the nearest stop is part of what a list is drawn anew for (#449)', async () => {
@@ -4496,8 +4506,9 @@ test('to and from a stop: two buttons as wide as each other at its foot, the rin
   // (the button that swaps them level with the line between the two, whatever is below them in the box, #470)
   assert.match(css, /\.ends-box \{ grid-row: 1 \/ 3; display: grid; grid-template-rows: subgrid;/);
   assert.match(css, /\.to-now::after \{ content: ""; position: absolute; top: calc\(50% - 22px\); height: 44px;/);
-  assert.match(css, /\.ends \.swap \{[^}]*width: 36px; height: 36px;/);
-  assert.match(css, /\.ends \.swap::after \{ content: ""; position: absolute; inset: -4px; \}/);
+  // (and the one that opens what they are searched with level with the time, #457)
+  assert.match(css, /\.ends :is\(\.swap, \.tune\) \{[^}]*width: 36px; height: 36px;/);
+  assert.match(css, /\.ends :is\(\.swap, \.tune\)::after \{ content: ""; position: absolute; inset: -4px; \}/);
   // (the town below the name, as in the search)
   assert.match(css, /\.ends \.in-town \{ display: grid; \}/);
   assert.match(css, /span\.here \{[^}]*background: var\(--location\);/);
@@ -4781,12 +4792,13 @@ test('a board of connections asks for no more while the connection is lost, whil
 function wallAddress({ board = null, asked = null, fixed = false, selection = null, at = '', display = false, viewAsked = false }, ...how) {
   const context = {
     map: { getCenter: () => ({ lat: 49.45, lng: 11.06 }), getZoom: () => 12 }, MODES: ['bus', 'tram'], language: 'de', ASKED: asked && { fixed, settings: asked }, displayQuery: (shown) => shown, whenHere: () => null,
-    state: { theme: 'auto', colorBy: 'mode', flags: true, times: 'both', clock: true, enabled: new Set(['bus', 'tram']), extra: [], lines: [], change: 5, pace: 4, walk: 15, board, selection, display, viewAsked }, here: () => at, parseAddress,
+    state: { theme: 'auto', colorBy: 'mode', flags: true, times: 'both', clock: true, enabled: new Set(['bus', 'tram']), extra: [], lines: [], change: 5, pace: 4, walk: 15, board, selection, display, viewAsked }, leftOut: () => ['coach'], here: () => at, parseAddress,
   };
   const { displaySearch } = vm.runInNewContext(`${part('/**\n * The query of an address for what is shown, as a display', '\n/** Puts what is shown into the address')}\n({ displaySearch })`, context);
-  const { board: share, settings: { change, pace, walk, home, view } } = displaySearch(...how);
+  const { board: share, settings: { change, pace, walk, without, home, view } } = displaySearch(...how);
   if (selection || at) return view && view.zoom;
-  return { board: share, change, pace, walk, home };
+  // (an array of the page's own is another one than the test's)
+  return { board: share, change, pace, walk, without: [...without], home };
 }
 
 /** Presses "As a wall screen" with what is open: the address it goes to, up to its query, and what the query is made with. */
@@ -4947,11 +4959,11 @@ test('beside a board the map is on the ways at once, and while its edge is dragg
 });
 
 test('"As a wall screen" keeps what connections are asked for with and how long the walk from home is, and fills the screen where they were a list (#438)', () => {
-  assert.deepEqual(wallAddress({}, true, { path: 'stop/a/to/b', home: 9 }), { board: 100, change: 5, pace: 4, walk: 15, home: 9 });
+  assert.deepEqual(wallAddress({}, true, { path: 'stop/a/to/b', home: 9 }), { board: 100, change: 5, pace: 4, walk: 15, without: ['coach'], home: 9 });
   // (a board is as large as it was; from a stop there is no walk to it, nor from right beside it)
-  for (const home of [null, 0]) assert.deepEqual(wallAddress({ board: 50 }, true, { path: 'stop/a/to/b', home }), { board: 50, change: 5, pace: 4, walk: 15, home: null });
+  for (const home of [null, 0]) assert.deepEqual(wallAddress({ board: 50 }, true, { path: 'stop/a/to/b', home }), { board: 50, change: 5, pace: 4, walk: 15, without: ['coach'], home: null });
   // (a stop, a line, one connection, the map alone: as ever, none of these)
-  assert.deepEqual(wallAddress({}, true, null), { board: null, change: null, pace: null, walk: null, home: null });
+  assert.deepEqual(wallAddress({}, true, null), { board: null, change: null, pace: null, walk: null, without: [], home: null });
   for (const selection of [{ type: 'station', data: {} }, { type: 'line', data: {} }, { type: 'connection', data: {}, place: {} }, { type: 'journeys', data: { starts: {} }, place: {}, left: true }, null]) {
     assert.deepEqual(wallStarted(selection, 'stop/a'), ['/map/stop/a?q', true, null]);
   }
@@ -4961,14 +4973,14 @@ test('"As a wall screen" keeps what connections are asked for with and how long 
   assert.deepEqual(wallStarted({ type: 'journeys', data: { starts: { path: 'stop/c/to/b', home: 8 } }, place: {} }), ['/map/stop/c/to/b?q', true, { path: 'stop/c/to/b', home: 8 }]);
   for (const selection of [{ type: 'journeys', data: {} }, { type: 'journeys', data: null, place: {} }]) assert.deepEqual(wallStarted(selection), ['/map/stop/a/to/b?q', true, { path: 'stop/a/to/b', home: null }]);
   // (the address a display writes as its map moves keeps what it had, also while nothing is open, as where a stop is gone)
-  const asked = { change: 8, pace: 3, walk: 5, home: 12 };
+  const asked = { change: 8, pace: 3, walk: 5, without: ['longdistance'], home: 12 };
   assert.deepEqual(wallAddress({ board: 70, asked, fixed: true }, true), { board: 70, ...asked });
   assert.deepEqual(wallAddress({ asked, fixed: true }, true), { board: null, ...asked });
 });
 
 test('a wall counts the walk from home, and asks for the connections one can still reach from there (#438)', () => {
   const app = withoutComments(read('app.js'));
-  const { selectionUrl } = vm.runInNewContext(`${part('function selectionUrl(', '\nasync function loadSelection(')}\n({ selectionUrl })`, { URLSearchParams, HOME: 9, now: () => 1000.7, placeAsked: ({ name }) => name, state: { change: 3, pace: 5, walk: 10, lines: [] }, Math });
+  const { selectionUrl } = vm.runInNewContext(`${part('function selectionUrl(', '\nasync function loadSelection(')}\n({ selectionUrl })`, { URLSearchParams, HOME: 9, now: () => 1000.7, placeAsked: ({ name }) => name, state: { lines: [] }, setNow: () => ({ change: 3, pace: 5, walk: 10 }), Math });
   const asked = (more) => new URLSearchParams(selectionUrl({ type: 'journeys', start: { name: 'a' }, goal: { name: 'b' }, ...more }).split('?')[1]).get('since');
   assert.deepEqual([asked(), asked({ since: 5000 })], ['1500', '5000']);
   assert.match(app, /const HOME = ASKED\?\.settings\.home \?\? null;/);
@@ -5150,4 +5162,181 @@ test('both ends of the connections come into view on the map as large as it is b
   assert.match(show, /mapButtonBoxes\(\)[\s\S]*right: [^\n]*Math\.max\(room\.right, buttons\)[\s\S]*fitPoints\(points, \{ \.\.\.how, padding: [^\n]*\}\);/);
   // (right to left the board is on the left of the map, and the card's edges are the screen's: counted from where the map begins)
   assert.match(/function freeMap\(sheetHeight\) \{[\s\S]*?\n\}/.exec(withoutComments(read('app.js')))[0], /const pastCard = \(mirrored \? viewSize\.x - \(card\.left - begins\) : card\.right - begins\) \+ margin;/);
+});
+
+/**
+ * The sheet with what connections are searched with (#457), with a page around
+ * it that only keeps count: its chips as the server sent them, a list of
+ * connections open or other details, opened from there or from the settings.
+ */
+function travelSheet({ kept = null, sent = RIDES, rides = null, type = 'journeys', settingsOpen = false, tune = true } = {}) {
+  const page = { asked: 0, saved: null, drawn: 0, taken: 0, focused: null, said: '' };
+  const element = (more = {}) => ({
+    hidden: false, handlers: {}, attributes: {}, textContent: '', addEventListener(kind, run) { this.handlers[kind] = run; }, setAttribute(name, value) { this.attributes[name] = String(value); },
+    focus() { page.focused = this.name; }, scrollIntoView() { page.inSight = this.name; }, ...more,
+  });
+  const chips = RIDES.map((kind) => element({ name: kind, dataset: { ride: kind }, hidden: !sent.includes(kind), closest: () => row }));
+  const row = element({ name: 'travel-modes' });
+  const body = { scrollTop: 90 };
+  const dialog = element({ name: 'travel', open: false, showModal() { this.open = true; }, close() { this.open = false; this.handlers.close(); }, querySelector: () => body });
+  const nodes = { travel: dialog, 'travel-modes': row, ...Object.fromEntries(['travel-open', 'travel-said', 'travel-least', 'travel-close'].map((name) => [name, element({ name, hidden: name === 'travel-least' })])) };
+  const state = { rides, without: [], selection: { type, data: {} } };
+  const context = {
+    $: (id) => nodes[id], MODES, state, Map, Array, String, document: { querySelectorAll: () => chips, activeElement: null }, loadSetting: () => kept, saveSetting: (name, value) => { page.saved = [name, ...value]; },
+    closesByClick: (one, button) => { button.handlers.click = () => one.close(); }, takeChange: () => { page.taken += 1; }, askNow: () => { page.now = true; }, askAfresh: () => { page.asked += 1; },
+    ofJourney: (selection) => ['journeys', 'connection'].includes(selection?.type), showSelection: () => { page.drawn += 1; }, settings: { hidden: !settingsOpen }, t: (key) => key,
+    // (a link that is gone, as all is as usual again; the button that always opens it, on a list alone)
+    panel: { hidden: type === null, contains: () => false, querySelector: (which) => (which === '[data-focus="tune"]' && tune ? element({ name: 'tune' }) : null), focus: () => { page.focused = 'panel'; } }, panelHead: { querySelector: () => (tune ? element({ name: 'tune' }) : null) },
+  };
+  const made = vm.runInNewContext(`${part('// ---------- what connections are searched with (#457)', '// The minutes a rider wants at a stop to change (#428)')}\n({ openTravel, leftOut, setWithout })`, context);
+  return Object.assign(page, {
+    // (an array of the page's own is another one than the test's)
+    openTravel: made.openTravel, all: () => made.setWithout([]), leftOut: () => [...made.leftOut()], dialog, state, row: () => row, least: () => !nodes['travel-least'].hidden, heard: () => nodes['travel-said'].textContent, press: (id) => nodes[id].handlers.click({ detail: 1 }),
+    tap: (kind) => chips.find((chip) => chip.dataset.ride === kind).handlers.click({}), chip: (kind) => chips.find((chip) => chip.dataset.ride === kind),
+    // (the chips that are there, those left out in brackets)
+    shows: () => chips.filter((chip) => !chip.hidden).map((chip) => (chip.attributes['aria-pressed'] === 'true' ? chip.dataset.ride : `(${chip.dataset.ride})`)).join(' '),
+  });
+}
+
+test('the sheet for connections has a chip for each kind of transport, as the card has them, the long-distance buses last and in the colour of buses (#457)', () => {
+  const html = read('index.html');
+  const sheet = /<dialog class="dialog" id="travel" [\s\S]*?<\/dialog>/.exec(html)[0];
+  const chips = [...sheet.matchAll(/<button type="button" class="chip" data-ride="(\w+)" data-mode="(\w+)" aria-pressed="true"( hidden)?><span class="swatch"><\/span><span class="name" data-i18n="mode\.(\w+)">/g)];
+  assert.deepEqual(chips.map(([, ride]) => ride), RIDES);
+  assert.deepEqual(chips.map(([, , mode, , text]) => [mode, text]), RIDES.map((ride) => [ride === 'coach' ? 'bus' : ride, ride]));
+  // (the filter of the map finds its own alone, by the row they are in)
+  assert.equal(sheet.match(/class="chip"/g).length, RIDES.length);
+  const app = withoutComments(read('app.js'));
+  assert.doesNotMatch(app, /document\.querySelectorAll\('\.chip/);
+  // (it is a sheet as the one for the time is: with a handle on a phone, and none of the others opens over it)
+  assert.match(app, /\[travelDialog, \$\('travel-handle'\), \$\('travel-title'\)\]/);
+  assert.equal(app.match(/choiceDialog\.open \|\| leaveDialog\.open \|\| travelDialog\.open/g).length, 4);
+});
+
+test('a kind of transport is left out and taken back by its chip, kept in the browser and asked for anew; the last one stays on and says why (#457)', () => {
+  const page = travelSheet({ sent: ['tram', 'bus', 'coach'] });
+  assert.equal(page.shows(), 'tram bus coach');
+  page.tap('coach');
+  assert.deepEqual([page.shows(), page.saved, page.asked, page.leftOut()], ['tram bus (coach)', ['without', 'coach'], 1, ['coach']]);
+  page.tap('tram');
+  assert.deepEqual([page.shows(), page.saved, page.least()], ['(tram) bus (coach)', ['without', 'tram', 'coach'], false]);
+  page.tap('bus');
+  assert.deepEqual([page.shows(), page.saved, page.asked, page.least(), page.heard()], ['(tram) bus (coach)', ['without', 'tram', 'coach'], 2, true, 'travel.least']);
+  // (once another is on there is no more to say)
+  page.tap('coach');
+  assert.deepEqual([page.shows(), page.least(), page.heard()], ['(tram) bus coach', false, '']);
+  // (other details are not of connections: nothing to ask for)
+  const stop = travelSheet({ type: 'station', settingsOpen: true });
+  stop.tap('coach');
+  assert.deepEqual([stop.saved, stop.asked], [['without', 'coach'], 0]);
+});
+
+test('what is left out counts among the kinds the timetable has, and never for all of them; the others are kept for one that has them (#457)', () => {
+  // (as the server answers later, over what the page came with)
+  const page = travelSheet({ kept: ['bus', 'ferry', 'coach', 'nonsense'], rides: ['tram', 'bus', 'coach'] });
+  assert.deepEqual([page.shows(), page.leftOut()], ['tram (bus) (coach)', ['bus', 'coach']]);
+  page.tap('bus');
+  assert.deepEqual([page.shows(), page.saved], ['tram bus (coach)', ['without', 'ferry', 'coach']]);
+  // (also by the button that searches with all of them, where nothing was found)
+  page.all();
+  assert.deepEqual([page.shows(), page.saved], ['tram bus coach', ['without', 'ferry']]);
+  // (a timetable of buses alone, for one who leaves buses out: it is searched with them, and there is nothing to choose)
+  const buses = travelSheet({ kept: ['bus'], sent: ['bus'] });
+  assert.deepEqual([buses.leftOut(), buses.row().hidden, page.row().hidden], [[], true, false]);
+  // (whatever was kept)
+  for (const kept of [null, 'bus', { bus: 1 }, 7]) assert.deepEqual(travelSheet({ kept }).leftOut(), [], String(kept));
+});
+
+test('as the sheet closes, a figure typed counts, the list is asked for at once and said, and the focus goes back to what opened it (#457)', () => {
+  const page = travelSheet();
+  page.openTravel('tune', { detail: 0 });
+  assert.deepEqual([page.dialog.open, page.focused], [true, null]);
+  page.press('travel-close');
+  assert.deepEqual([page.dialog.open, page.taken, page.now, page.drawn, page.focused], [false, 1, true, 1, 'tune']);
+  // (from the link above the list, at its row: a finger gets the row, the keyboard and a mouse the field; the link is gone as nothing is left out any more)
+  const touch = travelSheet();
+  touch.openTravel('without', { detail: 1, pointerType: 'touch' }, touch.chip('coach'));
+  assert.deepEqual([touch.focused, touch.inSight], ['travel-modes', 'travel-modes']);
+  touch.press('travel-close');
+  assert.equal(touch.focused, 'tune');
+  const mouse = travelSheet();
+  mouse.openTravel('without', { detail: 1, pointerType: 'mouse' }, mouse.chip('coach'));
+  assert.equal(mouse.focused, 'coach');
+  // (over the settings, and back to them; with a stop open its departures are not drawn anew)
+  const card = travelSheet({ settingsOpen: true, type: 'station' });
+  card.press('travel-open');
+  assert.equal(card.dialog.open, true);
+  card.press('travel-close');
+  assert.deepEqual([card.focused, card.drawn], ['travel-open', 0]);
+  // (from the list by the keyboard, which left the settings open: back to the list)
+  const both = travelSheet({ settingsOpen: true });
+  both.openTravel('tune', { detail: 0 });
+  both.press('travel-close');
+  assert.equal(both.focused, 'tune');
+  // (details without the button: at least into them)
+  const arrival = travelSheet({ type: 'station', tune: false });
+  arrival.openTravel('least', { detail: 0 });
+  arrival.press('travel-close');
+  assert.equal(arrival.focused, 'panel');
+});
+
+test('connections are asked for again once the sheet closes, not with each thing set in it (#457)', () => {
+  const page = { loads: 0, timers: 0, said: 'S1. Ab 18:04' };
+  const context = { say: (text) => { page.said = text; }, lostSince: () => page.lost ?? null, state: { selection: { type: 'journeys', data: {} } }, ofJourney: () => true, travelDialog: { open: true }, showSelection() {}, showHeadOf() {}, loadSelection: () => { page.loads += 1; }, ASK_MS: 300, setTimeout: () => { page.timers += 1; }, clearTimeout() {} };
+  const { askAfresh, askNow } = vm.runInNewContext(`let askTimer = null;\nlet askWaits = null;\n${part('function askAfresh(', '\n/** Takes the figure')}\n({ askAfresh, askNow })`, context);
+  askAfresh();
+  askAfresh();
+  assert.deepEqual([page.loads, page.timers], [0, 0]);
+  // (and a screen reader hears the list as it comes, renderJourneys, also where it begins with the same connection: a line is said only as it changes)
+  assert.deepEqual([context.state.selection.unheard, page.said], [true, '']);
+  // (that the connection is lost is not said again)
+  page.said = page.lost = 'Seit 13:37 keine Verbindung';
+  askAfresh();
+  assert.equal(page.said, page.lost);
+  askNow();
+  assert.deepEqual([page.loads, page.timers], [1, 0]);
+});
+
+test('nor are they for their refresh of every minute, or as the page is looked at again, once something is set in the open sheet (#457)', () => {
+  // (loadSelection up to where it begins to ask)
+  const begins = (askWaits, open) => {
+    const selection = { type: 'journeys' };
+    const page = { asks: false };
+    vm.runInNewContext(`${part('async function loadSelection(', '\n  first ||= !selection.loaded;')}\n  page.asks = true;\n}\nloadSelection();`, { state: { selection }, passWhen() {}, askWaits: askWaits && askWaits(selection), travelDialog: { open }, page });
+    return page.asks;
+  };
+  assert.equal(begins((selection) => ({ selection }), true), false);
+  // (nothing set yet; other details, opened under the sheet by the way back; the sheet closed)
+  assert.equal(begins(null, true), true);
+  assert.equal(begins(() => ({ selection: { type: 'station' } }), true), true);
+  assert.equal(begins((selection) => ({ selection }), false), true);
+});
+
+test('a dialog that a finger drags down by its heading does not scroll there instead (#457)', () => {
+  const dragged = [...withoutComments(read('app.js')).matchAll(/\[\w+Dialog, \$\('([\w-]+)'\), \$\('([\w-]+)'\)\]/g)].map(([, , title]) => title);
+  assert.ok(dragged.includes('travel-title') && dragged.length > 4, dragged.join());
+  const still = /\n {2}\.handle, #panel-head,[^{]*\{ touch-action: none; \}/.exec(read('style.css'))[0];
+  for (const title of dragged) assert.ok(still.includes(`#${title}`), title);
+});
+
+test('a display with its controls keeps in its address what connections are searched with, as set since (#457)', () => {
+  const kept = (ASKED, display, key, value) => {
+    const page = { address: 0, stored: null };
+    vm.runInNewContext(`${part('function saveSetting(', '\n// The favourites (#245')}\nsaveSetting(key, value);`, { ASKED, state: { display }, key, value, writeAddress: () => { page.address += 1; }, localStorage: { setItem: (...what) => { page.stored = what; } } });
+    return page;
+  };
+  const ASKED = { settings: { change: 5, without: ['coach'], home: 9 } };
+  assert.deepEqual(kept(ASKED, true, 'without', ['coach', 'ferry']), { address: 1, stored: null });
+  assert.deepEqual(kept(ASKED, true, 'change', 4), { address: 1, stored: null });
+  assert.deepEqual(ASKED.settings, { change: 4, without: ['coach', 'ferry'], home: 9 });
+  assert.deepEqual(kept(null, false, 'change', 4), { address: 0, stored: ['netnou.change', '4'] });
+});
+
+test('the clock of a board is chosen in the settings only while a board is open; what connections are searched with is behind a row of its own there (#457)', () => {
+  const html = read('index.html').replace(/<!--[\s\S]*?-->/g, '');
+  const card = html.slice(html.indexOf('id="settings"'), html.indexOf('id="wall-start"'));
+  assert.match(card, /<div class="setting" id="clock-setting" role="group" aria-labelledby="clock-label" hidden>/);
+  assert.match(withoutComments(read('app.js')), /if \(open\) \$\('clock-setting'\)\.hidden = state\.board === null;/);
+  assert.match(card, /<button type="button" class="language-open" id="travel-open" aria-haspopup="dialog">\s*<span class="language-names"><span data-i18n="where\.what">Connections<\/span><span class="about" data-i18n="travel\.about">Transport, changes, walks<\/span><\/span>/);
+  assert.doesNotMatch(card, /change-label|pace-label|longest-label/);
 });

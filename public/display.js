@@ -25,6 +25,7 @@
 //   change, pace, walk        how connections are looked for (#438): the
 //                             minutes to change, the speed in km/h and the
 //                             longest walk in minutes, else as anybody has it
+//   without=coach,tram        the kinds of transport they leave out (#457)
 //   home=<minutes>            the walk to the stop the connections leave
 //                             from, as a time alone: where it begins is in
 //                             no address
@@ -73,6 +74,7 @@ export function readDisplay(search, modes) {
       change: number('change'),
       pace: number('pace'),
       walk: number('walk'),
+      without: address.get('without')?.split(',').filter((kind) => modes.includes(kind) || kind === 'coach') ?? [],
       home: Number.isInteger(home) && home >= 1 && home <= HOME_MAX ? home : null,
     },
   };
@@ -84,7 +86,7 @@ export function readDisplay(search, modes) {
  * settings is named, but for the section of the map, where it has one (`view`), and the language.
  * @param modes the kinds of transport there are
  */
-export function displayQuery({ fixed, language, board = null, stops = [], lines = [], when = null, settings: { view, theme, colorBy, flags, hiddenModes, times, clock, ...connections } }, modes) {
+export function displayQuery({ fixed, language, board = null, stops = [], lines = [], when = null, settings: { view, theme, colorBy, flags, hiddenModes, times, clock, without = [], ...connections } }, modes) {
   const asked = [fixed ? 'display=fixed' : 'display', ...(view ? [`view=${view.lat.toFixed(4)},${view.lon.toFixed(4)},${view.zoom.toFixed(1)}`] : []), `lang=${language}`];
   if (theme === 'light' || theme === 'dark') asked.push(`theme=${theme}`);
   if (colorBy === 'delay') asked.push('color=delay');
@@ -95,6 +97,7 @@ export function displayQuery({ fixed, language, board = null, stops = [], lines 
   for (const key of ['change', 'pace', 'walk', 'home']) {
     if (Number.isFinite(connections[key])) asked.push(`${key}=${connections[key]}`);
   }
+  if (without.length) asked.push(`without=${without.join(',')}`);
   if (board !== null) asked.push(`board=${board}`, ...stopsQuery(stops));
   if (lines.length) asked.push(`lines=${choiceValue(lines)}`);
   // (a screen on a wall is there day after day: its connections are those from now on, #470)

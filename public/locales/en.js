@@ -59,6 +59,14 @@ export default {
   // connection together
   'longest.label': 'Maximum walking time',
   'longest.reach': '{count} min · up to {metres} m',
+  // what connections are searched with (#457): the button that opens it, what is in it, its first row, why the last kind
+  // stays on, what is left out as the list says it above its connections, and the button where none are found without it
+  'travel.open': 'Connection settings',
+  'travel.about': 'Transport, changes, walks',
+  'travel.modes': 'Modes of transport',
+  'travel.least': 'At least one has to stay selected.',
+  'travel.without': 'Without: {modes}',
+  'travel.all': 'Search with all modes of transport',
   // the time of day at the top of the board of a stop, which a screen with a clock of its own can do without
   'clock.label': 'Clock on the board',
   'clock.on': 'Show',
@@ -152,10 +160,11 @@ export default {
   'mode.bus': 'Bus',
   'mode.suburban': 'S-Bahn',
   'mode.regional': 'Regional train',
-  'mode.longdistance': 'Long-distance',
+  'mode.longdistance': 'Long-distance train',
   'mode.ferry': 'Ferry',
   'mode.cable': 'Cable car & monorail',
   'mode.other': 'Other',
+  'mode.coach': 'Long-distance bus',
   // (short, before the name in a badge where a stop has the name in two kinds: "Tram 4", "Bus 4")
   'badge.kind.subway': 'U',
   'badge.kind.tram': 'Tram',

@@ -277,6 +277,8 @@ const searchKind = (path) => (!path ? 'home' : path.startsWith('stop/') ? 'stops
  * @param kinds the kinds of transport the timetable has (MODES in
  *   lib/timetable.js), which get a chip and no others; null while there is no
  *   timetable: the chips are then those that index.html shows
+ * @param rides the kinds a rider can leave out of connections (RIDES there),
+ *   likewise for the chips of the sheet for connections
  * @param nearby the stations the search suggests for the first view of the
  *   instance (#257), [{ name, town, path }]: links in the list of the search,
  *   which is not shown until the search is opened, and then with the
@@ -295,7 +297,7 @@ const searchKind = (path) => (!path ? 'home' : path.startsWith('stop/') ? 'stops
  * @param version of the page's files (pageVersion), for the page to know;
  *   null names none
  */
-export function renderPage(html, { language, main, asked, texts, siteName, areaName, siteTitle = null, siteDescription = null, links = [], preview = null, previewSize = null, publicUrl, listed, searchLanguages = SEARCH_KINDS, styleUrl = null, mapOrigins = [], kinds = null, nearby = [], address = null, inline = null, fileVersions = {}, version = null }) {
+export function renderPage(html, { language, main, asked, texts, siteName, areaName, siteTitle = null, siteDescription = null, links = [], preview = null, previewSize = null, publicUrl, listed, searchLanguages = SEARCH_KINDS, styleUrl = null, mapOrigins = [], kinds = null, rides = null, nearby = [], address = null, inline = null, fileVersions = {}, version = null }) {
   const worded = pageTexts(areaName, texts, siteName);
   const named = Boolean(address?.title);
   const title = named ? addressTitle(address.title, siteName) : siteTitle ?? worded.title;
@@ -336,6 +338,7 @@ export function renderPage(html, { language, main, asked, texts, siteName, areaN
   // A chip for each kind of transport the timetable has, so that none comes
   // or goes once the script has run (it follows the timetable from then on).
   if (kinds) put(/(<button type="button" class="chip" data-mode="([a-z]+)"[^>]*?)( hidden)?>/g, (_, start, mode) => `${start}${kinds.includes(mode) ? '' : ' hidden'}>`);
+  if (rides) put(/(<button type="button" class="chip" data-ride="([a-z]+)"[^>]*?)( hidden)?>/g, (_, start, kind) => `${start}${rides.includes(kind) ? '' : ' hidden'}>`);
   // A page elsewhere opens in a new tab, like the links of the credits: the
   // map stays where it is. A page next to the instance (a path on the same
   // host) takes the place of the map: it belongs to the same site, and its
