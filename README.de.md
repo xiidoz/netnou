@@ -10,7 +10,7 @@
 Netnou zeigt Busse und Bahnen dort, wo sie gerade sind, mit ihrer Verspätung
 und den nächsten Abfahrten an jeder Haltestelle.
 
-**Ausprobieren:** Auf [öpnv.live](https://xn--pnv-rna.live) läuft Netnou für
+**Ausprobieren:** Auf [öpnv.live](https://oepnv.live) läuft Netnou für
 ganz Deutschland.
 
 **Die Positionen werden berechnet, nicht per GPS ermittelt.** Die Daten enthalten

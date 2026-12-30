@@ -10,7 +10,7 @@
 Netnou shows buses and trains where they are right now, with their delays and
 the next departures at every stop.
 
-**Try it:** [öpnv.live](https://xn--pnv-rna.live) runs Netnou for all of
+**Try it:** [öpnv.live](https://oepnv.live) runs Netnou for all of
 Germany.
 
 **The positions are calculated, not tracked by GPS.** The data has delays but
