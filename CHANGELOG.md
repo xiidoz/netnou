@@ -8,7 +8,9 @@ This file is written by
 messages when a release is made. Do not edit it by hand; see
 [Releases](CONTRIBUTING.md#releases).
 
-## [0.36.0](https://github.com/xiidoz/netnou/compare/v0.35.2...v0.36.0) (2026-12-30)
+## [0.36.0](https://github.com/xiidoz/netnou/compare/v0.35.2...v0.36.0) – The Plan Ahead Release
+
+Riders now ask for connections leaving at or arriving by a chosen time, or the last of a night, leave out kinds of transport, save connections, favourite frequent ways and share one as a message. The map draws all listed connections' ways, lists open as a board or wall screen, and long-distance buses get their own colour.
 
 
 ### ⚠ BREAKING CHANGES
