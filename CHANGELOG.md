@@ -8,6 +8,20 @@ This file is written by
 messages when a release is made. Do not edit it by hand; see
 [Releases](CONTRIBUTING.md#releases).
 
+## [0.37.0](https://github.com/xiidoz/netnou/compare/v0.36.0...v0.37.0) – The One Journey Release
+
+In the details of a connection, riders now see one line from the first stop to the last, solid while riding and dashed on foot, with signs on it for a tight or missed change, a ride caught only because it is late, a cancelled ride and a skipped stop. On a zoomed-out map, vehicles no longer jump.
+
+
+### Features
+
+* **page:** draw an open connection as one line, with a sign on it where something is wrong ([#485](https://github.com/xiidoz/netnou/issues/485)) ([5709561](https://github.com/xiidoz/netnou/commit/5709561bc39c448a2fbba89eda3ed1cd0923c338))
+
+
+### Bug Fixes
+
+* **map:** vehicles on a zoomed-out map no longer jump every ten seconds ([#487](https://github.com/xiidoz/netnou/issues/487)) ([3b1c2c4](https://github.com/xiidoz/netnou/commit/3b1c2c4259d6207f2105443c2ae3b1c1c0671f44))
+
 ## [0.36.0](https://github.com/xiidoz/netnou/compare/v0.35.2...v0.36.0) – The Plan Ahead Release
 
 Riders now ask for connections leaving at or arriving by a chosen time, or the last of a night, leave out kinds of transport, save connections, favourite frequent ways and share one as a message. The map draws all listed connections' ways, lists open as a board or wall screen, and long-distance buses get their own colour.
