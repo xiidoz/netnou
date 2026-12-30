@@ -129,8 +129,8 @@ jobs:
       # release-please publishes a release as "vX.Y.Z", with its notes from the
       # description of the release pull request. The release takes its name
       # from the merged CHANGELOG.md, in its title, and the section of the
-      # changelog as its notes, without the day in the heading in any case
-      # (GitHub shows when it was published). The tag is looked up, as in the
+      # changelog as its notes, without its heading, which would only say the
+      # title again. The tag is looked up, as in the
       # job "image", so that running this workflow again for the same commit
       # names the release again.
       - name: Give the release its name
@@ -146,7 +146,7 @@ jobs:
           fi
           release=$(node tools/release-notes.mjs read CHANGELOG.md "${tag#v}")
           name=$(jq -r .name <<< "$release")
-          jq -r .section <<< "$release" > "$RUNNER_TEMP/notes.md"
+          jq -r .notes <<< "$release" > "$RUNNER_TEMP/notes.md"
           gh release edit "$tag" --title "$tag${name:+ – $name}" --notes-file "$RUNNER_TEMP/notes.md" > /dev/null
           echo "Release $tag is called \"$tag${name:+ – $name}\"."
         env:

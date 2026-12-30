@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { MODEL, aboutPart, buildRequest, describeRelease, nameFor, originalDescription, readAnswer, readRelease, repeated, writeRelease } from '../tools/release-notes.mjs';
+import { MODEL, aboutPart, buildRequest, describeRelease, nameFor, originalDescription, publishedNotes, readAnswer, readRelease, repeated, writeRelease } from '../tools/release-notes.mjs';
 
 const COMPARE = 'https://github.com/xiidoz/netnou/compare';
 const COMMIT = 'https://github.com/xiidoz/netnou/commit';
@@ -162,6 +162,17 @@ test('a release without a name is described by its version, and what is not rele
   // GitHub takes no longer description
   const long = { name: '', section: `## [0.29.0](${COMPARE}/v0.28.0...v0.29.0)\n\n${'* a change\n'.repeat(6000)}` };
   assert.equal(describeRelease(DESCRIPTION, '0.29.0', long), DESCRIPTION);
+});
+
+test('the notes on GitHub leave out the heading, which the title above them says already', () => {
+  const list = `### Features\n\n* **page:** offline ([#371](${ISSUES}/371))`;
+  const changes = `**All changes:** [v0.28.0...v0.29.0](${COMPARE}/v0.28.0...v0.29.0)`;
+  const heading = `## [0.29.0](${COMPARE}/v0.28.0...v0.29.0)`;
+  assert.equal(publishedNotes(`${heading} – The Offline Release\n\nRiders keep it.\n\n\n${list}`), `Riders keep it.\n\n\n${list}\n\n${changes}`);
+  assert.equal(publishedNotes(`${heading}\n\n\n${list}\n`), `${list}\n\n${changes}`, 'without a name');
+  assert.equal(publishedNotes(`#${heading} (2026-11-18)\n\n${list}`), `${list}\n\n${changes}`, 'as release-please writes it');
+  assert.equal(publishedNotes('## 0.1.0 (2026-10-05)\n\n* initial public release'), '* initial public release', 'the first release has nothing to compare with');
+  assert.equal(publishedNotes(`${list}\n\n${changes}`), `${list}\n\n${changes}`, 'notes without a heading stay');
 });
 
 test('what a description says about its pull request is all of it before the pictures', () => {
@@ -350,6 +361,9 @@ test('the script reads and writes CHANGELOG.md as the workflow calls it', () => 
     assert.equal(read.name, 'The Offline Release');
     assert.equal(read.text, TEXT);
     assert.equal(read.date, '');
+    assert.ok(read.section.startsWith('## [0.29.0]'), 'the changelog keeps its heading');
+    assert.equal(read.notes, publishedNotes(read.section));
+    assert.ok(read.notes.startsWith(TEXT));
     // the description exactly, without a line break added: the workflow compares it
     const described = execFileSync(process.execPath, [script, 'describe', file, '0.29.0'], { input: DESCRIPTION, encoding: 'utf8' });
     assert.equal(described, describeRelease(DESCRIPTION, '0.29.0', read));

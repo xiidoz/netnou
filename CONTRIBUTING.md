@@ -450,7 +450,9 @@ was published, and git when the changelog changed.
   workflow puts it back before it runs release-please.
 - Merging the release pull request publishes the release with the name in
   its title and the section of the changelog, sentences included, as its
-  notes. A release without a name is published as "vX.Y.Z".
+  notes. They leave out the heading of the section, which would say the title
+  again, and end with its link to all changes since the version before. A
+  release without a name is published as "vX.Y.Z".
 
 ### Deploying what was built
 
