@@ -135,9 +135,11 @@ const COUPLED_MODES = new Set(['subway', 'tram', 'suburban', 'regional', 'longdi
 // How far into the future the knots sent to the browser reach. Must comfortably
 // exceed the browser's polling interval so animation survives a missed poll.
 const HORIZON_S = 90;
-// In the reduced form of a vehicle (see lite()) the browser gets its position
-// now and this many seconds ahead.
+// In the reduced form of a vehicle (see lite()) the browser gets its way for
+// this many seconds, as a line that is nowhere further from where the vehicle
+// is at that moment than this many pixels of the map it is for.
 export const LITE_AHEAD_S = 60;
+const LITE_OFF_PX = 0.25;
 // A stop is close enough to change to on foot, for the departures of another
 // (#428), where the way there is no longer than this.
 export const NEARBY_M = 520;
@@ -2242,13 +2244,63 @@ function wayOf(runs) {
 }
 
 /**
- * A vehicle reduced to a straight line from where it is now to where it will
- * be in a minute. Enough for zoomed-out views, where hundreds of vehicles are
- * visible and the route geometry is smaller than a pixel.
+ * The way of a vehicle in the next minute with as few knots as a zoomed-out
+ * map can do with, where hundreds of vehicles are visible and most of the
+ * route geometry is smaller than a pixel: where it is now, where it will be
+ * in a minute, and between them only those knots without which a dot would be
+ * seen to be off, by more than LITE_OFF_PX at some moment. It is off in time
+ * as well: on a straight road, but standing at a stop for half of that
+ * minute. With the two ends alone a dot went on at the average speed, and was
+ * put right with a jerk by every answer.
+ * @param zoom of the map it is for, as MapLibre counts it
  */
-export function lite(vehicle, now) {
-  const [lat, lon] = positionAt(vehicle.knots, now + LITE_AHEAD_S);
-  return [now, round5(vehicle.lat), round5(vehicle.lon), now + LITE_AHEAD_S, round5(lat), round5(lon)];
+export function lite(vehicle, now, zoom) {
+  const { knots } = vehicle;
+  const end = now + LITE_AHEAD_S;
+  const way = [now, round5(vehicle.lat), round5(vehicle.lon)];
+  for (let k = 0; k < knots.length && knots[k] < end; k += 3) if (knots[k] > now) way.push(knots[k], knots[k + 1], knots[k + 2]);
+  way.push(end, ...positionAt(knots, end).map(round5));
+
+  const pxPerLon = (512 * 2 ** zoom) / 360;
+  const pxPerLat = pxPerLon / Math.cos((vehicle.lat * Math.PI) / 180);
+  const kept = way.slice(0, 3);
+  // Adds what is needed of the knots between a and b, and b (Douglas and
+  // Peucker, but measured from where the line is at the time of a knot).
+  const keep = (a, b) => {
+    const span = way[b] - way[a];
+    let far = -1;
+    let most = LITE_OFF_PX;
+    for (let k = a + 3; k < b; k += 3) {
+      const f = span > 0 ? (way[k] - way[a]) / span : 1;
+      const off = Math.hypot(
+        (way[a + 1] + (way[b + 1] - way[a + 1]) * f - way[k + 1]) * pxPerLat,
+        (way[a + 2] + (way[b + 2] - way[a + 2]) * f - way[k + 2]) * pxPerLon,
+      );
+      if (off > most) [far, most] = [k, off];
+    }
+    if (far < 0) {
+      kept.push(way[b], way[b + 1], way[b + 2]);
+      return;
+    }
+    keep(a, far);
+    keep(far, b);
+  };
+  keep(0, way.length - 3);
+  return kept;
+}
+
+/**
+ * The knots of lite() as whole numbers of 1e-5 degrees, for the smallest form
+ * of an answer: { at, between }. `at` is where it is now and how far it gets
+ * to the last one, [lat, lon, north, east]; `between` those on the way there,
+ * [seconds from now, north, east, …], or null where there are none.
+ */
+export function packed(knots) {
+  const [now, lat, lon] = [knots[0], Math.round(knots[1] * 1e5), Math.round(knots[2] * 1e5)];
+  const steps = [];
+  for (let k = 3; k < knots.length; k += 3) steps.push(round10(knots[k] - now), Math.round(knots[k + 1] * 1e5) - lat, Math.round(knots[k + 2] * 1e5) - lon);
+  const [, north, east] = steps.splice(-3);
+  return { at: [lat, lon, north, east], between: steps.length ? steps : null };
 }
 
 /**

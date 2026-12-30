@@ -638,8 +638,8 @@ const hovering = matchMedia('(hover: hover)');
 const MANY = [3000, 2500];
 /**
  * How much of each vehicle the map asks for. Zoomed in, its way along its
- * route. Zoomed out it is a dot, and where it is and where it gets in a
- * minute is all the map draws of it: a pointer that rests on it is also told
+ * route. Zoomed out it is a dot, and its way in the next minute, as closely
+ * as a dot shows it, is all the map draws of it: a pointer that rests on it is also told
  * where it goes ('lite'). Without such a pointer nothing would show that, and
  * among thousands of vehicles it is not worth twice the size: the answer is
  * then the smallest there is ('minimal').
@@ -717,15 +717,18 @@ function pickedChanged(before) {
 }
 
 /** The vehicles of an answer in the smallest form, which has a column for each property, as an object each. */
-function fromColumns({ now, ahead, vehicles: { id, line, mode, delay, unit, at } }) {
+function fromColumns({ now, ahead, vehicles: { id, line, mode, delay, unit, at, between } }) {
+  // (seconds from now, and how far it is by then from where it is now, in 1e-5 degrees)
+  const knot = (i, seconds, north, east) => [now + seconds, (at[4 * i] + north) / 1e5, (at[4 * i + 1] + east) / 1e5];
+  const knotsBetween = (i) => (between[i] ?? []).flatMap((seconds, k, steps) => (k % 3 ? [] : knot(i, seconds, steps[k + 1], steps[k + 2])));
   return id.map((value, i) => ({
     id: value,
     line: line[i],
     mode: mode[i],
     delay: delay[i],
     unit: unit[i] ?? undefined,
-    // where it is now and where in `ahead` seconds: the first as whole numbers of 1e-5 degrees, the second as how far from there
-    knots: [now, at[4 * i] / 1e5, at[4 * i + 1] / 1e5, now + ahead, (at[4 * i] + at[4 * i + 2]) / 1e5, (at[4 * i + 1] + at[4 * i + 3]) / 1e5],
+    // where it is now, where it stops or turns on the way, and where it is in `ahead` seconds
+    knots: [...knot(i, 0, 0, 0), ...knotsBetween(i), ...knot(i, ahead, at[4 * i + 2], at[4 * i + 3])],
   }));
 }
 /** How many metres a pixel of the map stands for at a latitude and a zoom level. */

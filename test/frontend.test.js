@@ -17,7 +17,7 @@ import { nearestWay, placeStopNames } from '../public/strands.js';
 import * as panel from '../public/panel.js';
 import { PAGE_INLINE, PAGE_MODULES, languageFor } from '../server/lib/page.js';
 import { heartMark } from '../public/stops.js';
-import { MODES } from '../server/lib/timetable.js';
+import { MODES, packed } from '../server/lib/timetable.js';
 
 const publicDir = new URL('../public/', import.meta.url);
 const read = (file) => fs.readFileSync(new URL(file, publicDir), 'utf8');
@@ -5379,4 +5379,22 @@ test('the clock of a board is chosen in the settings only while a board is open;
   assert.match(withoutComments(read('app.js')), /if \(open\) \$\('clock-setting'\)\.hidden = state\.board === null;/);
   assert.match(card, /<button type="button" class="language-open" id="travel-open" aria-haspopup="dialog">\s*<span class="language-names"><span data-i18n="where\.what">Connections<\/span><span class="about" data-i18n="travel\.about">Transport, changes, walks<\/span><\/span>/);
   assert.doesNotMatch(card, /change-label|pace-label|longest-label/);
+});
+
+test('an answer in the smallest form gives each dot its way, with the stops and turns between', () => {
+  const app = read('app.js');
+  const from = app.indexOf('function fromColumns(');
+  const fromColumns = vm.runInNewContext(`${app.slice(from, app.indexOf('\n}\n', from) + 2)}\nfromColumns;`);
+  // a train that goes straight on, and a bus that stands at a stop from second 18.5 to 48.5 and turns off there
+  const now = 1_791_148_705;
+  const straight = [now, 49.45362, 11.0696, now + 60, 49.45331, 11.06972];
+  const stopping = [now, 49.4, 11, now + 18.5, 49.402, 10.997, now + 48.5, 49.402, 10.997, now + 60, 49.401, 10.995];
+  const ways = [straight, stopping].map(packed);
+  assert.deepEqual(ways, [{ at: [4945362, 1106960, -31, 12], between: null }, { at: [4940000, 1100000, 100, -500], between: [18.5, 200, -300, 48.5, 200, -300] }]);
+  const vehicles = fromColumns({ now, ahead: 60, vehicles: { id: ['a', 'b'], line: ['U1', '36'], mode: ['subway', 'bus'], delay: [120, null], unit: [null, 'x'], at: ways.flatMap(({ at }) => at), between: ways.map(({ between }) => between) } });
+  // (compared as text: they come from another context)
+  assert.equal(JSON.stringify(vehicles), JSON.stringify([
+    { id: 'a', line: 'U1', mode: 'subway', delay: 120, unit: undefined, knots: straight },
+    { id: 'b', line: '36', mode: 'bus', delay: null, unit: 'x', knots: stopping },
+  ]));
 });

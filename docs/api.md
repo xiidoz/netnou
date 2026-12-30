@@ -192,7 +192,7 @@ keeps it going.
 | `bbox` | box; only vehicles currently inside are returned |
 | `detail=lite` | the reduced form of [knots](#knots) |
 | `detail=minimal` | [the smallest form](#the-smallest-form): what a map needs to draw a dot for each vehicle |
-| `zoom` | the zoom of the map the answer is for, as MapLibre counts it (the world is 512 px wide at zoom 0): where a screen cannot take every vehicle, the answer is [thinned out](#zoomed-out) |
+| `zoom` | the zoom of the map the answer is for, as MapLibre counts it (the world is 512 px wide at zoom 0): where a screen cannot take every vehicle, the answer is [thinned out](#zoomed-out), and the reduced form of [knots](#knots) is as close as that map can show |
 | `modes` | the [modes](#modes) a map shows, separated by commas: the answer has no others, and where it is thinned out they take no room |
 | `line`, `mode`, `agency`, `at` | a line as `/api/line` takes it (`line` for its `name`): its vehicles are in the answer whatever is left out |
 | `vehicle` | the id of a vehicle: it is in the answer whatever is left out, also outside `bbox`, so that a map can keep it in sight; up to 60 times, for the vehicles of a connection or of those of a list |
@@ -291,9 +291,9 @@ every minute: at night more is shown of fewer.
 
 Zoomed out, a map draws a dot for each vehicle, and thousands of them. With
 `detail=minimal` an answer has no more than that takes: one column for each
-property instead of one object for each vehicle, the two positions of the
-reduced form as whole numbers, and not where a vehicle goes. That is about
-half the size of the reduced form. The page asks for it while it is zoomed
+property instead of one object for each vehicle, the places of the reduced
+form as whole numbers, and not where a vehicle goes. That is about half the
+size of the reduced form. The page asks for it while it is zoomed
 out on a device without a pointer that could rest on a vehicle and ask where
 it goes, and on any device while an answer holds thousands of vehicles.
 
@@ -311,7 +311,8 @@ it goes, and on any device while an answer holds thousands of vehicles.
     "mode": ["regional", "longdistance", …],
     "delay": [null, 120, …],
     "unit": [null, null, …],
-    "at": [4945362, 1106960, -31, 12, 5212044, 1338517, 208, -377, …]
+    "at": [4945362, 1106960, -31, 12, 5212044, 1338517, 208, -377, …],
+    "between": [null, [18.5, 208, -377, 48.5, 208, -377], …]
   }
 }
 ```
@@ -323,7 +324,8 @@ it goes, and on any device while an answer holds thousands of vehicles.
 | `ahead` | seconds | how far ahead the second position of each vehicle is |
 | `vehicles.id`, `line`, `mode`, `delay` | arrays | as in the other forms, one entry for each vehicle |
 | `vehicles.unit` | array | as in the other forms; `null` for a vehicle that is on its own |
-| `vehicles.at` | array of whole numbers | four for each vehicle: its latitude and longitude now in 1e-5 degrees, and how far north and east of there it is `ahead` seconds on. The two knots of the reduced form are made of them |
+| `vehicles.at` | array of whole numbers | four for each vehicle: its latitude and longitude now in 1e-5 degrees, and how far north and east of there it is `ahead` seconds on. The first and the last knot of the reduced form are made of them |
+| `vehicles.between` | array | the knots of the reduced form between those two, one entry for each vehicle: an array with three numbers for each knot, the seconds from `now` and how far north and east of where it is now it is by then, in 1e-5 degrees; `null` for a vehicle without any |
 
 ## `GET /api/stations`
 
@@ -1294,10 +1296,13 @@ vehicle is standing at a stop.
   route geometry. They start at or before `now` and reach at least 90 seconds
   ahead, or to the end of the trip. A client therefore has to ask again well
   within 90 seconds; the page does so every 10.
-- **Reduced form** (`detail=lite`): exactly two knots, the position now and
-  the position in 60 seconds. It is meant for zoomed-out views with many
-  vehicles, where the route geometry is smaller than a pixel.
-- [The smallest form](#the-smallest-form) (`detail=minimal`) has the same two
+- **Reduced form** (`detail=lite`): the position now, the position in 60
+  seconds, and between them as few knots as a map at that `zoom` can do with:
+  those without which the vehicle would at some moment be drawn more than a
+  quarter of a pixel off, as where it stops or turns. Without a `zoom` they
+  are those for zoom 12. It is meant for zoomed-out views with many vehicles,
+  where most of the route geometry is smaller than a pixel.
+- [The smallest form](#the-smallest-form) (`detail=minimal`) has the same
   positions, written as whole numbers and not as knots.
 
 `positionAt` in `public/app.js` is a reference implementation.

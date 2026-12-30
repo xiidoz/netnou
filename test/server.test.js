@@ -273,9 +273,9 @@ test('/api/vehicles: all of them reduced, a map section in full', async () => {
   assert.equal(all.vehicles.length, 4);
   for (const v of all.vehicles) {
     assert.deepEqual(Object.keys(v).sort(), ['delay', 'id', 'knots', 'line', 'mode', 'to']);
-    // without a map section: where it is now and where in a minute
-    assert.equal(v.knots.length, 6, v.id);
-    assert.deepEqual([v.knots[0], v.knots[3]], [all.now, all.now + 60]);
+    // without a map section: its way from now to a minute on (with a knot between where it turns round in that minute)
+    assert.ok(v.knots.length % 3 === 0, v.id);
+    assert.deepEqual([v.knots[0], v.knots.at(-3)], [all.now, all.now + 60]);
   }
   const live = all.vehicles.find((v) => v.id === `T1_${today}`);
   assert.deepEqual({ ...live, knots: null }, { id: `T1_${today}`, line: 'U1', mode: 'subway', to: 'Rundkurs', delay: 120, knots: null });
@@ -293,15 +293,16 @@ test('/api/vehicles: all of them reduced, a map section in full', async () => {
     assert.ok(v.knots[1] >= 49.4 && v.knots[1] <= 49.5 && v.knots[2] === 11);
   }
   const { json: lite } = await get(`/api/vehicles?bbox=${BBOX.join(',')}&detail=lite`);
-  assert.deepEqual(lite.vehicles.map((v) => v.knots.length), [6, 6]);
-  assert.ok(lite.vehicles.every((v) => v.knots[3] - v.knots[0] === 60));
+  // reduced: its way in the next minute
+  assert.equal(lite.vehicles.length, 2);
+  assert.ok(lite.vehicles.every((v) => v.knots.length % 3 === 0 && v.knots.at(-3) - v.knots[0] === 60));
 
   assert.deepEqual((await get('/api/vehicles?bbox=51,12,53,14')).json.vehicles.map((v) => v.id.slice(0, 3)), ['T2_', 'T2_']);
   // a section that is not one is no section
   for (const bbox of [',,,', '49.3,10.8,49.7', 'here']) {
     const { json } = await get(`/api/vehicles?bbox=${bbox}`);
     assert.equal(json.vehicles.length, 4, bbox);
-    assert.ok(json.vehicles.every((v) => v.knots.length === 6), bbox);
+    assert.ok(json.vehicles.every((v) => v.knots.at(-3) - v.knots[0] === 60), bbox);
   }
 });
 
@@ -1508,21 +1509,26 @@ test('a zoomed-out map of a large instance is thinned out', async () => {
     assert.equal((await get('/api/vehicles?modes=')).json.vehicles.length, 0);
 
     // The smallest form: a column for each property, where each vehicle is
-    // now in 1e-5 degrees and how far it gets in `ahead` seconds, and not
-    // where it goes. The same vehicles as in the other reduced form.
+    // now in 1e-5 degrees and how far it gets in `ahead` seconds, the knots
+    // between the two, and not where it goes. The same vehicles as in the
+    // other reduced form.
     const least = (await get(`/api/vehicles?${everywhere}&detail=minimal&zoom=5`)).json;
     assert.deepEqual(Object.keys(least).sort(), ['ahead', 'counts', 'kinds', 'now', 'realtime', 'thinned', 'vehicles']);
     assert.deepEqual([least.thinned, least.counts, least.ahead], [out.thinned, out.counts, 60]);
-    assert.deepEqual(Object.keys(least.vehicles), ['id', 'line', 'mode', 'delay', 'unit', 'at']);
+    assert.deepEqual(Object.keys(least.vehicles), ['id', 'line', 'mode', 'delay', 'unit', 'at', 'between']);
     assert.deepEqual(least.vehicles.id, out.vehicles.map((v) => v.id));
     assert.deepEqual([least.vehicles.line, least.vehicles.mode], [out.vehicles.map((v) => v.line), out.vehicles.map((v) => v.mode)]);
     assert.ok(least.vehicles.delay.every((delay) => delay === null) && least.vehicles.unit.every((unit) => unit === null));
     assert.equal(least.vehicles.at.length, 4 * least.vehicles.id.length);
     assert.ok(least.vehicles.at.every(Number.isInteger));
+    // (all of them go straight on for days, without a stop on the way: see packed() in the tests of the page for one that has any)
+    assert.deepEqual(least.vehicles.between, least.vehicles.id.map(() => null));
     // (a train: what the two knots of the other form say, within the clock's step between the two requests)
     const train = least.vehicles.line.indexOf('RE 1');
     const [lat, lon, north, east] = least.vehicles.at.slice(4 * train, 4 * train + 4);
-    const [, lat0, lon0, , lat1] = out.vehicles[train].knots;
+    const { knots } = out.vehicles[train];
+    const [, lat0, lon0] = knots;
+    const lat1 = knots.at(-2);
     assert.ok(lat > 4935000 && lat < 4945000 && lon === 950000 && north < 0 && east === 0, `a train at ${[lat, lon, north, east]}`);
     assert.ok(Math.abs(lat / 1e5 - lat0) < 1e-4 && lon / 1e5 === lon0 && Math.abs(north / 1e5 - (lat1 - lat0)) < 2e-5, `${[lat, north]} beside ${[lat0, lat1]}`);
     assert.equal((await get('/api/vehicles?detail=minimal')).json.vehicles.id.length, everything);
