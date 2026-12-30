@@ -20,7 +20,7 @@
 import { CHANGE_MIN, countedMetres, ONCE_A_DAY_S, PACE, PACES, paceOf, reachOf, WALK, walkOf, WALKS, walkSeconds } from '../../public/panel.js';
 import { AROUND_THE_CLOCK_S } from './facts.js';
 import { addDays, localClock, localDate, momentOf, serviceDayStart } from './time.js';
-import { RIDES } from './timetable.js';
+import { MODES } from './timetable.js';
 
 /** How many connections one answer holds. */
 export const COUNT = 5;
@@ -160,7 +160,7 @@ function legsKey(legs) {
 export class Journeys {
   /**
    * @param schedule a Schedule (timetable.js), or a Timetable
-   * @param rideKinds the kind of each route of the feed as its place in RIDES,
+   * @param rideKinds the kind of each route of the feed as its place in MODES,
    *   for the searches that leave some out (`without`): a Timetable has it,
    *   a Schedule does not
    */
@@ -594,19 +594,19 @@ export class Journeys {
     return this.patternRouteStart[pattern + 1] - 1;
   }
 
-  /** The kind of trip t, as its place in RIDES. */
+  /** The kind of trip t, as its place in MODES. */
   #kindOf(t) {
     return this.rideKinds ? this.rideKinds[this.schedule.tripRoute[t]] : 0;
   }
 
   /**
-   * What a search without some kinds (`without`, of RIDES) leaves out: marks
+   * What a search without some kinds (`without`, of MODES) leaves out: marks
    * in `runs` the routes with a trip on any of its days that it does not, and
    * returns whether it leaves out trip t.
    */
   #leaveOut(without, runs, days) {
-    const out = new Uint8Array(RIDES.length);
-    if (this.rideKinds) for (const kind of without) if (RIDES.includes(kind)) out[RIDES.indexOf(kind)] = 1;
+    const out = new Uint8Array(MODES.length);
+    if (this.rideKinds) for (const kind of without) if (MODES.includes(kind)) out[MODES.indexOf(kind)] = 1;
     runs.fill(0);
     for (const { index } of days) for (let r = 0; r < this.routeCount; r++) if (index.start[r + 1] > index.start[r] && !out[this.routeKind[r]]) runs[r] = 1;
     return (t) => out[this.#kindOf(t)] === 1;
@@ -670,7 +670,7 @@ export class Journeys {
    * @param arriveBy only journeys that arrive by then are looked for (epoch
    *   seconds), or null
    * @param rides the most rides to look for
-   * @param without the kinds of transport not to ride, of RIDES (timetable.js)
+   * @param without the kinds of transport not to ride, of MODES (timetable.js)
    * @param apart a journey with more rides is looked for only where it
    *   arrives this many seconds earlier than the last one found, at least
    */

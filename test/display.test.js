@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BOARD_MAX, BOARD_MIN, BOARD_SHARE, BOARD_STOPS, boardBlocks, boardQuery, boardShare, canBeBoard, displayQuery, ledBy, queryOf, readBoard, readDisplay, readStops } from '../public/display.js';
 
-const MODES = ['subway', 'tram', 'bus', 'suburban', 'regional', 'longdistance'];
+const MODES = ['subway', 'tram', 'bus', 'suburban', 'regional', 'longdistance', 'coach'];
 
 test('an address without "display" is not a display', () => {
   assert.equal(readDisplay('', MODES), null);
@@ -33,7 +33,7 @@ test('the address says what a display shows', () => {
       theme: 'dark',
       colorBy: 'delay',
       flags: false,
-      hiddenModes: ['bus', 'suburban', 'regional', 'longdistance'],
+      hiddenModes: ['bus', 'suburban', 'regional', 'longdistance', 'coach'],
       times: 'minutes',
       clock: false,
       change: null,
@@ -85,7 +85,7 @@ test('the address written for a display reads as the same display again', () => 
   const follows = { ...displays[3], settings: { ...displays[3].settings, view: null } };
   assert.equal(displayQuery(follows, MODES), '?display=fixed&lang=de&clock=off&change=0&pace=5&walk=10&home=9&without=coach,tram&board=100');
   assert.deepEqual(readDisplay(displayQuery(follows, MODES), MODES), follows);
-  assert.equal(displayQuery(displays[1], MODES), '?display=fixed&view=50.3000,11.9000,9.0&lang=en&theme=dark&color=delay&flags=off&modes=subway,tram,suburban,regional,longdistance&times=time&clock=off&board=100');
+  assert.equal(displayQuery(displays[1], MODES), '?display=fixed&view=50.3000,11.9000,9.0&lang=en&theme=dark&color=delay&flags=off&modes=subway,tram,suburban,regional,longdistance,coach&times=time&clock=off&board=100');
   // (the walk after the clock, before the board)
   assert.equal(displayQuery(displays[3], MODES), '?display=fixed&view=49.4000,11.1000,11.0&lang=de&clock=off&change=0&pace=5&walk=10&home=9&without=coach,tram&board=100');
   // what the page keeps for "as the device has it", by the kind of transport, or both times, is not named

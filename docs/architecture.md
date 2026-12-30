@@ -109,7 +109,7 @@ Server (`server/`):
 | `lib/kept-routes.js` | the routes of the hops, kept from one import to the next by the places of their stops (`KeptRoutes`) |
 | `lib/towns.js` | which town a station is in: the towns among the borders of the extracts with their districts (`townsAmong`), kept between imports, and the town around a place (`townsOf`) |
 | `lib/timetable.js` | the loaded dataset and the queries of the API (`Timetable`), and the part of it that realtime data is matched against (`Schedule`); finds the trains that run coupled (`findSharedWays`) |
-| `lib/coaches.js` | tells the long-distance buses from the others by where they go (`findCoaches`) |
+| `lib/coaches.js` | tells the long-distance buses from the others by where they go (`findCoaches`): the feed gives them the route type of a bus, and a list of operators would be out of date with the next one |
 | `lib/realtime.js` | says when the realtime feed is fetched (`RealtimePoller`), matches it to the trips and gives the portions of a coupled train the same delays where they share their way |
 | `lib/realtime-worker.js` | the thread that fetches the feed, reads it and matches it |
 | `lib/journeys.js` | the search for connections (`Journeys`): the routes of the timetable with their trips in order, lower bounds of the time to a destination, the earliest arrivals by number of rides with live data, and the connections of an answer, each from its latest departure |
@@ -730,9 +730,7 @@ comes in, so each is looked for from three hours before that.
   only lower for it, and kept for whoever searches next. Without long-distance
   trains the way across a country is much longer than its bound, and the
   search looks at more of it: 3 to 10 seconds between cities far apart in all
-  of Germany. The long-distance buses are a kind of their own here
-  (`RIDES`), and are told by their stops: the feed gives them the route type
-  of a bus, and a list of operators would be out of date with the next one.
+  of Germany.
 - **Each connection from its latest departure.** A search back from the
   arrival finds the latest one can leave. It looks only at stations one
   could get to in time leaving no earlier than the latest departure found so

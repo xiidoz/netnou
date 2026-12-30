@@ -30,9 +30,10 @@ const KEPT_NUMBER_M = 300;
 const NUMBERS_VERSION = 1;
 // Else a stop of any name this near the place: renamed, 1.6 % of them.
 const RENAMED_M = 10;
-// The kinds of transport that run on rails, among which a line's kind may
-// change from one feed to the next (#302).
-const RAILS = ['subway', 'tram', 'suburban', 'regional', 'longdistance', 'cable'];
+// The kinds of transport among which a line's kind may change from one feed to
+// the next: those that run on rails (#302), and buses, of which one is a
+// long-distance bus while a trip of it goes far (coaches.js).
+const FAMILIES = [['subway', 'tram', 'suburban', 'regional', 'longdistance', 'cable'], ['bus', 'coach']];
 // The lines of a stop that its description names, the busiest first.
 const NAMED_LINES = 6;
 // (stations are kept in cells of this many degrees, to find those near a place)
@@ -405,8 +406,8 @@ export class Addresses {
    * address the page is then sent on to.
    * - A line whose kind has changed, as a feed gives some lines another route
    *   type from one version to the next (#302): of that operator and name,
-   *   those of the one other kind on rails, where the address is of one on
-   *   rails.
+   *   those of the one other kind of its family (FAMILIES), on rails as the
+   *   one asked for, or a bus as that.
    * - A bus the timetable gives as a tram or a U-Bahn (#358), by the address
    *   of that kind.
    * - A line whose operator's name has gained or lost words before it, as a
@@ -421,8 +422,8 @@ export class Addresses {
     if (own) return own;
     const listed = this.listedLines.get(`line/${agency}/${mode}/${name}`);
     if (listed) return listed;
-    const family = (kind) => (RAILS.includes(kind) ? 'rails' : kind);
-    const others = MODES.filter((kind) => kind !== mode && family(kind) === family(mode) && this.lines.has(`line/${agency}/${kind}/${name}`));
+    const family = FAMILIES.find((kinds) => kinds.includes(mode)) ?? [];
+    const others = family.filter((kind) => kind !== mode && this.lines.has(`line/${agency}/${kind}/${name}`));
     if (others.length === 1) return this.lines.get(`line/${agency}/${others[0]}/${name}`);
     const alike = (other) => other.endsWith(`-${agency}`) || agency.endsWith(`-${other}`);
     const lines = this.timetable.lines;

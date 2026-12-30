@@ -22,6 +22,7 @@
   --mode-suburban: #1d873a;
   --mode-regional: #4d5a66;
   --mode-longdistance: #bd5900;
+  --mode-coach: #b0287e;
   --mode-ferry: #007eae;
   --mode-cable: #8e7052;
   --mode-other: #767676;
@@ -638,6 +639,7 @@ span.here { display: inline-block; flex: none; width: 12px; height: 12px; border
 .chip[data-mode="suburban"] { --chip-color: var(--mode-suburban); }
 .chip[data-mode="regional"] { --chip-color: var(--mode-regional); }
 .chip[data-mode="longdistance"] { --chip-color: var(--mode-longdistance); }
+.chip[data-mode="coach"] { --chip-color: var(--mode-coach); }
 .chip[data-mode="ferry"] { --chip-color: var(--mode-ferry); }
 .chip[data-mode="cable"] { --chip-color: var(--mode-cable); }
 .chip[data-mode="other"] { --chip-color: var(--mode-other); }
@@ -1083,6 +1085,7 @@ button:focus-visible, select:focus-visible, .row:focus-visible, .panel:focus-vis
 .badge[data-mode="suburban"] { --badge-color: var(--mode-suburban); }
 .badge[data-mode="regional"] { --badge-color: var(--mode-regional); }
 .badge[data-mode="longdistance"] { --badge-color: var(--mode-longdistance); }
+.badge[data-mode="coach"] { --badge-color: var(--mode-coach); }
 .badge[data-mode="ferry"] { --badge-color: var(--mode-ferry); }
 .badge[data-mode="cable"] { --badge-color: var(--mode-cable); }
 .badge[data-mode="other"] { --badge-color: var(--mode-other); }
@@ -1149,6 +1152,7 @@ button:focus-visible, select:focus-visible, .row:focus-visible, .panel:focus-vis
 .line-stops[data-mode="suburban"], .line-timetable[data-mode="suburban"], .track[data-mode="suburban"] { --rail: var(--mode-suburban); }
 .line-stops[data-mode="regional"], .line-timetable[data-mode="regional"], .track[data-mode="regional"] { --rail: var(--mode-regional); }
 .line-stops[data-mode="longdistance"], .line-timetable[data-mode="longdistance"], .track[data-mode="longdistance"] { --rail: var(--mode-longdistance); }
+.line-stops[data-mode="coach"], .line-timetable[data-mode="coach"], .track[data-mode="coach"] { --rail: var(--mode-coach); }
 .line-stops[data-mode="ferry"], .line-timetable[data-mode="ferry"], .track[data-mode="ferry"] { --rail: var(--mode-ferry); }
 .line-stops[data-mode="cable"], .line-timetable[data-mode="cable"], .track[data-mode="cable"] { --rail: var(--mode-cable); }
 .line-stops ul { list-style: none; margin: 0; padding: 0; }
@@ -1184,6 +1188,7 @@ button.line-vehicle { position: absolute; left: -18px; top: -18px; width: 36px; 
 .line-vehicle[data-mode="suburban"] { --sign: var(--mode-suburban); }
 .line-vehicle[data-mode="regional"] { --sign: var(--mode-regional); }
 .line-vehicle[data-mode="longdistance"] { --sign: var(--mode-longdistance); }
+.line-vehicle[data-mode="coach"] { --sign: var(--mode-coach); }
 .line-vehicle[data-mode="ferry"] { --sign: var(--mode-ferry); }
 .line-vehicle[data-mode="cable"] { --sign: var(--mode-cable); }
 .line-vehicle[data-delay="early"] { --sign: var(--delay-early); }
@@ -1539,6 +1544,7 @@ li:last-child > .row.stop .rail::before { bottom: 50%; }
 .stop-sign circle[data-mode="suburban"] { fill: var(--mode-suburban); }
 .stop-sign circle[data-mode="regional"] { fill: var(--mode-regional); }
 .stop-sign circle[data-mode="longdistance"] { fill: var(--mode-longdistance); }
+.stop-sign circle[data-mode="coach"] { fill: var(--mode-coach); }
 .stop-sign circle[data-mode="ferry"] { fill: var(--mode-ferry); }
 .stop-sign circle[data-mode="cable"] { fill: var(--mode-cable); }
 .row.stop.past .stop-sign, .row.stop.cancelled .stop-sign { opacity: 0.45; }
@@ -1555,6 +1561,7 @@ li:last-child > .row.stop .rail::before { bottom: 50%; }
 .stop-ring .share[data-mode="suburban"] { fill: var(--mode-suburban); }
 .stop-ring .share[data-mode="regional"] { fill: var(--mode-regional); }
 .stop-ring .share[data-mode="longdistance"] { fill: var(--mode-longdistance); }
+.stop-ring .share[data-mode="coach"] { fill: var(--mode-coach); }
 .stop-ring .share[data-mode="ferry"] { fill: var(--mode-ferry); }
 .stop-ring .share[data-mode="cable"] { fill: var(--mode-cable); }
 .row.stop.past .rail::before { opacity: 0.4; }

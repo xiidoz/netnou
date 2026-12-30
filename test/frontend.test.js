@@ -16,7 +16,8 @@ import { metres as metresBetween } from '../public/favourites.js';
 import { nearestWay, placeStopNames } from '../public/strands.js';
 import * as panel from '../public/panel.js';
 import { PAGE_INLINE, PAGE_MODULES, languageFor } from '../server/lib/page.js';
-import { MODES, RIDES } from '../server/lib/timetable.js';
+import { heartMark } from '../public/stops.js';
+import { MODES } from '../server/lib/timetable.js';
 
 const publicDir = new URL('../public/', import.meta.url);
 const read = (file) => fs.readFileSync(new URL(file, publicDir), 'utf8');
@@ -1750,7 +1751,7 @@ test('the header card comes as most visitors get it', () => {
   const modes = arrayIn(app, 'MODES');
   const chips = [...card.matchAll(/<button type="button" class="chip" data-mode="([a-z]+)" aria-pressed="true"( hidden)?><span class="swatch"><\/span><span class="name" data-i18n="mode\.([a-z]+)">[^<]+<\/span><span class="count"><\/span><\/button>/g)];
   assert.deepEqual(chips.map(([, mode]) => mode), modes);
-  assert.deepEqual(chips.filter(([, , hidden]) => hidden).map(([, mode]) => mode), ['ferry', 'cable', 'other']);
+  assert.deepEqual(chips.filter(([, , hidden]) => hidden).map(([, mode]) => mode), ['coach', 'ferry', 'cable', 'other']);
   assert.equal(card.match(/class="chip"/g).length, modes.length);
   for (const [, mode, , key] of chips) {
     assert.equal(key, mode);
@@ -1867,13 +1868,18 @@ test('the mode ids of the server, the page, the style sheet and the texts are th
   const expected = MODES.toSorted();
   assert.deepEqual(arrayIn(app, 'DRAW_ORDER').sort(), expected, 'DRAW_ORDER in app.js');
   assert.deepEqual([...new Set([...read('style.css').matchAll(/^\s*--mode-([a-z]+):/gm)].map((match) => match[1]))].sort(), expected, '--mode-* in style.css');
-  assert.deepEqual(Object.keys(en).filter((key) => key.startsWith('mode.')).map((key) => key.slice('mode.'.length)).sort(), RIDES.toSorted(), 'mode.* in locales/en.js');
-  // (a long-distance bus is one of its own where one leaves out kinds of transport, and only there: #457)
-  assert.deepEqual(RIDES.filter((kind) => !MODES.includes(kind)), ['coach']);
-  assert.match(app, /const RIDES = \[\.\.\.MODES, 'coach'\];/);
+  assert.deepEqual(Object.keys(en).filter((key) => key.startsWith('mode.')).map((key) => key.slice('mode.'.length)).sort(), expected, 'mode.* in locales/en.js');
+  assert.deepEqual(Object.keys(en).filter((key) => key.startsWith('address.kind.')).map((key) => key.slice('address.kind.'.length)).sort(), expected, 'address.kind.* in locales/en.js');
   // (each with the short name its badges have where a stop has a name in two kinds)
   assert.deepEqual(Object.keys(en).filter((key) => key.startsWith('badge.kind.')).map((key) => key.slice('badge.kind.'.length)).sort(), expected, 'badge.kind.* in locales/en.js');
-  for (const mode of arrayIn(app, 'MODES')) assert.ok(MODES.includes(mode), `${mode} in MODES of app.js`);
+  // (in the order of the server wherever the page lists them all: choices, addresses and answers go by it)
+  for (const [file, name] of [['app.js', 'MODES'], ['panel.js', 'KINDS'], ['address.js', 'KINDS'], ['choice.js', 'KINDS']]) assert.deepEqual(arrayIn(read(file), name), MODES, `${name} in ${file}`);
+  assert.deepEqual(arrayIn(read('nearby.js'), 'NAMED_BY').sort(), expected, 'NAMED_BY in nearby.js');
+  // Each has its colour wherever one has that by its kind: a chip, a badge, the rail of a line and of a trip, a vehicle on it, the sign of a stop and its ring.
+  // ("other" is the colour these have without a rule)
+  for (const [selector, property] of [['.chip', '--chip-color'], ['.badge', '--badge-color'], ['.track', '--rail'], ['.line-stops', '--rail'], ['.line-timetable', '--rail'], ['.line-vehicle', '--sign'], ['.stop-sign circle', 'fill'], ['.stop-ring .share', 'fill']]) {
+    for (const mode of MODES.filter((one) => one !== 'other')) assert.match(read('style.css'), new RegExp(`${selector.replaceAll('.', '\\.')}\\[data-mode="${mode}"\\][^{}]*\\{ ${property}: var\\(--mode-${mode}\\); \\}`), `${selector} of ${mode}`);
+  }
   for (const mode of arrayIn(read('stops.js'), 'RAIL_MODES')) assert.ok(MODES.includes(mode), `${mode} in RAIL_MODES of stops.js`);
 });
 
@@ -5164,23 +5170,36 @@ test('both ends of the connections come into view on the map as large as it is b
   assert.match(/function freeMap\(sheetHeight\) \{[\s\S]*?\n\}/.exec(withoutComments(read('app.js')))[0], /const pastCard = \(mirrored \? viewSize\.x - \(card\.left - begins\) : card\.right - begins\) \+ margin;/);
 });
 
+test('a favourite stop is drawn however many kinds call there: a dot for each of seven, and of more those that have a place', () => {
+  const drawn = (modes) => {
+    const dots = [];
+    const ctx = { fill(shape) { if (!shape) dots.push(this.fillStyle); }, stroke() {}, beginPath() {}, arc(x, y) { assert.ok(Number.isFinite(x) && Number.isFinite(y)); } };
+    vm.runInNewContext(`${part('function drawHeartStop(', 'const HEART = ')}drawHeartStop(0, 0, modes, false);`, { ctx, modes, MODES, heartMark, heartShape: () => ({}), colors: { mode: Object.fromEntries(MODES.map((mode) => [mode, mode])) }, Math });
+    return dots;
+  };
+  const berlin = ['subway', 'tram', 'bus', 'suburban', 'regional', 'longdistance', 'coach'];
+  assert.deepEqual(drawn(berlin), berlin);
+  assert.equal(drawn(MODES).length, 7);
+  assert.deepEqual(drawn([]), []);
+});
+
 /**
  * The sheet with what connections are searched with (#457), with a page around
  * it that only keeps count: its chips as the server sent them, a list of
  * connections open or other details, opened from there or from the settings.
  */
-function travelSheet({ kept = null, sent = RIDES, rides = null, type = 'journeys', settingsOpen = false, tune = true } = {}) {
+function travelSheet({ kept = null, sent = MODES, kinds = null, type = 'journeys', settingsOpen = false, tune = true } = {}) {
   const page = { asked: 0, saved: null, drawn: 0, taken: 0, focused: null, said: '' };
   const element = (more = {}) => ({
     hidden: false, handlers: {}, attributes: {}, textContent: '', addEventListener(kind, run) { this.handlers[kind] = run; }, setAttribute(name, value) { this.attributes[name] = String(value); },
     focus() { page.focused = this.name; }, scrollIntoView() { page.inSight = this.name; }, ...more,
   });
-  const chips = RIDES.map((kind) => element({ name: kind, dataset: { ride: kind }, hidden: !sent.includes(kind), closest: () => row }));
+  const chips = MODES.map((kind) => element({ name: kind, dataset: { mode: kind }, hidden: !sent.includes(kind), closest: () => row }));
   const row = element({ name: 'travel-modes' });
   const body = { scrollTop: 90 };
   const dialog = element({ name: 'travel', open: false, showModal() { this.open = true; }, close() { this.open = false; this.handlers.close(); }, querySelector: () => body });
   const nodes = { travel: dialog, 'travel-modes': row, ...Object.fromEntries(['travel-open', 'travel-said', 'travel-least', 'travel-close'].map((name) => [name, element({ name, hidden: name === 'travel-least' })])) };
-  const state = { rides, without: [], selection: { type, data: {} } };
+  const state = { kinds, without: [], selection: { type, data: {} } };
   const context = {
     $: (id) => nodes[id], MODES, state, Map, Array, String, document: { querySelectorAll: () => chips, activeElement: null }, loadSetting: () => kept, saveSetting: (name, value) => { page.saved = [name, ...value]; },
     closesByClick: (one, button) => { button.handlers.click = () => one.close(); }, takeChange: () => { page.taken += 1; }, askNow: () => { page.now = true; }, askAfresh: () => { page.asked += 1; },
@@ -5192,20 +5211,19 @@ function travelSheet({ kept = null, sent = RIDES, rides = null, type = 'journeys
   return Object.assign(page, {
     // (an array of the page's own is another one than the test's)
     openTravel: made.openTravel, all: () => made.setWithout([]), leftOut: () => [...made.leftOut()], dialog, state, row: () => row, least: () => !nodes['travel-least'].hidden, heard: () => nodes['travel-said'].textContent, press: (id) => nodes[id].handlers.click({ detail: 1 }),
-    tap: (kind) => chips.find((chip) => chip.dataset.ride === kind).handlers.click({}), chip: (kind) => chips.find((chip) => chip.dataset.ride === kind),
+    tap: (kind) => chips.find((chip) => chip.dataset.mode === kind).handlers.click({}), chip: (kind) => chips.find((chip) => chip.dataset.mode === kind),
     // (the chips that are there, those left out in brackets)
-    shows: () => chips.filter((chip) => !chip.hidden).map((chip) => (chip.attributes['aria-pressed'] === 'true' ? chip.dataset.ride : `(${chip.dataset.ride})`)).join(' '),
+    shows: () => chips.filter((chip) => !chip.hidden).map((chip) => (chip.attributes['aria-pressed'] === 'true' ? chip.dataset.mode : `(${chip.dataset.mode})`)).join(' '),
   });
 }
 
-test('the sheet for connections has a chip for each kind of transport, as the card has them, the long-distance buses last and in the colour of buses (#457)', () => {
+test('the sheet for connections has a chip for each kind of transport, as the card has them (#457)', () => {
   const html = read('index.html');
   const sheet = /<dialog class="dialog" id="travel" [\s\S]*?<\/dialog>/.exec(html)[0];
-  const chips = [...sheet.matchAll(/<button type="button" class="chip" data-ride="(\w+)" data-mode="(\w+)" aria-pressed="true"( hidden)?><span class="swatch"><\/span><span class="name" data-i18n="mode\.(\w+)">/g)];
-  assert.deepEqual(chips.map(([, ride]) => ride), RIDES);
-  assert.deepEqual(chips.map(([, , mode, , text]) => [mode, text]), RIDES.map((ride) => [ride === 'coach' ? 'bus' : ride, ride]));
+  const chips = [...sheet.matchAll(/<button type="button" class="chip" data-mode="(\w+)" aria-pressed="true"( hidden)?><span class="swatch"><\/span><span class="name" data-i18n="mode\.(\w+)">/g)];
+  assert.deepEqual(chips.map(([, mode, , text]) => [mode, text]), MODES.map((mode) => [mode, mode]));
   // (the filter of the map finds its own alone, by the row they are in)
-  assert.equal(sheet.match(/class="chip"/g).length, RIDES.length);
+  assert.equal(sheet.match(/class="chip"/g).length, MODES.length);
   const app = withoutComments(read('app.js'));
   assert.doesNotMatch(app, /document\.querySelectorAll\('\.chip/);
   // (it is a sheet as the one for the time is: with a handle on a phone, and none of the others opens over it)
@@ -5233,10 +5251,10 @@ test('a kind of transport is left out and taken back by its chip, kept in the br
 
 test('what is left out counts among the kinds the timetable has, and never for all of them; the others are kept for one that has them (#457)', () => {
   // (as the server answers later, over what the page came with)
-  const page = travelSheet({ kept: ['bus', 'ferry', 'coach', 'nonsense'], rides: ['tram', 'bus', 'coach'] });
+  const page = travelSheet({ kept: ['bus', 'ferry', 'coach', 'nonsense'], kinds: ['tram', 'bus', 'coach'] });
   assert.deepEqual([page.shows(), page.leftOut()], ['tram (bus) (coach)', ['bus', 'coach']]);
   page.tap('bus');
-  assert.deepEqual([page.shows(), page.saved], ['tram bus (coach)', ['without', 'ferry', 'coach']]);
+  assert.deepEqual([page.shows(), page.saved], ['tram bus (coach)', ['without', 'coach', 'ferry']]);
   // (also by the button that searches with all of them, where nothing was found)
   page.all();
   assert.deepEqual([page.shows(), page.saved], ['tram bus coach', ['without', 'ferry']]);

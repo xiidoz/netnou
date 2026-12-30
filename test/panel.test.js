@@ -295,6 +295,10 @@ test('the head of a bus the timetable gives as a tram has an (i) behind its kind
   assert.ok(toHtml(lineHead({ ...line, listed: { modes: ['subway'], partly: false } }, drawing())).includes(info(en['kind.listed.subway'])));
   assert.ok(toHtml(lineHead({ ...line, listed: { modes: ['subway', 'tram'], partly: true } }, drawing())).includes(info(en['kind.listedPartly.both'])));
   assert.ok(!toHtml(lineHead({ ...line, listed: undefined }, drawing())).includes('kind-info'));
+  // (a long-distance bus, which the timetable gives as a bus like any other, needs no word on it)
+  const coach = toHtml(lineHead({ ...line, name: 'X10', mode: 'coach', listed: { modes: ['bus'], partly: false } }, drawing()));
+  assert.match(coach, /data-mode="coach"/);
+  assert.ok(!coach.includes('kind-info'), coach);
 });
 
 test('the stops of a line in one direction, with its vehicles along them as the map draws them (#256)', () => {

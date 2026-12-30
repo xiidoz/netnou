@@ -200,7 +200,7 @@ export function buildIndex({ modes, stations, lines }, modeNames = {}) {
   const nameStarts = new Int32Array(count + 1);
   for (let i = 1; i <= count; i++) nameStarts[i] = i < count ? names.indexOf('\n', nameStarts[i - 1]) + 1 : names.length + 1;
 
-  const kinds = Uint8Array.from(stations.modes);
+  const kinds = Uint16Array.from(stations.modes); // (a bit for each kind, of which there are more than eight)
   const rail = RAIL_MODES.reduce((sum, mode) => sum | (1 << modes.indexOf(mode)), 0);
   const { plain, twoLetters } = wordsTexts(names, count);
   // The towns are looked through as the stops are: their names as texts of
@@ -265,7 +265,7 @@ export function buildIndex({ modes, stations, lines }, modeNames = {}) {
       lon: degrees(lines.lon),
       service: lines.service,
       compact: lines.name.map(compact),
-      // (the kinds the timetable data gives a line that is shown as a bus, #358, by its number)
+      // (the kinds the timetable data gives a line that is shown as another, by its number: a bus given as a tram, #358, a long-distance bus given as a bus)
       listed: new Map(Object.entries(lines.listed ?? {}).map(([i, kinds]) => [Number(i), kinds.map((number) => modes[number])])),
     },
     modeOf: new Map(Object.entries(modeNames).map(([mode, name]) => [compact(name), mode])),
@@ -823,11 +823,11 @@ export function searchTowns(index, query, { near = null, limit = 3 } = {}) {
  * The lines whose name begins with what was typed, spaces left out: "u1" and
  * "s 1" are the U1 and the S1, "33" is line 33 and after it 330 and 331. The
  * name of a mode in front narrows it down, and then the letter of the line
- * may be left out: "bus 33", "U-Bahn 1". A line of exactly that name comes
- * first, one of that number after it, then the one with more trips, which
- * count for less the further from `near` the line runs.
- * The favourites among them come before all others, and with nothing typed
- * they are the lines listed.
+ * may be left out: "bus 33", "U-Bahn 1"; a long-distance bus is found as a
+ * bus as well. A line of exactly that name comes first, one of that number
+ * after it, then the one with more trips, which count for less the further
+ * from `near` the line runs. The favourites among them come before all
+ * others, and with nothing typed they are the lines listed.
  * @param index from buildIndex
  * @param near as for search()
  * @param favourites the numbers of the lines that are favourites (favouritesIn)
@@ -855,7 +855,7 @@ export function searchLines(index, query, { near = null, limit = 3, favourites =
     // -1: not found; 0: begins with it; 1: its number is that; 2: its name is
     let exact = -1;
     for (const { mode, begin } of wanted) {
-      if (mode && mode !== lines.mode[i]) continue;
+      if (mode && mode !== lines.mode[i] && !(mode === 'bus' && lines.mode[i] === 'coach')) continue;
       if (name.startsWith(begin)) exact = Math.max(exact, name === begin ? 2 : 0);
       else if (mode && number.startsWith(begin)) exact = Math.max(exact, number === begin ? 1 : 0);
     }

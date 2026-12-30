@@ -18,7 +18,7 @@ import { HEART_MIDDLE, heartMark, stopMark, townToShow, townsAlong } from './sto
 import { mdiAlert, mdiBookmark, mdiChevronDown, mdiChevronRight, mdiChevronUp, mdiClockOutline, mdiClose, mdiFilterVariant, mdiHeart, mdiInformationOutline, mdiLocationEnter, mdiLocationExit, mdiMapMarker, mdiSwapVertical, mdiTune, mdiWalk } from './vendor/material-design-icons/icons.js';
 
 // The kinds of transport, as the API names them; any other is drawn as "other".
-const KINDS = ['subway', 'tram', 'bus', 'suburban', 'regional', 'longdistance', 'ferry', 'cable', 'other'];
+const KINDS = ['subway', 'tram', 'bus', 'suburban', 'regional', 'longdistance', 'coach', 'ferry', 'cable', 'other'];
 const kindOf = (mode) => (KINDS.includes(mode) ? mode : 'other');
 
 // From how many seconds late (or early, below zero) a delay has which colour.
@@ -2188,9 +2188,11 @@ export const listedText = ({ modes, partly }, { t }) => {
  * The (i) behind the kind of a line or trip that the timetable data gives
  * as another (#358), named with what it gives; it opens why (app.js). Sent
  * hidden, like the heart and the share button: it does something only once
- * the script runs, which shows it.
+ * the script runs, which shows it. None behind a long-distance bus, which it
+ * gives as a bus: that is one, and nothing to explain.
  */
 export const kindInfo = (listed, context) => {
+  if (listed.modes.every((mode) => mode === 'bus')) return null;
   const said = listedText(listed, context);
   return h('button', { type: 'button', class: 'kind-info', hidden: true, 'aria-haspopup': 'dialog', 'aria-label': said, title: said }, iconOf(mdiInformationOutline));
 };

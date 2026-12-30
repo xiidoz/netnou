@@ -205,10 +205,9 @@ form.
 {
   "now": 1791148705,
   "realtime": 1791148698,
-  "counts": { "bus": 225, "tram": 17, "subway": 18, "regional": 75, "longdistance": 23, "suburban": 15 },
+  "counts": { "bus": 219, "tram": 17, "subway": 18, "regional": 75, "longdistance": 23, "suburban": 15, "coach": 6 },
   "thinned": {},
-  "kinds": ["subway", "tram", "bus", "suburban", "regional", "longdistance"],
-  "rides": ["subway", "tram", "bus", "suburban", "regional", "longdistance", "coach"],
+  "kinds": ["subway", "tram", "bus", "suburban", "regional", "longdistance", "coach"],
   "vehicles": [
     {
       "id": "671753_20261004",
@@ -230,7 +229,6 @@ form.
 | `counts` | object | vehicles per [mode](#modes) in the whole instance, whatever the `bbox` and the `zoom`; a mode without vehicles is absent |
 | `thinned` | object | for each [mode](#modes) of which the answer leaves vehicles out, the share of them it holds, see [Zoomed out](#zoomed-out); empty where nothing is left out |
 | `kinds` | array of strings | the [modes](#modes) the timetable has, in the order of that table: a mode of which at least one trip runs. The page shows a filter for each of them and for no other |
-| `rides` | array of strings | the same for the kinds of transport [`/api/journeys`](#get-apijourneys) can leave out (`without`): the modes, and `coach` for [long-distance buses](#long-distance-buses), last, which `kinds` and `counts` have among the others, nearly always as `bus` (#457) |
 | `vehicles[].id` | trip id | for `/api/trip` |
 | `vehicles[].line` | string | name of the line |
 | `vehicles[].mode` | string | see [Modes](#modes) |
@@ -303,10 +301,9 @@ it goes, and on any device while an answer holds thousands of vehicles.
 {
   "now": 1791148705,
   "realtime": 1791148698,
-  "counts": { "bus": 29415, "regional": 1639, "longdistance": 201, "suburban": 781, "subway": 625, "tram": 1846 },
-  "thinned": { "subway": 0.259, "tram": 0.088, "bus": 0.067, "suburban": 0.219, "regional": 0.102, "longdistance": 0.718 },
-  "kinds": ["subway", "tram", "bus", "suburban", "regional", "longdistance", "ferry", "cable"],
-  "rides": ["subway", "tram", "bus", "suburban", "regional", "longdistance", "ferry", "cable", "coach"],
+  "counts": { "bus": 29202, "regional": 1639, "longdistance": 201, "suburban": 781, "subway": 625, "tram": 1846, "coach": 213 },
+  "thinned": { "subway": 0.259, "tram": 0.088, "bus": 0.067, "suburban": 0.219, "regional": 0.102, "longdistance": 0.718, "coach": 0.704 },
+  "kinds": ["subway", "tram", "bus", "suburban", "regional", "longdistance", "coach", "ferry", "cable"],
   "ahead": 60,
   "vehicles": {
     "id": ["2713340_20261013", "1503271_20261013", …],
@@ -319,7 +316,7 @@ it goes, and on any device while an answer holds thousands of vehicles.
 }
 ```
 
-`now`, `realtime`, `counts`, `thinned`, `kinds` and `rides` are as in the other forms.
+`now`, `realtime`, `counts`, `thinned` and `kinds` are as in the other forms.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -370,7 +367,7 @@ realtime feed.
 
 ```json
 {
-  "modes": ["subway", "tram", "bus", "suburban", "regional", "longdistance", "ferry", "cable", "other"],
+  "modes": ["subway", "tram", "bus", "suburban", "regional", "longdistance", "coach", "ferry", "cable", "other"],
   "stations": {
     "names": "Harra, Sportplatz\nProbstzella, Bahnhof\nProbstzella\n…",
     "lat": [5041383, 11499, -55, …],
@@ -448,7 +445,7 @@ of its train. Lines without a stop in the area are left out.
 | `to` | array of arrays | the one or two destinations most of its trips have; the feed has no other description of a line |
 | `lat`, `lon` | arrays of whole numbers | the middle of its stops inside the area, written as the places of the stations are |
 | `service` | array of whole numbers | the number of its trips in the whole timetable |
-| `listed` | object | only where there is one: of a bus the timetable gives as another kind (see [Modes](#modes)), by its number in these arrays, those kinds as numbers in `modes` |
+| `listed` | object | only where there is one: of a line the timetable gives as another kind (see [Modes](#modes)), by its number in these arrays, those kinds as numbers in `modes` |
 
 The answer only changes with the timetable. It carries an `ETag`, and a
 request with a matching `If-None-Match` is answered with 304.
@@ -488,7 +485,7 @@ direction with its vehicles along them.
 | `realtimeAt` | time or null | timestamp of the realtime feed the answer was made with, as `realtime` of [`/api/vehicles`](#get-apivehicles); `null` where it was made with the timetable alone, as the first answers after the server has [paused](configuration.md#realtime-polling-and-traffic) fetching the feed: a delay that is `null` says nothing then (#462) |
 | `at` | `[lat, lon]` | the place of the line, the middle of its stations: what asks for it among those of its name |
 | `path` | string | its address, see [`/api/address`](#get-apiaddress) |
-| `listed` | object | only for a bus the timetable gives as another kind, see [Modes](#modes): `modes`, the kinds it gives (`tram`, `subway`), and `partly`, true where it gives only some of the line's trips so |
+| `listed` | object | only for a line the timetable gives as another kind, see [Modes](#modes): `modes`, the kinds it gives (`tram`, `subway`; `bus` for a long-distance bus), and `partly`, true where it gives only some of the line's trips so |
 | `vehicles[].id` | string | for `/api/trip` |
 | `vehicles[].to` | string | where the vehicle goes from the stop ahead, as for [`/api/vehicles`](#get-apivehicles) |
 | `vehicles[].next` | string | the name of the stop ahead of it |
@@ -658,7 +655,7 @@ address where visits are counted ([Counting visits](configuration.md#counting-vi
 | --- | --- | --- |
 | `realtimeAt` | time or null | when the realtime data the answer was made with are of, as for [`/api/line`](#get-apiline) |
 | `line`, `mode` | | as for a vehicle |
-| `listedMode` | string | only for a bus the timetable gives as another kind, see [Modes](#modes): that kind |
+| `listedMode` | string | only for a trip the timetable gives as another kind, see [Modes](#modes): that kind |
 | `to` | string | where the trip sets out for: the destination at its first stop, which the title of its page has as well |
 | `agency` | string | operator, from the timetable |
 | `lineAt` | `[lat, lon]` | the place of its line: `at` for [`/api/line`](#get-apiline), which tells it from lines of its name in places apart |
@@ -950,7 +947,7 @@ of the realtime feed going.
 | `change` | the minutes to change, as `/api/departures` takes them: whole minutes from 1 to 60, the nearest of them for less or more; 3 where it is missing or no number |
 | `walk` | the longest walk the rider wants, in minutes: to the first ride, for a change and after the last ride, each by itself; 5, 10, 15, 20 or 30; 10 where it is another or none (#449) |
 | `pace` | the walking pace in km/h: 3, 4, 5, 6 or 7; 5 where it is another or none |
-| `without` | the kinds of transport to leave out, with a comma between them: any of the [modes](#modes), and `coach` for [long-distance buses](#long-distance-buses), which `bus` does not include here; anything else is passed over (#457) |
+| `without` | the kinds of transport to leave out, with a comma between them: any of the [modes](#modes); anything else is passed over (#457) |
 | `since` | leaving no earlier than the minute of this, in epoch seconds; now where it is earlier, missing or not a number, and a year ahead at the most. To ask for the next connections, `later` of the answer before |
 | `arrive` | there by the minute of this, in epoch seconds: the last three connections that are, of those leaving from `since` on and within the 24 hours before it. Where none is, those from `since` on, or from 24 hours before, with `inTime` `false` (#470) |
 | `last` | the last three connections of the night from this date (`yyyymmdd`) to the next, see below (#470). Not with `arrive` or `before`; one that is no date is as none |
@@ -1315,6 +1312,7 @@ vehicle is standing at a stop.
 | `suburban` | suburban train (S-Bahn) |
 | `regional` | regional train |
 | `longdistance` | long-distance train |
+| `coach` | long-distance bus, see [below](#long-distance-buses) |
 | `ferry` | ferry |
 | `cable` | cable car and monorail: also funiculars, suspension railways such as the one of Wuppertal, and rack railways |
 | `other` | anything else |
@@ -1344,16 +1342,17 @@ by that kind as well.
 
 ### Long-distance buses
 
-A long-distance bus has no [mode](#modes) of its own: it is a `bus`, or `other`
-with the extended route type of a coach service (200 to 299). Only where kinds
-of transport are left out of a search for connections it is one of its own,
-`coach` (`rides` of [`/api/vehicles`](#get-apivehicles), `without` of
-[`/api/journeys`](#get-apijourneys)), as a ticket for local transport is none
-for it (#457). It is told by where it goes: a line with a trip that has two
-stops at least 110 km apart as the crow flies, and at least 10 km between one
-stop and the next for half of its stretches. One with the route type of a
-coach service is one as well; a bus that has the name of a regional train
-(`RE1`, `S3`) is none.
+A long-distance bus is a `coach`, not a `bus`, as a ticket for local transport
+is none for it (#457). The route type of a coach service (200 to 299) says so;
+most feeds give it the one of any other bus. It is then told by where it goes:
+a line with a trip that has two stops at least 110 km apart as the crow flies,
+and at least 10 km between one stop and the next for half of its stretches. A
+bus that has the name of a regional train (`RE1`, `S3`) is none.
+
+Such a line and its trips say that the timetable gives them as a `bus`
+(`listed` and `listedMode`, as above), and `/api/line` and the addresses find
+it by that kind as well: a link or a favourite made while they were buses
+still leads to it.
 
 ## Stability and licence
 

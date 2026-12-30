@@ -29,8 +29,9 @@ const TOWNS_KM = 15;
 const APART_KM = 0.6;
 const APART_SHARE = 10;
 // The kinds a place is named by, the furthest-reaching first: the Hbf of a
-// city, not the bus stop in front of it.
-const NAMED_BY = ['longdistance', 'regional', 'suburban', 'subway', 'tram', 'ferry', 'cable', 'bus', 'other'];
+// city, not the bus stop in front of it. (Of the buses the ones of every
+// day: a few long-distance ones do not name a place.)
+const NAMED_BY = ['longdistance', 'regional', 'suburban', 'subway', 'tram', 'ferry', 'cable', 'bus', 'coach', 'other'];
 
 // How many are suggested: together with the favourites, as many rows as the
 // list of the search shows on a phone without scrolling, and never fewer than
@@ -56,9 +57,11 @@ export function placesOf({ count, modes, lat, lon, kinds, service, townOf }) {
     const rank = NAMED_BY.findIndex((mode) => kinds[i] & bitOf(mode));
     return rank < 0 ? NAMED_BY.length : rank;
   };
+  // (how many kinds a station has, its buses as one, also where some go far)
+  const [bus, coach] = [bitOf('bus'), bitOf('coach')];
   const kindsOf = (i) => {
     let many = 0;
-    for (let bits = kinds[i]; bits; bits &= bits - 1) many++;
+    for (let bits = kinds[i] & bus ? kinds[i] & ~coach : kinds[i]; bits; bits &= bits - 1) many++;
     return many;
   };
   // (the stations from south to north, to find those near one by its latitude)

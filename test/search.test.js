@@ -562,6 +562,26 @@ test('a line kept as the kind the timetable data gives it is the bus the page sh
   assert.equal('listed' in DATA.lines, false);
 });
 
+test('a long-distance bus is found as a bus too, typed or kept so, as the timetable data gives it as one', () => {
+  const { list } = searchList([], [
+    { name: '084', mode: 'coach', agency: 'Fernbusse', to: ['Prag'], lat: 49.45, lon: 11.08, service: 6, listed: ['bus'] },
+    { name: '084', mode: 'tram', agency: 'Stadtwerke', to: ['Markt'], lat: 49.45, lon: 11.08, service: 60 },
+    { name: 'N084', mode: 'bus', agency: 'Stadtwerke', to: ['Markt'], lat: 49.45, lon: 11.08, service: 30, listed: ['tram'] },
+  ], MODES);
+  const own = buildIndex(JSON.parse(JSON.stringify(list)), { ...MODE_NAMES, coach: 'Fernbus' });
+  const found = (query) => searchLines(own, query).map((line) => `${line.mode} ${line.name}`);
+  assert.deepEqual([found('bus 084'), found('fernbus 084'), found('084').length], [['coach 084', 'bus N084'], ['coach 084'], 2]);
+  // (but not a bus as a tram where the data gives it as one: nobody looks for it so)
+  assert.deepEqual(found('tram 084'), ['tram 084']);
+  const { lines: [kept] } = favouritesIn(own, { lines: [{ name: '084', mode: 'bus', agency: 'Fernbusse', lat: 49.45, lon: 11.08 }] });
+  assert.equal(own.lines.mode[kept], 'coach');
+});
+
+test('a stop keeps every kind that calls there, also the last of them', () => {
+  const { list } = searchList([{ name: 'Talstation', lat: 47.4, lon: 11, modes: ['bus', 'coach', 'ferry', 'cable', 'other'], service: 9 }], [], MODES);
+  assert.deepEqual(search(buildIndex(JSON.parse(JSON.stringify(list))), 'talstation')[0].modes, ['bus', 'coach', 'ferry', 'cable', 'other']);
+});
+
 test('with nothing typed, the favourites are what is listed, in the order they were marked (#245)', () => {
   const marked = favourites('Hersbruck Plärrer', 'Nürnberg Hbf');
   assert.deepEqual(search(index, '', { favourites: marked }).map((stop) => [stop.name, stop.favourite]), [['Hersbruck Plärrer', true], ['Nürnberg Hbf', true]]);

@@ -8,7 +8,7 @@
 import { townToShow } from './stops.js';
 
 /** The kinds of transport of a line's address, as the API names them (MODES in server/lib/timetable.js). */
-const KINDS = ['subway', 'tram', 'bus', 'suburban', 'regional', 'longdistance', 'ferry', 'cable', 'other'];
+const KINDS = ['subway', 'tram', 'bus', 'suburban', 'regional', 'longdistance', 'coach', 'ferry', 'cable', 'other'];
 
 // (letters that do not come apart into a plain letter and a mark)
 const LETTERS = { ä: 'ae', ö: 'oe', ü: 'ue', ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', ł: 'l', đ: 'd', þ: 'th' };
