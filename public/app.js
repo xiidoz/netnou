@@ -26,9 +26,10 @@ import { AttributionControl, MapLibreMap, NavigationControl } from './vendor/map
 // The modes, each with a chip where the timetable has it. Same ids as MODES in
 // server/lib/timetable.js, the --mode-* colors in style.css and the mode.*
 // texts in locales/.
-const MODES = ['subway', 'tram', 'bus', 'suburban', 'regional', 'longdistance', 'ferry', 'cable', 'other'];
-// Later entries are drawn on top: trains over trams over buses.
-const DRAW_ORDER = ['other', 'bus', 'ferry', 'cable', 'tram', 'subway', 'suburban', 'regional', 'longdistance'];
+const MODES = ['subway', 'tram', 'bus', 'suburban', 'regional', 'longdistance', 'coach', 'ferry', 'cable', 'other'];
+// Later entries are drawn on top: trains over trams over buses, and what goes
+// far over all of them.
+const DRAW_ORDER = ['other', 'bus', 'ferry', 'cable', 'tram', 'subway', 'suburban', 'regional', 'coach', 'longdistance'];
 
 // Display mode: the page without its controls, with what is shown in its
 // address (see display.js for what an address says). ASKED is what the
@@ -473,8 +474,7 @@ const state = {
   change: readChange(loadSetting('change', CHANGE_DEFAULT)) ?? CHANGE_DEFAULT, // the minutes a rider wants at a stop to change, see there
   pace: paceOf(loadSetting('pace', PACE)), // the pace a rider walks at, in km/h, see there
   walk: walkOf(loadSetting('walk', WALK)), // the longest walk they want, in minutes, see there
-  without: [], // the kinds of transport they leave out of connections, of RIDES, see there
-  rides: null, // those the timetable has, from the server: a chip for each of them in the sheet for connections
+  without: [], // the kinds of transport they leave out of connections, of MODES
   clock: loadSetting('clock', true) !== false, // the board of a stop has a clock
   board: null, // the share of the screen in percent the open stop takes as a board, or null for its details (see "the board")
   extra: [], // the further stops on the board of the open stop: [{ path, joined }], see "a board of several stops"
@@ -947,7 +947,8 @@ function drawHeartStop(x, y, modes, big) {
   ctx.lineWidth = 1.5;
   ctx.lineJoin = 'round';
   ctx.stroke(shape);
-  kinds.forEach((mode, i) => {
+  // (as many as have a place in it)
+  kinds.slice(0, mark.dots.length).forEach((mode, i) => {
     ctx.beginPath();
     ctx.arc(x + mark.dots[i][0], y + mark.dots[i][1], mark.dot, 0, 2 * Math.PI);
     ctx.fillStyle = colors.mode[mode] ?? colors.mode.other;
@@ -6093,17 +6094,14 @@ travelDialog.addEventListener('close', () => {
   if (!panel.hidden && !panel.contains(document.activeElement)) (panel.querySelector(`[data-focus="${travelFrom}"]`) ?? panelHead.querySelector('.tune') ?? panel).focus({ preventScroll: true });
 });
 
-// The kinds of transport a rider leaves out: those of the modes, with the
-// long-distance buses apart from the others, as a ticket for local transport
-// is none for them. On the map they are buses like the others.
-const RIDES = [...MODES, 'coach'];
-const rideChips = new Map([...document.querySelectorAll('#travel-modes [data-ride]')].map((chip) => [chip.dataset.ride, chip]));
+// The kinds of transport a rider leaves out: a chip for each, as in the card.
+const rideChips = new Map([...document.querySelectorAll('#travel-modes [data-mode]')].map((chip) => [chip.dataset.mode, chip]));
 {
   const kept = loadSetting('without', []);
-  if (Array.isArray(kept)) state.without = RIDES.filter((kind) => kept.includes(kind));
+  if (Array.isArray(kept)) state.without = MODES.filter((kind) => kept.includes(kind));
 }
 /** The kinds the timetable has: the page came with a chip for each of them (server/lib/page.js). */
-const ridesThere = () => state.rides ?? RIDES.filter((kind) => !rideChips.get(kind).hidden);
+const ridesThere = () => state.kinds ?? MODES.filter((kind) => !rideChips.get(kind).hidden);
 /** The kinds left out of a search: of those there are, and none where that would be all of them, as in another timetable. */
 function leftOut() {
   const there = ridesThere();
@@ -6122,7 +6120,7 @@ function showRides() {
 /** Leaves out these of the kinds the timetable has. Those left out that it does not have stay so for one that does. */
 function setWithout(out) {
   const there = ridesThere();
-  state.without = RIDES.filter((kind) => (there.includes(kind) ? out : state.without).includes(kind));
+  state.without = MODES.filter((kind) => (there.includes(kind) ? out : state.without).includes(kind));
   showRides();
   saveSetting('without', state.without);
   if (ofJourney(state.selection)) askAfresh();
@@ -10004,8 +10002,9 @@ function fitNotes() {
  */
 function tripSub(mode, rest, listedMode) {
   const [kind, ...others] = isolatedEach([mode, ...rest.filter(Boolean)], language);
-  if (!listedMode) return el('p', { class: 'sub', text: [kind, ...others].join(' · ') });
-  const sub = el('p', { class: 'sub' }, [kind, toDom(kindInfo({ modes: [listedMode], partly: false }, drawing())), ...others.map((part) => ` · ${part}`)]);
+  const info = listedMode ? kindInfo({ modes: [listedMode], partly: false }, drawing()) : null;
+  if (!info) return el('p', { class: 'sub', text: [kind, ...others].join(' · ') });
+  const sub = el('p', { class: 'sub' }, [kind, toDom(info), ...others.map((part) => ` · ${part}`)]);
   armKindInfo(sub, { modes: [listedMode], partly: false });
   return sub;
 }
@@ -13331,7 +13330,6 @@ async function poll() {
       if (wasLive !== (realtimeState() === 'live') && state.selection?.data && !state.selection.left && !panel.hidden) showSelection();
       state.counts = data.counts;
       state.kinds = data.kinds ?? null;
-      state.rides = data.rides ?? null;
       state.loaded = request;
       // (zoomed out, an instance with very many vehicles shows a share of them: "How it works" says so from then on)
       state.thinned = Object.keys(data.thinned).length > 0;

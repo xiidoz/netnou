@@ -18,7 +18,7 @@
 import { slug } from './address.js';
 
 /** The kinds of transport, as the API names them (MODES in server/lib/timetable.js). */
-const KINDS = ['subway', 'tram', 'bus', 'suburban', 'regional', 'longdistance', 'ferry', 'cable', 'other'];
+const KINDS = ['subway', 'tram', 'bus', 'suburban', 'regional', 'longdistance', 'coach', 'ferry', 'cable', 'other'];
 // (more than any stop has directions: what is beyond is left out)
 const MOST = 64;
 const KEY = /^([a-z]+)\/([a-z0-9-]+)(?:~([a-z0-9-]+))?$/;

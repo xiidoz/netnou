@@ -46,6 +46,17 @@ test('a station counts its trips as many times as kinds stop there: an interchan
   assert.deepEqual(nearby(placesOf(two), HAMBURG).map((i) => stopOf(two, i).name), ['Hamburg, Berliner Tor', 'Hamburg, Bf. Altona']);
 });
 
+test('long-distance buses neither name a place nor make it count for more: the bus station does that by its own buses', () => {
+  const at = { lat: 53.5517, lon: 9.9346, town: 0 };
+  const of = (...stations) => {
+    const own = buildIndex(searchList(stations, [], MODES, [{ name: 'Hamburg', district: null }]).list);
+    return nearby(placesOf(own), HAMBURG).map((i) => stopOf(own, i).name);
+  };
+  assert.deepEqual(of({ ...at, name: 'Busbahnhof', service: 900, modes: ['bus'] }, { ...at, name: 'Fernbusse', lat: 53.5519, service: 9, modes: ['coach'] }), ['Busbahnhof']);
+  const other = { name: 'Rathaus', lat: 53.5527, lon: 10.0249, town: 0, service: 1000, modes: ['bus'] };
+  assert.deepEqual(of({ ...at, name: 'Busbahnhof', service: 900, modes: ['bus', 'coach'] }, other), ['Rathaus', 'Busbahnhof']);
+});
+
 test('zoomed out further than a town, the towns with the most trips are suggested, each by its biggest place', () => {
   assert.deepEqual(names(GERMANY), ['Hamburg Hbf', 'Nürnberg Hbf']);
   // and only as many as asked for

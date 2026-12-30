@@ -187,7 +187,7 @@ const inHeart = ([px, py]) => HEART_OUTLINE.reduce((within, [xi, yi], i) => {
 test('the heart of a favourite has a dot for each kind, inside it and clear of its edge and of each other (#245)', () => {
   for (const big of [false, true]) {
     let size = 0;
-    for (let kinds = 1; kinds <= 6; kinds++) {
+    for (let kinds = 1; kinds <= 7; kinds++) {
       const mark = heartMark(kinds, big);
       assert.equal(mark.dots.length, kinds);
       assert.equal(mark.dot, big ? 3 : 2.5);
@@ -210,8 +210,8 @@ test('the heart of a favourite has a dot for each kind, inside it and clear of i
   const [a, b, c] = heartMark(3, false).dots;
   const side = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
   assert.ok(Math.abs(side(a, b) - side(b, c)) < 0.05 && Math.abs(side(a, c) - side(b, c)) < 0.05);
-  // (more than six kinds as six, none as one)
-  assert.equal(heartMark(8, false).dots.length, 6);
+  // (seven call at the main stations of Berlin and Essen, with their long-distance buses; more than that as seven, none as one)
+  assert.equal(heartMark(8, false).dots.length, 7);
   assert.equal(heartMark(0, false).size, heartMark(1, false).size);
 });
 

@@ -194,6 +194,7 @@
         <button type="button" class="chip" data-mode="suburban" aria-pressed="true"><span class="swatch"></span><span class="name" data-i18n="mode.suburban">S-Bahn</span><span class="count"></span></button>
         <button type="button" class="chip" data-mode="regional" aria-pressed="true"><span class="swatch"></span><span class="name" data-i18n="mode.regional">Regional train</span><span class="count"></span></button>
         <button type="button" class="chip" data-mode="longdistance" aria-pressed="true"><span class="swatch"></span><span class="name" data-i18n="mode.longdistance">Long-distance train</span><span class="count"></span></button>
+        <button type="button" class="chip" data-mode="coach" aria-pressed="true" hidden><span class="swatch"></span><span class="name" data-i18n="mode.coach">Long-distance bus</span><span class="count"></span></button>
         <button type="button" class="chip" data-mode="ferry" aria-pressed="true" hidden><span class="swatch"></span><span class="name" data-i18n="mode.ferry">Ferry</span><span class="count"></span></button>
         <button type="button" class="chip" data-mode="cable" aria-pressed="true" hidden><span class="swatch"></span><span class="name" data-i18n="mode.cable">Cable car &#38; monorail</span><span class="count"></span></button>
         <button type="button" class="chip" data-mode="other" aria-pressed="true" hidden><span class="swatch"></span><span class="name" data-i18n="mode.other">Other</span><span class="count"></span></button>
@@ -363,24 +364,23 @@
     <button type="button" class="close" id="travel-close" aria-label="Close" data-i18n-aria-label="panel.close" title="Close" data-i18n-title="panel.close" data-icon="mdiClose"></button>
     <div class="dialog-body">
       <h2 id="travel-title" data-i18n="where.what">Connections</h2>
-      <!-- A chip for each kind of transport, as in the card, with the
-           long-distance buses apart from the others (RIDES in
-           server/lib/timetable.js): the server shows those its timetable has,
-           and app.js follows it from then on. Beneath them why the last one
-           stays on, once somebody tries to switch it off. -->
+      <!-- A chip for each kind of transport, as in the card: the server shows
+           those its timetable has, and app.js follows it from then on.
+           Beneath them why the last one stays on, once somebody tries to
+           switch it off. -->
       <div class="setting" id="travel-modes" role="group" aria-labelledby="travel-modes-label">
         <span id="travel-modes-label" data-i18n="travel.modes">Modes of transport</span>
         <div class="ride-chips">
-          <button type="button" class="chip" data-ride="subway" data-mode="subway" aria-pressed="true"><span class="swatch"></span><span class="name" data-i18n="mode.subway">U-Bahn</span></button>
-          <button type="button" class="chip" data-ride="tram" data-mode="tram" aria-pressed="true"><span class="swatch"></span><span class="name" data-i18n="mode.tram">Tram</span></button>
-          <button type="button" class="chip" data-ride="bus" data-mode="bus" aria-pressed="true"><span class="swatch"></span><span class="name" data-i18n="mode.bus">Bus</span></button>
-          <button type="button" class="chip" data-ride="suburban" data-mode="suburban" aria-pressed="true"><span class="swatch"></span><span class="name" data-i18n="mode.suburban">S-Bahn</span></button>
-          <button type="button" class="chip" data-ride="regional" data-mode="regional" aria-pressed="true"><span class="swatch"></span><span class="name" data-i18n="mode.regional">Regional train</span></button>
-          <button type="button" class="chip" data-ride="longdistance" data-mode="longdistance" aria-pressed="true"><span class="swatch"></span><span class="name" data-i18n="mode.longdistance">Long-distance train</span></button>
-          <button type="button" class="chip" data-ride="ferry" data-mode="ferry" aria-pressed="true" hidden><span class="swatch"></span><span class="name" data-i18n="mode.ferry">Ferry</span></button>
-          <button type="button" class="chip" data-ride="cable" data-mode="cable" aria-pressed="true" hidden><span class="swatch"></span><span class="name" data-i18n="mode.cable">Cable car &#38; monorail</span></button>
-          <button type="button" class="chip" data-ride="other" data-mode="other" aria-pressed="true" hidden><span class="swatch"></span><span class="name" data-i18n="mode.other">Other</span></button>
-          <button type="button" class="chip" data-ride="coach" data-mode="bus" aria-pressed="true" hidden><span class="swatch"></span><span class="name" data-i18n="mode.coach">Long-distance bus</span></button>
+          <button type="button" class="chip" data-mode="subway" aria-pressed="true"><span class="swatch"></span><span class="name" data-i18n="mode.subway">U-Bahn</span></button>
+          <button type="button" class="chip" data-mode="tram" aria-pressed="true"><span class="swatch"></span><span class="name" data-i18n="mode.tram">Tram</span></button>
+          <button type="button" class="chip" data-mode="bus" aria-pressed="true"><span class="swatch"></span><span class="name" data-i18n="mode.bus">Bus</span></button>
+          <button type="button" class="chip" data-mode="suburban" aria-pressed="true"><span class="swatch"></span><span class="name" data-i18n="mode.suburban">S-Bahn</span></button>
+          <button type="button" class="chip" data-mode="regional" aria-pressed="true"><span class="swatch"></span><span class="name" data-i18n="mode.regional">Regional train</span></button>
+          <button type="button" class="chip" data-mode="longdistance" aria-pressed="true"><span class="swatch"></span><span class="name" data-i18n="mode.longdistance">Long-distance train</span></button>
+          <button type="button" class="chip" data-mode="coach" aria-pressed="true" hidden><span class="swatch"></span><span class="name" data-i18n="mode.coach">Long-distance bus</span></button>
+          <button type="button" class="chip" data-mode="ferry" aria-pressed="true" hidden><span class="swatch"></span><span class="name" data-i18n="mode.ferry">Ferry</span></button>
+          <button type="button" class="chip" data-mode="cable" aria-pressed="true" hidden><span class="swatch"></span><span class="name" data-i18n="mode.cable">Cable car &#38; monorail</span></button>
+          <button type="button" class="chip" data-mode="other" aria-pressed="true" hidden><span class="swatch"></span><span class="name" data-i18n="mode.other">Other</span></button>
         </div>
         <span class="under" id="travel-least" data-i18n="travel.least" hidden>At least one has to stay selected.</span>
       </div>

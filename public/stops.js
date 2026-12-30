@@ -56,19 +56,23 @@ const HEART_LAYOUT = {
   4: { size: 28, dots: [[6, 9.2], [12, 9.2], [18, 9.2], [12, 15.2]] },
   5: { size: 31, dots: [[6.4, 8.3], [12, 9.3], [17.6, 8.3], [9.3, 14.1], [14.7, 14.1]] },
   6: { size: 37, dots: [[6.3, 8.2], [12, 9], [17.7, 8.2], [8.9, 13], [15.1, 13], [12, 16.9]] },
+  7: { size: 40, dots: [[6.3, 7.5], [12, 8.4], [17.7, 7.5], [7.2, 12.1], [12, 12.9], [16.8, 12.1], [12, 17.2]] },
 };
+
+// (more than any station of Germany has; the first of them where more kinds call)
+const HEART_MOST = Object.keys(HEART_LAYOUT).length;
 
 /**
  * The mark of a favourite stop (#245): a white heart with a dot for each kind
- * that calls there, measured from its middle. From zoom 15 it is larger, as
- * the pill is.
+ * that calls there, up to HEART_MOST, measured from its middle. From zoom 15
+ * it is larger, as the pill is.
  * @param kinds how many kinds call there
  * @param big from zoom 15
  * @returns { w, h } the box it takes, { size } the side of the box of the
  *   icon, { dot, dots } the radius of the dots and where their centres are
  */
 export function heartMark(kinds, big) {
-  const { size, dots } = HEART_LAYOUT[Math.min(Math.max(kinds, 1), 6)];
+  const { size, dots } = HEART_LAYOUT[Math.min(Math.max(kinds, 1), HEART_MOST)];
   const side = big ? (size * 8) / 7 : size;
   const unit = side / 24;
   // (the icon fills its box from 2 to 22 across and from 3 to 21.35 down)

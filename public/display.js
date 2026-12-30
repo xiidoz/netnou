@@ -74,7 +74,7 @@ export function readDisplay(search, modes) {
       change: number('change'),
       pace: number('pace'),
       walk: number('walk'),
-      without: address.get('without')?.split(',').filter((kind) => modes.includes(kind) || kind === 'coach') ?? [],
+      without: address.get('without')?.split(',').filter((kind) => modes.includes(kind)) ?? [],
       home: Number.isInteger(home) && home >= 1 && home <= HOME_MAX ? home : null,
     },
   };

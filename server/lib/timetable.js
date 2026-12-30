@@ -30,11 +30,11 @@ import { platformsByStation } from './walks.js';
 // The ids are part of the API; the page has a colour and a label for each.
 // 'cable' stands for cable cars and monorails, funiculars and rack railways
 // with them: all that the feed of Germany gives the route type of a funicular.
-export const MODES = ['subway', 'tram', 'bus', 'suburban', 'regional', 'longdistance', 'ferry', 'cable', 'other'];
-/** The kinds a rider can leave out of a search for connections (#457): the modes, with the long-distance buses apart from the others (coaches.js). Part of the API as well. */
-export const RIDES = [...MODES, 'coach'];
+// 'coach' stands for long-distance buses, told from the others by where they
+// go (coaches.js).
+export const MODES = ['subway', 'tram', 'bus', 'suburban', 'regional', 'longdistance', 'coach', 'ferry', 'cable', 'other'];
 // The OSM network (see network.js) a mode travels on.
-export const NET_OF_MODE = { bus: 'road', tram: 'tram', subway: 'subway', suburban: 'rail', regional: 'rail', longdistance: 'rail', ferry: 'ferry', cable: 'cable' };
+export const NET_OF_MODE = { bus: 'road', tram: 'tram', subway: 'subway', suburban: 'rail', regional: 'rail', longdistance: 'rail', coach: 'road', ferry: 'ferry', cable: 'cable' };
 
 const LONG_DISTANCE = /^(ICE|IC|ECE|EC|RJX|RJ|NJ|EN|TGV|FLX|D)\s?\d/;
 // A line named U and a number is a U-Bahn, as in Germany and Austria all of
@@ -48,8 +48,10 @@ const U_BAHN = /^U\s?\d+$/;
 // other route types, ferries are a kind of their own, and so are cable cars,
 // funiculars and monorails; trolleybuses are buses. Of the extended route
 // types (developers.google.com/transit/gtfs/reference/extended-route-types)
-// those of the same things count likewise; everything else is 'other'. Of
-// trams, a line named as a U-Bahn is one (U_BAHN).
+// those of the same things count likewise, and those of coach services are
+// long-distance buses, which most feeds give as any other bus (coaches.js);
+// everything else is 'other'. Of trams, a line named as a U-Bahn is one
+// (U_BAHN).
 export function routeMode(type, shortName) {
   if (type === 0) return U_BAHN.test(shortName ?? '') ? 'subway' : 'tram';
   if (type === 1) return 'subway';
@@ -59,6 +61,8 @@ export function routeMode(type, shortName) {
     if (LONG_DISTANCE.test(shortName)) return 'longdistance';
     return 'regional';
   }
+  // (200s: coach service)
+  if (type >= 200 && type < 300) return 'coach';
   // (1000s: water transport; 1200: ferry service)
   if (type === 4 || (type >= 1000 && type < 1100) || (type >= 1200 && type < 1300)) return 'ferry';
   // (5 cable tram, 6 aerial lift, 7 funicular, 12 monorail; 405: monorail; 1300s: aerial lifts; 1400s: funiculars)
@@ -683,21 +687,22 @@ export class Timetable extends Schedule {
     const { trips, patterns, profiles } = data;
     const { tripCount } = this;
     this.routeModes = this.routes.type.map((type, r) => routeMode(type, this.routes.short[r]));
-    // The kind the timetable gives a route where that is another (#358): a bus given as a tram or a U-Bahn, whose
-    // stops are not at tracks (kinds.js). null for the others, and for all of them in a dataset without it.
-    this.listedModes = this.routes.listed?.map((type, r) => {
+    findCoaches(this, this.routes, this.routeModes).forEach((coach, r) => {
+      if (coach) this.routeModes[r] = 'coach';
+    });
+    // The kind the timetable gives a route where that is another: a bus given as a tram or a U-Bahn, whose stops are
+    // not at tracks (kinds.js, #358), and a long-distance bus, given as a bus like any other. null for the others.
+    this.listedModes = (this.routes.listed ?? this.routes.type).map((type, r) => {
       const mode = routeMode(type, this.routes.short[r]);
       return mode === this.routeModes[r] ? null : mode;
-    }) ?? null;
+    });
     // The kinds of transport the timetable has, in the order of MODES: those
     // of which a trip runs. The page shows a chip for each of them, and for no other.
     const run = new Uint8Array(this.routeModes.length);
     for (const route of this.tripRoute) run[route] = 1;
     this.kinds = MODES.filter((mode) => this.routeModes.some((kind, r) => run[r] && kind === mode));
-    // The kind each route is for a rider who leaves some out, as its place in RIDES, and which of them there are.
-    const coach = findCoaches(this, this.routes, this.routeModes);
-    this.rideKinds = Uint8Array.from(this.routeModes, (mode, r) => RIDES.indexOf(coach[r] ? 'coach' : mode));
-    this.rides = RIDES.filter((_, kind) => this.rideKinds.some((of, r) => run[r] && of === kind));
+    // The kind of each route as its place in MODES, for a search for connections that leaves some out (journeys.js).
+    this.rideKinds = Uint8Array.from(this.routeModes, (mode) => MODES.indexOf(mode));
     this.tripsOnDate = new Map();
 
     // How long a trip runs, from its first departure to its last arrival, and
@@ -747,7 +752,7 @@ export class Timetable extends Schedule {
     // themselves in the order of their first departures.
     const patternCount = patterns.start.length - 1;
     const patternTrips = new Int32Array(patternCount);
-    const patternModes = new Uint8Array(patternCount);
+    const patternModes = new Uint16Array(patternCount); // (a bit for each of MODES)
     this.patternEarliest = new Int32Array(patternCount).fill(2 ** 31 - 1);
     this.patternLatest = new Int32Array(patternCount).fill(-(2 ** 31));
     for (let t = 0; t < tripCount; t++) {
@@ -774,7 +779,7 @@ export class Timetable extends Schedule {
     // trips first come to them.
     const visits = new Int32Array(stopCount + 1);
     const order = [];
-    const stationModes = new Uint8Array(stopCount);
+    const stationModes = new Uint16Array(stopCount);
     const stationService = new Float64Array(stopCount);
     // (the stops of a pattern that are in the area, and the sum of their positions, for the lines)
     const inArea = new Int32Array(patternCount);
@@ -830,7 +835,7 @@ export class Timetable extends Schedule {
       const line = this.lines[this.tripLine[t]];
       const headsign = this.headsign(t);
       line.trips++;
-      const listed = this.listedModes?.[trips.route[t]];
+      const listed = this.listedModes[trips.route[t]];
       if (listed) {
         (line.listedModes ??= new Set()).add(listed);
         line.listedTrips = (line.listedTrips ?? 0) + 1;
@@ -842,7 +847,7 @@ export class Timetable extends Schedule {
     }
     // (of the lines of a name the busiest first: the one meant where nothing says which)
     for (const numbers of this.lineIndex.values()) numbers.sort((a, b) => this.lines[b].trips - this.lines[a].trips || a - b);
-    // A line of which the timetable gives some trips another kind (#358): which kinds, and whether it gives all its
+    // A line of which the timetable gives some trips another kind (listedModes): which kinds, and whether it gives all its
     // trips one of them or only a part ("teils"). Asked for by one of those kinds, as a favourite saved before may
     // be, it is found as well, where no line of that kind has its name.
     this.listedIndex = new Map();
@@ -1287,7 +1292,7 @@ export class Timetable extends Schedule {
       lat: line.lat / line.stops,
       lon: line.lon / line.stops,
       service: line.trips,
-      // (the kinds the timetable data gives a bus that the page shows as one, #358: a favourite kept before has it)
+      // (the kinds the timetable data gives a line shown as another, #358: a favourite kept before has it)
       ...(line.listed ? { listed: line.listed.modes } : {}),
     }));
     const { list, at } = searchList(stations, lines, MODES, this.towns);
@@ -1631,7 +1636,7 @@ export class Timetable extends Schedule {
       line: this.lineName(route),
       mode: this.routeModes[route],
       // (the kind the timetable gives it, where that is another: #358)
-      ...(this.listedModes?.[route] ? { listedMode: this.listedModes[route] } : {}),
+      ...(this.listedModes[route] ? { listedMode: this.listedModes[route] } : {}),
       to: this.headsign(t),
       agency: this.routes.agency[route],
       // (the place of its line, which asks for that among those of its name, #152)
@@ -1843,8 +1848,8 @@ export class Timetable extends Schedule {
       if (!chosen.has(id)) {
         const departure = { mode: this.routeModes[route], line: this.lineName(route), next: next < 0 ? null : this.stops.name[this.stationOf[next]] };
         // (also as chosen by the kind the timetable data gives it, where the page shows another: a choice kept before, #358)
-        const listed = this.listedModes?.[route];
-        chosen.set(id, inChoice(lines, departure) || (listed !== null && listed !== undefined && inChoice(lines, { ...departure, mode: listed })));
+        const listed = this.listedModes[route];
+        chosen.set(id, inChoice(lines, departure) || (listed !== null && inChoice(lines, { ...departure, mode: listed })));
       }
       return chosen.get(id);
     } : null;
@@ -2018,7 +2023,7 @@ export class Timetable extends Schedule {
         const entry = found.get(key);
         entry.trips++;
         // (the key of the kind the timetable data gives it, where the page shows another, #358: a choice kept before has it)
-        if (this.listedModes?.[route]) entry.also.add(choiceKey({ ...direction, mode: this.listedModes[route] }));
+        if (this.listedModes[route]) entry.also.add(choiceKey({ ...direction, mode: this.listedModes[route] }));
         const to = this.headsignAt(t, p);
         entry.to.set(to, (entry.to.get(to) ?? 0) + 1);
       }

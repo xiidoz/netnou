@@ -328,24 +328,22 @@ test('the operator\'s links stand at the foot of the header card, and nothing do
 });
 
 test('the header card has a chip for each kind of transport the timetable has, and none for the others', () => {
-  const chips = (page) => [...page.matchAll(/<button type="button" class="chip" data-mode="([a-z]+)"[^>]*?( hidden)?>/g)].map(([, mode, hidden]) => (hidden ? `(${mode})` : mode));
+  // (in the card, and in the sheet for connections, where one leaves some out: the same ones, #457)
+  const chips = (page) => {
+    const [card, sheet] = ['id="modes"', 'id="travel-modes"'].map((row) => [...page.slice(page.indexOf(row)).split('</div>')[0].matchAll(/<button type="button" class="chip" data-mode="([a-z]+)"[^>]*?( hidden)?>/g)].map(([, mode, hidden]) => (hidden ? `(${mode})` : mode)));
+    assert.deepEqual(sheet, card);
+    return card;
+  };
   // as the file has them while there is no timetable: the six of most timetables
-  assert.deepEqual(chips(renderPage(html, german)), ['subway', 'tram', 'bus', 'suburban', 'regional', 'longdistance', '(ferry)', '(cable)', '(other)']);
-  // all of Germany, with its ferries and its cable cars and monorails
-  const germany = ['subway', 'tram', 'bus', 'suburban', 'regional', 'longdistance', 'ferry', 'cable'];
+  assert.deepEqual(chips(renderPage(html, german)), ['subway', 'tram', 'bus', 'suburban', 'regional', 'longdistance', '(coach)', '(ferry)', '(cable)', '(other)']);
+  // all of Germany, with its long-distance buses, its ferries and its cable cars and monorails
+  const germany = ['subway', 'tram', 'bus', 'suburban', 'regional', 'longdistance', 'coach', 'ferry', 'cable'];
   assert.deepEqual(chips(renderPage(html, { ...german, kinds: germany })), [...germany, '(other)']);
   // a city with buses and trams alone
-  assert.deepEqual(chips(renderPage(html, { ...german, kinds: ['tram', 'bus'] })), ['(subway)', 'tram', 'bus', '(suburban)', '(regional)', '(longdistance)', '(ferry)', '(cable)', '(other)']);
+  assert.deepEqual(chips(renderPage(html, { ...german, kinds: ['tram', 'bus'] })), ['(subway)', 'tram', 'bus', '(suburban)', '(regional)', '(longdistance)', '(coach)', '(ferry)', '(cable)', '(other)']);
   // (with the name of the kind in the language of the page)
   assert.match(renderPage(html, { ...german, kinds: germany }), /<span class="name" data-i18n="mode\.cable">Seil- &#38; Schwebebahn<\/span>/);
-});
-
-test('the sheet for connections has a chip for each kind of ride the timetable has, the long-distance buses apart from the others (#457)', () => {
-  const rides = (page) => [...page.matchAll(/<button type="button" class="chip" data-ride="([a-z]+)" data-mode="([a-z]+)"[^>]*?( hidden)?>/g)].map(([, kind, mode, hidden]) => `${hidden ? '-' : ''}${kind}${mode === kind ? '' : ` as ${mode}`}`);
-  // as the file has them while there is no timetable
-  assert.deepEqual(rides(renderPage(html, german)), ['subway', 'tram', 'bus', 'suburban', 'regional', 'longdistance', '-ferry', '-cable', '-other', '-coach as bus']);
-  assert.deepEqual(rides(renderPage(html, { ...german, kinds: ['bus', 'regional'], rides: ['bus', 'regional', 'coach'] })), ['-subway', '-tram', 'bus', '-suburban', 'regional', '-longdistance', '-ferry', '-cable', '-other', 'coach as bus']);
-  assert.match(renderPage(html, { ...german, rides: ['coach'] }), /data-ride="coach"[^>]*>.*?<span class="name" data-i18n="mode\.coach">Fernbus<\/span>/);
+  assert.match(renderPage(html, { ...german, kinds: germany }), /data-mode="coach"[^>]*><span class="swatch"><\/span><span class="name" data-i18n="mode\.coach">Fernbus<\/span>/);
 });
 
 test('the list of the search has the stations it suggests near the first view, each a link to its page (#257)', () => {

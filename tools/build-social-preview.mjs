@@ -38,7 +38,7 @@ const out = path.join(root, 'docs', 'social-preview.png');
 // they follow it.
 const css = fs.readFileSync(path.join(root, 'public', 'style.css'), 'utf8');
 const light = css.slice(0, css.indexOf(':root[data-theme="dark"]'));
-const MODES = ['subway', 'tram', 'bus', 'suburban', 'regional', 'longdistance'].map((mode) => {
+const MODES = ['subway', 'tram', 'bus', 'suburban', 'regional', 'longdistance', 'coach'].map((mode) => {
   const color = new RegExp(`--mode-${mode}: (#[0-9a-f]{6});`).exec(light)?.[1];
   if (!color) throw new Error(`public/style.css has no colour --mode-${mode}`);
   return color;

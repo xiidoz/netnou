@@ -587,6 +587,8 @@ test('routeMode makes ferries and cable cars and monorails kinds of their own, a
   assert.deepEqual(kinds([5, 6, 7, 12, 405, 1300, 1304, 1400, 1402]), Array(9).fill('cable'));
   // trolleybuses; of the extended types trolleybus service (800)
   assert.deepEqual(kinds([11, 800]), ['bus', 'bus']);
+  // of the extended types coach service (200s)
+  assert.deepEqual(kinds([200, 202, 209]), Array(3).fill('coach'));
   // everything else
   assert.deepEqual(kinds([1100, 1500, 1700, 99]), Array(4).fill('other'));
 });
