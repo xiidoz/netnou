@@ -27,7 +27,7 @@ import { RealtimePoller } from './lib/realtime.js';
 import { addressTitle, inlineHashes, LANGUAGE_CODES, languageFor, ownFiles, PAGE_INLINE, pageVersion, panelHtml, pictureSize, renderManifest, renderPage, robotsTxt, securityPolicy, serviceWorker, shellOf, sitemapFiles, titleOf, versionsOfFiles } from './lib/page.js';
 import { addDays, localDate, setTimeZone, timeZone } from './lib/time.js';
 import { sharesFor, thinOut, ZOOM_ALL, ZOOM_MIN } from './lib/thinning.js';
-import { LITE_AHEAD_S, MODES, NEARBY_M, lite } from './lib/timetable.js';
+import { LITE_AHEAD_S, MODES, NEARBY_M, lite, packed } from './lib/timetable.js';
 import { describeBuild, githubReleases, UpdateChecker } from './lib/update.js';
 import { reportedAs, Visits } from './lib/visits.js';
 import { WalkWays } from './lib/walks.js';
@@ -1080,8 +1080,9 @@ function handleApi(req, res, url) {
   const now = Math.floor(Date.now() / 1000);
   switch (url.pathname) {
     // ?bbox=south,west,north,east limits the answer to a map section;
-    // ?detail=lite sends two knots per vehicle instead of its route geometry,
-    // and ?detail=minimal less still: what a map needs for a dot for each.
+    // ?detail=lite sends as few knots per vehicle as a map at that zoom can do
+    // with (lite in lib/timetable.js) instead of its route geometry, and
+    // ?detail=minimal less still: what a map needs for a dot for each.
     // Without a map section the answer is always a reduced one: the full
     // geometry of every vehicle is more than any client should ask for.
     //
@@ -1106,7 +1107,10 @@ function handleApi(req, res, url) {
       const only = url.searchParams.get('modes')?.split(',');
       const counted = MODES.map((mode) => !only || only.includes(mode));
       const wanted = new Set(MODES.filter((mode, k) => counted[k]));
-      const thin = /^\d+(\.\d+)?$/.test(zoom) ? thinned(Number(zoom), counted) : null;
+      const zoomed = /^\d+(\.\d+)?$/.test(zoom);
+      const thin = zoomed ? thinned(Number(zoom), counted) : null;
+      // (without a zoom it is good enough for any at which vehicles are dots)
+      const reduce = (v) => lite(v, at, zoomed ? Number(zoom) : ZOOM_ALL);
       const line = url.searchParams.has('line') ? timetable.lineNumber({ name: url.searchParams.get('line'), mode: url.searchParams.get('mode') ?? '', agency: url.searchParams.get('agency') ?? '' }, parsePlace(url.searchParams.get('at'))) : undefined;
       // (as many as those a list of connections takes, #438)
       const picked = url.searchParams.getAll('vehicle').slice(0, VEHICLES_MAX).map((id) => /^(.+)_(\d{8})$/.exec(id)).map((id) => ({ t: timetable.tripIndex.get(id?.[1]), date: id?.[2] })).filter(({ t }) => t !== undefined);
@@ -1124,23 +1128,19 @@ function handleApi(req, res, url) {
       const head = { now: at, realtime: feedTime, counts, thinned: thin?.shares ?? {}, kinds: timetable.kinds };
       // The smallest form: a column for each property of all vehicles, and
       // where each is now and how far it gets in LITE_AHEAD_S, as whole
-      // numbers of 1e-5 degrees. Not where it goes, which a dot does not say.
-      // About half of what an object for each comes to.
+      // numbers of 1e-5 degrees, and the knots between the two, where it takes
+      // any. Not where it goes, which a dot does not say. About half of what
+      // an object for each comes to.
       if (detail === 'minimal') {
-        const where = [];
-        for (const v of list) {
-          const [, lat, lon, , aheadLat, aheadLon] = lite(v, at);
-          const [iLat, iLon] = [Math.round(lat * 1e5), Math.round(lon * 1e5)];
-          where.push(iLat, iLon, Math.round(aheadLat * 1e5) - iLat, Math.round(aheadLon * 1e5) - iLon);
-        }
+        const ways = list.map((v) => packed(reduce(v)));
         return sendJson(req, res, 200, {
           ...head,
           ahead: LITE_AHEAD_S,
-          vehicles: { id: list.map((v) => v.id), line: list.map((v) => v.line), mode: list.map((v) => v.mode), delay: list.map((v) => v.delay), unit: list.map((v) => v.unit ?? null), at: where },
+          vehicles: { id: list.map((v) => v.id), line: list.map((v) => v.line), mode: list.map((v) => v.mode), delay: list.map((v) => v.delay), unit: list.map((v) => v.unit ?? null), at: ways.flatMap((way) => way.at), between: ways.map((way) => way.between) },
         });
       }
       // (unit: only there for trains that run coupled, and then the same for each of them)
-      return sendJson(req, res, 200, { ...head, vehicles: list.map((v) => ({ id: v.id, line: v.line, mode: v.mode, to: v.to, delay: v.delay, unit: v.unit, knots: reduced ? lite(v, at) : v.knots })) });
+      return sendJson(req, res, 200, { ...head, vehicles: list.map((v) => ({ id: v.id, line: v.line, mode: v.mode, to: v.to, delay: v.delay, unit: v.unit, knots: reduced ? reduce(v) : v.knots })) });
     }
 
     case '/api/stations': {

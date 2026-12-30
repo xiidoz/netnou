@@ -593,6 +593,36 @@ test('routeMode makes ferries and cable cars and monorails kinds of their own, a
   assert.deepEqual(kinds([1100, 1500, 1700, 99]), Array(4).fill('other'));
 });
 
+test('the reduced form of a vehicle is nowhere seen to be off, also where it stops on the way', () => {
+  // half a minute before the U1 gets to B, where it stands for two: there from then on, not on its way at half the speed
+  const now = at('10:09') + 30;
+  const u1 = timetable.vehicles(now, null).find((v) => v.id === `T1_${DAY}`);
+  const [, lat, , ...rest] = lite(u1, now, 11);
+  assert.ok(Math.abs(lat - 49.495) < 1e-5, `${lat}`);
+  assert.deepEqual(rest, [at('10:10'), 49.5, 11, now + 60, 49.5, 11]);
+  // (a map of the whole country does not show the difference: there the two ends are enough)
+  assert.equal(lite(u1, now, 4).length, 6);
+
+  // Every vehicle at every second of the minute, by how many pixels it is off: a quarter at the most, and what the places are rounded by.
+  let more = 0;
+  for (let time = at('09:55'); time < at('10:35'); time += 17) {
+    for (const v of timetable.vehicles(time, null)) {
+      for (const zoom of [5, 9, 11.75]) {
+        const knots = lite(v, time, zoom);
+        if (knots.length > 6) more++;
+        assert.deepEqual([knots[0], knots.at(-3)], [time, time + 60]);
+        const px = (512 * 2 ** zoom) / 360;
+        for (let s = 0; s <= 60; s++) {
+          const [[a, b], [c, d]] = [positionAt(knots, time + s), positionAt(v.knots, time + s)];
+          const off = Math.hypot((a - c) / Math.cos((c * Math.PI) / 180), b - d) * px;
+          assert.ok(off < 0.25 + 2e-5 * px, `${v.id} at zoom ${zoom}, ${s} s on: ${off} px`);
+        }
+      }
+    }
+  }
+  assert.ok(more > 0);
+});
+
 test('vehicles are interpolated between stops along the schedule', () => {
   const vehicles = timetable.vehicles(at('10:05'), null);
   const u1 = vehicles.find((v) => v.id === `T1_${DAY}`);
@@ -602,8 +632,8 @@ test('vehicles are interpolated between stops along the schedule', () => {
   const [lat, lon] = positionAt(u1.knots, at('10:05'));
   assert.ok(Math.abs(lat - 49.45) < 1e-6 && Math.abs(lon - 11.0) < 1e-6); // halfway A → B
   // the reduced form for zoomed-out maps: where it is now and in a minute
-  const reduced = lite(u1, at('10:05'));
-  assert.deepEqual([reduced[0], reduced[3]], [at('10:05'), at('10:06')]);
+  const reduced = lite(u1, at('10:05'), 12);
+  assert.deepEqual([reduced.length, reduced[0], reduced[3]], [6, at('10:05'), at('10:06')]);
   assert.ok(Math.abs(reduced[1] - 49.45) < 1e-5 && Math.abs(reduced[4] - 49.46) < 1e-5, `lite ${reduced}`);
   // dwelling at B between 10:10 and 10:12
   assert.deepEqual(positionAt(timetable.vehicles(at('10:11'), null).find((v) => v.id === u1.id).knots, at('10:11')), [49.5, 11.0]);

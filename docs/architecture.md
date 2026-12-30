@@ -878,6 +878,9 @@ otherwise a server would load a file written by older code:
   ([#462](https://github.com/xiidoz/netnou/issues/462)).
 - **Animation.** Vehicles are placed along their knots against the server's
   clock, and eased towards a new position when a changed delay moves them.
+  The reduced form for a zoomed-out map has every stop and turn that shows at
+  its zoom (`lite` in `timetable.js`), so that a dot is already where the
+  next answer has it.
 - **Several at one place.** Markers that would hide each other are drawn as
   one. Trains that run coupled are a trip each in the feed, which has no
   word on that they belong together; the server finds them by the way from
