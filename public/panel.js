@@ -15,7 +15,7 @@ import { journeysPath } from './address.js';
 import { metres as metresBetween } from './favourites.js';
 import { commaOf, isolatedEach, textDirection, timeRange, towards, withPlainMarks } from './i18n.js';
 import { HEART_MIDDLE, heartMark, stopMark, townToShow, townsAlong } from './stops.js';
-import { mdiAlert, mdiBookmark, mdiChevronDown, mdiChevronRight, mdiChevronUp, mdiClockOutline, mdiClose, mdiFilterVariant, mdiHeart, mdiInformationOutline, mdiLocationEnter, mdiLocationExit, mdiMapMarker, mdiSwapVertical, mdiTune, mdiWalk } from './vendor/material-design-icons/icons.js';
+import { mdiAlert, mdiBookmark, mdiChevronDown, mdiChevronRight, mdiChevronUp, mdiClockOutline, mdiClose, mdiCloseThick, mdiFilterVariant, mdiHeart, mdiInformationOutline, mdiLocationEnter, mdiLocationExit, mdiMapMarker, mdiSwapVertical, mdiTune, mdiWalk } from './vendor/material-design-icons/icons.js';
 
 // The kinds of transport, as the API names them; any other is drawn as "other".
 const KINDS = ['subway', 'tram', 'bus', 'suburban', 'regional', 'longdistance', 'coach', 'ferry', 'cable', 'other'];
@@ -1849,11 +1849,13 @@ export function connectionHead(data, context, ...more) {
  * time, its delay as a sum and its platform; between them each ride, on the
  * rail in the colour of its kind, with its badge and where it goes, how many
  * stops and minutes; each walk on a dashed rail with the minutes left to
- * change after it; and at a stop where one changes those minutes in a gap of
- * the rail. A vehicle one stays in as it goes on as another line has one row
- * for the stop. Once it is over nothing of it is a warning any more. While one
- * is under way the first row that has not passed is the current step, for
- * those who do not see that the ones before it are grey.
+ * change after it; and at a stop where one changes those minutes beside the
+ * same dashes, as one is on foot there too: so the rail is one line from the
+ * first stop to the last. What is wrong has its sign on that line, beside the
+ * words for it (railSign). A vehicle one stays in as it goes on as another
+ * line has one row for the stop. Once it is over nothing of it is a warning
+ * any more. While one is under way the first row that has not passed is the
+ * current step, for those who do not see that the ones before it are grey.
  *
  * What a row opens is in its data, for the page: a stop its departures
  * (data-station), where one gets off those from the arrival there while it is
@@ -1870,9 +1872,13 @@ export function connectionTimeline(data, context) {
   const late = needingDelay(data, wrong, context);
   const comma = commaOf(lang);
   const over = connectionOver(connection, now);
-  const warning = (text) => (over ? text : warned(text, context));
+  /** The sign of what is wrong, on the rail: where it is tight a warning, where it does not work a cross; its words are beside it. */
+  const railSign = (what) => (what && !over ? iconOf(what === 'tight' ? mdiAlert : mdiCloseThick, { class: `icon rail-sign ${what}` }) : null);
   const alert = over ? 'more' : 'more alert';
   const track = (what, half = '') => (what ? h('span', { class: `track${half}${what === 'walk' ? ' walk' : ''}`, 'data-mode': what === 'walk' ? null : kindOf(what) }) : null);
+
+  /** That the change to a ride leaves fewer minutes than the rider wants. */
+  const isTight = ({ change: left }) => left !== null && left < change;
 
   /** The minutes to change before a ride, shown and said, and below them that it is not to be missed (missedSaid), while it is to come: null where there is nothing to say of them. */
   const changeOf = (k, walked) => {
@@ -1883,8 +1889,9 @@ export function connectionTimeline(data, context) {
   const minutesToChange = (k, walked) => {
     const leg = legs[k];
     if (leg?.kind !== 'ride' || leg.change === null || leg.rideOn || !wrong.get(k).promised) return null;
-    if (wrong.get(k).missed) return { missed: true, shown: warning(t('connection.missed')), said: t('connection.missed') };
-    if (leg.change < change) return { shown: `${t('arrival.short', { count: leg.change })} ${t('arrival.change')}`, said: t('arrival.shortSaid', { count: leg.change }) };
+    if (wrong.get(k).missed) return { missed: true, sign: 'failed', shown: t('connection.missed'), said: t('connection.missed') };
+    // (few minutes are a warning until it leaves)
+    if (isTight(leg)) return { sign: rideLeaves(leg) >= now ? 'tight' : null, shown: `${t('arrival.short', { count: leg.change })} ${t('arrival.change')}`, said: t('arrival.shortSaid', { count: leg.change }) };
     return { shown: walked ? t('connection.then', { count: leg.change }) : t('connection.change', { count: leg.change }), said: [walked ? t('journeys.then') : null, t('arrival.said', { count: leg.change })].filter(Boolean).join(' ') };
   };
   const past = (at) => (at < now ? ' past' : '');
@@ -1900,10 +1907,10 @@ export function connectionTimeline(data, context) {
     const next = changeOf(k + 1, true);
     const metres = t('walk.metres', { metres: leg.metres });
     const until = legs[k + 1] ? rideLeaves(legs[k + 1]) : connectionArrives(connection);
-    return h('div', { class: `row walk${past(until)}`, 'aria-current': step(until) }, h('span', { class: 'rail' }, track('walk')),
+    return h('div', { class: `row walk${past(until)}`, 'aria-current': step(until) }, h('span', { class: 'rail' }, track('walk'), railSign(next?.sign)),
       h('span', { class: 'what', 'aria-hidden': 'true' },
         h('span', { class: 'top' }, iconOf(mdiWalk), h('span', {}, t('walk.minutes', { count: leg.minutes })), h('span', { class: 'more' }, ` · ${metres}`)),
-        next ? h('span', { class: next.missed ? alert : 'more' }, next.shown) : null, next?.below),
+        next ? h('span', { class: next.missed ? alert : next.sign ? 'more why' : 'more' }, next.shown) : null, next?.below),
       h('span', { class: 'spoken' }, [t('walk.said', { count: leg.minutes }), metres, next?.said].filter(Boolean).join(comma)));
   };
 
@@ -1911,21 +1918,23 @@ export function connectionTimeline(data, context) {
   const ownRow = (at) => h('div', { class: `row stop own${past(at)}`, 'aria-current': step(at) }, h('span', { class: 'rail' }, track('walk', ' down'), h('span', { class: 'here' })),
     h('span', { class: 'time' }, time(at)), h('span', { class: 'delay' }), h('span', { class: 'name' }, t('place.mine')), h('span', { class: 'platform' }));
 
-  const changeRow = (leg, gap) => h('div', { class: `row change${past(rideLeaves(leg))}`, 'aria-current': step(rideLeaves(leg)) }, h('span', { class: 'rail' }),
-    // (a sign that is missed says so itself, the minutes in words)
-    gap.missed ? h('span', { class: 'what' }, h('span', { class: alert }, gap.shown)) : [h('span', { class: 'what more', 'aria-hidden': 'true' }, gap.below ? [h('span', {}, gap.shown), gap.below] : gap.shown), h('span', { class: 'spoken' }, gap.said)]);
+  const changeRow = (leg, gap) => h('div', { class: `row change${past(rideLeaves(leg))}`, 'aria-current': step(rideLeaves(leg)) }, h('span', { class: 'rail' }, track('walk'), railSign(gap.sign)),
+    // (that it is missed is read out as it stands there, the minutes in words)
+    gap.missed ? h('span', { class: 'what' }, h('span', { class: alert }, gap.shown)) : [h('span', { class: `what more${gap.sign ? ' why' : ''}`, 'aria-hidden': 'true' }, gap.below ? [h('span', {}, gap.shown), gap.below] : gap.shown), h('span', { class: 'spoken' }, gap.said)]);
 
+  // (that one only catches it because it is late has the sign, unless the change to it is tight: that has it, until the ride
+  // leaves)
   const rideRow = (leg, k, number) => {
     const { cancelled } = wrong.get(k);
     const line = lineSaid(leg.line, leg.mode, context, leg.twoKinds);
     const count = t('facts.stops', { count: leg.until.call - leg.from.call });
     const long = lasts(rideLeaves(leg), rideArrives(leg), context);
     const said = [t('choice.direction', { line, to: leg.to }), ...(cancelled ? [t('trip.cancelled')] : [count, long.said]), late.has(k) ? t('journeys.onlyLate') : null].filter(Boolean).join(comma);
-    return h('button', { type: 'button', class: `row ride${past(rideArrives(leg))}${cancelled ? ' cancelled' : ''}`, 'data-ride': number, 'data-focus': `ride ${number}`, 'aria-current': step(rideArrives(leg)) }, h('span', { class: 'rail' }, track(leg.mode)),
+    return h('button', { type: 'button', class: `row ride${past(rideArrives(leg))}${cancelled ? ' cancelled' : ''}`, 'data-ride': number, 'data-focus': `ride ${number}`, 'aria-current': step(rideArrives(leg)) }, h('span', { class: 'rail' }, track(leg.mode), railSign(cancelled ? 'failed' : late.has(k) && !isTight(leg) ? 'tight' : null)),
       h('span', { class: 'what', 'aria-hidden': 'true' },
         h('span', { class: 'top' }, lineBadge(leg.line, leg.mode, context, leg.twoKinds), h('span', { class: 'to' }, towards(leg.to))),
-        cancelled ? h('span', { class: alert }, warning(t('trip.cancelled'))) : h('span', { class: 'more' }, `${count} · ${long.shown}`),
-        late.has(k) ? h('span', { class: 'more why' }, warned(t('connection.lateWhy', { line, count: Math.round(leg.from.depDelay / 60) }), context)) : null),
+        cancelled ? h('span', { class: alert }, t('trip.cancelled')) : h('span', { class: 'more' }, `${count} · ${long.shown}`),
+        late.has(k) ? h('span', { class: 'more why' }, t('connection.lateWhy', { line, count: Math.round(leg.from.depDelay / 60) })) : null),
       h('span', { class: 'spoken' }, firstUp(said, lang)), iconOf(mdiChevronRight));
   };
 
@@ -1949,10 +1958,10 @@ export function connectionTimeline(data, context) {
     if (!(leg.rideOn && before)) {
       const gap = before?.kind === 'ride' ? changeOf(k, false) : null;
       if (gap) rows.push({ node: changeRow(leg, gap) });
-      rows.push({ stop: stopOf(leg.from, called?.[0]), at: rideLeaves(leg), planned: leg.from.dep, delay: leg.from.depDelay, own: leg.mode, platform: leg.from.platform, call: leg.from.call, skipped: from, off: cancelled, up: before?.kind === 'walk' ? 'walk' : null, down: leg.mode });
+      rows.push({ stop: stopOf(leg.from, called?.[0]), at: rideLeaves(leg), planned: leg.from.dep, delay: leg.from.depDelay, own: leg.mode, platform: leg.from.platform, call: leg.from.call, skipped: from, off: cancelled, up: before ? 'walk' : null, down: leg.mode });
     }
     rows.push({ node: rideRow(leg, k, number) });
-    rows.push({ stop: stopOf(leg.until, called?.at(-1)), at: rideArrives(leg), planned: leg.until.arr, delay: leg.until.arrDelay, own: leg.mode, platform: leg.until.platform, call: leg.until.call, trip: leg.trip, skipped: until, off: cancelled, up: leg.mode, down: after?.kind === 'walk' ? 'walk' : after?.rideOn ? after.mode : null });
+    rows.push({ stop: stopOf(leg.until, called?.at(-1)), at: rideArrives(leg), planned: leg.until.arr, delay: leg.until.arrDelay, own: leg.mode, platform: leg.until.platform, call: leg.until.call, trip: leg.trip, skipped: until, off: cancelled, up: leg.mode, down: after?.rideOn ? after.mode : after ? 'walk' : null });
     number++;
   });
 
@@ -1966,11 +1975,11 @@ export function connectionTimeline(data, context) {
     const sum = planned === undefined || gone ? h('span', { class: 'delay' }) : live && (delay === null || delay === undefined) ? unknownDelay(context) : delaySum(planned, delay, context);
     const said = stopSaid(stop.modes, own, favourite, context);
     return h('button', { type: 'button', class: `row stop${past(at)}${skipped ? ' cancelled' : ''}${off ? ' off' : ''}${town ? ' in-town' : ''}`, 'data-station': stop.id, 'data-call': call ?? '', 'data-arrival': trip && !gone && at >= now ? `${trip} ${call}` : null, 'data-focus': `stop ${i}`, 'aria-current': step(at) },
-      h('span', { class: 'rail' }, track(up, ' up'), track(down, ' down'), stopSign(stop.modes, own, favourite)),
+      h('span', { class: 'rail' }, track(up, ' up'), track(down, ' down'), railSign(skipped ? 'failed' : null) ?? stopSign(stop.modes, own, favourite)),
       h('span', { class: 'time' }, time(at)), sum,
       h('span', { class: 'name', title: stop.name }, town ? [h('span', { class: 'stop' }, stop.name), h('span', { class: 'town' }, town)] : stop.name),
       said ? h('span', { class: 'spoken' }, said) : null,
-      h('span', { class: 'platform' }, skipped ? t('stop.skipped') : platform ? t('stop.platform', { platform }) : ''));
+      h('span', { class: skipped && !over ? 'platform alert' : 'platform' }, skipped ? t('stop.skipped') : platform ? t('stop.platform', { platform }) : ''));
   };
   return h('ul', { class: 'rows connection' }, rows.map((row) => h('li', {}, row.node ?? stopRow(row))));
 }
@@ -2492,10 +2501,11 @@ export function stopSign(modes, own, favourite = false) {
   const kinds = kindsOf(modes, own);
   const { mark, heart, unit, half } = markOf(kinds, favourite);
   const dots = mark.dots.map(([cx, cy], i) => h('circle', { 'data-mode': kinds[i], cx: cx.toFixed(2), cy: cy.toFixed(2), r: mark.dot }));
-  const edge = heart
-    ? h('path', { class: 'edge', d: mdiHeart, transform: `translate(${(-HEART_MIDDLE[0] * unit).toFixed(2)} ${(-HEART_MIDDLE[1] * unit).toFixed(2)}) scale(${unit.toFixed(4)})` })
-    : h('rect', { class: 'edge', x: (-mark.w / 2).toFixed(2), y: (-mark.h / 2).toFixed(2), width: mark.w, height: mark.h, rx: mark.corner });
-  return h('svg', { class: `stop-sign${heart ? ' loved' : ''}`, ...markBox(mark, half), 'aria-hidden': 'true' }, edge, dots);
+  const outline = (name) => (heart
+    ? h('path', { class: name, d: mdiHeart, transform: `translate(${(-HEART_MIDDLE[0] * unit).toFixed(2)} ${(-HEART_MIDDLE[1] * unit).toFixed(2)}) scale(${unit.toFixed(4)})` })
+    : h('rect', { class: name, x: (-mark.w / 2).toFixed(2), y: (-mark.h / 2).toFixed(2), width: mark.w, height: mark.h, rx: mark.corner }));
+  // (on a ground of its own: one that is passed is faded, and the line it is on is not to show through)
+  return h('svg', { class: `stop-sign${heart ? ' loved' : ''}`, ...markBox(mark, half), 'aria-hidden': 'true' }, outline('ground'), h('g', {}, outline('edge'), dots));
 }
 
 // The box of the mark of a stop, and of its ring, which reaches out of it: the

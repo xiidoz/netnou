@@ -1197,8 +1197,8 @@ otherwise a server would load a file written by older code:
   warning where one only catches it because it is late: without its delay
   less than a minute would be left to change to it, after the ride and the
   walk before (`caughtOnlyLate`). Fewer minutes than the visitor wants to
-  change bring no sign: the ride is caught all the same. Where a visitor goes
-  is theirs: the search is in the browser, of the address the server reports
+  change bring no sign in the list: the ride is caught all the same. Where a
+  visitor goes is theirs: the search is in the browser, of the address the server reports
   the visit as one of the stop it starts from, and the list is not among what
   the browser keeps for a start without a connection.
 - **From where the visitor is** ([#430](https://github.com/xiidoz/netnou/issues/430)).
@@ -1364,7 +1364,13 @@ otherwise a server would load a file written by older code:
   A connection of the list opens with all its rides, as details at an address
   of their own (`connectionHead`, `connectionTimeline`): the stops where one
   gets on, changes and gets off, as those of a trip, between them each ride,
-  which leads to its trip, each walk, and the minutes left to change. A stop
+  which leads to its trip, each walk, and the minutes left to change. The
+  line beside them is one from the first stop to the last: a ride in the
+  colour of its kind, dashed where one is on foot, on a walk as at a change.
+  What is wrong has its sign on that line, beside its words (`railSign`): a
+  warning where fewer minutes are left than the visitor wants to change, and
+  at a ride one only catches because it is late; a cross at a change that is
+  missed, a ride that is cancelled and a stop that is left out. A stop
   where one gets off leads to what leaves after the arrival there. It opens
   at once with what the list says of it and then asks `/api/connection` by
   its rides, not by a search, so that it stays the one that was chosen: a

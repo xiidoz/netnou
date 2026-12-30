@@ -64,7 +64,7 @@ test('a ride that would be caught without its delay has no sign, however many mi
   const needed = (dep, change) => {
     const one = connection(legOf('U1', 'subway', 'A', '13:40', 'B', '13:50'), legOf('S1', 'suburban', 'B', dep, 'C', '14:20', { late: 5, change: 8 }));
     const context = drawing({ change });
-    return [html(journeyLists(answer([one]), context)), html(connectionHead(opened(one), context)), html(connectionTimeline(opened(one), context))].map((part) => part.includes('class="icon sign"'));
+    return [html(journeyLists(answer([one]), context)), html(connectionHead(opened(one), context)), html(connectionTimeline(opened(one), context))].map((part) => /class="icon (rail-)?sign/.test(part));
   };
   assert.deepEqual([1, 5].map((change) => needed('13:53', change)), [[false, false, false], [false, false, false]]);
   assert.deepEqual([1, 5].map((change) => needed('13:50', change)), [[true, true, true], [true, true, true]]);
@@ -532,7 +532,7 @@ test('an open connection says below the minutes to change when one is there afte
   assert.deepEqual([gap(null), gap(undefined)], Array(2).fill(['6 min to change', '6 minutes to change']));
   assert.deepEqual(gap({ arrival: T('05:48', 17) }), ['6 min to change|If you miss the change, |you are not there before 05:48', '6 minutes to change. If you miss the change, you are not there before 05:48']);
   // (once it is missed, or one is on that ride, it is no question any more)
-  assert.deepEqual(gap({ until: null }, {}, { change: 0 }), ['⚠|Connection missed', '']);
+  assert.deepEqual(gap({ until: null }, {}, { change: 0 }), ['✕|Connection missed', '']);
   assert.deepEqual(gap({ until: null }, { now: T('23:00') }), ['6 min to change', '6 minutes to change']);
   // (after a walk below what it says there)
   const walked = connection(legOf('U1', 'subway', 'A', '22:40', 'B', '22:50'), walk(2, 150), legOf('S1', 'suburban', 'C', '22:56', 'D', '23:20', { change: 4, stranded: { until: T('04:45', 17), arrival: T('05:12', 17) } }));
@@ -899,9 +899,9 @@ const legOf = (line, mode, from, dep, until, arr, { calls = [3, 5], platform = '
   const leg = ride(line, mode, dep, arr, more);
   return { ...leg, to: more.to ?? 'Ziel', from: { ...leg.from, station: from, name: from, platform, call: calls[0] }, until: { ...leg.until, station: until, name: until, call: calls[1] } };
 };
-/** The rows of a timeline as text: what is seen of each, and what is said. */
+/** The rows of a timeline as text: what is seen of each, a sign on its rail first (⚠ where it is tight, ✕ where it does not work), and what is said. */
 const rowsOf = (nodes) => html(nodes).split('<li>').slice(1).map((row) => {
-  const seen = row.replace(/<span[^>]* class="spoken"[^>]*>[^<]*<\/span>|<span class="spoken">[^<]*<\/span>/g, '').replace(/<svg[^>]*class="icon sign"[\s\S]*?<\/svg>/g, '⚠').replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, '|').replace(/\|+/g, '|').replace(/^\||\|$/g, '');
+  const seen = row.replace(/<span[^>]* class="spoken"[^>]*>[^<]*<\/span>|<span class="spoken">[^<]*<\/span>/g, '').replace(/<svg[^>]*class="icon rail-sign (\w+)"[\s\S]*?<\/svg>/g, (_, what) => ({ tight: '⚠', failed: '✕' })[what]).replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, '|').replace(/\|+/g, '|').replace(/^\||\|$/g, '');
   return { kind: /class="row (\w+)/.exec(row)?.[1], seen, said: [...row.matchAll(/<span class="spoken">([^<]*)<\/span>/g)].map(([, text]) => text.replaceAll('&#39;', '’')).join('; ') };
 });
 const OPEN = connection(legOf('10', 'bus', 'Plärrer', '13:47', 'Steinbühl Bahnhof', '13:49', { twoKinds: true, calls: [3, 5], to: 'Dutzendteich' }), { kind: 'walk', from: { station: 'Steinbühl Bahnhof', name: 'Steinbühl Bahnhof' }, to: { station: 'Steinbühl', name: 'Steinbühl' }, metres: 20, minutes: 1 }, legOf('S1', 'suburban', 'Steinbühl', '13:43', 'Erlangen', '14:07', { late: 8, change: 1, calls: [10, 18], platform: '1', to: 'Bamberg' }));
@@ -914,7 +914,7 @@ test('an open connection as one timeline: where one gets on, the ride, where one
     ['stop', '13:49|±0|Steinbühl Bahnhof'],
     ['walk', '1 min zu Fuß| · 20 m|danach 1 min zum Umsteigen'],
     ['stop', '13:51|13:43|+8|Steinbühl|Gl. 1'],
-    ['ride', 'S1|→ Bamberg|8 Haltestellen · 24 min|⚠|Nur zu schaffen, weil S1 mit 8 min Verspätung fährt'],
+    ['ride', '⚠|S1|→ Bamberg|8 Haltestellen · 24 min|Nur zu schaffen, weil S1 mit 8 min Verspätung fährt'],
     ['stop', '14:15|14:07|+8|Erlangen'],
   ]);
   // (said without shortenings; a ride's button by what it opens)
@@ -937,17 +937,17 @@ test('the rows of an open connection open what they show: a ride its trip, a sto
   assert.ok(!later.includes('You only make it because'), later);
 });
 
-test('a change at one stop: the minutes between the two rides in a gap; few of them, none, and in a vehicle that goes on as another line', () => {
+test('a change at one stop: the minutes between the two rides in a row of their own; few of them, none, and in a vehicle that goes on as another line', () => {
   const change = (more) => rowsOf(connectionTimeline(opened(connection(legOf('U1', 'subway', 'A', '13:40', 'B', '13:50'), legOf('S1', 'suburban', 'B', '13:56', 'C', '14:20', more))), drawing({ change: 3 })));
   const gap = (more) => change(more).filter(({ kind }) => kind === 'change').map(({ seen, said }) => [seen, said]);
   assert.deepEqual(change({ change: 6 }).map(({ kind }) => kind), ['stop', 'ride', 'stop', 'change', 'stop', 'ride', 'stop']);
   assert.deepEqual(gap({ change: 6 }), [['6 min to change', '6 minutes to change']]);
   // (fewer than the rider wants, as once a train has got later)
-  assert.deepEqual(gap({ change: 2 }), [['only 2 min to change', 'only 2 minutes to change']]);
-  // (the sign of a missed one and its words in one line, as beside each other after a walk)
-  assert.match(html(connectionTimeline(opened(connection(legOf('U1', 'subway', 'A', '13:40', 'B', '13:50'), legOf('S1', 'suburban', 'B', '13:50', 'C', '14:20', { change: 0 }))), drawing())), /<span class="what"><span class="more alert"><svg[^>]*class="icon sign"[\s\S]*?<\/svg><span>Connection missed<\/span><\/span><\/span>/);
+  assert.deepEqual(gap({ change: 2 }), [['⚠|only 2 min to change', 'only 2 minutes to change']]);
+  // (the words of a missed one in the colour of its sign)
+  assert.match(html(connectionTimeline(opened(connection(legOf('U1', 'subway', 'A', '13:40', 'B', '13:50'), legOf('S1', 'suburban', 'B', '13:50', 'C', '14:20', { change: 0 }))), drawing())), /<span class="what"><span class="more alert">Connection missed<\/span><\/span>/);
   // (it leaves in the minute one is there, or before: the connection is missed, never "0 min")
-  for (const minutes of [0, -4]) assert.deepEqual(gap({ change: minutes }), [['⚠|Connection missed', '']], String(minutes));
+  for (const minutes of [0, -4]) assert.deepEqual(gap({ change: minutes }), [['✕|Connection missed', '']], String(minutes));
   // (one stays in: one row for the stop, and no word of a change)
   assert.deepEqual(change({ change: null, rideOn: true }).map(({ kind, seen }) => [kind, seen.split('|').at(-1)]), [['stop', 'A'], ['ride', '2 stops · 10 min'], ['stop', 'B'], ['ride', '2 stops · 24 min'], ['stop', 'C']]);
 });
@@ -955,7 +955,7 @@ test('a change at one stop: the minutes between the two rides in a gap; few of t
 test('a missed connection after a walk says so there, and nothing of being caught by a delay', () => {
   const legs = OPEN.legs.map((leg, k) => (k === 2 ? { ...leg, change: -1 } : k === 0 ? { ...leg, until: { ...leg.until, arrDelay: 180 } } : leg));
   const out = rowsOf(connectionTimeline(opened({ ...OPEN, legs }), drawing()));
-  assert.equal(out[3].seen, '1 min walk| · 20 m|⚠|Connection missed');
+  assert.equal(out[3].seen, '✕|1 min walk| · 20 m|Connection missed');
   assert.equal(out[3].said, '1 minute’s walk, 20 m, Connection missed');
   assert.equal(out[5].seen, 'S1|→ Bamberg|8 stops · 24 min');
   assert.match(html(connectionHead(opened({ ...OPEN, legs }), drawing())), /1 change · .*Connection missed/);
@@ -989,9 +989,12 @@ test('without a delay reported a question mark while others have one; a ride tha
   assert.equal(seen([])[0], '13:40|?|A');
   assert.equal(seen([], { live: false })[0], '13:40|A');
   const cancelled = seen([{}, { cancelled: true }]);
-  assert.deepEqual([cancelled.length, cancelled[4]], [6, 'S1|→ Ziel|⚠|Trip cancelled']);
+  assert.deepEqual([cancelled.length, cancelled[4]], [6, '✕|S1|→ Ziel|Trip cancelled']);
   const skipped = seen([{ stops: [stopAt('A'), stopAt('B', { skipped: true })] }]);
-  assert.deepEqual([skipped.length, skipped[2]], [6, '13:50|B|skipped']);
+  assert.deepEqual([skipped.length, skipped[2]], [6, '✕|13:50|B|skipped']);
+  // (as clear as the others, until the connection is over)
+  const alert = (now) => /<span class="platform alert">skipped<\/span>/.test(html(connectionTimeline(opened(connection(...legs), [{ stops: [stopAt('A'), stopAt('B', { skipped: true })] }]), drawing({ now }))));
+  assert.deepEqual([alert(T('13:37')), alert(T('15:00'))], [true, false]);
   assert.match(html(connectionHead(opened(connection(...legs), [{}, { cancelled: true }]), drawing())), /1 change · .*Trip cancelled/);
 });
 
@@ -1006,10 +1009,33 @@ test('the stops of an open connection as the details of a trip have them: the ki
   assert.deepEqual(rowsOf(connectionTimeline({ ...opened(one), rides: undefined }, drawing())).map(({ kind }) => kind), ['stop', 'ride', 'stop']);
 });
 
-test('the rail of an open connection: each ride in the colour of its kind from stop to stop, a walk dashed, none across a change', () => {
-  const tracks = (one) => html(connectionTimeline(opened(one), drawing())).split('<li>').slice(1).map((row) => [...row.matchAll(/<span class="track( up| down)?( walk)?( past)?"(?: data-mode="(\w+)")?>/g)].map(([, half, foot, , mode]) => `${half?.trim() ?? 'all'} ${foot ? 'walk' : mode}`));
+test('the rail of an open connection is one line from the first stop to the last: each ride in the colour of its kind, a walk dashed, and a change as well', () => {
+  const tracks = (one, stops) => html(connectionTimeline(opened(one, stops), drawing())).split('<li>').slice(1).map((row) => [...row.matchAll(/<span class="track( up| down)?( walk)?( past)?"(?: data-mode="(\w+)")?>/g)].map(([, half, foot, , mode]) => `${half?.trim() ?? 'all'} ${foot ? 'walk' : mode}`));
   assert.deepEqual(tracks(OPEN), [['down bus'], ['all bus'], ['up bus', 'down walk'], ['all walk'], ['up walk', 'down suburban'], ['all suburban'], ['up suburban']]);
-  assert.deepEqual(tracks(connection(legOf('U1', 'subway', 'A', '13:40', 'B', '13:50'), legOf('S1', 'suburban', 'B', '13:56', 'C', '14:20', { change: 6 }))), [['down subway'], ['all subway'], ['up subway'], [], ['down suburban'], ['all suburban'], ['up suburban']]);
+  assert.deepEqual(tracks(connection(legOf('U1', 'subway', 'A', '13:40', 'B', '13:50'), legOf('S1', 'suburban', 'B', '13:56', 'C', '14:20', { change: 6 }))), [['down subway'], ['all subway'], ['up subway', 'down walk'], ['all walk'], ['up walk', 'down suburban'], ['all suburban'], ['up suburban']]);
+  // (also where there is no word of the minutes to change, before a ride that is cancelled; and none on foot in a vehicle that goes on)
+  const [one, two] = [legOf('U1', 'subway', 'A', '13:40', 'B', '13:50'), legOf('S1', 'suburban', 'B', '13:56', 'C', '14:20', { change: 6 })];
+  assert.deepEqual(tracks(connection(one, two), [{}, { cancelled: true }]), [['down subway'], ['all subway'], ['up subway', 'down walk'], ['up walk', 'down suburban'], ['all suburban'], ['up suburban']]);
+  assert.deepEqual(tracks(connection(one, { ...two, change: null, rideOn: true })), [['down subway'], ['all subway'], ['up subway', 'down suburban'], ['all suburban'], ['up suburban']]);
+});
+
+test('what is wrong with an open connection has its sign on the rail, beside its words: a warning where it is tight, a cross where it does not work, one for each trouble', () => {
+  const signs = (one, stops, more) => html(connectionTimeline(opened(one, stops), drawing({ change: 3, ...more }))).split('<li>').slice(1).flatMap((row) => { const sign = /<svg[^>]*class="icon rail-sign (\w+)"/.exec(row); return sign ? [`${/class="row (\w+)/.exec(row)[1]} ${sign[1]}`] : []; });
+  const first = legOf('U1', 'subway', 'A', '13:40', 'B', '13:50');
+  const then = (dep, more) => connection(first, legOf('S1', 'suburban', 'B', dep, 'C', '14:20', more));
+  const onFoot = (more) => connection(first, walk(1), legOf('S1', 'suburban', 'B2', '13:56', 'C', '14:20', more));
+  assert.deepEqual([signs(then('13:56', { change: 6 })), signs(then('13:52', { change: 2 })), signs(then('13:50', { change: 0 }))], [[], ['change tight'], ['change failed']]);
+  assert.deepEqual([signs(onFoot({ change: 5 })), signs(onFoot({ change: 2 })), signs(onFoot({ change: -1 }))], [[], ['walk tight'], ['walk failed']]);
+  // (only caught because it is late: at the ride, which says so; where the change is tight as well that has the one sign)
+  assert.deepEqual([signs(then('13:50', { late: 6, change: 6 })), signs(then('13:50', { late: 2, change: 2 }))], [['ride tight'], ['change tight']]);
+  // (the sign does not go over to the ride for the moment its delay is still said after it has left)
+  assert.deepEqual([signs(then('13:50', { late: 2, change: 2 }), [], { now: T('13:52') + 10 }), signs(then('13:50', { late: 6, change: 6 }), [], { now: T('13:56') + 10 })], [[], ['ride tight']]);
+  // (a ride that is cancelled; a stop that is left out, in place of its mark)
+  assert.deepEqual([signs(then('13:56', { change: 6 }), [{}, { cancelled: true }]), signs(then('13:56', { change: 6 }), [{ stops: [stopAt('A'), stopAt('B', { skipped: true })] }])], [['ride failed'], ['stop failed']]);
+  const out = html(connectionTimeline(opened(then('13:56', { change: 6 }), [{ stops: [stopAt('A'), stopAt('B', { skipped: true })] }]), drawing()));
+  assert.equal((out.match(/class="stop-sign"/g) ?? []).length, 3);
+  // (few minutes are no warning any more once it has left; a missed one is until the connection is over, then nothing is)
+  assert.deepEqual([signs(then('13:52', { change: 2 }), [], { now: T('13:53') }), signs(then('13:50', { change: 0 }), [], { now: T('13:53') }), signs(then('13:50', { change: 0 }), [], { now: T('15:00') })], [[], ['change failed'], []]);
 });
 
 test('the head of an open connection: when it leaves and arrives, how long, how many changes and in how many minutes, with the sign where a delay is needed', () => {
@@ -1185,7 +1211,7 @@ test('a connection that has run has every row past and no warnings: what did not
   const at = (now, one = missed) => html(connectionHead(opened(one), drawing({ now }))) + html(connectionTimeline(opened(one), drawing({ now })));
   assert.match(at(T('13:37')), /class="[^"]*alert/);
   const after = at(T('14:20'));
-  assert.doesNotMatch(after, /alert|class="icon sign"/);
+  assert.doesNotMatch(after, /alert|class="icon (rail-)?sign/);
   assert.ok(after.includes('Connection missed'), after);
   assert.deepEqual([...after.matchAll(/class="row ([^"]*)"/g)].map(([, name]) => name).filter((name) => !name.includes('past')), []);
 });

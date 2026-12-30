@@ -1547,7 +1547,8 @@ li:last-child > .row.stop .rail::before { bottom: 50%; }
 .stop-sign circle[data-mode="coach"] { fill: var(--mode-coach); }
 .stop-sign circle[data-mode="ferry"] { fill: var(--mode-ferry); }
 .stop-sign circle[data-mode="cable"] { fill: var(--mode-cable); }
-.row.stop.past .stop-sign, .row.stop.cancelled .stop-sign { opacity: 0.45; }
+.stop-sign .ground { fill: var(--bg); }
+.row.stop.past .stop-sign g, .row.stop.cancelled .stop-sign g { opacity: 0.45; }
 /* The ring of the stop a trip or a line was opened from (stopRing in panel.js), as the map's of an open stop: in the
    colours of its kinds on white edges, over its mark, not faded where it is passed. Under a vehicle going by, which
    covers it as it covers a mark; over one at that stop (app.js, drawLineVehicles), which would hide it whole. */
@@ -1567,8 +1568,8 @@ li:last-child > .row.stop .rail::before { bottom: 50%; }
 .row.stop.past .rail::before { opacity: 0.4; }
 
 /* An open connection (#430): the stops where one gets on, changes and gets off as those of a trip, the rides and the walks
-   between them on the rail, which each row draws its part of (.track): a ride in the colour of its kind, a walk dashed,
-   none where one changes at a stop. Each row a finger high. */
+   between them on the rail, which each row draws its part of (.track): a ride in the colour of its kind, on foot
+   dashed, on a walk and where one changes at a stop. Each row a finger high. */
 .rows.connection { padding: 6px 0 16px; }
 .connection .row { min-height: 44px; }
 /* (the names whole, on two lines where they need them: where one is to get off is not to be guessed) */
@@ -1582,6 +1583,15 @@ li:last-child > .row.stop .rail::before { bottom: 50%; }
 /* (whole dashes in each row, so that they go on evenly from one to the next) */
 .track.walk { background: linear-gradient(var(--text-muted) 50%, transparent 50%) top / 100% 8px repeat round; }
 .connection .past .track { opacity: 0.4; }
+/* What is wrong, on the line beside the words for it (railSign in panel.js): a change that is tight, or a ride one only
+   catches because it is late, a warning; a change that is missed, a ride that is cancelled and, in place of its mark, a stop
+   that is left out, a cross. The line stops just short of it: the warning has an edge in the colour of the page, the cross
+   a disc of it, as the dashes would show in its notches; it is as wide as the warning. */
+.rail-sign { position: absolute; z-index: 2; inset-inline-start: 16px; top: var(--mark, 50%); width: 20px; height: 20px; overflow: visible; transform: translate(-50%, -50%); stroke: var(--bg); stroke-width: 6px; stroke-linejoin: round; paint-order: stroke; }
+.rail-sign.tight { color: var(--delay-major-text); }
+.rail-sign.failed { width: 26px; height: 26px; border-radius: 50%; background: var(--bg); color: var(--delay-severe-text); stroke: none; }
+.connection .row:is(.stop, .ride):hover .rail-sign.tight { stroke: var(--bg-subtle); }
+.connection .row:is(.stop, .ride):hover .rail-sign.failed { background: var(--bg-subtle); }
 .connection .row:is(.ride, .walk, .change) { grid-template-columns: 32px minmax(0, 1fr) auto; }
 /* (where it is narrow, as on a small phone or at a large zoom, the platform goes below the name: beside it there would be
    no room for a word of it) */
@@ -1607,11 +1617,9 @@ li:last-child > .row.stop .rail::before { bottom: 50%; }
 .connection .walk .top .icon { width: 18px; height: 18px; flex: none; }
 .connection .more { color: var(--text-muted); font-size: 13px; line-height: 1.35; font-variant-numeric: tabular-nums; }
 .connection .more.why { color: var(--text); }
-.connection .more.alert { color: var(--delay-severe-text); font-weight: 600; }
+.connection :is(.more, .platform).alert { color: var(--delay-severe-text); font-weight: 600; }
 /* (under the minutes to change, that it is not to be missed: dark, as what one goes by) */
 .connection .missed { color: var(--text); font-size: 13px; line-height: 1.35; font-variant-numeric: tabular-nums; }
-.connection .more.alert .sign { color: inherit; }
-.connection .more .sign { margin-inline-end: 4px; }
 .connection .ride > .icon { width: 20px; height: 20px; color: var(--text-muted); }
 .connection .row.past { color: var(--text-muted); }
 .connection .row.off .time, .connection .row.cancelled .to { color: var(--text-muted); text-decoration: line-through; }
@@ -2856,7 +2864,7 @@ body:has(#settings:not([hidden])) :is(#tip, #offer, #map-note) { visibility: hid
 :root[dir="rtl"] .tooltip.said { unicode-bidi: plaintext; }
 
 /* The rail on the right: its signs are placed by their middle, a branch's line from the same side. */
-:root[dir="rtl"] .rail :is(.stop-sign, .stop-ring, .here) { transform: translate(50%, -50%); }
+:root[dir="rtl"] .rail :is(.stop-sign, .stop-ring, .here, .rail-sign) { transform: translate(50%, -50%); }
 :root[dir="rtl"] .line-stops .branch-part:not(.apart) .row.on-line { background-position: right 28.5px top 0; }
 :root[dir="rtl"] svg.line-vehicles { left: auto; right: 0; width: 100px; }
 :root[dir="rtl"] .line-vehicle text { direction: ltr; }
