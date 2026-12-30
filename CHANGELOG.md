@@ -8,6 +8,33 @@ This file is written by
 messages when a release is made. Do not edit it by hand; see
 [Releases](CONTRIBUTING.md#releases).
 
+## [0.36.0](https://github.com/xiidoz/netnou/compare/v0.35.2...v0.36.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **page:** api/vehicles, api/line, api/trip and the other answers report a long-distance bus as "coach" instead of "bus". The address of a wall display that names its kinds of transport (modes=bus,…) needs "coach" as well to keep showing long-distance buses.
+
+### Features
+
+* **map:** an open line or connection has the map to its own vehicles again ([#467](https://github.com/xiidoz/netnou/issues/467)) ([b5c274d](https://github.com/xiidoz/netnou/commit/b5c274dc5f492fe458532050d965b7d4b2302636))
+* **map:** the connections to a stop open as a large board, also on a wall screen ([#460](https://github.com/xiidoz/netnou/issues/460)) ([01092d2](https://github.com/xiidoz/netnou/commit/01092d2d69fc2f24418013a1d6dc6ace5a04fd15))
+* **map:** the map shows the ways of all connections of a list at once, on a wall as well ([#466](https://github.com/xiidoz/netnou/issues/466)) ([6af2306](https://github.com/xiidoz/netnou/commit/6af230665b766b2c8350bb683aacfc8db14ab33c))
+* **page:** be there by a time you choose, or take the last connection of a night ([#474](https://github.com/xiidoz/netnou/issues/474)) ([d26016e](https://github.com/xiidoz/netnou/commit/d26016e8fea3061c15fc3d6aecfb7c901bbec7e9))
+* **page:** connections from a day and a time you choose, not only from now on ([#472](https://github.com/xiidoz/netnou/issues/472)) ([6138e80](https://github.com/xiidoz/netnou/commit/6138e80e8dfc71a610054b59eadd0c2903bc47fd))
+* **page:** leave out long-distance trains or any other kind of transport from connections ([#480](https://github.com/xiidoz/netnou/issues/480)) ([4615a20](https://github.com/xiidoz/netnou/commit/4615a202593afe051fd61213cd9de167b8c2a811))
+* **page:** save connections for later, and favourite the ways you travel often ([#478](https://github.com/xiidoz/netnou/issues/478)) ([9423b5b](https://github.com/xiidoz/netnou/commit/9423b5be7394ccf3899cd14eac21db3cd5fa90e3))
+* **page:** say in the help that Safari forgets favourites, and how to keep them ([#482](https://github.com/xiidoz/netnou/issues/482)) ([dd2d7a7](https://github.com/xiidoz/netnou/commit/dd2d7a71aa855e21328361d85fe29e45c18fe859)), refs [#475](https://github.com/xiidoz/netnou/issues/475)
+* **page:** share a connection as a message with all its rides, and with a short link ([#479](https://github.com/xiidoz/netnou/issues/479)) ([c8f3c77](https://github.com/xiidoz/netnou/commit/c8f3c77bc426107e81aeb4494fcbbb86b154e5cb))
+* **page:** show long-distance buses in a colour of their own, with a filter of their own ([#481](https://github.com/xiidoz/netnou/issues/481)) ([ab51db6](https://github.com/xiidoz/netnou/commit/ab51db64f27f18c037ba37da5ee63bb20486edae))
+* **page:** the details of a line say when none of its vehicles is under way ([#469](https://github.com/xiidoz/netnou/issues/469)) ([aa5ee44](https://github.com/xiidoz/netnou/commit/aa5ee44fcd57fcc4ef46b7431b328c8920c5c7a7))
+
+
+### Bug Fixes
+
+* **i18n:** dates, numbers and names of languages are in Bosnian in Chrome as well ([#471](https://github.com/xiidoz/netnou/issues/471)) ([a8c1ba0](https://github.com/xiidoz/netnou/commit/a8c1ba0f0348225f6be1d17c94cda596d264004b))
+* **map:** the line badges on the ways of a list of connections are all the same size ([#468](https://github.com/xiidoz/netnou/issues/468)) ([9ec728b](https://github.com/xiidoz/netnou/commit/9ec728bae3cd76ef14ac09a8e62d61eca8decefa))
+
 ## [0.35.2](https://github.com/xiidoz/netnou/compare/v0.35.1...v0.35.2)
 
 
