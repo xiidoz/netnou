@@ -317,7 +317,7 @@ test('the stops of a line in one direction, with its vehicles along them as the 
   const out = html(lineStops(line, { ...drawing(), live: true }));
   // a station: a link to its page, which the page opens in the details by its id; the first and the last end the line;
   // on the line its mark as the map draws it, here of its line's own kind alone, where nothing else is known of it
-  const sign = '<svg class="stop-sign" viewBox="-6.50 -6.50 13.00 13.00" width="13.00" height="13.00" aria-hidden="true"><rect class="edge" x="-5.50" y="-5.50" width="11" height="11" rx="5.5"></rect><circle data-mode="subway" cx="0.00" cy="0.00" r="2.5"></circle></svg>';
+  const sign = '<svg class="stop-sign" viewBox="-6.50 -6.50 13.00 13.00" width="13.00" height="13.00" aria-hidden="true"><rect class="ground" x="-5.50" y="-5.50" width="11" height="11" rx="5.5"></rect><g><rect class="edge" x="-5.50" y="-5.50" width="11" height="11" rx="5.5"></rect><circle data-mode="subway" cx="0.00" cy="0.00" r="2.5"></circle></g></svg>';
   assert.ok(out.startsWith(`<div class="line-body"><ul class="line-stops" data-mode="subway"><li class="on-line station first"><a class="row on-line" href="stop/hardhöhe" data-station="Ha" title="Hardhöhe"><span class="rail">${sign}</span><span class="name">Hardhöhe</span></a></li>`));
   // where some trips start, end, or both: below the name, in a higher row
   assert.ok(out.includes(`<a class="row on-line in-town" href="stop/gostenhof" data-station="Go" title="Gostenhof"><span class="rail">${sign}</span><span class="name"><span class="stop">Gostenhof</span><span class="town">${en['line.starts']}</span></span></a>`));
@@ -370,7 +370,7 @@ test('the stops of a line in one direction, with its vehicles along them as the 
 test('a stop on the line of a trip or a line is drawn as the map draws it: a pill with the dots of its kinds, a heart for a favourite', () => {
   // the kinds in the order of the map's dots, the line's own among them also where nothing else is known
   const pill = html(stopSign(['bus', 'subway', 'tram'], 'bus'));
-  assert.ok(pill.startsWith('<svg class="stop-sign" viewBox="-13.50 -6.50 27.00 13.00" width="27.00" height="13.00" aria-hidden="true"><rect class="edge" x="-12.50" y="-5.50" width="25" height="11" rx="5.5"></rect>'), pill);
+  assert.ok(pill.startsWith('<svg class="stop-sign" viewBox="-13.50 -6.50 27.00 13.00" width="27.00" height="13.00" aria-hidden="true"><rect class="ground" x="-12.50" y="-5.50" width="25" height="11" rx="5.5"></rect><g><rect class="edge" x="-12.50" y="-5.50" width="25" height="11" rx="5.5"></rect>'), pill);
   assert.deepEqual([...pill.matchAll(/data-mode="(\w+)"/g)].map((match) => match[1]), ['subway', 'tram', 'bus']);
   assert.deepEqual([...html(stopSign([], 'tram')).matchAll(/data-mode="(\w+)"/g)].map((match) => match[1]), ['tram']);
   // a favourite: the heart of the icons, with the same dots
