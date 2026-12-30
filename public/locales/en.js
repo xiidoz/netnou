@@ -251,6 +251,13 @@ export default {
   'about.useShareText': 'a link to a stop, a line or a trip, for example to show someone where the bus is right now.',
   'about.useBoard': 'Show as a board:',
   'about.useBoardText': 'departures in large type, for example on a screen on the wall, for up to four stops.',
+  // where favourites and the rest are kept; the last two only in Safari, on an iPhone or iPad and on a Mac, with Apple's own names of what to tap (#475)
+  'about.kept': 'What is saved',
+  'about.keptText': 'Favourites, saved connections and settings stay in this browser. Other devices do not have them.',
+  'about.keptPhone': 'Safari deletes them when you have not used this page for about a month, on older devices after only a week. On the home screen they are kept: {share}, then “Add to Home Screen”. It is best to do that right away, as favourites from Safari do not come along.',
+  'about.keptShare': '“Share”',
+  'about.keptShareMenu': 'in Safari’s menu “Share”',
+  'about.keptMac': 'Safari deletes them when you have not used this page for about a month, on older devices after only a week. In the Dock they are kept: “File”, then “Add to Dock”. It is best to do that right away, as favourites from Safari do not come along.',
   // The one tip, once, on landing at the address of a stop, above its departures; with a mouse the second.
   'tip.departure': 'Tap a departure to see its vehicle on the map',
   'tip.departureMouse': 'Click a departure to see its vehicle on the map',

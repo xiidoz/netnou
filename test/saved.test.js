@@ -7,7 +7,7 @@ import { t as translate } from '../public/i18n.js';
 import de from '../public/locales/de.js';
 import en from '../public/locales/en.js';
 import { connectionHead, journeyLists, ridesAsked, toHtml } from '../public/panel.js';
-import { askedAnew, foundIn, inOrder, isSaved, keptOn, namesMatch, nextSaved, onCard, refreshed, savedFound, savedFrom, savedItem, savedLine, savedLists, savedNext, SOON_S, stateOf, withSaved } from '../public/saved.js';
+import { askedAnew, foundIn, inOrder, isSaved, keptOn, namesMatch, nextSaved, onCard, refreshed, safariForgets, savedFound, savedFrom, savedItem, savedLine, savedLists, savedNext, SOON_S, stateOf, withSaved } from '../public/saved.js';
 
 const T = (hhmm, day = 16) => Date.parse(`2026-11-${day}T${hhmm}:00Z`) / 1000;
 const day = (at) => new Date(at * 1000).toISOString().slice(0, 10);
@@ -385,4 +385,37 @@ test('opened with what was last known of it, one says what was wrong with it at 
   assert.match(head({ trouble: { what: 'skipped', stop: 'Erlangen' } }), /Erlangen entfällt/);
   // (the rides, once the server has said them, say it themselves)
   assert.doesNotMatch(head({ trouble: { what: 'cancelled' }, rides: answer([ride('S1', '09:34', '10:51')]).rides }), /Fahrt fällt aus/);
+});
+
+// Safari deletes what a page has kept once nobody has used the page for a while, on a home screen or in the Dock it does not
+// (#475): the help says so to those it concerns, and to nobody else.
+test('Safari on an iPhone, an iPad or a Mac forgets what is kept, other browsers and the page as an app do not', () => {
+  const like = (system, rest) => `Mozilla/5.0 (${system}) AppleWebKit/605.1.15 (KHTML, like Gecko) ${rest}`;
+  const PHONE = 'iPhone; CPU iPhone OS 18_7 like Mac OS X';
+  const MAC = 'Macintosh; Intel Mac OS X 10_15_7';
+  const phone = { userAgent: like(PHONE, 'Version/18.6 Mobile/15E148 Safari/604.1'), maxTouchPoints: 5 };
+  // (from 26 on an iPhone has "Share" in the menu of Safari, no longer in its bar; its system still says it is 18)
+  const menu = { userAgent: like(PHONE, 'Version/26.0 Mobile/15E148 Safari/604.1'), maxTouchPoints: 5 };
+  const mac = { userAgent: like(MAC, 'Version/26.0 Safari/605.1.15'), maxTouchPoints: 0 };
+  assert.equal(safariForgets(phone, false), 'phone');
+  assert.equal(safariForgets(menu, false), 'menu');
+  assert.equal(safariForgets({ userAgent: like('iPad; CPU OS 17_6 like Mac OS X', 'Version/17.6 Mobile/15E148 Safari/604.1'), maxTouchPoints: 5 }, false), 'phone');
+  assert.equal(safariForgets({ userAgent: like('iPad; CPU OS 18_7 like Mac OS X', 'Version/27.1 Mobile/15E148 Safari/604.1'), maxTouchPoints: 5 }, false), 'phone');
+  // (an iPad says it is a Mac, one with a touch screen)
+  assert.equal(safariForgets({ ...mac, maxTouchPoints: 5 }, false), 'phone');
+  assert.equal(safariForgets(mac, false), 'mac');
+  // (a Mac can have a page in its Dock since Safari 17)
+  assert.equal(safariForgets({ ...mac, userAgent: like(MAC, 'Version/16.6 Safari/605.1.15') }, false), null);
+  for (const kept of [phone, menu, mac]) assert.equal(safariForgets(kept, true), null);
+  for (const [system, rest] of [
+    [PHONE, 'CriOS/143.0.7499.38 Mobile/15E148 Safari/604.1'],
+    [PHONE, 'FxiOS/146.0 Mobile/15E148 Safari/605.1.15'],
+    [PHONE, 'Version/18.0 EdgiOS/143.0.3650.80 Mobile/15E148 Safari/605.1.15'],
+    [PHONE, 'Version/18.7 Mobile/15E148 DuckDuckGo/7 Safari/605.1.15'],
+    [PHONE, 'Mobile/15E148'],
+    ['X11; Linux x86_64', 'Version/18.0 Safari/605.1.15'],
+    ['Linux; Android 16; Pixel 9; wv', 'Version/4.0 Chrome/143.0.0.0 Mobile Safari/537.36'],
+    [MAC, 'Chrome/143.0.0.0 Safari/537.36'],
+    [MAC, 'Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0'],
+  ]) assert.equal(safariForgets({ userAgent: like(system, rest), maxTouchPoints: 5 }, false), null, rest);
 });

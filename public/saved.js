@@ -21,6 +21,28 @@ export const SOON_S = 3 * 3600;
 // How long after it was to arrive one is kept that is under way at midnight: its delay may not have been heard of.
 const RIDING_S = 3600;
 
+/**
+ * Whether the browser forgets by itself what the page keeps in it: Safari
+ * deletes it where the page has not been used for 30 days on which Safari was,
+ * before version 18 for seven, but not that of a page on the home screen or in
+ * the Dock (#475). Another browser puts its own name into what it says of
+ * itself, and is not told apart here from one that keeps everything.
+ * @param navigator { userAgent, maxTouchPoints }
+ * @param app whether the page runs as an app of its own
+ * @returns 'menu' on an iPhone that has "Share" in a menu (from version 26 on),
+ *   'phone' on an iPhone or an iPad that has it in its bar, 'mac' on a Mac that
+ *   can have a page in its Dock, else null
+ */
+export function safariForgets({ userAgent, maxTouchPoints }, app) {
+  const safari = /^Mozilla\/5\.0 \((iPhone|iPad|iPod|Macintosh)\b.* Version\/(\d+)[\d.]*(?: Mobile\/\w+)? Safari\/[\d.]+$/.exec(userAgent);
+  if (!safari || app) return null;
+  const [, device, version] = safari;
+  // (an iPad says it is a Mac)
+  if (device === 'iPhone' && Number(version) >= 26) return 'menu';
+  if (device !== 'Macintosh' || maxTouchPoints > 1) return 'phone';
+  return Number(version) >= 17 ? 'mac' : null;
+}
+
 const TROUBLES = ['cancelled', 'skipped', 'missed'];
 const isObject = (value) => value !== null && typeof value === 'object';
 const isNumber = Number.isFinite;

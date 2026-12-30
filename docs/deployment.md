@@ -293,7 +293,10 @@ Worth watching:
   lines chosen of a stop, and the routes from one stop to another), the
   connections they keep, each until its day is over (`netnou.connections`:
   as they were last known), and its own files in a browser cache whose name begins
-  with `netnou-shell-`, for the offline start. While its controls are hidden, and as a display on a
+  with `netnou-shell-`, for the offline start. Safari deletes all of this once
+  its visitor has used it on 30 days (before version 18, on 7) without coming
+  back to the page, unless the page is on the home screen or in the Dock; the
+  help says so to visitors with Safari. While its controls are hidden, and as a display on a
   wall, it reads and writes none of the settings: its address says them
   ([A screen on a wall](#a-screen-on-a-wall)). The only requests a visitor's browser makes to a
   third party are those for the map: its style, tiles, fonts and icons. With
