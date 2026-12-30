@@ -17,11 +17,11 @@
 // with this script:
 //
 //   node tools/release-notes.mjs read <CHANGELOG.md> <version>
-//     prints {name, text, date, section, pulls, earlier, repeats} as JSON: the
-//     name and the sentences ("" where there are none), the day in the
-//     heading ("" where there is none), the whole section as it is published
-//     (its heading without the day), the numbers of the pull requests it
-//     lists, the {version, name, text} of the named releases before it, newest
+//     prints {name, text, date, section, notes, pulls, earlier, repeats} as
+//     JSON: the name and the sentences ("" where there are none), the day in
+//     the heading ("" where there is none), the whole section (its heading
+//     without the day), the notes of the GitHub release (the section without
+//     its heading), the numbers of the pull requests it lists, the {version, name, text} of the named releases before it, newest
 //     first, and the name of the one its own name repeats ("" where none)
 //   node tools/release-notes.mjs write <CHANGELOG.md> <version>   < {name, text}
 //     puts the name and the sentences into the section, in place of any there,
@@ -90,7 +90,18 @@ export function readRelease(changelog, version) {
     if (number && !pulls.includes(Number(number))) pulls.push(Number(number));
   }
   const earlier = earlierReleases(lines, where);
-  return { name, text, date, section, pulls, earlier, repeats: repeated(name, earlier)?.name ?? '' };
+  return { name, text, date, section, notes: publishedNotes(section), pulls, earlier, repeats: repeated(name, earlier)?.name ?? '' };
+}
+
+// A section as the notes of its GitHub release: without its heading, which the
+// title of the release above them says already. The link of the heading, to all
+// changes since the version before, goes to the end instead; the first release
+// has none. Notes without such a heading are left as they are.
+export function publishedNotes(section) {
+  const [heading, ...rest] = section.trim().split('\n');
+  if (!/^##?# \[?\d+\.\d+\.\d+/.test(heading)) return section.trim();
+  const [, link, versions] = /\]\((\S+\/compare\/([^)\s]+))\)/.exec(heading) ?? [];
+  return [rest.join('\n').trim(), link && `**All changes:** [${versions}](${link})`].filter(Boolean).join('\n\n');
 }
 
 // How many of the named releases before a version Claude is shown, newest first.
@@ -184,8 +195,10 @@ export function originalDescription(description) {
 }
 
 // The description that shows the release as it will be published: its title,
-// and its section of the changelog as its notes. Left as release-please wrote
-// it where that has not the form above, or where it would grow too long.
+// and its section of the changelog as its notes. The heading of the section
+// stays here, though the published notes leave it out: release-please reads
+// the version to publish from it. Left as release-please wrote it where that
+// has not the form above, or where it would grow too long.
 export function describeRelease(description, version, { name, section }) {
   const original = originalDescription(description);
   const lines = original.replace(/\r\n/g, '\n').trim().split('\n');
