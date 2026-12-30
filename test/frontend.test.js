@@ -2302,6 +2302,28 @@ test('the help has a line for the bookmark below that of the heart, in every lan
   assert.equal(gone, 'Die Verbindung von {time} ist schon gefahren.');
 });
 
+// Where favourites and the rest are kept, and that Safari does not keep them for ever (#475): in the help, after what the heart
+// and the bookmark do, the second sentence only where it applies.
+test('the help says where things are kept, and to those with Safari how to keep them for good', async () => {
+  const html = read('index.html').replace(/\n\s*<!--[\s\S]*?-->/g, '');
+  const app = withoutComments(read('app.js'));
+  assert.match(html, /<\/ul>\n\s*<h3 data-i18n="about\.kept">What is saved<\/h3>\n\s*<p><span data-i18n="about\.keptText">[^<]+<\/span> <span id="about-forgets" hidden><\/span><\/p>/);
+  assert.match(app, /safariForgets\(navigator, navigator\.standalone === true \|\| matchMedia\('\(display-mode: standalone\)'\)\.matches\)/);
+  assert.match(app, /forgets === 'mac' \? t\('about\.keptMac'\) : t\('about\.keptPhone', \{ share: forgets === 'menu' \? t\('about\.keptShareMenu'\) : t\('about\.keptShare'\) \}\)/);
+  const { default: de } = await import(new URL('locales/de.js', publicDir));
+  assert.equal(de['about.kept'], 'Was gespeichert wird');
+  assert.equal(de['about.keptText'], 'Favoriten, gemerkte Verbindungen und Einstellungen bleiben in diesem Browser. Auf anderen Geräten sind sie nicht da.');
+  for (const text of [de['about.keptPhone'], de['about.keptMac']]) {
+    assert.match(text, /^Safari löscht sie, wenn man diese Seite etwa einen Monat lang nicht benutzt, auf älteren Geräten schon nach einer Woche\. /);
+    assert.match(text, / Am besten gleich, denn Favoriten aus Safari kommen nicht mit\.$/);
+  }
+  assert.match(de['about.keptPhone'], / Auf dem Home-Bildschirm bleiben sie erhalten: \{share\}, dann „Zum Home-Bildschirm“\. /);
+  // (a newer iPhone has it in a menu, whose sign changed from one year to the next)
+  assert.equal(de['about.keptShare'], '„Teilen“');
+  assert.equal(de['about.keptShareMenu'], 'im Menü von Safari „Teilen“');
+  assert.match(de['about.keptMac'], / Im Dock bleiben sie erhalten: „Ablage“, dann „Zum Dock hinzufügen“\. /);
+});
+
 // What is open is kept with one button in the corner (#476): a stop, a line or the way between two stops as a favourite, with
 // the heart; one connection, which has its day and its times, with a bookmark.
 test('the heart keeps a stop, a line or a route, the bookmark in its place an open connection', () => {

@@ -13,7 +13,7 @@ import { APP_NAME, browserLanguage, chooseLanguage, commaOf, dayHalves, dayOf, d
 import { languageFound, languageOrder, nameAlone, nameIn, secondName } from './languages.js';
 import { FAVOURITE_NAME_ZOOM, HEART_MIDDLE, NAME_HEIGHT, PLACES_ZOOM, RAIL_MODES, heartMark, joiningLines, mergePlaces, namePrecedence, namedAt, placeNames, stopMark, townToShow, townsAlong, withoutStyleStops } from './stops.js';
 import { favouritesFrom, isFavourite, lineFavourite, metres, routeFavourite, sameStop, stopFavourite, stopNamedAt, withChoice, withFavourite } from './favourites.js';
-import { askedAnew, foundIn, isSaved, keptOn, namesMatch, onCard, refreshed, savedFound, savedFrom, savedItem, savedLine, savedLists, savedNext, SOON_S, stateOf, withSaved } from './saved.js';
+import { askedAnew, foundIn, isSaved, keptOn, namesMatch, onCard, refreshed, safariForgets, savedFound, savedFrom, savedItem, savedLine, savedLists, savedNext, SOON_S, stateOf, withSaved } from './saved.js';
 import { digitsOf, glided, handOn, joinTime, numberText, numberTowards, numbersOn, pickedAt, readTyped, RINGS, splitTime, typedWhole } from './clock.js';
 import { choiceValue, chosenWays, readChoice, shownKeys, toggled } from './choice.js';
 import { dayInNight, dayMissing, dayTowards, firstArrive, firstLeave, isOver, leaveAt, leaveDays, leaveMonths, leaveOn, leaveWeeks, monthTowards, readWhen, whenOf, whenWritten } from './leave.js';
@@ -5710,6 +5710,12 @@ if (!matchMedia('(pointer: coarse)').matches) {
   $('use-modes').textContent = t('about.useModesMouse');
   $('use-favourite').textContent = t('about.useFavouriteMouse');
   $('use-bookmark').textContent = t('about.useBookmarkMouse');
+}
+// (what is saved: how to keep it, for those whose browser forgets it, #475)
+const forgets = safariForgets(navigator, navigator.standalone === true || matchMedia('(display-mode: standalone)').matches);
+if (forgets) {
+  $('about-forgets').textContent = forgets === 'mac' ? t('about.keptMac') : t('about.keptPhone', { share: forgets === 'menu' ? t('about.keptShareMenu') : t('about.keptShare') });
+  $('about-forgets').hidden = false;
 }
 
 /** A dialog closes with its button, and with a click beside it. */
