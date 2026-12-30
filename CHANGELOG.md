@@ -8,7 +8,9 @@ This file is written by
 messages when a release is made. Do not edit it by hand; see
 [Releases](CONTRIBUTING.md#releases).
 
-## [0.37.0](https://github.com/xiidoz/netnou/compare/v0.36.0...v0.37.0) (2026-12-30)
+## [0.37.0](https://github.com/xiidoz/netnou/compare/v0.36.0...v0.37.0) – The One Journey Release
+
+In the details of a connection, riders now see one line from the first stop to the last, solid while riding and dashed on foot, with signs on it for a tight or missed change, a ride caught only because it is late, a cancelled ride and a skipped stop. On a zoomed-out map, vehicles no longer jump.
 
 
 ### Features
