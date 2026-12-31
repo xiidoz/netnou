@@ -130,6 +130,24 @@ test('a connection stays the one it is when its first ride gets later than the n
   assert.deepEqual([rebuilt(timetable, gone, ridesOf(first), asked)].map(({ departure, arrival, changes }) => [departure, arrival, changes]), [[at('08:00'), at('08:40'), 1]]);
 });
 
+test('the minutes to change are those between the two times as they are shown, the delays in whole minutes', async () => {
+  const timetable = await network({
+    stops: { A: 49.40, B: 49.42, Z: 49.425, C: 49.45, D: 49.46 },
+    trips: [['4', 'a1', ['A 08:00', 'B 08:24']], ['9', 'b1', ['B 08:30', 'D 08:40']], ['7', 'z1', ['Z 08:40', 'C 08:50']], ['S', 's1', ['B 08:25:40', 'D 08:35']]],
+  });
+  const changeAt = (to, trip, arrDelay, depDelay) => {
+    const realtime = live(timetable, { a1: { delays: [null, arrDelay] }, [trip]: { delays: [depDelay, null] } });
+    const connection = rebuilt(timetable, realtime, [ride(timetable, 'a1', 0, 1), ride(timetable, trip, 0, 1)], { from: 'A', to });
+    return answerOf(timetable, { connections: [connection], walk: null, later: null }, at('08:00')).connections[0].legs.at(-1).change;
+  };
+  // (planned 6 minutes: 40 seconds late the first is in at 08:25, and the second leaves at 08:31)
+  assert.deepEqual([[0, 0], [29, 0], [30, 0], [40, 0], [40, 40], [0, 40], [-40, 0], [320, 0], [340, 0]].map(([arr, dep]) => changeAt('D', 'b1', arr, dep)), [6, 6, 5, 5, 6, 7, 7, 1, 0]);
+  // (planned 16 minutes, 9 of them for the walk)
+  assert.deepEqual([[0, 0], [40, 0], [40, 40]].map(([arr, dep]) => changeAt('C', 'z1', arr, dep)), [7, 6, 7]);
+  // (in at 08:24:30, shown as 08:25, and out at 08:25:50 or 08:25:29, planned with seconds and shown as 08:25: missed only without a whole minute between them)
+  assert.deepEqual([[30, 10], [30, -11]].map(([arr, dep]) => changeAt('D', 's1', arr, dep)), [1, 0]);
+});
+
 test('beside a connection the vehicles of its lines count while they are on a stretch one rides, either way, and not before or after', async () => {
   const timetable = await network({
     stops: { W: 49.38, A: 49.40, B: 49.42, C: 49.44, D: 49.46, X: 49.48 },

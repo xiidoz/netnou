@@ -7,22 +7,25 @@
 // gets it without another search.
 
 import { Worker } from 'node:worker_threads';
+import { CHANGE_MIN, leavesAt } from '../../public/panel.js';
 import { countedMetres } from './journeys.js';
 import { serviceDayStart, timeZone } from './time.js';
 
 const round5 = (value) => Math.round(value * 1e5) / 1e5;
+/** The minute a planned time with its delay is shown in, counted as one of all minutes. */
+const minuteShown = (planned, delay) => Math.floor(leavesAt({ planned, delay }) / 60);
 
 /**
  * The answer of api/journeys: the connections of a search (connections() in
  * journeys.js), or of an open connection (connectionOf in connection.js), with the names, lines and platforms of the timetable it was
  * searched in. Times are planned, with the delays apart, as api/trip gives
  * them; a connection leaves and arrives as expected. `change` is the minutes
- * a rider has from the minute of an arrival, and the walk after it, to the
- * minute of the next departure, as the page counts them (changeRows in
- * public/panel.js): none before the first ride or riding on. `stranded`, what
- * missing the ride leaves (missed() in journeys.js), is there where nothing
- * more goes that night, and as null where that was looked into for one
- * connection and something does.
+ * a rider has from the minute an arrival is shown in, and the walk after it,
+ * to that the next departure is shown in (leavesAt), as the page counts them
+ * (changeRows in public/panel.js): none before the first ride or riding on.
+ * `stranded`, what missing the ride leaves (missed() in journeys.js), is there
+ * where nothing more goes that night, and as null where that was looked into
+ * for one connection and something does.
  */
 export function answerOf(timetable, { connections, also = [], walk, later, earlier = null, inTime, last }, now, twoKinds = () => false) {
   const { stops, stationOf } = timetable;
@@ -37,7 +40,7 @@ export function answerOf(timetable, { connections, also = [], walk, later, earli
     return { lat: round5(stops.lat[s]), lon: round5(stops.lon[s]) };
   };
   const legsOf = (legs) => {
-    let arrived = null;
+    let before = null; // the ride before: when it is in (`arr`), and the minute that is shown in
     let walked = 0;
     return legs.map(({ ride, walk: onFoot }) => {
       if (onFoot) {
@@ -47,14 +50,19 @@ export function answerOf(timetable, { connections, also = [], walk, later, earli
       const { t, date, board, alight, dep, arr, depDelay, arrDelay, rideOn, stranded } = ride;
       const base = serviceDayStart(date);
       const route = timetable.tripRoute[t];
-      const change = arrived === null || rideOn ? null : Math.floor(dep / 60) - Math.floor(arrived / 60) - walked;
-      arrived = arr;
+      const from = { ...call(t, board), dep: base + timetable.schedDep(t, board), depDelay, ...placeOf(t, board) };
+      const until = { ...call(t, alight), arr: base + timetable.schedArr(t, alight), arrDelay };
+      let change = null;
+      if (before && !rideOn) {
+        change = minuteShown(from.dep, depDelay) - before.shown - walked;
+        // (planned times have seconds, so both may be shown in one minute with a whole one between them: that is not missed)
+        if (dep - before.arr - walked * 60 >= CHANGE_MIN * 60) change = Math.max(change, CHANGE_MIN);
+      }
+      before = { arr, shown: minuteShown(until.arr, arrDelay) };
       walked = 0;
       return {
         kind: 'ride', trip: `${timetable.tripId(t)}_${date}`, line: timetable.lineName(route), mode: timetable.routeModes[route], to: timetable.headsignAt(t, board),
-        from: { ...call(t, board), dep: base + timetable.schedDep(t, board), depDelay, ...placeOf(t, board) },
-        until: { ...call(t, alight), arr: base + timetable.schedArr(t, alight), arrDelay },
-        change, rideOn,
+        from, until, change, rideOn,
         ...(stranded === undefined ? {} : { stranded }),
         ...(twoKinds(call(t, board).station, timetable.lineName(route)) ? { twoKinds: true } : {}),
       };
