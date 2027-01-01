@@ -5208,7 +5208,9 @@ function watchChipRow(row, back, on) {
     // (right to left a row scrolls from 0 down to below zero)
     const along = Math.abs(row.scrollLeft);
     back.hidden = along < 1;
-    on.hidden = along + row.clientWidth > row.scrollWidth - 1;
+    // (2 px: the browser rounds the two widths, each for itself, but not how far the row is scrolled. Where a pixel of the
+    // page is 2.625 of the screen, as on many phones, the row at its very end is up to 1.1 px short of it by these numbers.)
+    on.hidden = row.scrollWidth - row.clientWidth - along < 2;
   };
   const move = (direction) => row.scrollBy({ left: direction * row.clientWidth * 0.7 * (rightToLeft() ? -1 : 1) });
   back.addEventListener('click', () => move(-1));

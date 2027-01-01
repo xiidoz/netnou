@@ -5205,6 +5205,26 @@ test('a favourite stop is drawn however many kinds call there: a dot for each of
   assert.deepEqual(drawn([]), []);
 });
 
+test('the arrow at the end of the row of chips goes where the row ends, also where the browser rounds its widths apart', () => {
+  // (clientWidth, scrollWidth and scrollLeft as Chromium gives them for a row at its very end, at 2.625, 2.8125 and 3 pixels of the screen to one of the page)
+  const ends = [[366, 1236, 868.952392578125], [363, 1236, 872], [366, 1235, 867.9111328125], [396, 1240, 844], [360, 1236, 876.6666870117188]];
+  const at = (clientWidth, scrollWidth, scrollLeft) => {
+    const node = () => ({ hidden: null, addEventListener() {} });
+    const [row, back, on] = [{ ...node(), clientWidth, scrollWidth, scrollLeft, children: [] }, node(), node()];
+    vm.runInNewContext(`${part('function watchChipRow(', 'function buildControls(')}watchChipRow(row, back, on);`, { row, back, on, Math, swipeFromArrow() {}, ResizeObserver: class { observe() {} } });
+    return { back: !back.hidden, on: !on.hidden };
+  };
+  for (const [width, whole, end] of ends) {
+    assert.deepEqual(at(width, whole, end), { back: true, on: false }, `${end} of ${whole - width}`);
+    // (right to left a row scrolls below zero)
+    assert.deepEqual(at(width, whole, -end), { back: true, on: false });
+    assert.deepEqual(at(width, whole, 0), { back: false, on: true });
+    assert.deepEqual(at(width, whole, end - 12), { back: true, on: true });
+  }
+  // a row that fits has neither
+  assert.deepEqual(at(700, 700, 0), { back: false, on: false });
+});
+
 /**
  * The sheet with what connections are searched with (#457), with a page around
  * it that only keeps count: its chips as the server sent them, a list of
