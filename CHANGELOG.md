@@ -8,6 +8,16 @@ This file is written by
 messages when a release is made. Do not edit it by hand; see
 [Releases](CONTRIBUTING.md#releases).
 
+## [0.37.1](https://github.com/xiidoz/netnou/compare/v0.37.0...v0.37.1) – The Change Minutes Fix
+
+In an open connection, the minutes to change between two rides now match the times shown above and below, delays included, and the warnings for a tight or missed change go by the same number. On many phones, the arrow at the end of the row of filters no longer covers the last filter's count.
+
+
+### Bug Fixes
+
+* **page:** count the minutes to change between the times shown, delays included ([#489](https://github.com/xiidoz/netnou/issues/489)) ([986de44](https://github.com/xiidoz/netnou/commit/986de446e08e857bf792296c3423161fff4626f6))
+* **page:** the arrow at the end of the row of filters no longer hides the last filter's count ([#488](https://github.com/xiidoz/netnou/issues/488)) ([5ad7bbe](https://github.com/xiidoz/netnou/commit/5ad7bbe3b769989a2b3a4224b2529d4e5372a462))
+
 ## [0.37.0](https://github.com/xiidoz/netnou/compare/v0.36.0...v0.37.0) – The One Journey Release
 
 In the details of a connection, riders now see one line from the first stop to the last, solid while riding and dashed on foot, with signs on it for a tight or missed change, a ride caught only because it is late, a cancelled ride and a skipped stop. On a zoomed-out map, vehicles no longer jump.
