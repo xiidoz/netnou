@@ -1045,7 +1045,7 @@ A ride (`"kind": "ride"`):
 | `trip` | string | the id of the trip, as [`/api/trip`](#get-apitrip) takes it |
 | `line`, `mode`, `to` | string | its line, [mode](#modes) and where it goes, as at a stop of the trip |
 | `from`, `until` | object | where the ride begins and ends: `station`, `name` and `platform` as a stop of a trip has them, `call`, which of the stops of the trip it is, from 0, and `dep` and `arr` as planned, epoch seconds, with `depDelay` and `arrDelay` the delays reported in seconds, `null` where none is; `from` with `lat` and `lon` as well, where the platform it leaves from is |
-| `change` | integer or null | the minutes from the minute of the arrival before, and the walk after it, to the minute of this departure, as the page counts the minutes to change from an arrival (#428); `null` for the first ride and for riding on |
+| `change` | integer or null | the minutes from the minute the arrival before is shown in (the planned time moved by the delay in whole minutes), and the walk after it, to the minute this departure is shown in, as the page counts the minutes to change from an arrival (#428), and at least 1 where there is a whole minute between them; `null` for the first ride and for riding on |
 | `rideOn` | boolean | the vehicle of the ride before goes on as this trip (`block_id` in the timetable): the rider stays on, needing no minutes to change |
 | `stranded` | object or null | what missing the change to this ride leaves, only where nothing more is there that night, see below (#470); `null` only in [`/api/connection`](#get-apiconnection) |
 | `twoKinds` | `true` | only where the station `from` has the name of the line in more than one kind that day, such as tram 10 and bus 10 |

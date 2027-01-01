@@ -30,7 +30,7 @@ after(() => fs.rmSync(dir, { recursive: true, force: true }));
 /**
  * A timetable of a network drawn as
  *   stops: { id: latitude, or [latitude, parent station id] }
- *   trips: [[line, trip id, ['A 08:00', 'B 08:10/08:11', …], { block, service }], …]
+ *   trips: [[line, trip id, ['A 08:00', 'B 08:10/08:11', 'C 08:20:30', …], { block, service }], …]
  *   types: { line: its route_type }
  * every line a bus unless said otherwise, and services WD (Monday to Friday),
  * MO (Mondays) and CLOCKS (the Saturday and Sunday in October on which the clocks go back).
@@ -51,7 +51,8 @@ export async function network({ stops, trips, types = {} }) {
     'stop_times.txt': ['trip_id,arrival_time,departure_time,stop_id,stop_sequence', ...trips.flatMap(([, id, calls]) => calls.map((call, k) => {
       const [stop, times] = call.split(' ');
       const [arr, dep = arr] = times.split('/');
-      return `${id},${arr}:00,${dep}:00,${stop},${k}`;
+      const full = (time) => (/:.*:/.test(time) ? time : `${time}:00`);
+      return `${id},${full(arr)},${full(dep)},${stop},${k}`;
     }))].join('\n'),
   };
   const zipPath = path.join(dir, `feed-${++made}.zip`);
