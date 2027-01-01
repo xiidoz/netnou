@@ -8,7 +8,9 @@ This file is written by
 messages when a release is made. Do not edit it by hand; see
 [Releases](CONTRIBUTING.md#releases).
 
-## [0.37.1](https://github.com/xiidoz/netnou/compare/v0.37.0...v0.37.1) (2027-01-01)
+## [0.37.1](https://github.com/xiidoz/netnou/compare/v0.37.0...v0.37.1) – The Change Minutes Fix
+
+In an open connection, the minutes to change between two rides now match the times shown above and below, delays included, and the warnings for a tight or missed change go by the same number. On many phones, the arrow at the end of the row of filters no longer covers the last filter's count.
 
 
 ### Bug Fixes
